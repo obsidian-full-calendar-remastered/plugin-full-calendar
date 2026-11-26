@@ -89,6 +89,8 @@ export interface ExtraRenderProps {
   onSearchQueryChange?: (query: string) => void;
   initialSearchQuery?: string;
   onEventsSet?: () => void;
+  onEventDidMount?: (event: EventApi, el: HTMLElement) => void;
+  onDatesSet?: (activeStart: Date, activeEnd: Date) => void;
   onBlankView?: (cal: Calendar) => void;
   headerToolbar?: false | object;
   footerToolbar?: false | object;
@@ -185,6 +187,8 @@ export async function renderCalendar(
     onSearchQueryChange,
     initialSearchQuery,
     onEventsSet,
+    onEventDidMount,
+    onDatesSet,
     onBlankView
   } = settings || {};
 
@@ -280,6 +284,7 @@ export async function renderCalendar(
     datesSet: (info: { view: { activeStart: Date; activeEnd: Date; type: string } }) => {
       void weatherDecorator.handleViewChangeAndFetchWeather(info.view);
       highlightManager.updateCurrentOrNextEventHighlight();
+      onDatesSet?.(info.view.activeStart, info.view.activeEnd);
 
       if (isNarrow && info.view.type === 'dayGridMonth') {
         const today = new Date();
@@ -460,6 +465,15 @@ export async function renderCalendar(
         return;
       }
 
+      if (event.extendedProps.isAgentGhost) {
+        const ghostColor = event.backgroundColor || event.borderColor || '';
+        if (ghostColor) {
+          el.style.setProperty('--event-color', ghostColor);
+        }
+        onEventDidMount?.(event, el);
+        return;
+      }
+
       el.setAttribute('data-event-id', event.id);
       const instanceKey = getEventInstanceKey(event);
       el.setAttribute('data-event-instance-key', instanceKey);
@@ -495,6 +509,8 @@ export async function renderCalendar(
         toggleTask,
         getRecurringInstanceState
       });
+
+      onEventDidMount?.(event, el);
     },
 
     viewDidMount: () => {
@@ -514,14 +530,16 @@ export async function renderCalendar(
 
       if (onBlankView && cal) {
         const currentEvents = events ?? cal.getEvents() ?? [];
-        const nonShadowCount = currentEvents.filter(e => !e.extendedProps?.isShadow).length;
+        const nonShadowCount = currentEvents.filter(
+          e => !e.extendedProps?.isShadow && !e.extendedProps?.isAgentGhost
+        ).length;
         if (nonShadowCount === 0) {
           blankViewTimer = window.setTimeout(() => {
             blankViewTimer = null;
             if (cal && cal.el) {
               const currentNonShadowCount = cal
                 .getEvents()
-                .filter(e => !e.extendedProps?.isShadow).length;
+                .filter(e => !e.extendedProps?.isShadow && !e.extendedProps?.isAgentGhost).length;
               if (currentNonShadowCount === 0) {
                 onBlankView(cal);
               }

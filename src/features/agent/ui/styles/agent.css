@@ -1674,3 +1674,22 @@
   width: 100%;
   margin-top: 8px;
 }
+
+.ofc-proposal-locate-btn {
+  padding: 2px;
+  color: var(--text-muted);
+}
+
+.ofc-proposal-locate-btn:hover {
+  color: var(--interactive-accent);
+}
+
+.ofc-proposal-card.is-ghost-hovered {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+.ofc-proposal-card.is-ghost-pulsing {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}

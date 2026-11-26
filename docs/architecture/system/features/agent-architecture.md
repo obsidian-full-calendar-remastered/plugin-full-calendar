@@ -13,7 +13,7 @@ The agent subsystem follows strict Dependency Inversion (`IAgentClient`), decoup
 
 ```mermaid
 flowchart TD
-    subgraph UI ["Presentation Layer (Synchronized Chat Surfaces)"]
+    subgraph Presentation ["Presentation Layer (Synchronized Chat Surfaces)"]
         SidebarView["AgentSidebarView (Right Leaf ItemView)"]
         HudWriteBar["AgentHudModule / AgentWriteBar (Cockpit HUD)"]
         CmdModal["AgentCommandModal (Quick Modal)"]
@@ -25,6 +25,15 @@ flowchart TD
         BulkBar["ProposalBulkActionBar (Approve/Reject All)"]
         Chips["FollowUpChipsView (Dynamic Next Steps)"]
         AuditModal["AgentAuditModal (JSONL Diagnostics)"]
+    end
+
+    subgraph Ghosts ["Visual Ghost Overlays (Calendar Grid)"]
+        GhostController["AgentGhostOverlayController (FullCalendar Hook)"]
+        Projector["GhostProposalProjector (Projection & Timezone Normalizer)"]
+        Decorator["GhostEventDecorator (In-Place Diff Badges & Strikethrough)"]
+        Popover["GhostActionPopover (Floating Schedule Diff & Focus)"]
+        HudBar["GhostReviewHudBar (Bottom-Center Dock, Stepper & Bulk)"]
+        Executor["ProposalActionExecutor (Unified Commit / Reject / Toggle)"]
     end
 
     subgraph Core ["Orchestration & Transport"]
@@ -68,6 +77,14 @@ flowchart TD
 
     ChatComp <-->|Pub/Sub & Snapshot| Engine
     SidebarView <-->|Session Events| Engine
+    GhostController <-->|Pub/Sub & TTL Timer| Engine
+    GhostController --> Projector
+    GhostController --> Decorator
+    GhostController --> Popover
+    GhostController --> HudBar
+    GhostController --> Executor
+    ProposalCard --> Executor
+    Executor -->|Atomic Mutations| CalBridge
     Engine --> CtxWin
     Engine --> Spec
     Engine --> Contract
@@ -202,6 +219,37 @@ A single reusable Obsidian `Component`, `AgentChatComponent` (`src/features/agen
   * **`ProposalApprovalCard` & `proposalFormatters`**: Neutral container + 3px type accent rail, header schedule badge (formatted via pure `src/features/agent/ui/proposalFormatters.ts` respecting 12h/24h, timezone-safe local `YYYY-MM-DD`, multi-day spans, cross-year dates, and recurring markers), toggle-aware `Category › SubCategory` color-dot breadcrumb, stacked `−`/`+` inset diffs, divider-free footer, single-line compact resolved row, live `settings-changed` re-rendering via `AgentManager.updateSettings()`, and optional `onEditInModal` callback hook.
   * **`ProposalBulkActionBar` & `FollowUpChipsView`**: Sticky `Reject all` / `Approve all (N)` bar for 2+ actionable pending proposals and up to 3 clickable contextual follow-up chips.
 * **CSS Containment Invariants (`src/features/agent/ui/styles/agent.css`)**: `.ofc-agent-sidebar-messages > * { flex-shrink: 0; }` prevents flex compression from collapsing step traces in overflowing threads, while `.workspace-leaf-content[data-type='full-calendar-agent-view'] .view-content` and `min-height: 0` bound leaf viewport height so the live activity bar and composer stay pinned at the bottom.
+
+---
+
+### 7. Visual Ghost Cards & On-Grid Reviews (`src/features/agent-ghosts/`)
+
+The Visual Ghost subsystem projects staged AI schedule mutations directly onto FullCalendar instances in real time:
+
+#### Architectural Modules
+* **`AgentGhostOverlayController` (`src/features/agent-ghosts/AgentGhostOverlayController.ts`)**:
+  * Root lifecycle manager attached to `CalendarView`.
+  * Subscribes to `AgentEngine` event bus (`proposal-staged`, `proposal-updated`, `proposal-selection-changed`, `run-end`, `session-changed`, `settings-changed`).
+  * Manages an active `GhostProposalProjector` instance, syncs synthetic FullCalendar event sources (`ghost-events-source`), and schedules a dynamic `setTimeout` to automatically sweep proposals when their 5-minute TTL expires.
+  * Coordinates `GhostEventDecorator`, `GhostActionPopover`, and `GhostReviewHudBar`.
+* **`GhostProposalProjector` (`src/features/agent-ghosts/GhostProposalProjector.ts`)**:
+  * Pure projection module translating raw `EventProposal` records into synthetic FullCalendar `EventInput` objects with extended properties (`isGhost`, `proposalId`, `mutationType`, `targetEventId`, `batchIndex`, `isSelected`).
+  * Timezone-aware date normalization using Luxon and `resolveEffectiveTimezone`, preventing midnight/all-day date offsets.
+  * Filters out non-actionable proposals via `bridge.isProposalActionable(p)`.
+* **`GhostEventDecorator` (`src/features/agent-ghosts/GhostEventDecorator.ts`)**:
+  * DOM decorator hooking FullCalendar's `eventDidMount` lifecycle.
+  * Safely mounts action buttons, status chips, and checkbox controls across all views (timegrid, daygrid, list view table structures).
+  * Manages bidirectional linked hover states between rescheduled origin events and destination ghost cards.
+* **`GhostActionPopover` (`src/features/agent-ghosts/GhostActionPopover.ts`)**:
+  * Floating popover positioned with boundary collision detection, supporting Obsidian popout windows (`doc.defaultView`).
+  * Displays field diffs, schedule chips, and action triggers with full keyboard navigation (Escape to close) and capture listeners on scroll/resize.
+* **`GhostReviewHudBar` (`src/features/agent-ghosts/GhostReviewHudBar.ts`)**:
+  * Floating dock pinned bottom-center over `calendarContainerEl`.
+  * Features stepper navigation with calendar auto-jump, preview visibility toggle, and bulk Approve All / Reject All buttons.
+  * Maintains a zero DOM footprint when idle by unmounting completely when no proposals are pending.
+* **`ProposalActionExecutor` (`src/features/agent/core/ProposalActionExecutor.ts`)**:
+  * Unified single-responsibility service executing proposal approvals, rejections, batch item checkbox toggles, and bulk operations.
+  * Guarantees atomic approval hash recomputation (`computeProposalApprovalHash`) when batch selections change, ensuring live consistency between UI controls and cryptographic verification.
 
 ---
 

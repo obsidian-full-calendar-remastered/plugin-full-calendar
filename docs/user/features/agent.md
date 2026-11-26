@@ -178,6 +178,80 @@ To guarantee complete safety, the agent cannot write directly to your calendars 
 
 ---
 
+## Visual Ghost Cards & On-Grid Reviews
+
+Instead of reviewing schedules purely as text in a sidebar, Full Calendar Remastered projects pending AI proposals directly onto your active calendar grid in real time as **Ghost Cards** and in-place diff decorations. You can see *exactly* how the AI's suggestions impact your existing schedule across days, time slots, and overlapping commitments before anything touches disk.
+
+```
++-----------------------------------------------------------------------------+
+| Calendar Grid (Week View)                                                   |
+|                                                                             |
+| 10:00 AM | [ Existing Standup ]       [ ~~~ Moved: Client Call ~~~ ] (Ghost)|
+| 11:00 AM |                            [ ✓ ] [ ✕ ]   (Hover buttons)         |
+| 12:00 PM | [ ↗ Moving: Client Call ]  (Origin dimmed)                       |
+| 01:00 PM |                                                                  |
+| 02:00 PM | [ - - - + New Meeting: Design Review - - - ] (Dashed Ghost)      |
+|          |                                                                  |
+|             +-------------------------------------------------+             |
+|             |  [‹] 2 of 3 pending [›]  |  [Eye]  |  [✕ All]  [✓ All]  |     |
+|             +-------------------------------------------------+             |
+|                       (Floating Review HUD Bar)                             |
++-----------------------------------------------------------------------------+
+```
+
+### 1. Visual Representations on the Grid
+
+Every proposal mutation type renders with distinct visual semantics that seamlessly respect your Obsidian theme and custom category colors:
+
+| Mutation Type | Grid Appearance | Description |
+|---|---|---|
+| **Create Event** | Translucent card with dashed border & diagonal hatching | A ghost card appears in the proposed time slot with a subtle `+ New` chip. |
+| **Batch Import** | Individual ghost cards per item with live checkboxes | Each extracted event has its own checkbox. Toggling an item live-updates its selection in the chat card; unselected items dim to a subtle dotted outline. |
+| **Move / Reschedule** | Dimmed origin (`↗ Moving`) + ghost destination (`~ Moved`) | The existing event stays in its current slot at 40% opacity, while a dashed ghost card appears at the destination. Hovering over either card highlights both simultaneously with a linked accent glow. |
+| **Metadata Edit** | In-place badge (`~ Edit`) on existing event | No duplicate overlapping cards. The existing card is decorated with an in-place edit indicator showing modified title, category, or notes upon click. |
+| **Delete Event** | In-place red dashed border & strikethrough title | The target event is decorated with a `✕ Delete` chip and a strikethrough title to clearly indicate pending removal. |
+
+### 2. On-Grid Hover Micro-Actions
+
+You don't need to switch between the calendar and the chat panel to approve or reject suggestions. Hovering over any ghost card reveals quick micro-action buttons:
+
+*   **Approve (`✓`)**: Commits the proposal instantly to disk and updates your calendar.
+*   **Reject (`✕`)**: Discards the proposal and dismisses the ghost card.
+*   **Item Checkbox (`☑`)**: On batch imports, toggle whether an individual item will be included when applying the batch.
+
+### 3. Detailed Ghost Action Popover
+
+Clicking any ghost card or decorated event opens a lightweight, floating popover showing the complete context:
+
+*   **Schedule & Category**: Target calendar, full date span, 12h/24h time range, and category breadcrumb.
+*   **Visual Diff**: Field-by-field diff (e.g. `10:00 AM → 11:30 AM` or `Old Title → New Title`).
+*   **Action Buttons**: **Approve**, **Reject**, and **Show in Chat** (which smoothly scrolls to and pulses the corresponding proposal card in the agent sidebar or cockpit HUD).
+*   **Dismissal**: Safely dismisses on Escape, outside click, or window scroll.
+
+### 4. Floating Review HUD Bar
+
+Whenever one or more proposals are awaiting review, a streamlined floating HUD bar docks at the bottom-center of your calendar view:
+
+*   **Pending Counter**: Displays the total count of actionable proposals (e.g., `3 pending reviews`).
+*   **Step Navigation (`‹` / `›`)**: Step through pending proposals sequentially. The calendar automatically navigates to the proposal's date and pulses the active ghost card.
+*   **Preview Toggle (`Eye` icon)**: Temporarily toggle ghost overlays off to inspect your underlying schedule without visual noise, then toggle back on with one click.
+*   **Bulk Actions**:
+    *   **`✓ All` (Approve All)**: Commits all pending proposals in sequence.
+    *   **`✕ All` (Reject All)**: Discards all pending proposals.
+*   **Zero DOM Footprint**: When no proposals are pending, the HUD bar automatically unmounts completely from the DOM, leaving your calendar interface 100% clean.
+
+### 5. Bi-Directional Real-Time Synchronization
+
+The Visual Ghost Cards system and the Chat Interface share a single unified execution engine (`ProposalActionExecutor`):
+
+*   Approving or rejecting from the **Chat Sidebar** or **Cockpit HUD** immediately cleans up the corresponding ghost card on the grid.
+*   Approving, rejecting, or toggling checkboxes on the **Calendar Grid** immediately reflects in the chat proposal cards and updates bulk counters.
+*   Proposals automatically expire after **5 minutes** of inactivity, safely clearing all ghost cards from your calendar.
+
+---
+
+---
+
 ## Web Schedule Scraping
 
 Importing course schedules, conference talks, or community events is seamless:

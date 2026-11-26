@@ -21,7 +21,7 @@ export async function openAgentSidebarLeaf(app: App, initialPrompt?: string): Pr
     leaf = rightLeaf;
   }
 
-  void workspace.revealLeaf(leaf);
+  await workspace.revealLeaf(leaf);
   const view = leaf.view as { setPrompt?: (p: string) => void; focus?: () => void } | null;
   if (initialPrompt && typeof view?.setPrompt === 'function') {
     view.setPrompt(initialPrompt);

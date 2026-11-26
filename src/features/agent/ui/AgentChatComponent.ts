@@ -14,15 +14,14 @@
 
 import { App, Component, setIcon, MarkdownRenderer } from 'obsidian';
 import type { AgentActiveRunSnapshot, AgentEngine, AgentEngineEvent } from '../core/AgentEngine';
+import {
+  isPermanentProposalFailureMessage,
+  ProposalActionExecutor
+} from '../core/ProposalActionExecutor';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import { generateRandomId } from '../domain/crypto/randomId';
-import type {
-  AgentChartAttachment,
-  AgentToolStepRecord,
-  EventProposal,
-  ProposalStatus
-} from '../types';
+import type { AgentChartAttachment, AgentToolStepRecord, EventProposal } from '../types';
 import {
   extractFollowUpSuggestions,
   StreamingSuggestionsFilter
@@ -108,14 +107,22 @@ export class AgentChatComponent extends Component {
   private proposalCards = new Map<string, ProposalApprovalCard>();
   private analyticsCards: ChatAnalyticsCard[] = [];
   private scrollRafId: number | null = null;
+  private pulseTimer: number | null = null;
   private renderEpoch = 0;
   private destroyed = false;
   private isSubmitting = false;
+  private proposalExecutor: ProposalActionExecutor;
 
   constructor(containerEl: HTMLElement, options: AgentChatComponentOptions) {
     super();
     this.containerEl = containerEl;
     this.options = options;
+    this.proposalExecutor = new ProposalActionExecutor({
+      engine: options.engine,
+      bridge: options.bridge,
+      originPanelId: this.panelId,
+      onEventMutated: options.onEventMutated
+    });
 
     if (this.options.parentComponent) {
       this.options.parentComponent.addChild(this);
@@ -165,6 +172,10 @@ export class AgentChatComponent extends Component {
     if (this.scrollRafId !== null) {
       window.cancelAnimationFrame(this.scrollRafId);
       this.scrollRafId = null;
+    }
+    if (this.pulseTimer !== null) {
+      window.clearTimeout(this.pulseTimer);
+      this.pulseTimer = null;
     }
     this.wrapperEl.remove();
   }
@@ -348,7 +359,7 @@ export class AgentChatComponent extends Component {
       const p = card.getProposal();
       const actionable =
         this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending();
-      if (actionable && p.status === 'PENDING') {
+      if (actionable && (p.status === 'PENDING' || p.status === 'FAILED')) {
         pendingCount++;
       }
     }
@@ -390,6 +401,7 @@ export class AgentChatComponent extends Component {
       return;
     }
 
+    const hasPendingChatFocus = Boolean(this.options.engine.peekPendingFocus?.('chat'));
     const hasStructuredToolTraces =
       Boolean(activeSnapshot) ||
       messages.some(
@@ -431,7 +443,12 @@ export class AgentChatComponent extends Component {
             cls: 'ofc-agent-msg ofc-agent-msg-assistant'
           });
           const assistantContent = assistantMsg.createDiv({ cls: 'ofc-agent-msg-content' });
-          void this.renderAssistantBubbleWithCharts(assistantContent, cleanText, msg.charts, true);
+          void this.renderAssistantBubbleWithCharts(
+            assistantContent,
+            cleanText,
+            msg.charts,
+            !hasPendingChatFocus
+          );
         }
 
         if (i === lastAssistantIdx && chips.length > 0) {
@@ -455,7 +472,15 @@ export class AgentChatComponent extends Component {
     }
 
     this.refreshBulkActionBar();
-    this.scrollToBottom();
+
+    const pendingChatFocus = this.isPanelVisible()
+      ? this.options.engine.consumePendingFocus?.('chat')
+      : null;
+    if (pendingChatFocus && this.proposalCards.has(pendingChatFocus)) {
+      this.focusProposalCard(pendingChatFocus);
+    } else {
+      this.scrollToBottom();
+    }
   }
 
   private mountProposalCard(proposal: EventProposal): void {
@@ -480,58 +505,40 @@ export class AgentChatComponent extends Component {
         overrideCalendarId?: string,
         expectedApprovalHash?: string
       ): Promise<ProposalApproveResult> => {
-        try {
-          const res = await this.options.bridge.commitProposal(
-            proposalId,
-            overrideCalendarId,
-            expectedApprovalHash
-          );
-          if (res.success) {
-            showNotice(t('agent.notices.eventApplied'));
-            this.options.engine.notifyProposalUpdated?.(
-              proposalId,
-              'APPROVED',
-              undefined,
-              this.panelId
-            );
-            await this.options.engine.saveCurrentSession();
-            this.options.onEventMutated?.();
-          } else {
-            showNotice(res.message);
-            const stillActionable = this.options.bridge.getProposal
-              ? Boolean(this.options.bridge.getProposal(proposalId))
-              : true;
-            this.options.engine.notifyProposalUpdated?.(
-              proposalId,
-              'FAILED',
-              res.message,
-              this.panelId
-            );
-            if (!stillActionable) {
-              await this.options.engine.saveCurrentSession();
-            }
-          }
-          this.refreshBulkActionBar();
-          return res;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          showNotice(t('agent.notices.failedToApply', { error: msg }));
-          this.options.engine.notifyProposalUpdated?.(proposalId, 'FAILED', msg, this.panelId);
-          this.refreshBulkActionBar();
-          return { success: false, message: msg };
-        }
+        const res = await this.proposalExecutor.approveProposal(
+          proposalId,
+          overrideCalendarId,
+          expectedApprovalHash
+        );
+        this.refreshBulkActionBar();
+        return res;
       },
       onReject: (proposalId: string) => {
-        this.options.bridge.rejectProposal(proposalId);
-        showNotice(t('agent.notices.proposalRejected'));
-        this.options.engine.notifyProposalUpdated?.(
-          proposalId,
-          'REJECTED',
-          undefined,
-          this.panelId
-        );
-        void this.options.engine.saveCurrentSession();
-        this.refreshBulkActionBar();
+        void this.proposalExecutor.rejectProposal(proposalId).then(() => {
+          this.refreshBulkActionBar();
+        });
+      },
+      onHover: (proposalId: string | null) => {
+        this.options.engine.notifyProposalHover?.(proposalId, this.panelId);
+      },
+      onLocateOnCalendar: (proposalId: string) => {
+        const workspace = this.options.app.workspace;
+        const calLeaf =
+          workspace.getLeavesOfType('full-calendar-view')[0] ??
+          workspace.getLeavesOfType('full-calendar-sidebar-view')[0];
+        if (calLeaf) {
+          void workspace.revealLeaf(calLeaf).then(() => {
+            this.options.engine.notifyProposalFocus?.(proposalId, 'calendar', this.panelId);
+          });
+          return;
+        }
+        const leaf = workspace.getLeaf(false);
+        if (leaf) {
+          this.options.engine.notifyProposalFocus?.(proposalId, 'calendar', this.panelId);
+          void leaf.setViewState({ type: 'full-calendar-view', active: true }).then(() => {
+            void workspace.revealLeaf(leaf);
+          });
+        }
       },
       onSelectionChange: (proposalId: string) => {
         this.options.engine.notifyProposalSelectionChanged?.(proposalId, this.panelId);
@@ -548,7 +555,7 @@ export class AgentChatComponent extends Component {
     const pendingCards = Array.from(this.proposalCards.values()).filter(card => {
       const p = card.getProposal();
       return (
-        p.status === 'PENDING' &&
+        (p.status === 'PENDING' || p.status === 'FAILED') &&
         (this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending())
       );
     });
@@ -558,79 +565,33 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    let applied = 0;
-    let failed = 0;
-
-    for (let i = 0; i < pendingCards.length; i++) {
-      onProgress(i + 1, pendingCards.length);
-      const card = pendingCards[i];
-      const proposal = card.getProposal();
-      try {
-        const res = await this.options.bridge.commitProposal(
-          proposal.id,
-          undefined,
-          proposal.approvalHash
-        );
-        if (res.success) {
-          applied++;
+    const cardById = new Map(pendingCards.map(c => [c.getProposal().id, c]));
+    await this.proposalExecutor.approveAllPending(
+      pendingCards.map(c => c.getProposal()),
+      onProgress,
+      (proposal, result) => {
+        const card = cardById.get(proposal.id);
+        if (!card) return;
+        if (result.success) {
           card.syncStatus('APPROVED');
-          this.options.engine.notifyProposalUpdated?.(
-            proposal.id,
-            'APPROVED',
-            undefined,
-            this.panelId
-          );
         } else {
-          failed++;
-          const msg = res.message || '';
-          const isStaleOrMissing =
-            msg.includes('expired') ||
-            msg.includes('not found') ||
-            msg.includes('no longer exists') ||
-            msg.includes('changed since preview') ||
-            msg.includes('categorization is disabled');
-          const nextStatus: ProposalStatus =
-            isStaleOrMissing || proposal.status === 'FAILED' ? 'FAILED' : 'PENDING';
-          card.syncStatus(nextStatus, msg, isStaleOrMissing ? false : undefined);
-          this.options.engine.notifyProposalUpdated?.(proposal.id, nextStatus, msg, this.panelId);
+          card.syncStatus(
+            result.status,
+            result.message ?? null,
+            result.actionable ? undefined : false
+          );
         }
-      } catch (err) {
-        failed++;
-        const msg = err instanceof Error ? err.message : String(err);
-        card.syncStatus('FAILED', msg);
-        this.options.engine.notifyProposalUpdated?.(proposal.id, 'FAILED', msg, this.panelId);
       }
-    }
+    );
 
-    await this.options.engine.saveCurrentSession();
-    if (applied > 0) {
-      this.options.onEventMutated?.();
-    }
     this.refreshBulkActionBar();
-
-    if (failed === 0) {
-      showNotice(
-        t('agent.proposals.bulkAppliedSummary', {
-          applied,
-          total: pendingCards.length
-        })
-      );
-    } else {
-      showNotice(
-        t('agent.proposals.bulkAppliedPartial', {
-          applied,
-          total: pendingCards.length,
-          failed
-        })
-      );
-    }
   }
 
   private async handleBulkRejectAll(): Promise<void> {
     const pendingCards = Array.from(this.proposalCards.values()).filter(card => {
       const p = card.getProposal();
       return (
-        p.status === 'PENDING' &&
+        (p.status === 'PENDING' || p.status === 'FAILED') &&
         (this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending())
       );
     });
@@ -640,16 +601,15 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    for (const card of pendingCards) {
-      const id = card.getProposal().id;
-      this.options.bridge.rejectProposal(id);
-      card.syncStatus('REJECTED');
-      this.options.engine.notifyProposalUpdated?.(id, 'REJECTED', undefined, this.panelId);
-    }
+    const cardById = new Map(pendingCards.map(c => [c.getProposal().id, c]));
+    await this.proposalExecutor.rejectAllPending(
+      pendingCards.map(c => c.getProposal()),
+      proposal => {
+        cardById.get(proposal.id)?.syncStatus('REJECTED');
+      }
+    );
 
-    await this.options.engine.saveCurrentSession();
     this.refreshBulkActionBar();
-    showNotice(t('agent.proposals.bulkRejectedSummary', { count: pendingCards.length }));
   }
 
   private isNearBottom(): boolean {
@@ -1136,9 +1096,11 @@ export class AgentChatComponent extends Component {
           if (event.status === 'PENDING') {
             actionable = this.options.bridge.isProposalActionable?.(card.getProposal()) ?? true;
           } else if (event.status === 'FAILED') {
-            actionable = this.options.bridge.getProposal
+            const notPermanent = !isPermanentProposalFailureMessage(event.errorMessage || '');
+            const inBridge = this.options.bridge.getProposal
               ? Boolean(this.options.bridge.getProposal(event.proposalId))
               : true;
+            actionable = notPermanent && inBridge;
           }
           card.syncStatus(event.status, event.errorMessage ?? null, actionable);
           this.refreshBulkActionBar();
@@ -1151,6 +1113,25 @@ export class AgentChatComponent extends Component {
         }
         this.proposalCards.get(event.proposalId)?.refreshDisplay();
         return;
+      case 'proposal-hover': {
+        if (event.originPanelId && event.originPanelId === this.panelId) {
+          return;
+        }
+        for (const [id, card] of this.proposalCards.entries()) {
+          card.getElement().classList.toggle('is-ghost-hovered', id === event.proposalId);
+        }
+        return;
+      }
+      case 'proposal-focus': {
+        if (event.originPanelId && event.originPanelId === this.panelId) {
+          return;
+        }
+        if (event.target === 'chat' && this.isPanelVisible()) {
+          this.options.engine.consumePendingFocus?.('chat');
+          this.focusProposalCard(event.proposalId);
+        }
+        return;
+      }
       case 'settings-changed':
         if (this.welcomeView) {
           this.renderMessages();
@@ -1174,6 +1155,46 @@ export class AgentChatComponent extends Component {
         this.options.onSessionUpdated?.();
         return;
     }
+  }
+
+  private isPanelVisible(): boolean {
+    if (!this.wrapperEl.isConnected) {
+      return false;
+    }
+    if (this.wrapperEl.closest('.ofc-calendar-sidebar.is-collapsed')) {
+      return false;
+    }
+    const win = this.wrapperEl.ownerDocument?.defaultView ?? window;
+    let cur: HTMLElement | null = this.wrapperEl;
+    while (cur && cur !== this.wrapperEl.ownerDocument?.body) {
+      const style = win.getComputedStyle(cur);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return false;
+      }
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+
+  private focusProposalCard(proposalId: string): void {
+    const cardEl = this.proposalCards.get(proposalId)?.getElement();
+    if (!cardEl) {
+      return;
+    }
+    if (this.scrollRafId !== null) {
+      window.cancelAnimationFrame(this.scrollRafId);
+      this.scrollRafId = null;
+    }
+    if (this.pulseTimer !== null) {
+      window.clearTimeout(this.pulseTimer);
+      this.pulseTimer = null;
+    }
+    cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    cardEl.classList.add('is-ghost-pulsing');
+    this.pulseTimer = window.setTimeout(() => {
+      this.pulseTimer = null;
+      cardEl.classList.remove('is-ghost-pulsing');
+    }, 1400);
   }
 
   private async handleSubmit(): Promise<void> {

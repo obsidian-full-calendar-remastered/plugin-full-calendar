@@ -2176,6 +2176,29 @@
       "usedToolSingle": "Completed {{count}} step",
       "stepRecordedSingle": "{{count}} step",
       "jumpToProgress": "Jump to live progress"
+    },
+    "ghosts": {
+      "approve": "Approve",
+      "close": "Close",
+      "includeInBatch": "Include in batch import",
+      "includeBatchItem": "Include item",
+      "skipBatchItem": "Skip item",
+      "showInChat": "Show in chat",
+      "openOriginal": "Open original event",
+      "locateOnCalendar": "Locate on calendar",
+      "prevProposal": "Previous proposal",
+      "nextProposal": "Next proposal",
+      "toggleVisibility": "Toggle ghost preview",
+      "pendingCount": "{{count}} AI proposals",
+      "offScreenCount": "{{count}} off-screen",
+      "pendingCountSingle": "1 AI proposal",
+      "rejectBatch": "Reject batch",
+      "badgeNew": "+ New",
+      "badgeSkipped": "Skipped",
+      "badgeMoving": "↗ Moving",
+      "badgeMoved": "~ Moved",
+      "badgeEdit": "~ Edit",
+      "badgeDelete": "× Delete"
     }
   }
 }

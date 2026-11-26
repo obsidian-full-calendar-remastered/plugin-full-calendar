@@ -27,6 +27,7 @@ def apply_switcher_overlay_if_needed(repo_root: Path, src_dir: Path) -> bool:
 
     overlay_files = [
         "docs/overrides/partials/header.html",
+        "docs/overrides/partials/tabs.html",
         "docs/overrides/partials/version-switcher.html",
         "docs/assets/stylesheets/version-switcher.css",
         "docs/assets/javascripts/version-switcher.js",

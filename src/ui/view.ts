@@ -459,7 +459,8 @@ export class CalendarView extends ItemView implements ViewContext {
         );
         this.renderConfig = renderConfig;
 
-        this.fullCalendarView = await renderCalendar(calendarEl, sources, renderConfig);
+        const fcRootEl = calendarEl.createDiv({ cls: 'ofc-calendar-fc-root' });
+        this.fullCalendarView = await renderCalendar(fcRootEl, sources, renderConfig);
         this.ghostOverlayController?.sync();
 
         // Initialize shadow events if starting in timeline view
@@ -478,7 +479,7 @@ export class CalendarView extends ItemView implements ViewContext {
         PluginState.getInternalAPI().registerView(this);
 
         if (this.fullCalendarView && !this.dateNavigation) {
-          this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
+          this.dateNavigation = createDateNavigation(this.fullCalendarView, fcRootEl);
         }
       } catch (err) {
         console.error('Full Calendar: Failed to render calendar UI', err);

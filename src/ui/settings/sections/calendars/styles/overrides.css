@@ -7,6 +7,12 @@
 }
 
 .ofc-calendar-shell .ofc-calendar-container {
+    position: relative;
+    height: 100%;
+    width: 100%;
+}
+
+.ofc-calendar-fc-root {
     height: 100%;
     width: 100%;
 }

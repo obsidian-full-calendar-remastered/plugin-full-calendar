@@ -819,10 +819,15 @@
   flex-shrink: 0;
 }
 
+.ofc-agent-sidebar-view .ofc-agent-sidebar-input-area {
+  padding-bottom: 30px;
+}
+
 .ofc-agent-input-wrapper {
   position: relative;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
+  align-items: flex-end;
   gap: 6px;
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
@@ -839,7 +844,9 @@
 }
 
 .ofc-agent-textarea {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  min-height: 24px;
   border: none;
   background: transparent;
   outline: none;
@@ -856,6 +863,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+  flex-shrink: 0;
 }
 
 .ofc-agent-btn-send,

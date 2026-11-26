@@ -101,4 +101,41 @@ describe('GhostReviewHudBar', () => {
     hud.destroy();
     host.remove();
   });
+
+  test('remains mounted and intact as a sibling when FullCalendar root is rendered/mutated', () => {
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+
+    const hud = new GhostReviewHudBar(host, {
+      onPrev: jest.fn(),
+      onNext: jest.fn(),
+      onToggleHidden: jest.fn(),
+      onApproveAll: jest.fn().mockResolvedValue(undefined),
+      onRejectAll: jest.fn().mockResolvedValue(undefined)
+    });
+
+    // Simulate reopening calendar view with pending proposals before FullCalendar mounts its sibling root
+    hud.update({ pendingCount: 2, offScreenCount: 0, hidden: false });
+    expect(hud.isMounted()).toBe(true);
+
+    const fcRoot = document.createElement('div');
+    fcRoot.className = 'ofc-calendar-fc-root';
+    host.appendChild(fcRoot);
+    const toolbar = fcRoot.createDiv({ cls: 'fc-header-toolbar' });
+    toolbar.createEl('button', { text: 'Analysis' });
+
+    // Simulate FullCalendar Preact reconciliation inside fcRoot
+    fcRoot.replaceChildren(document.createElement('div'));
+
+    const hudEl = host.querySelector('.ofc-ghost-hud-bar');
+    expect(hudEl).not.toBeNull();
+    expect(hudEl?.parentElement).toBe(host);
+    expect(hud.isMounted()).toBe(true);
+    expect(host.querySelector('.ofc-ghost-hud-count')?.textContent).toBe(
+      t('agent.ghosts.pendingCount', { count: 2 })
+    );
+
+    hud.destroy();
+    host.remove();
+  });
 });

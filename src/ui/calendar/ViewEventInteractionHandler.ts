@@ -430,7 +430,7 @@ export class ViewEventInteractionHandler {
       mouseEvent.clientX,
       mouseEvent.clientY
     );
-    if (!target?.instanceOf(Element) || !target.closest('.tasks-backlog-view')) {
+    if (!(target instanceof Element) || !target.closest('.tasks-backlog-view')) {
       return;
     }
 

@@ -24,6 +24,18 @@ export interface WeatherConfig {
   defaultDate?: string;
   styles?: Record<string, string>;
   stickyHeader?: boolean;
+  slotMinTime?: string; // Format: "HH:mm" or "HH:mm:ss"
+  slotMaxTime?: string; // Format: "HH:mm" or "HH:mm:ss"
+  slotDuration?: string; // Format: "HH:mm:ss" (e.g., "00:30:00")
+  hideSummary?: boolean; // Hide the top summary card (location/date/temp range)
+}
+
+function parseSlotDuration(slotDuration?: string): number {
+  if (!slotDuration) return 30;
+  const parts = slotDuration.split(':').map(Number);
+  if (parts.length !== 3) return 30;
+  const totalMinutes = parts[0] * 60 + parts[1] + parts[2] / 60;
+  return totalMinutes > 0 ? totalMinutes : 30;
 }
 
 export class EmbeddedWeather extends Component {
@@ -196,7 +208,7 @@ export class EmbeddedWeather extends Component {
       cls: `ofc-weather-widget-day is-${orientation}${isMinimal ? ' is-minimal' : ''}`
     });
 
-    if (!isMinimal) {
+    if (!isMinimal && !config.hideSummary) {
       const isSticky = config.stickyHeader !== false;
       const cardEl = wrapper.createDiv({
         cls: `ofc-weather-day-card is-clickable${isSticky ? ' is-sticky' : ''}`
@@ -233,20 +245,37 @@ export class EmbeddedWeather extends Component {
     if (dayForecast.hourly && dayForecast.hourly.length > 0) {
       const hourlyContainer = wrapper.createDiv({ cls: 'ofc-weather-hourly-container' });
 
-      // Find current hour to focus
       const currentHour = new Date().getHours();
       const currentHourStr = `${String(currentHour).padStart(2, '0')}:00`;
 
-      dayForecast.hourly.forEach(hour => {
+      // Normalize time to HH:mm for comparison with API data
+      const normalizeTime = (t?: string) => {
+        if (!t) return '';
+        const parts = t.split(':');
+        return `${parts[0].padStart(2, '0')}:${parts[1]?.padStart(2, '0') || '00'}`;
+      };
+      const minTime = normalizeTime(config.slotMinTime) || '00:00';
+      const maxTime = normalizeTime(config.slotMaxTime) || '23:59';
+
+      // Calculate hour height: 33px per 30-min slot (CSS --ofc-hour-height default).
+      // 15-min unit = 16.5px; hour = (60 / slotDurationMinutes) * 16.5px.
+      const slotDurationMinutes = parseSlotDuration(config.slotDuration);
+      const slotsPerHour = slotDurationMinutes > 0 ? 60 / slotDurationMinutes : 2;
+      const baseSlotHeight = 16.5;
+      const hourHeight = slotsPerHour * baseSlotHeight;
+
+      const filteredHourly = dayForecast.hourly.filter(hour => {
+        return hour.time >= minTime && hour.time <= maxTime;
+      });
+
+      filteredHourly.forEach(hour => {
         const hourRow = hourlyContainer.createDiv({ cls: 'ofc-weather-hourly-item' });
+        hourRow.style.setProperty('--ofc-hour-height', `${hourHeight}px`);
+        hourRow.style.minHeight = `${hourHeight}px`;
 
-        // Add current hour class
         const isCurrent = hour.time === currentHourStr;
-        if (isCurrent) {
-          hourRow.addClass('is-current');
-        }
+        if (isCurrent) hourRow.addClass('is-current');
 
-        // Add detailed hover tooltip
         const tooltip = `Condition: ${hour.desc}\nTemperature: ${formatTemp(hour.temp, unit)}\nApparent Temp: ${formatTemp(hour.apparentTemp, unit)}\nPrecipitation: ${hour.precipProb}%\nHumidity: ${hour.humidity}%\nWind Speed: ${hour.windSpeed} km/h`;
         hourRow.setAttribute('title', tooltip);
 
@@ -256,20 +285,13 @@ export class EmbeddedWeather extends Component {
 
         if (!isMinimal) {
           const precipEl = hourRow.createDiv({ cls: 'ofc-weather-hour-precip' });
-          if (hour.precipProb > 0) {
-            precipEl.setText(`💧 ${hour.precipProb}%`);
-          } else {
-            precipEl.setText('');
-          }
+          precipEl.setText(hour.precipProb > 0 ? `💧 ${hour.precipProb}%` : '');
         }
       });
 
-      // Auto-scroll to current hour
       window.requestAnimationFrame(() => {
         const currentEl = hourlyContainer.querySelector('.is-current');
-        if (currentEl) {
-          currentEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
-        }
+        if (currentEl) currentEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'center' });
       });
     }
   }

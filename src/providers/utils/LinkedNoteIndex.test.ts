@@ -159,15 +159,12 @@ describe('LinkedNoteIndex', () => {
     mockWorkspace.onLayoutReady.mockImplementation(() => undefined);
 
     mockVault.getMarkdownFiles.mockReturnValue([file]);
-    mockMetadataCache.getFileCache
-      .mockReturnValueOnce(null)
-      .mockReturnValueOnce(null)
-      .mockReturnValue({
-        frontmatter: {
-          'fc-calendar-id': calendarId,
-          'fc-event-uid': 'uid-startup'
-        }
-      });
+    mockMetadataCache.getFileCache.mockReturnValueOnce(null).mockReturnValue({
+      frontmatter: {
+        'fc-calendar-id': calendarId,
+        'fc-event-uid': 'uid-startup'
+      }
+    });
 
     const index = new LinkedNoteIndex(mockApp, calendarId);
     index.initialize();
@@ -568,6 +565,216 @@ describe('LinkedNoteIndex', () => {
         allDay: true
       };
       expect(index.resolveLinkedFile(dummyEvent)).toBeNull();
+    });
+  });
+
+  describe('first-session directory transitions, canonical preference & optimistic registration', () => {
+    it('syncs when linkedNotesDirectory transitions from empty string to configured directory', () => {
+      const settings = { linkedNotesDirectory: '', linkedNoteTemplate: '' };
+      PluginState.getSettings = jest.fn().mockImplementation(() => settings);
+
+      const noteFile = createMockFile('FullCalendarR/Linked Notes/Test A.md');
+      mockVault.getMarkdownFiles.mockReturnValue([noteFile]);
+      mockMetadataCache.getFileCache.mockImplementation((file: TFile) =>
+        file.path === noteFile.path
+          ? { frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-first' } }
+          : null
+      );
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+
+      // Initially empty -> no watchers registered, lookup returns null
+      expect(index.getFileForEvent('uid-first')).toBeNull();
+      expect(mockVault.on).not.toHaveBeenCalled();
+
+      // User configures directory in settings
+      settings.linkedNotesDirectory = 'FullCalendarR/Linked Notes';
+      const synced = index.syncWithSettings(true);
+
+      expect(synced).toBe(true);
+      expect(mockVault.on).toHaveBeenCalled();
+      expect(index.getFileForEvent('uid-first')).toBe(noteFile);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledWith(calendarId);
+    });
+
+    it('re-indexes on mid-session directory change and clears watchers when cleared', () => {
+      const settings = { linkedNotesDirectory: 'DirA', linkedNoteTemplate: '' };
+      PluginState.getSettings = jest.fn().mockImplementation(() => settings);
+
+      const fileA = createMockFile('DirA/a.md');
+      const fileB = createMockFile('DirB/b.md');
+      mockVault.getMarkdownFiles.mockReturnValue([fileA, fileB]);
+      mockMetadataCache.getFileCache.mockImplementation((file: TFile) => {
+        if (file.path === fileA.path) {
+          return { frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-a' } };
+        }
+        if (file.path === fileB.path) {
+          return { frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-b' } };
+        }
+        return null;
+      });
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      expect(index.getFileForEvent('uid-a')).toBe(fileA);
+      expect(index.getFileForEvent('uid-b')).toBeNull();
+
+      settings.linkedNotesDirectory = 'DirB';
+      expect(index.syncWithSettings(true)).toBe(true);
+      expect(index.getFileForEvent('uid-a')).toBeNull();
+      expect(index.getFileForEvent('uid-b')).toBe(fileB);
+
+      settings.linkedNotesDirectory = '';
+      expect(index.syncWithSettings(true)).toBe(true);
+      expect(index.getFileForEvent('uid-b')).toBeNull();
+    });
+
+    it('prefers unsuffixed canonical note over suffixed duplicates and promotes fallback on delete', () => {
+      const canonical = createMockFile('events/Test A.md');
+      const dup2 = createMockFile('events/Test A-_-_-2.md');
+      const dup10 = createMockFile('events/Test A-_-_-10.md');
+      // Deliberately list suffixed duplicates before canonical
+      mockVault.getMarkdownFiles.mockReturnValue([dup10, dup2, canonical]);
+      mockMetadataCache.getFileCache.mockReturnValue({
+        frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-dup' }
+      });
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+
+      expect(index.getFileForEvent('uid-dup')).toBe(canonical);
+
+      // Deleting non-winning duplicate keeps canonical and does not trigger reload
+      mockRegistry.reloadProviderNow.mockClear();
+      const deleteCallbacks = registeredEvents['delete'] || [];
+      deleteCallbacks[0](dup10);
+      expect(index.getFileForEvent('uid-dup')).toBe(canonical);
+      expect(mockRegistry.reloadProviderNow).not.toHaveBeenCalled();
+
+      // Deleting canonical promotes lowest numeric suffix (2 < 10) instead of orphaning
+      deleteCallbacks[0](canonical);
+      expect(index.getFileForEvent('uid-dup')).toBe(dup2);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledWith(calendarId);
+    });
+
+    it('preserves optimistic registerLinkedFile across unparsed vault.on(create) and avoids double reload', () => {
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      mockRegistry.reloadProviderNow.mockClear();
+
+      const newFile = createMockFile('events/Fresh Note.md');
+      // metadataCache has NOT parsed frontmatter yet
+      mockMetadataCache.getFileCache.mockReturnValue(null);
+
+      expect(index.registerLinkedFile(newFile, 'uid-fresh')).toBe(true);
+      expect(index.getFileForEvent('uid-fresh')).toBe(newFile);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledTimes(1);
+
+      // Unparsed vault.on('create') fires: must NOT wipe the optimistic entry
+      const createCallbacks = registeredEvents['create'] || [];
+      createCallbacks[0](newFile);
+      expect(index.getFileForEvent('uid-fresh')).toBe(newFile);
+
+      // Later metadataCache.on('changed') fires with matching frontmatter: no duplicate reload
+      mockMetadataCache.getFileCache.mockReturnValue({
+        frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-fresh' }
+      });
+      const changedCallbacks = registeredEvents['changed'] || [];
+      changedCallbacks[0](newFile);
+      expect(index.getFileForEvent('uid-fresh')).toBe(newFile);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledTimes(1);
+    });
+
+    it('triggers reload when winning duplicate is renamed to a higher suffix within directory', () => {
+      const canonical = createMockFile('events/A.md');
+      const dup2 = createMockFile('events/A-_-_-2.md');
+      mockVault.getMarkdownFiles.mockReturnValue([canonical, dup2]);
+      mockMetadataCache.getFileCache.mockReturnValue({
+        frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-rename-winner' }
+      });
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      mockRegistry.reloadProviderNow.mockClear();
+
+      // Rename winning A.md -> A-_-_-3.md (still inside events/)
+      const renamedFile = createMockFile('events/A-_-_-3.md');
+      const renameCallbacks = registeredEvents['rename'] || [];
+      renameCallbacks[0](renamedFile, 'events/A.md');
+
+      expect(index.getFileForEvent('uid-rename-winner')).toBe(dup2);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledWith(calendarId);
+    });
+
+    it('preserves optimistic registration across rename when metadataCache has not parsed the file yet', () => {
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      mockRegistry.reloadProviderNow.mockClear();
+
+      const originalFile = createMockFile('events/Draft.md');
+      mockMetadataCache.getFileCache.mockReturnValue(null);
+      expect(index.registerLinkedFile(originalFile, 'uid-opt-rename')).toBe(true);
+      mockRegistry.reloadProviderNow.mockClear();
+
+      const renamedFile = createMockFile('events/Draft Renamed.md');
+      const renameCallbacks = registeredEvents['rename'] || [];
+      renameCallbacks[0](renamedFile, 'events/Draft.md');
+
+      expect(index.getFileForEvent('uid-opt-rename')).toBe(renamedFile);
+      expect(mockRegistry.reloadProviderNow).toHaveBeenCalledWith(calendarId);
+    });
+
+    it('supports vault root "/" and normalizes leading slashes and backslashes', () => {
+      const settings = { linkedNotesDirectory: '/', linkedNoteTemplate: '' };
+      PluginState.getSettings = jest.fn().mockImplementation(() => settings);
+
+      const rootFile = createMockFile('Test A.md');
+      mockVault.getMarkdownFiles.mockReturnValue([rootFile]);
+      mockMetadataCache.getFileCache.mockReturnValue({
+        frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-root' }
+      });
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      expect(index.getFileForEvent('uid-root')).toBe(rootFile);
+
+      settings.linkedNotesDirectory = '\\FullCalendarR\\Linked Notes\\';
+      const nestedFile = createMockFile('FullCalendarR/Linked Notes/Nested.md');
+      mockVault.getMarkdownFiles.mockReturnValue([nestedFile]);
+      mockMetadataCache.getFileCache.mockReturnValue({
+        frontmatter: { 'fc-calendar-id': calendarId, 'fc-event-uid': 'uid-nested' }
+      });
+      expect(index.syncWithSettings(true)).toBe(true);
+      expect(index.getFileForEvent('uid-nested')).toBe(nestedFile);
+    });
+
+    it('prefers unsuffixed instance note in getAnyFileForEvent regardless of insertion order', () => {
+      const suffixed = createMockFile('events/Test-_-_-1.md');
+      const unsuffixed = createMockFile('events/Test.md');
+      mockVault.getMarkdownFiles.mockReturnValue([suffixed, unsuffixed]);
+      mockMetadataCache.getFileCache.mockImplementation((file: TFile) => {
+        if (file.path === suffixed.path) {
+          return {
+            frontmatter: {
+              'fc-calendar-id': calendarId,
+              'fc-event-uid': 'uid-legacy-multi',
+              'fc-event-recurrence-id': '2026-01-01'
+            }
+          };
+        }
+        return {
+          frontmatter: {
+            'fc-calendar-id': calendarId,
+            'fc-event-uid': 'uid-legacy-multi',
+            'fc-event-recurrence-id': '2026-01-02'
+          }
+        };
+      });
+
+      const index = new LinkedNoteIndex(mockApp, calendarId);
+      index.initialize();
+      expect(index.getAnyFileForEvent('uid-legacy-multi')).toBe(unsuffixed);
     });
   });
 });

@@ -383,4 +383,131 @@ fc-event-recurrence-id: "2026-09-19"
     );
     warnSpy.mockRestore();
   });
+
+  it('reuses linked note in first session when directory is configured after index initialization and without metadataCache changed event', async () => {
+    const dynamicSettings = {
+      linkedNotesDirectory: '',
+      linkedNoteTemplate: '',
+      linkedNoteLinkStrategy: 'deadline',
+      enableLinkedNoteTemplatesPreset: false
+    };
+    PluginState.getSettings = jest.fn().mockImplementation(() => dynamicSettings);
+
+    // Provider initializes while linkedNotesDirectory is still '' (fresh install flow)
+    const freshIndex = new LinkedNoteIndex(mockApp, calendarId);
+    freshIndex.initialize();
+
+    const realStyleProvider = {
+      linkedNoteIndex: freshIndex,
+      createLinkedNote: (ev: OFCEvent, instanceDate?: string, tpl?: string) =>
+        createLinkedNoteForProvider({
+          app: mockApp,
+          event: ev,
+          calendarId,
+          calendarName: 'Travel',
+          linkedNoteIndex: freshIndex,
+          instanceDate,
+          templateContentOverride: tpl
+        })
+    };
+    PluginState.getProviderRegistry = jest.fn().mockReturnValue({
+      getInstance: (id: string) => (id === calendarId ? realStyleProvider : null),
+      reloadProviderNow: jest.fn()
+    });
+
+    // User then configures linkedNotesDirectory in settings; metadataCache still returns null for newly created files
+    dynamicSettings.linkedNotesDirectory = 'FullCalendarR/Linked Notes';
+    (mockApp.metadataCache.getFileCache as jest.Mock).mockReturnValue(null);
+
+    const event: OFCEvent = {
+      title: 'Test A',
+      type: 'single',
+      date: '2026-11-26',
+      endDate: null,
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      uid: 'caldav-test-a-uid'
+    };
+
+    const pluginStub = { app: mockApp } as unknown as FullCalendarPlugin;
+
+    // First open creates Test A.md
+    await openOrCreateLinkedNote(pluginStub, calendarId, event, true);
+    expect(vaultFiles.has('FullCalendarR/Linked Notes/Test A.md')).toBe(true);
+
+    // Second open immediately in the same session reuses Test A.md instead of creating Test A-_-_-1.md
+    await openOrCreateLinkedNote(pluginStub, calendarId, event, true);
+    expect(vaultFiles.has('FullCalendarR/Linked Notes/Test A-_-_-1.md')).toBe(false);
+    expect(vaultFiles.size).toBe(1);
+  });
+
+  it('registers name-based linked note in linkedNoteIndex when opened via openOrCreateLinkedNote and supports vault root "/"', async () => {
+    const dynamicSettings = {
+      linkedNotesDirectory: '/',
+      linkedNoteTemplate: '',
+      linkedNoteLinkStrategy: 'name',
+      enableLinkedNoteTemplatesPreset: false
+    };
+    PluginState.getSettings = jest.fn().mockImplementation(() => dynamicSettings);
+
+    const rootIndex = new LinkedNoteIndex(mockApp, calendarId);
+    rootIndex.initialize();
+    const registerSpy = jest.spyOn(rootIndex, 'registerLinkedFile');
+
+    const rootNote = await mockApp.vault.create('Test Name.md', '# Test Name\n');
+
+    const realStyleProvider = {
+      linkedNoteIndex: rootIndex,
+      createLinkedNote: jest.fn()
+    };
+    PluginState.getProviderRegistry = jest.fn().mockReturnValue({
+      getInstance: (id: string) => (id === calendarId ? realStyleProvider : null),
+      reloadProviderNow: jest.fn()
+    });
+
+    const event: OFCEvent = {
+      title: 'Test Name',
+      type: 'single',
+      date: '2026-11-26',
+      endDate: null,
+      allDay: true,
+      uid: 'uid-name-root'
+    };
+
+    await openOrCreateLinkedNote(
+      { app: mockApp } as unknown as FullCalendarPlugin,
+      calendarId,
+      event,
+      true
+    );
+    expect(registerSpy).toHaveBeenCalledWith(rootNote, 'uid-name-root');
+    expect(rootIndex.getFileForEvent('uid-name-root')).toBe(rootNote);
+  });
+
+  it('treats whitespace-only linkedNotesDirectory as unconfigured', async () => {
+    PluginState.getSettings = jest.fn().mockReturnValue({
+      linkedNotesDirectory: '   ',
+      linkedNoteTemplate: '',
+      linkedNoteLinkStrategy: 'deadline',
+      enableLinkedNoteTemplatesPreset: false
+    });
+
+    const event: OFCEvent = {
+      title: 'Whitespace Dir',
+      type: 'single',
+      date: '2026-11-26',
+      endDate: null,
+      allDay: true,
+      uid: 'uid-ws'
+    };
+
+    await openOrCreateLinkedNote(
+      { app: mockApp } as unknown as FullCalendarPlugin,
+      calendarId,
+      event,
+      true
+    );
+    expect(vaultFiles.size).toBe(0);
+  });
 });

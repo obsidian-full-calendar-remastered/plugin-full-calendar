@@ -7,6 +7,8 @@ import {
 } from './typesProvider';
 import type FullCalendarPlugin from '../main';
 import { LivePreviewDecorator } from '../features/livepreview/LivePreviewDecorator';
+import type { TFile } from 'obsidian';
+import type { LinkedNoteIndex } from './utils/LinkedNoteIndex';
 
 export interface CalendarProviderCapabilities {
   canCreate: boolean;
@@ -49,6 +51,27 @@ export interface TaskBacklogProvider {
   scheduleTask(taskId: string, date: Date, allDay?: boolean): Promise<void>;
   unscheduleTask?(taskId: string): Promise<void>;
   validateTaskSchedule?(taskId: string, date: Date): Promise<{ isValid: boolean; reason?: string }>;
+}
+
+export interface LinkedNoteCapableProvider {
+  linkedNoteIndex?: LinkedNoteIndex;
+  createLinkedNote?: (
+    event: OFCEvent,
+    instanceDate?: string,
+    templateContentOverride?: string
+  ) => Promise<TFile | null>;
+}
+
+export function isLinkedNoteCapableProvider(
+  provider: unknown
+): provider is LinkedNoteCapableProvider {
+  if (!provider || typeof provider !== 'object') {
+    return false;
+  }
+  const candidate = provider as LinkedNoteCapableProvider;
+  return (
+    candidate.linkedNoteIndex !== undefined || typeof candidate.createLinkedNote === 'function'
+  );
 }
 
 export class RecoverableProviderLoadError extends Error {

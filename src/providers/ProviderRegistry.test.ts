@@ -387,4 +387,62 @@ describe('ProviderRegistry Unit Tests', () => {
       });
     });
   });
+
+  describe('Settings update propagation to LinkedNoteIndex', () => {
+    it('syncs linkedNoteIndex on full-calendar:settings-updated and unsubscribes on stopListening', () => {
+      const listeners = new Map<string, Set<() => void>>();
+      mockPlugin.app.workspace.on.mockImplementation((name: string, cb: () => void) => {
+        if (!listeners.has(name)) listeners.set(name, new Set());
+        listeners.get(name)!.add(cb);
+      });
+      mockPlugin.app.workspace.off.mockImplementation((name: string, cb: () => void) => {
+        listeners.get(name)?.delete(cb);
+      });
+
+      const syncWithSettings = jest.fn().mockReturnValue(true);
+      (registry as unknown as { instances: Map<string, unknown> }).instances.set('cal-remote', {
+        linkedNoteIndex: { syncWithSettings },
+        teardown: jest.fn()
+      });
+
+      registry.listenForSourceChanges();
+      for (const cb of listeners.get('full-calendar:settings-updated') ?? []) {
+        cb();
+      }
+      expect(syncWithSettings).toHaveBeenCalledWith(true);
+
+      syncWithSettings.mockClear();
+      registry.stopListening();
+      expect(listeners.get('full-calendar:settings-updated')?.size ?? 0).toBe(0);
+    });
+
+    it('skips cache.syncCalendar if provider instance was replaced while getEvents was in flight', async () => {
+      let resolveOldGetEvents!: (events: OFCEvent[]) => void;
+      const oldInstance = {
+        getEvents: jest.fn().mockImplementation(
+          () =>
+            new Promise<OFCEvent[]>(resolve => {
+              resolveOldGetEvents = resolve;
+            })
+        )
+      };
+      const newInstance = {
+        getEvents: jest.fn().mockResolvedValue([])
+      };
+
+      const instances = (registry as unknown as { instances: Map<string, unknown> }).instances;
+      instances.set('cal-race', oldInstance);
+
+      const reloadPromise = (
+        registry as unknown as { reloadProvider: (id: string) => Promise<void> }
+      ).reloadProvider('cal-race');
+
+      // Replace instance while oldInstance.getEvents() is still in flight
+      instances.set('cal-race', newInstance);
+      resolveOldGetEvents([]);
+      await reloadPromise;
+
+      expect(mockCache.syncCalendar).not.toHaveBeenCalled();
+    });
+  });
 });

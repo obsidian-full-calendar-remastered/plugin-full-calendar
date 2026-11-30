@@ -16,6 +16,37 @@ export function sanitizeTitleForFilename(title: string): string {
     .trim();
 }
 
+export const SUFFIX_PATTERN = '-_-_-';
+const UNIQUE_SUFFIX_REGEX = new RegExp(`${SUFFIX_PATTERN}(\\d+)$`);
+
+/**
+ * Normalizes a configured linked-notes directory path consistently across
+ * settings reads, file creation, and index matching.
+ * Preserves `'/'` as vault root; strips leading/trailing slashes otherwise.
+ */
+export function normalizeLinkedNotesDirectory(dir: string | undefined | null): string {
+  const normalized = (dir ?? '').trim().replace(/\\/g, '/');
+  if (!normalized) {
+    return '';
+  }
+  if (/^\/+$/.test(normalized)) {
+    return '/';
+  }
+  return normalized.replace(/^\/+/, '').replace(/\/+$/, '');
+}
+
+/**
+ * Extracts the trailing numeric collision suffix (e.g. `1` from `Test A-_-_-1`),
+ * or returns `null` if the basename has no collision suffix.
+ */
+export function parseUniqueSuffixNumber(basename: string): number | null {
+  if (!basename) {
+    return null;
+  }
+  const match = basename.match(UNIQUE_SUFFIX_REGEX);
+  return match ? Number.parseInt(match[1], 10) : null;
+}
+
 /**
  * Cleanly extracts an event title from a note's basename by stripping
  * standard calendar prefixes (dates, recurrence patterns) and unique suffixes.
@@ -27,7 +58,7 @@ export function extractCleanTitleFromBasename(basename: string): string {
   }
 
   // 1. Strip unique path suffix if present, e.g. "-_-_-1"
-  let cleaned = basename.replace(/-_-_-\d+$/, '').trim();
+  let cleaned = basename.replace(UNIQUE_SUFFIX_REGEX, '').trim();
 
   // 2. Strip leading ISO date prefix, e.g. "2026-09-05 "
   cleaned = cleaned.replace(/^\d{4}-\d{2}-\d{2}\s+/, '').trim();
@@ -40,7 +71,7 @@ export function extractCleanTitleFromBasename(basename: string): string {
   // 4. If cleaning stripped everything (e.g. file named "2026-09-05.md"),
   // fallback to the base without unique suffix, or 'Untitled Event'
   if (!cleaned) {
-    const fallback = basename.replace(/-_-_-\d+$/, '').trim();
+    const fallback = basename.replace(UNIQUE_SUFFIX_REGEX, '').trim();
     return fallback || 'Untitled Event';
   }
 
@@ -81,14 +112,14 @@ export const basenameFromEvent = (event: OFCEvent, settings: TitleSettingsLike):
 export const filenameForEvent = (event: OFCEvent, settings: TitleSettingsLike): string =>
   `${basenameFromEvent(event, settings)}.md`;
 
-const SUFFIX_PATTERN = '-_-_-';
-
 export function findUniquePath(
   app: ObsidianInterface,
   directory: string,
   baseFilename: string
 ): string {
-  let path = normalizePath(`${directory}/${baseFilename}.md`);
+  const normalizedDir = normalizeLinkedNotesDirectory(directory);
+  const prefix = !normalizedDir || normalizedDir === '/' ? '' : `${normalizedDir}/`;
+  let path = normalizePath(`${prefix}${baseFilename}.md`);
   if (!app.getAbstractFileByPath(path)) {
     return path;
   }
@@ -96,7 +127,7 @@ export function findUniquePath(
   let i = 1;
   while (true) {
     const suffix = `${SUFFIX_PATTERN}${i}`;
-    path = normalizePath(`${directory}/${baseFilename}${suffix}.md`);
+    path = normalizePath(`${prefix}${baseFilename}${suffix}.md`);
     if (!app.getAbstractFileByPath(path)) {
       return path;
     }

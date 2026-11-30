@@ -5,7 +5,8 @@ import {
   CalendarProvider,
   CalendarProviderCapabilities,
   ProviderLoadRetryPolicy,
-  TaskBacklogProvider
+  TaskBacklogProvider,
+  isLinkedNoteCapableProvider
 } from '../providers/Provider';
 import { CalendarInfo, EventLocation, OFCEvent } from '../types';
 import EventCache from '../core/EventCache';
@@ -589,6 +590,9 @@ export class ProviderRegistry {
 
     try {
       const rawEvents = await instance.getEvents();
+      if (this.instances.get(settingsId) !== instance) {
+        return;
+      }
       await this.cache.syncCalendar(settingsId, rawEvents);
       await this.refreshProviderAuxiliaryData(settingsId, instance);
       this.providerRetryAttempts.delete(settingsId);
@@ -842,21 +846,29 @@ export class ProviderRegistry {
     }
   }
 
+  private onSettingsUpdated = (): void => {
+    for (const instance of this.instances.values()) {
+      if (isLinkedNoteCapableProvider(instance)) {
+        instance.linkedNoteIndex?.syncWithSettings(true);
+      }
+    }
+  };
+
   public listenForSourceChanges(): void {
     // Obsidian's Workspace interface doesn't declare custom events; cast only the event emitter portion
-    (
-      this.plugin.app.workspace as unknown as {
-        on: (name: string, cb: () => void) => void;
-      }
-    ).on('full-calendar:sources-changed', this.onSourcesChanged);
+    const workspace = this.plugin.app.workspace as unknown as {
+      on: (name: string, cb: () => void) => void;
+    };
+    workspace.on('full-calendar:sources-changed', this.onSourcesChanged);
+    workspace.on('full-calendar:settings-updated', this.onSettingsUpdated);
   }
 
   public stopListening(): void {
-    (
-      this.plugin.app.workspace as unknown as {
-        off: (name: string, cb: () => void) => void;
-      }
-    ).off('full-calendar:sources-changed', this.onSourcesChanged);
+    const workspace = this.plugin.app.workspace as unknown as {
+      off: (name: string, cb: () => void) => void;
+    };
+    workspace.off('full-calendar:sources-changed', this.onSourcesChanged);
+    workspace.off('full-calendar:settings-updated', this.onSettingsUpdated);
 
     this.teardownAllInstances();
 

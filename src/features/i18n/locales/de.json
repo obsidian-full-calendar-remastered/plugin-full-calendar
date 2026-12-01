@@ -2050,7 +2050,11 @@
       "errorTitle": "Request failed",
       "confirmDeleteTitle": "Delete session",
       "confirmDeleteBody": "Are you sure you want to delete this chat session? All messages and proposals in this session will be permanently removed.",
-      "confirmDeleteBtn": "Delete session"
+      "confirmDeleteBtn": "Delete session",
+      "copyPrompt": "Prompt kopieren",
+      "retryPrompt": "Prompt erneut versuchen",
+      "promptCopiedNotice": "Prompt in die Zwischenablage kopiert.",
+      "promptCopyFailedNotice": "Prompt konnte nicht kopiert werden."
     },
     "suggestions": {
       "today": "What's my schedule today?",

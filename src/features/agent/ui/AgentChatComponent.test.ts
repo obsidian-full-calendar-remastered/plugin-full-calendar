@@ -1639,4 +1639,153 @@ describe('AgentChatComponent', () => {
     const parsed = parseYaml(yamlBody) as Record<string, unknown>;
     expect(resolveStrategy(parsed)).toBe('analysis');
   });
+
+  it('renders copy and retry buttons on error cards and user message bubbles', async () => {
+    const obsidian = await import('obsidian');
+    const setIconSpy = jest.spyOn(obsidian, 'setIcon');
+    const writeTextMock = jest.fn().mockResolvedValue(undefined);
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true
+    });
+
+    try {
+      const chatCompletionMock = jest
+        .fn()
+        .mockRejectedValueOnce(new Error('net::ERR_CONNECTION_REFUSED'))
+        .mockResolvedValueOnce({
+          content: 'Event created!',
+          toolCalls: [],
+          durationMs: 10
+        });
+
+      const session: AgentSession = {
+        id: 'retry-1',
+        title: 'Retry session',
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        messages: [],
+        proposals: []
+      };
+
+      const realClient = { chatCompletion: chatCompletionMock } as unknown as IAgentClient;
+      const realStorage = {
+        getActiveSession: jest.fn().mockResolvedValue(session),
+        loadSessions: jest.fn().mockResolvedValue([session]),
+        loadActiveSessionId: jest.fn().mockResolvedValue('retry-1'),
+        saveSession: jest.fn().mockResolvedValue(undefined),
+        saveActiveSessionId: jest.fn().mockResolvedValue(undefined),
+        deleteSession: jest.fn().mockResolvedValue(undefined),
+        loadHistory: jest.fn().mockResolvedValue([]),
+        saveHistory: jest.fn().mockResolvedValue(undefined)
+      } as unknown as AgentStorage;
+
+      const retryBridge = {
+        ...mockBridge,
+        getCurrentTime: jest.fn().mockReturnValue({
+          currentIsoTimestamp: '2026-11-20T12:00:00Z',
+          currentDate: '2026-11-20',
+          currentTime24h: '12:00',
+          dayOfWeek: 'Friday',
+          displayTimezone: 'UTC',
+          timeFormat24h: true
+        }),
+        getEvents: jest.fn().mockReturnValue([])
+      } as unknown as AgentCalendarBridge;
+
+      const realEngine = new AgentEngine(
+        realClient,
+        realStorage,
+        {
+          info: jest.fn(),
+          warn: jest.fn(),
+          error: jest.fn()
+        } as unknown as AgentAuditLogger,
+        retryBridge,
+        {
+          loadSpec: jest.fn().mockResolvedValue(''),
+          buildSystemPrompt: jest.fn().mockResolvedValue('System prompt')
+        } as unknown as SpecLoader
+      );
+      await realEngine.init();
+
+      const chat = new AgentChatComponent(containerEl, {
+        app: mockApp,
+        engine: realEngine,
+        bridge: retryBridge
+      });
+
+      const textarea = containerEl.querySelector('textarea') as HTMLTextAreaElement;
+      textarea.value = 'create an event for 12.30 in the afternoon today for cooking';
+      (containerEl.querySelector('.ofc-agent-btn-send') as HTMLButtonElement).click();
+
+      await waitForCondition(
+        () => Boolean(containerEl.querySelector('.ofc-agent-msg-error')) && !realEngine.isRunning()
+      );
+
+      const userCopyBtn = containerEl.querySelector(
+        '.ofc-agent-msg-user .ofc-agent-prompt-copy-btn'
+      ) as HTMLButtonElement;
+      const userRetryBtn = containerEl.querySelector(
+        '.ofc-agent-msg-user .ofc-agent-prompt-retry-btn'
+      ) as HTMLButtonElement;
+      expect(userCopyBtn).not.toBeNull();
+      expect(userRetryBtn).not.toBeNull();
+      expect(userCopyBtn.textContent).toBe('');
+      expect(userRetryBtn.textContent).toBe('');
+      expect(userCopyBtn.getAttribute('aria-label')).toBe(t('agent.sidebar.copyPrompt'));
+      expect(userRetryBtn.getAttribute('aria-label')).toBe(t('agent.sidebar.retryPrompt'));
+      expect(setIconSpy).toHaveBeenCalledWith(userCopyBtn, 'copy');
+      expect(setIconSpy).toHaveBeenCalledWith(userRetryBtn, 'refresh-cw');
+
+      const errorCopyBtn = containerEl.querySelector(
+        '.ofc-agent-msg-error .ofc-agent-prompt-copy-btn'
+      ) as HTMLButtonElement;
+      const errorRetryBtn = containerEl.querySelector(
+        '.ofc-agent-msg-error .ofc-agent-prompt-retry-btn'
+      ) as HTMLButtonElement;
+      expect(errorCopyBtn).not.toBeNull();
+      expect(errorRetryBtn).not.toBeNull();
+      expect(errorCopyBtn.textContent).toBe('');
+      expect(errorRetryBtn.textContent).toBe('');
+      expect(errorCopyBtn.getAttribute('aria-label')).toBe(t('agent.sidebar.copyPrompt'));
+      expect(errorRetryBtn.getAttribute('aria-label')).toBe(t('agent.sidebar.retryPrompt'));
+      expect(setIconSpy).toHaveBeenCalledWith(errorCopyBtn, 'copy');
+      expect(setIconSpy).toHaveBeenCalledWith(errorRetryBtn, 'refresh-cw');
+
+      errorCopyBtn.click();
+      await Promise.resolve();
+      expect(writeTextMock).toHaveBeenCalledWith(
+        'create an event for 12.30 in the afternoon today for cooking'
+      );
+
+      userCopyBtn.click();
+      await Promise.resolve();
+      expect(writeTextMock).toHaveBeenCalledTimes(2);
+
+      // Keep a draft in the textarea to ensure retrying does not wipe user draft input
+      textarea.value = 'unrelated draft';
+      errorRetryBtn.click();
+      await waitForCondition(
+        () =>
+          Boolean(containerEl.querySelector('.ofc-agent-msg-assistant')) && !realEngine.isRunning()
+      );
+
+      expect(chatCompletionMock).toHaveBeenCalledTimes(2);
+      expect(textarea.value).toBe('unrelated draft');
+      expect(containerEl.querySelector('.ofc-agent-msg-assistant')?.textContent).toContain(
+        'Event created!'
+      );
+      expect(realEngine.getMessages().filter(m => m.role === 'user')).toHaveLength(1);
+
+      chat.destroy();
+    } finally {
+      setIconSpy.mockRestore();
+      Object.defineProperty(navigator, 'clipboard', {
+        value: originalClipboard,
+        configurable: true
+      });
+    }
+  });
 });

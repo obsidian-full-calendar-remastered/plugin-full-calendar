@@ -2050,7 +2050,11 @@
       "thinking": "Thinking...",
       "toolExecuted": "Calendar tool executed",
       "msgsCount": "msgs",
-      "errorTitle": "Request failed"
+      "errorTitle": "Request failed",
+      "copyPrompt": "Copy prompt",
+      "retryPrompt": "Retry prompt",
+      "promptCopiedNotice": "Prompt copied to clipboard.",
+      "promptCopyFailedNotice": "Failed to copy prompt."
     },
     "suggestions": {
       "today": "Plan my day with focus blocks",

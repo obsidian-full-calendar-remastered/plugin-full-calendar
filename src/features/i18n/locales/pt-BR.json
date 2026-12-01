@@ -2050,7 +2050,11 @@
       "thinking": "Pensando...",
       "toolExecuted": "Ferramenta de calendário executada",
       "msgsCount": "msgs",
-      "errorTitle": "Falha na solicitação"
+      "errorTitle": "Falha na solicitação",
+      "copyPrompt": "Copiar prompt",
+      "retryPrompt": "Tentar prompt novamente",
+      "promptCopiedNotice": "Prompt copiado para a área de transferência.",
+      "promptCopyFailedNotice": "Falha ao copiar o prompt."
     },
     "suggestions": {
       "today": "Qual é a minha agenda de hoje?",

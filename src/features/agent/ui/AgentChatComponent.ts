@@ -72,6 +72,7 @@ export interface AgentChatComponentOptions {
 
 interface LiveRunState {
   runId: string;
+  userPrompt: string | null;
   trace: AgentStepTraceView;
   currentBubbleEl: HTMLElement | null;
   currentContentEl: HTMLElement | null;
@@ -422,10 +423,7 @@ export class AgentChatComponent extends Component {
     for (let i = 0; i < messages.length; i++) {
       const msg = messages[i];
       if (msg.role === 'user') {
-        const userMsg = this.messagesContainer.createDiv({
-          cls: 'ofc-agent-msg ofc-agent-msg-user'
-        });
-        userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: msg.content || '' });
+        this.renderUserMessageBubble(msg.content || '');
       } else if (msg.role === 'assistant') {
         if (msg.toolSteps && msg.toolSteps.length > 0) {
           AgentStepTraceView.renderStatic(this.messagesContainer, msg.toolSteps);
@@ -729,10 +727,78 @@ export class AgentChatComponent extends Component {
     );
   }
 
+  private getLastUserPrompt(): string | null {
+    const messages = this.options.engine.getMessages();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      if (msg.role === 'user') {
+        const trimmed = (msg.content || '').trim();
+        if (trimmed) {
+          return trimmed;
+        }
+      }
+    }
+    return null;
+  }
+
+  private async copyPromptToClipboard(promptText: string): Promise<void> {
+    if (!navigator.clipboard?.writeText) {
+      showNotice(t('agent.sidebar.promptCopyFailedNotice'));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(promptText);
+      showNotice(t('agent.sidebar.promptCopiedNotice'));
+    } catch {
+      showNotice(t('agent.sidebar.promptCopyFailedNotice'));
+    }
+  }
+
+  private appendPromptActionButtons(container: HTMLElement, promptText: string): void {
+    const copyBtn = container.createEl('button', {
+      cls: 'clickable-icon ofc-agent-prompt-action-btn ofc-agent-prompt-copy-btn',
+      attr: {
+        type: 'button',
+        title: t('agent.sidebar.copyPrompt'),
+        'aria-label': t('agent.sidebar.copyPrompt')
+      }
+    });
+    setIcon(copyBtn, 'copy');
+    copyBtn.addEventListener('click', () => {
+      void this.copyPromptToClipboard(promptText);
+    });
+
+    const retryBtn = container.createEl('button', {
+      cls: 'clickable-icon ofc-agent-prompt-action-btn ofc-agent-prompt-retry-btn',
+      attr: {
+        type: 'button',
+        title: t('agent.sidebar.retryPrompt'),
+        'aria-label': t('agent.sidebar.retryPrompt')
+      }
+    });
+    setIcon(retryBtn, 'refresh-cw');
+    retryBtn.addEventListener('click', () => {
+      void this.handleSubmit(promptText);
+    });
+  }
+
+  private renderUserMessageBubble(content: string): HTMLElement {
+    const userMsg = this.messagesContainer.createDiv({
+      cls: 'ofc-agent-msg ofc-agent-msg-user'
+    });
+    userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: content });
+    if (content.trim().length > 0) {
+      const actions = userMsg.createDiv({ cls: 'ofc-agent-msg-actions' });
+      this.appendPromptActionButtons(actions, content);
+    }
+    return userMsg;
+  }
+
   public renderErrorCard(
     container: HTMLElement,
     errorText: string,
-    errorCode?: AgentErrorCode
+    errorCode?: AgentErrorCode,
+    promptText?: string
   ): void {
     container.empty();
     container.removeClass('ofc-agent-msg-assistant');
@@ -752,50 +818,58 @@ export class AgentChatComponent extends Component {
       'An unexpected error occurred while communicating with the model.';
     body.setText(message);
 
+    const resolvedPrompt = (promptText ?? this.getLastUserPrompt() ?? '').trim();
     const isManaged = this.options.isManagedMode ? this.options.isManagedMode() : false;
-    if (isManaged && this.isQuotaOrEntitlementError(message, errorCode)) {
+    const showQuotaActions = isManaged && this.isQuotaOrEntitlementError(message, errorCode);
+
+    if (resolvedPrompt || showQuotaActions) {
       const actions = container.createDiv({ cls: 'ofc-agent-error-actions' });
-      const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
-      if (activeTier !== 'power') {
-        const targetPlan = activeTier === 'pro' ? 'power' : 'pro';
-        const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
-        const upgradeBtn = actions.createEl('button', {
-          cls: 'mod-cta ofc-agent-btn',
-          text: `Upgrade to ${targetSpec.title.toLowerCase()} ($${targetPlan === 'power' ? '11' : '7'}/mo)`,
-          attr: { type: 'button' }
-        });
-        upgradeBtn.addEventListener('click', () => {
-          openExternalUrl(getPricingPlanUrl(targetPlan));
-        });
+      if (resolvedPrompt) {
+        this.appendPromptActionButtons(actions, resolvedPrompt);
       }
+      if (showQuotaActions) {
+        const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
+        if (activeTier !== 'power') {
+          const targetPlan = activeTier === 'pro' ? 'power' : 'pro';
+          const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
+          const upgradeBtn = actions.createEl('button', {
+            cls: 'mod-cta ofc-agent-btn',
+            text: `Upgrade to ${targetSpec.title.toLowerCase()} ($${targetPlan === 'power' ? '11' : '7'}/mo)`,
+            attr: { type: 'button' }
+          });
+          upgradeBtn.addEventListener('click', () => {
+            openExternalUrl(getPricingPlanUrl(targetPlan));
+          });
+        }
 
-      if (this.options.onOpenSettings) {
-        const keyBtn = actions.createEl('button', {
-          cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-          text: 'Enter license key',
-          attr: { type: 'button' }
-        });
-        keyBtn.addEventListener('click', () => {
-          this.options.onOpenSettings?.();
-        });
-      }
+        if (this.options.onOpenSettings) {
+          const keyBtn = actions.createEl('button', {
+            cls: 'ofc-agent-btn ofc-agent-btn-secondary',
+            text: 'Enter license key',
+            attr: { type: 'button' }
+          });
+          keyBtn.addEventListener('click', () => {
+            this.options.onOpenSettings?.();
+          });
+        }
 
-      if (this.options.onSwitchToByok) {
-        const byokBtn = actions.createEl('button', {
-          cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-          text: 'Switch to free BYOK',
-          attr: { type: 'button' }
-        });
-        byokBtn.addEventListener('click', () => {
-          byokBtn.disabled = true;
-          void (async () => {
-            try {
-              await this.options.onSwitchToByok?.();
-            } finally {
-              byokBtn.disabled = false;
-            }
-          })();
-        });
+        if (this.options.onSwitchToByok) {
+          const byokBtn = actions.createEl('button', {
+            cls: 'ofc-agent-btn ofc-agent-btn-secondary',
+            text: 'Switch to free BYOK',
+            attr: { type: 'button' }
+          });
+          byokBtn.addEventListener('click', () => {
+            byokBtn.disabled = true;
+            void (async () => {
+              try {
+                await this.options.onSwitchToByok?.();
+              } finally {
+                byokBtn.disabled = false;
+              }
+            })();
+          });
+        }
       }
     }
   }
@@ -818,15 +892,14 @@ export class AgentChatComponent extends Component {
     this.liveRun?.trace.destroy();
 
     if (userText !== null) {
-      const userMsg = this.messagesContainer.createDiv({
-        cls: 'ofc-agent-msg ofc-agent-msg-user'
-      });
-      userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: userText });
+      this.renderUserMessageBubble(userText);
     }
 
+    const resolvedUserPrompt = (userText ?? this.getLastUserPrompt())?.trim() || null;
     const trace = new AgentStepTraceView(this.messagesContainer, startedAt);
     this.liveRun = {
       runId,
+      userPrompt: resolvedUserPrompt,
       trace,
       currentBubbleEl: null,
       currentContentEl: null,
@@ -999,7 +1072,12 @@ export class AgentChatComponent extends Component {
     }
   }
 
-  private renderLiveError(runId: string, errorText: string, errorCode?: AgentErrorCode): void {
+  private renderLiveError(
+    runId: string,
+    errorText: string,
+    errorCode?: AgentErrorCode,
+    promptText?: string
+  ): void {
     const run = this.liveRun;
     if (run && run.runId === runId) {
       run.hadError = true;
@@ -1008,10 +1086,15 @@ export class AgentChatComponent extends Component {
       }
       run.errorRendered = true;
     }
+    const resolvedPrompt =
+      promptText ??
+      (run && run.runId === runId ? run.userPrompt : null) ??
+      this.getLastUserPrompt() ??
+      undefined;
     const errEl = this.messagesContainer.createDiv({
       cls: 'ofc-agent-msg ofc-agent-msg-error'
     });
-    this.renderErrorCard(errEl, errorText, errorCode);
+    this.renderErrorCard(errEl, errorText, errorCode, resolvedPrompt);
     this.scrollToBottom();
   }
 
@@ -1197,7 +1280,7 @@ export class AgentChatComponent extends Component {
     }, 1400);
   }
 
-  private async handleSubmit(): Promise<void> {
+  private async handleSubmit(overrideText?: string): Promise<void> {
     if (
       this.isSubmitting ||
       this.abortController ||
@@ -1207,7 +1290,8 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    const text = this.inputEl.value.trim();
+    const isOverride = typeof overrideText === 'string';
+    const text = (isOverride ? overrideText : this.inputEl.value).trim();
     if (!text) return;
 
     if (this.options.beforeSend) {
@@ -1220,8 +1304,10 @@ export class AgentChatComponent extends Component {
       }
     }
 
-    this.inputEl.value = '';
-    setCssProps(this.inputEl, { height: 'auto' });
+    if (!isOverride) {
+      this.inputEl.value = '';
+      setCssProps(this.inputEl, { height: 'auto' });
+    }
 
     if (this.unsubscribeEngine) {
       this.lastRunErrorRendered = false;
@@ -1235,7 +1321,8 @@ export class AgentChatComponent extends Component {
           this.renderLiveError(
             active?.runId ?? '',
             err instanceof Error ? err.message : String(err),
-            isNormalizedAgentError(err) ? err.code : undefined
+            isNormalizedAgentError(err) ? err.code : undefined,
+            text
           );
         }
       }
@@ -1290,7 +1377,7 @@ export class AgentChatComponent extends Component {
             this.handleLiveProposal(legacyRunId, proposal);
           },
           onError: (err, errCode) => {
-            this.renderLiveError(legacyRunId, err, errCode);
+            this.renderLiveError(legacyRunId, err, errCode, text);
           },
           onDone: () => {
             this.options.onSessionUpdated?.();
@@ -1314,7 +1401,12 @@ export class AgentChatComponent extends Component {
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg = err instanceof Error ? err.message : String(err);
-        this.renderLiveError(legacyRunId, msg);
+        this.renderLiveError(
+          legacyRunId,
+          msg,
+          isNormalizedAgentError(err) ? err.code : undefined,
+          text
+        );
       }
     } finally {
       const currentRun = this.liveRun as LiveRunState | null;

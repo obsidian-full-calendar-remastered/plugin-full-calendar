@@ -2050,7 +2050,11 @@
       "thinking": "Думает...",
       "toolExecuted": "Инструмент календаря выполнен",
       "msgsCount": "сообщ.",
-      "errorTitle": "Запрос не выполнен"
+      "errorTitle": "Запрос не выполнен",
+      "copyPrompt": "Копировать запрос",
+      "retryPrompt": "Повторить запрос",
+      "promptCopiedNotice": "Запрос скопирован в буфер обмена.",
+      "promptCopyFailedNotice": "Не удалось скопировать запрос."
     },
     "suggestions": {
       "today": "Какое у меня расписание сегодня?",

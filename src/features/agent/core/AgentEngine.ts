@@ -1020,13 +1020,18 @@ export class AgentEngine {
       this.currentSession === activeSessionAtStart;
 
     try {
-      // 1. Append user message
+      // 1. Append user message (deduplicate if retrying the exact trailing user prompt)
       const userMsg: ChatMessage = {
         role: 'user',
         content: trimmedInput,
         timestamp: Date.now()
       };
-      this.messages.push(userMsg);
+      const lastMsg = this.messages[this.messages.length - 1];
+      if (lastMsg?.role === 'user' && lastMsg.content === trimmedInput) {
+        this.messages[this.messages.length - 1] = userMsg;
+      } else {
+        this.messages.push(userMsg);
+      }
       this.emit({ type: 'run-start', runId, startedAt, userMessage: userMsg });
       this.emit({ type: 'status', runId, statusText: 'Thinking...' });
       callbacks?.onUserMessageRecorded?.();

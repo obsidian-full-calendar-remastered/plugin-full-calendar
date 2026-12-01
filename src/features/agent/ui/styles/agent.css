@@ -1657,8 +1657,59 @@
 .ofc-agent-error-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
   margin-top: 8px;
+}
+
+.ofc-agent-msg-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  opacity: 0.75;
+  transition: opacity 0.15s ease;
+}
+
+.ofc-agent-msg-user:hover .ofc-agent-msg-actions,
+.ofc-agent-msg-user:focus-within .ofc-agent-msg-actions {
+  opacity: 1;
+}
+
+.ofc-agent-prompt-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 5px;
+  min-height: 24px;
+  min-width: 24px;
+  border-radius: 4px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ofc-agent-prompt-action-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ofc-agent-prompt-action-btn:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.ofc-agent-msg-user .ofc-agent-prompt-action-btn {
+  color: var(--text-on-accent);
+  border-color: rgba(255, 255, 255, 0.25);
+  background-color: rgba(0, 0, 0, 0.14);
+}
+
+.ofc-agent-msg-user .ofc-agent-prompt-action-btn:hover {
+  color: var(--text-on-accent);
+  background-color: rgba(0, 0, 0, 0.26);
 }
 
 .ofc-managed-pledge {

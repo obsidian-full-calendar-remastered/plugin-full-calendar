@@ -60,6 +60,7 @@ Rather than executing expensive, repetitive full-vault scans on every calendar l
 * It registers event listeners on `vault.on("create")`, `vault.on("rename")`, `vault.on("delete")`, and `metadataCache.on("changed")` to keep the cache perfectly synchronized in real-time as users add, delete, rename, or modify linked-note files.
 * On plugin startup, `LinkedNoteIndex` enters a temporary hydration phase. During this phase it performs an initial scan, a rescan after `workspace.onLayoutReady()`, and listens to `metadataCache.on("resolved")` so pre-existing linked-note files are still discovered even when vault hydration lags behind provider initialization.
 * Once startup reconciliation completes, the broad hydration listener becomes inert and steady-state maintenance returns to the directory-scoped listeners only.
+* The listeners are registered even when no linked-notes directory is configured yet. Directory membership is checked per event, so notes created after the directory is first chosen are indexed in the same session without a relaunch.
 * If metadata for a discovered file is still unavailable after any startup scan, the index waits for that specific file's metadata resolution and then reprocesses it before triggering a provider reload.
 
 !!! warning "Residual startup risk boundary"

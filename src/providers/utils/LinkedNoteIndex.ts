@@ -301,10 +301,6 @@ export class LinkedNoteIndex {
 
   public initialize(): void {
     this.destroy();
-    const dir = this.getDirectory().trim();
-    if (!dir) {
-      return;
-    }
 
     const activeRevision = this.revision;
     const unresolvedFiles = this.scanDirectory();

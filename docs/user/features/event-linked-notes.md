@@ -50,7 +50,7 @@ In deadline-based mode:
 Go to [Settings → Calendars](../settings/sources.md) to set up the default behavior. The Linked Note Settings section appears at the top of the Calendars tab.
 
 ### 1️⃣ Linked Notes Directory
-Choose the folder inside your Obsidian vault where all newly created event notes will be stored (e.g., `Meetings` or `Inbox/Calendar`). Use the folder dropdown to select an existing folder. If the folder does not exist, it will be automatically created upon the first note generation.
+Choose the folder inside your Obsidian vault where all newly created event notes will be stored (e.g., `Meetings` or `Inbox/Calendar`). Use the folder dropdown to select an existing folder. If the folder does not exist, it will be automatically created upon the first note generation. Notes created after you pick the folder are found again immediately, so reopening an event's note reuses it without restarting Obsidian.
 
 ### 2️⃣ Linked Note Link Strategy
 

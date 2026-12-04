@@ -44,5 +44,5 @@ release-template.md
 
 # External independent repositories (e.g., private gateway-worker)
 externals/
-
+.wrangler
 

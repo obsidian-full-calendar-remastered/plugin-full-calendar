@@ -16,7 +16,7 @@
 </table>
 
 
-# Full Calendar (Remastered) Plugin
+# <img src="docs/assets/branding/favicon.svg" alt="Full Calendar Remastered Logo" width="36" height="36" align="absmiddle" /> Full Calendar (Remastered) Plugin
 
 <img src="docs/assets/branding/v0.13.1-hero-section.gif" alt="Prisma Calendar Preview" width="100%">
 

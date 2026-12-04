@@ -360,7 +360,7 @@ export class WorkspaceModal extends Modal {
       .setDesc(t('modals.workspace.fields.basisQueryPath.description'))
       .addText(text => {
         text
-          .setPlaceholder('e.g., queries/work.base')
+          .setPlaceholder(t('modals.workspace.baseFilePlaceholder'))
           .setValue(this.workspace.basisQueryPath || '')
           .onChange(value => {
             this.workspace.basisQueryPath = value.trim() || undefined;

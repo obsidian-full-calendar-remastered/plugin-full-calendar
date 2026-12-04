@@ -1,6 +1,7 @@
 // src/chrono_analyser/modules/InsightsRenderer.ts
 
 import { setIcon } from 'obsidian';
+import { t } from '../../../features/i18n/i18n';
 import { Insight, InsightPayloadItem } from '../../data/InsightsEngine';
 import { FilterPayload } from '../UIService';
 
@@ -159,7 +160,7 @@ export class InsightsRenderer {
     if (!action) return null;
     const button = createEl('button', { cls: 'insight-action-button clickable-icon' });
 
-    button.setAttribute('aria-label', 'View in chart');
+    button.setAttribute('aria-label', t('chrono.analyser.insights.viewInChart'));
     setIcon(button, 'bar-chart-horizontal');
     button.addEventListener('click', e => {
       e.stopPropagation();

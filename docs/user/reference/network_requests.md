@@ -9,13 +9,14 @@ This page acts as a complete, audited registry of all network communications per
 
 ## Remote Calendar Integrations
 
-> Cloudflare Worker for OAuth handshake is used for Google / Outlook Calendar Authentication.
+> A stateless Cloudflare Worker (`gcal-proxy-server.plugin-fcr.workers.dev`, migrated from Vercel in [Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367)) is used solely for the Google and Outlook OAuth token handshake when using the built-in OAuth client.
 
 ### Google Calendar & Google Tasks
 - **Connection:** Inbound & Outbound (Internet)
 - **Related Guides:** [Google Calendar Guide](../calendars/gcal.md) | [Google Tasks Guide](../calendars/gtasks.md) | [API & Security Settings](../settings/api.md)
 - **Endpoints:**
     - `accounts.google.com` (OAuth authorization page)
+    - `gcal-proxy-server.plugin-fcr.workers.dev` (Stateless Cloudflare Worker OAuth token/refresh handshake when using the default client)
     - `oauth2.googleapis.com` (Token generation & refresh)
     - `www.googleapis.com` (API queries for `/calendar/v3` and `/tasks/v1`)
 - **Purpose:** Secure OAuth authentication, calendar/task listing, and event synchronization.
@@ -26,6 +27,7 @@ This page acts as a complete, audited registry of all network communications per
 - **Related Guides:** [Outlook Calendar Guide](../calendars/outlook.md) | [API & Security Settings](../settings/api.md)
 - **Endpoints:**
     - `login.microsoftonline.com` (OAuth login flow)
+    - `gcal-proxy-server.plugin-fcr.workers.dev` (Stateless Cloudflare Worker OAuth token/refresh handshake when using the default client)
     - `graph.microsoft.com` (Microsoft Graph API v1.0 queries)
 - **Purpose:** Authenticating accounts, fetching remote calendars, and uploading event modifications.
 - **Trigger:** Scheduled sync sweeps, calendar view updates, or manual interactions.

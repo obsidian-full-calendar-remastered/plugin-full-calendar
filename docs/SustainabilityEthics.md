@@ -68,8 +68,6 @@ To remain sustainable, I am seeking a community-wide subsidy of **$25 USD per mo
 
 ## Ways to Support FCR
 
-In keeping with [The Philosophy of Equal Access](#the-philosophy-of-equal-access), **100% of Full Calendar Remastered features — including the Calendar AI Agent — remain completely free with no paywalls** via Bring Your Own Key (BYOK) using any OpenAI-compatible endpoint (cloud or local).
-
 If you would like to help keep FCR's development moving at full speed, you have two transparent options:
 
 ### 1. Subscribe to Managed AI (Fuel the Plugin, Keep the Tokens)

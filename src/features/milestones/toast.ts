@@ -24,7 +24,7 @@ export function queueMilestoneToast(milestone: NewlyUnlockedMilestone, index: nu
     const toast = createDiv({ cls: 'ofc-milestone-toast' });
 
     const closeBtn = createEl('button', { cls: 'ofc-milestone-toast-close' });
-    closeBtn.setAttribute('aria-label', 'Close notification');
+    closeBtn.setAttribute('aria-label', t('ui.milestones.closeNotification'));
     setIcon(closeBtn, 'x');
 
     const titleEl = createDiv({

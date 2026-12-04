@@ -331,8 +331,7 @@
 
 .ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar {
     flex-wrap: wrap;
-    row-gap: 6px;
-    column-gap: 6px;
+    gap: 6px;
     padding: 4px 6px 0 6px;
     margin-bottom: var(--size-4-2);
 }
@@ -1847,7 +1846,7 @@
     padding: 8px 0 20px 0;
 }
 
-.ofc-calendar-container:has(> .ofc-ghost-hud-bar) .ofc-mobile-agenda-list {
+.ofc-calendar-container.ofc-has-ghost-hud .ofc-mobile-agenda-list {
     padding-bottom: 68px;
 }
 

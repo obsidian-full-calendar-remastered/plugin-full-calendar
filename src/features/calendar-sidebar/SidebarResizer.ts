@@ -1,4 +1,5 @@
 import { SidebarStateStore } from './SidebarStateStore';
+import { t } from '../i18n/i18n';
 
 export interface SidebarResizerOptions {
   shellEl: HTMLElement;
@@ -43,7 +44,7 @@ export class SidebarResizer {
     this.resizerEl = createDiv({ cls: 'ofc-calendar-sidebar-resizer' });
     this.resizerEl.setAttribute('role', 'separator');
     this.resizerEl.setAttribute('aria-orientation', 'vertical');
-    this.resizerEl.setAttribute('title', 'Drag to resize, double-click to toggle');
+    this.resizerEl.setAttribute('title', t('ui.sidebar.resizerTitle'));
     this.resizerEl.createDiv({ cls: 'ofc-resizer-handle' });
 
     this.boundPointerMove = this.handlePointerMove.bind(this);
@@ -60,6 +61,14 @@ export class SidebarResizer {
     return this.resizerEl;
   }
 
+  private getOwnerDocument(): Document {
+    return this.shellEl.ownerDocument;
+  }
+
+  private getOwnerWindow(): Window {
+    return this.getOwnerDocument().defaultView ?? window;
+  }
+
   private handlePointerDown(e: PointerEvent): void {
     if (e.button !== 0) return; // Only primary mouse button
     e.preventDefault();
@@ -69,11 +78,13 @@ export class SidebarResizer {
     this.startWidth = this.sidebarEl.getBoundingClientRect().width;
     this.currentWidth = this.startWidth;
 
+    const ownerDoc = this.getOwnerDocument();
+    const ownerWin = this.getOwnerWindow();
     this.resizerEl.setPointerCapture(e.pointerId);
-    document.body.addClass('ofc-sidebar-is-resizing');
+    ownerDoc.body.addClass('ofc-sidebar-is-resizing');
 
-    window.addEventListener('pointermove', this.boundPointerMove);
-    window.addEventListener('pointerup', this.boundPointerUp);
+    ownerWin.addEventListener('pointermove', this.boundPointerMove);
+    ownerWin.addEventListener('pointerup', this.boundPointerUp);
   }
 
   private handlePointerMove(e: PointerEvent): void {
@@ -96,18 +107,22 @@ export class SidebarResizer {
       // Ignore capture release error if already released
     }
 
-    document.body.removeClass('ofc-sidebar-is-resizing');
-    window.removeEventListener('pointermove', this.boundPointerMove);
-    window.removeEventListener('pointerup', this.boundPointerUp);
+    const ownerDoc = this.getOwnerDocument();
+    const ownerWin = this.getOwnerWindow();
+    ownerDoc.body.removeClass('ofc-sidebar-is-resizing');
+    ownerWin.removeEventListener('pointermove', this.boundPointerMove);
+    ownerWin.removeEventListener('pointerup', this.boundPointerUp);
 
     this.store.setWidth(this.currentWidth);
     this.onResizeEnd(this.currentWidth);
   }
 
   public destroy(): void {
-    document.body.removeClass('ofc-sidebar-is-resizing');
-    window.removeEventListener('pointermove', this.boundPointerMove);
-    window.removeEventListener('pointerup', this.boundPointerUp);
+    const ownerDoc = this.getOwnerDocument();
+    const ownerWin = this.getOwnerWindow();
+    ownerDoc.body.removeClass('ofc-sidebar-is-resizing');
+    ownerWin.removeEventListener('pointermove', this.boundPointerMove);
+    ownerWin.removeEventListener('pointerup', this.boundPointerUp);
     this.resizerEl.remove();
   }
 }

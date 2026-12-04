@@ -84,7 +84,7 @@ export class AgentAuditModal extends Modal {
 
       if (entry.error) {
         row.createDiv({
-          text: `Error: ${entry.error}`,
+          text: t('agent.audit.errorPrefix', { error: entry.error }),
           cls: 'ofc-audit-error-text'
         });
       }

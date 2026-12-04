@@ -50,7 +50,7 @@ export function renderCalendarManagement(
           text: t('settings.calendars.linkedNotes.learnMore'),
           path: 'user/features/event-linked-notes'
         },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .addExtraButton(button => {
@@ -68,7 +68,7 @@ export function renderCalendarManagement(
                   text: t('settings.calendars.linkedNotes.learnMore'),
                   path: 'user/features/event-linked-notes'
                 },
-                { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
               ]
             },
             (modalContentEl, rerender) => {
@@ -85,8 +85,8 @@ export function renderCalendarManagement(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: 'Calendar sources settings', path: 'user/settings/sources' },
-        { text: 'Calendar types', path: 'user/calendars/' }
+        { text: t('global.docs.calendarSourcesSettings'), path: 'user/settings/sources' },
+        { text: t('global.docs.calendarTypes'), path: 'user/calendars/' }
       ])
     );
   containerEl.createEl('hr', { cls: 'settings-view-new-divider' });
@@ -201,7 +201,7 @@ export function renderLinkedNotesSettingsContent(
           });
         text.inputEl.rows = 8;
         text.inputEl.cols = 50;
-        text.inputEl.setCssProps({ width: '100%' });
+        text.inputEl.addClass('u-w-full');
       });
   }
 

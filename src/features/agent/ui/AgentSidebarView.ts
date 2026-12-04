@@ -189,7 +189,7 @@ export class AgentSidebarView extends ItemView {
       text: state.label,
       attr: {
         type: 'button',
-        title: 'Open agent settings'
+        title: t('agent.sidebar.openSettings')
       }
     });
     statusBtn.addEventListener('click', () => {
@@ -199,7 +199,7 @@ export class AgentSidebarView extends ItemView {
     if (state.showUpgrade) {
       const upgradeBtn = this.planStripEl.createEl('button', {
         cls: 'ofc-agent-plan-upgrade-btn',
-        text: 'Upgrade',
+        text: t('agent.sidebar.upgrade'),
         attr: { type: 'button' }
       });
       upgradeBtn.addEventListener('click', () => {

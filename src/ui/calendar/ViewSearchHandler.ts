@@ -16,7 +16,7 @@ export class ViewSearchHandler {
 
   public scheduleApplyFilter(): void {
     if (this.pendingSearchApplyFrame !== null) {
-      cancelAnimationFrame(this.pendingSearchApplyFrame);
+      window.cancelAnimationFrame(this.pendingSearchApplyFrame);
     }
 
     this.pendingSearchApplyFrame = window.requestAnimationFrame(() => {
@@ -110,7 +110,7 @@ export class ViewSearchHandler {
 
   public onunload(): void {
     if (this.pendingSearchApplyFrame !== null) {
-      cancelAnimationFrame(this.pendingSearchApplyFrame);
+      window.cancelAnimationFrame(this.pendingSearchApplyFrame);
       this.pendingSearchApplyFrame = null;
     }
     this.clearCaches();

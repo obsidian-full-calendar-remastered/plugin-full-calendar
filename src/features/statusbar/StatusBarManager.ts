@@ -11,6 +11,7 @@
  */
 
 import { PluginState } from '../../core/PluginState';
+import { t } from '../i18n/i18n';
 import { Menu } from 'obsidian';
 import { DateTime, Duration } from 'luxon';
 import FullCalendarPlugin from '../../main';
@@ -140,7 +141,7 @@ export class StatusBarManager {
 
     if (this.currentState.upcoming.length > 0) {
       menu.addSeparator();
-      menu.addItem(item => item.setTitle('Upcoming events').setDisabled(true));
+      menu.addItem(item => item.setTitle(t('ui.statusBar.upcomingEvents')).setDisabled(true));
 
       this.currentState.upcoming.slice(0, 5).forEach(eventData => {
         // Show next 5
@@ -152,7 +153,7 @@ export class StatusBarManager {
         });
       });
     } else if (!this.currentState.current) {
-      menu.addItem(item => item.setTitle('No upcoming events').setDisabled(true));
+      menu.addItem(item => item.setTitle(t('ui.statusBar.noUpcomingEvents')).setDisabled(true));
     }
 
     menu.showAtMouseEvent(ev);

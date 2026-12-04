@@ -30,7 +30,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.firstDay.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.firstDay.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addDropdown(dropdown => {
@@ -48,7 +48,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.timeFormat24h.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.timeFormat24h.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addToggle(toggle => {
@@ -75,7 +75,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.milestones.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.milestones.description'), [
-        { text: 'Milestones guide', path: 'user/features/milestones/' }
+        { text: t('global.docs.milestonesGuide'), path: 'user/features/milestones/' }
       ])
     )
     .addExtraButton(button => {
@@ -107,7 +107,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.businessHours.enable.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.businessHours.enable.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addToggle(toggle => {
@@ -175,7 +175,9 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.viewTimeRange.title'))
     .setHeading()
     .setDesc(
-      createDocsLinksFragment([{ text: 'Display and behavior', path: 'user/settings/fc_config' }])
+      createDocsLinksFragment([
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      ])
     );
 
   new Setting(containerEl)
@@ -283,7 +285,9 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.dayVisibility.title'))
     .setHeading()
     .setDesc(
-      createDocsLinksFragment([{ text: 'Display and behavior', path: 'user/settings/fc_config' }])
+      createDocsLinksFragment([
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      ])
     );
 
   new Setting(containerEl)
@@ -351,7 +355,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.dayMaxEvents.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.dayMaxEvents.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addDropdown(dropdown => {
@@ -382,7 +386,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.enableBackgroundEvents.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.enableBackgroundEvents.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addToggle(toggle => {
@@ -398,7 +402,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.showEventInStatusBar.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.showEventInStatusBar.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addToggle(toggle => {
@@ -413,7 +417,7 @@ export function renderAppearanceSettings(
     .setName(t('settings.appearance.highlightCurrentOrNextEvent'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.highlightCurrentOrNextEventDesc'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
       ])
     )
     .addToggle(toggle => {

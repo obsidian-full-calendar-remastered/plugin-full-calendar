@@ -11,6 +11,7 @@
  */
 
 import { PluginState } from '../core/PluginState';
+import { t } from '../features/i18n/i18n';
 import { CalendarInfo } from '../types';
 import FullCalendarPlugin from '../main';
 import { addCalendarButton } from './settings/SettingsTab';
@@ -18,9 +19,8 @@ import { addCalendarButton } from './settings/SettingsTab';
 export function renderOnboarding(plugin: FullCalendarPlugin, el: HTMLElement) {
   const nocal = el.createDiv('full-calendar-onboarding-container');
   const notice = nocal.createDiv();
-  notice.createEl('h1').textContent = 'No calendars available';
-  notice.createEl('p').textContent =
-    'Thanks for downloading full calendar. Create a calendar below to begin.';
+  notice.createEl('h1').textContent = t('ui.onboarding.noCalendarsTitle');
+  notice.createEl('p').textContent = t('ui.onboarding.noCalendarsDesc');
 
   const container = notice.createDiv();
   addCalendarButton(plugin, container, (source: CalendarInfo | CalendarInfo[]) => {

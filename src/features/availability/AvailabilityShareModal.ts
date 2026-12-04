@@ -83,31 +83,24 @@ export class AvailabilityShareModal extends Modal {
     });
 
     const warningEl = configSection.createDiv({
-      cls: 'ofc-warning-box',
+      cls: 'ofc-warning-box is-hidden',
       text:
         t('availability.modal.warningLargeRange') ||
         'Warning: Selecting a date range longer than 90 days may cause performance slowdowns.'
     });
-    warningEl.setCssProps({
-      display: 'none'
-    });
 
     const updateRangeWarning = () => {
       if (!this.startDateVal || !this.endDateVal) {
-        warningEl.setCssProps({ display: 'none' });
+        warningEl.addClass('is-hidden');
         return;
       }
       const start = DateTime.fromISO(this.startDateVal);
       const end = DateTime.fromISO(this.endDateVal);
       if (start.isValid && end.isValid) {
         const diff = end.diff(start, 'days').days;
-        if (diff > 90) {
-          warningEl.setCssProps({ display: 'block' });
-        } else {
-          warningEl.setCssProps({ display: 'none' });
-        }
+        warningEl.toggleClass('is-hidden', diff <= 90);
       } else {
-        warningEl.setCssProps({ display: 'none' });
+        warningEl.addClass('is-hidden');
       }
     };
 
@@ -223,8 +216,7 @@ export class AvailabilityShareModal extends Modal {
     }
 
     // --- Onboarding / Gist Setup Panel (initially hidden) ---
-    const setupPanel = contentEl.createDiv({ cls: 'ofc-setup-card' });
-    setupPanel.setCssProps({ display: 'none' });
+    const setupPanel = contentEl.createDiv({ cls: 'ofc-setup-card is-hidden' });
 
     setupPanel.createEl('h3', { text: t('availability.modal.setupTitle') });
     setupPanel.createEl('p', {
@@ -258,8 +250,9 @@ export class AvailabilityShareModal extends Modal {
     });
 
     // --- Action Buttons ---
-    const actionButtons = contentEl.createDiv({ cls: 'ofc-workspace-modal-buttons' });
-    actionButtons.setCssProps({ marginTop: '2rem' });
+    const actionButtons = contentEl.createDiv({
+      cls: 'ofc-workspace-modal-buttons ofc-availability-modal-buttons'
+    });
 
     actionButtons.createEl('button', { text: t('availability.modal.btnMarkdown') }, button => {
       button.addEventListener('click', () => {
@@ -277,10 +270,10 @@ export class AvailabilityShareModal extends Modal {
         button.addEventListener('click', () => {
           const token = CredentialStore.getGitHubToken();
           if (!token) {
-            configSection.setCssProps({ display: 'none' });
-            setupPanel.setCssProps({ display: 'block' });
-            actionButtons.setCssProps({ display: 'none' });
-            setupButtons.setCssProps({ display: 'flex' });
+            configSection.addClass('is-hidden');
+            setupPanel.removeClass('is-hidden');
+            actionButtons.addClass('is-hidden');
+            setupButtons.removeClass('is-hidden');
           } else {
             button.disabled = true;
             button.textContent = t('availability.modal.btnGenerating');
@@ -294,15 +287,16 @@ export class AvailabilityShareModal extends Modal {
     );
 
     // --- Setup Buttons ---
-    const setupButtons = contentEl.createDiv({ cls: 'ofc-workspace-modal-buttons' });
-    setupButtons.setCssProps({ display: 'none', marginTop: '2rem' });
+    const setupButtons = contentEl.createDiv({
+      cls: 'ofc-workspace-modal-buttons ofc-availability-modal-buttons is-hidden'
+    });
 
     setupButtons.createEl('button', { text: t('availability.modal.btnBack') || 'Back' }, button => {
       button.addEventListener('click', () => {
-        configSection.setCssProps({ display: 'block' });
-        setupPanel.setCssProps({ display: 'none' });
-        actionButtons.setCssProps({ display: 'flex' });
-        setupButtons.setCssProps({ display: 'none' });
+        configSection.removeClass('is-hidden');
+        setupPanel.addClass('is-hidden');
+        actionButtons.removeClass('is-hidden');
+        setupButtons.addClass('is-hidden');
       });
     });
 
@@ -315,7 +309,7 @@ export class AvailabilityShareModal extends Modal {
       button => {
         button.addEventListener('click', () => {
           if (!tempToken) {
-            showNotice('Please paste your GitHub Access Token first.');
+            showNotice(t('notices.pasteGithubTokenFirst'));
             return;
           }
           button.disabled = true;

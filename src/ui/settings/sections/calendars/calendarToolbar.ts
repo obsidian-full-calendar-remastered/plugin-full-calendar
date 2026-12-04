@@ -6,6 +6,7 @@
  */
 
 import { Menu, Platform } from 'obsidian';
+import { t } from '../../../../features/i18n/i18n';
 import type { Calendar } from '@fullcalendar/core';
 import type { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import type { ExtraRenderProps } from './calendar';
@@ -231,7 +232,7 @@ export function buildCustomButtons(options: {
 
   // Always add the "Views" dropdown
   customButtonConfig.views = {
-    text: 'View ▾',
+    text: t('ui.toolbar.viewDropdown'),
     click: (ev: MouseEvent) => {
       const menu = new Menu();
       addViewOptionsToMenu(menu, getToolbarMode(), getCalendar);
@@ -268,20 +269,20 @@ export function buildCustomButtons(options: {
 
   // Keep compact layouts uncluttered by routing secondary actions into a single menu.
   customButtonConfig.more = {
-    text: 'More ▾',
+    text: t('ui.toolbar.moreDropdown'),
     click: (ev: MouseEvent) => {
       const menu = new Menu();
 
       if (customButtons?.workspace) {
         menu.addItem(item => {
-          item.setTitle('Workspace').onClick(() => {
+          item.setTitle(t('ui.toolbar.workspace')).onClick(() => {
             void customButtons.workspace.click(ev);
           });
         });
       }
 
       menu.addItem(item => {
-        item.setTitle('Go to date').onClick(() => {
+        item.setTitle(t('ui.toolbar.goToDate')).onClick(() => {
           getDateNavigation()?.showNavigationMenu(ev);
         });
       });
@@ -295,12 +296,12 @@ export function buildCustomButtons(options: {
       if (showResourceViews) {
         menu.addSeparator();
         menu.addItem(item =>
-          item.setTitle('Timeline week').onClick(() => {
+          item.setTitle(t('ui.toolbar.timelineWeek')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineWeek');
           })
         );
         menu.addItem(item =>
-          item.setTitle('Timeline day').onClick(() => {
+          item.setTitle(t('ui.toolbar.timelineDay')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineDay');
           })
         );
@@ -313,16 +314,16 @@ export function buildCustomButtons(options: {
   // Conditionally add the "Timeline" dropdown
   if (showResourceViews) {
     customButtonConfig.timeline = {
-      text: 'Timeline ▾',
+      text: t('ui.toolbar.timelineDropdown'),
       click: (ev: MouseEvent) => {
         const menu = new Menu();
         menu.addItem(item =>
-          item.setTitle('Timeline week').onClick(() => {
+          item.setTitle(t('ui.toolbar.timelineWeek')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineWeek');
           })
         );
         menu.addItem(item =>
-          item.setTitle('Timeline day').onClick(() => {
+          item.setTitle(t('ui.toolbar.timelineDay')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineDay');
           })
         );
@@ -396,7 +397,7 @@ export function createToolbarSearchController(options: {
 
     searchButtonEl.dataset.ofcSearchBound = 'true';
     searchButtonEl.type = 'button';
-    searchButtonEl.ariaLabel = 'Search events';
+    searchButtonEl.ariaLabel = t('ui.toolbar.searchEvents');
     searchButtonEl.toggleClass('clickable-icon', true);
     searchButtonEl.parentElement?.toggleClass('ofc-toolbar-search-host', true);
 

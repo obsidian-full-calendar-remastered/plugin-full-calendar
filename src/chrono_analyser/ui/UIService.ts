@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../core/PluginState';
+import { t } from '../../features/i18n/i18n';
 import { App, debounce } from 'obsidian';
 import flatpickr from 'flatpickr';
 import { Instance as FlatpickrInstance } from 'flatpickr/dist/types/instance';
@@ -189,7 +190,7 @@ export class UIService {
     if (!generateBtn || !resultContainer) return;
 
     if (isLoading) {
-      generateBtn.textContent = 'Processing...';
+      generateBtn.textContent = t('chrono.analyser.insights.processing');
       generateBtn.disabled = true;
       generateBtn.classList.add('is-loading');
       // MODIFIED: Programmatically create the loading indicator
@@ -213,15 +214,17 @@ export class UIService {
       ).createDiv;
       if (maybeCreateDiv) {
         maybeCreateDiv.call(loadingContainer, { cls: 'loading-spinner' });
-        maybeCreateDiv.call(loadingContainer, { text: 'Analyzing your data...' });
+        maybeCreateDiv.call(loadingContainer, {
+          text: t('chrono.analyser.insights.analyzingData')
+        });
       } else {
         const spinner = createDiv({ cls: 'loading-spinner' });
         loadingContainer.appendChild(spinner);
-        const text = createDiv({ text: 'Analyzing your data...' });
+        const text = createDiv({ text: t('chrono.analyser.insights.analyzingData') });
         loadingContainer.appendChild(text);
       }
     } else {
-      generateBtn.textContent = 'Generate insights';
+      generateBtn.textContent = t('chrono.analyser.insights.generate');
       generateBtn.disabled = false;
       generateBtn.classList.remove('is-loading');
     }

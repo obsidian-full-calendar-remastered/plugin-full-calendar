@@ -24,8 +24,8 @@ export function renderWorkspaceSettings(
     .setName(t('settings.workspaces.title'))
     .setDesc(
       createDescWithDocs(t('settings.workspaces.description'), [
-        { text: 'Workspaces guide', path: 'user/views/workspaces' },
-        { text: 'Views guide', path: 'user/views/' }
+        { text: t('global.docs.workspacesGuide'), path: 'user/views/workspaces' },
+        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
       ])
     )
     .setHeading();
@@ -35,7 +35,7 @@ export function renderWorkspaceSettings(
     .setName(t('settings.workspaces.addNew.label'))
     .setDesc(
       createDescWithDocs(t('settings.workspaces.addNew.description'), [
-        { text: 'Workspaces guide', path: 'user/views/workspaces' }
+        { text: t('global.docs.workspacesGuide'), path: 'user/views/workspaces' }
       ])
     )
     .addButton(button => {

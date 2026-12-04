@@ -18,8 +18,8 @@ export function renderActivityWatchSettings(
     .setName(t('settings.activityWatch.enable.label'))
     .setDesc(
       createDescWithDocs(t('settings.activityWatch.enable.description'), [
-        { text: 'ActivityWatch integration', path: 'user/calendars/activitywatch/' },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.activityWatchIntegration'), path: 'user/calendars/activitywatch/' },
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .setHeading()

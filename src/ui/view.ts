@@ -183,7 +183,7 @@ export class CalendarView extends ItemView implements ViewContext {
       const loadingBarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-loading-bar' });
       const syncBadgeEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-sync-badge' });
       syncBadgeEl.createDiv({ cls: 'ofc-sync-spinner' });
-      syncBadgeEl.createSpan({ text: 'Syncing calendar events...' });
+      syncBadgeEl.createSpan({ text: t('ui.view.syncingEvents') });
 
       const hideLoadingIndicators = () => {
         loadingBarEl.addClass('is-hidden');
@@ -485,9 +485,12 @@ export class CalendarView extends ItemView implements ViewContext {
         console.error('Full Calendar: Failed to render calendar UI', err);
         hideLoadingIndicators();
         const errorContainer = calendarShellEl.createDiv({ cls: 'ofc-calendar-error-container' });
-        errorContainer.createEl('h3', { text: 'Unable to render calendar view' });
+        errorContainer.createEl('h3', { text: t('ui.view.unableToRender') });
         errorContainer.createEl('p', { text: String(err) });
-        const retryBtn = errorContainer.createEl('button', { text: 'Retry', cls: 'mod-cta' });
+        const retryBtn = errorContainer.createEl('button', {
+          text: t('global.retry'),
+          cls: 'mod-cta'
+        });
         retryBtn.addEventListener('click', () => {
           void this.onOpen();
         });

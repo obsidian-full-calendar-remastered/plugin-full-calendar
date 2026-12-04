@@ -73,12 +73,12 @@ Typical progression in standard time-grid views:
 <span id="mobile-navigation"></span>
 ## Mobile Navigation & Gesture Handling
 
-- **Compact Indicators**: On mobile, the month view uses compact event markers to reduce clutter while keeping per-day occupancy visible.
+- **Narrow & Mobile Month Dots + Day Agenda**: On phones and narrow desktop sidebar panes, Month view replaces cramped event bars with up to 4 colored per-day dot indicators (plus `+` for overflow) and pairs the grid with a live day-by-day agenda panel below it—complete with a `+` create-event button in the agenda header and DST/timezone-safe day boundaries.
+- **Two-Row Top Toolbar & Safe-Area Clearance**: Navigation, search, and the consolidated `More ▾` menu live in a compact two-row top header toolbar (with the bottom footer disabled), while bottom safe-area padding keeps mobile drawers and the floating AI Review HUD clear of system gestures.
 - **Pinch-to-Zoom**: Supported day and 3-day views accept pinch gestures for faster density adjustments.
 - **Swipe Edge Safe Margin**: A 30px left/right edge margin is enforced on `touchstart` to avoid conflicts with Obsidian's native mobile sidebar swipe drawers.
 - **Swipe Invalidation on Event Interaction**: Swipe navigation is automatically suppressed while dragging an event, resizing an event edge, or selecting a date range, preventing accidental date hops during scheduling.
 - **Interruption Cleanup**: Binds to `touchcancel` events to cleanly reset gesture states if a mobile gesture is interrupted.
-- **Menu Consolidation**: Layout switching is grouped into the mobile `More` menu so the main toolbar stays readable on narrow screens.
 
 ## Context Menu Actions
 

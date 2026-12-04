@@ -6,6 +6,7 @@
  */
 
 import { App, Modal } from 'obsidian';
+import { t } from '../../i18n/i18n';
 import type { AgentEngine } from '../core/AgentEngine';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
@@ -34,7 +35,7 @@ export class AgentCommandModal extends Modal {
 
   onOpen() {
     const { contentEl, titleEl } = this;
-    titleEl.setText('Full calendar agent');
+    titleEl.setText(t('agent.commandModal.title'));
     contentEl.empty();
     contentEl.addClass('ofc-agent-modal-content');
 

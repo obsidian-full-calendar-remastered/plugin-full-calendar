@@ -85,6 +85,7 @@
     border-left: 3px solid;
 }
 
+.full-calendar-change-type-notice { border-color: var(--color-purple); }
 .full-calendar-change-type-new { border-color: var(--color-green); }
 .full-calendar-change-type-improvement { border-color: var(--color-blue); }
 .full-calendar-change-type-fix { border-color: var(--color-orange); }
@@ -101,6 +102,19 @@
 .full-calendar-change-description {
     font-size: var(--font-ui-small);
     color: var(--text-muted);
+}
+
+.full-calendar-inline-code {
+    font-family: var(--font-monospace);
+    font-size: 0.9em;
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius-s);
+    background-color: var(--code-background);
+    color: var(--code-normal);
+}
+
+.ofc-doc-link .full-calendar-inline-code {
+    color: inherit;
 }
 
 .full-calendar-whats-new-container {
@@ -150,6 +164,7 @@
     color: var(--text-muted);
 }
 
+.full-calendar-whats-new-list .change-icon-settings.change-type-notice { color: var(--color-purple); }
 .full-calendar-whats-new-list .change-icon-settings.change-type-new { color: var(--color-green); }
 .full-calendar-whats-new-list .change-icon-settings.change-type-improvement { color: var(--color-blue); }
 .full-calendar-whats-new-list .change-icon-settings.change-type-fix { color: var(--color-orange); }

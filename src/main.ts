@@ -831,7 +831,7 @@ export default class FullCalendarPlugin extends Plugin {
         await this.#localServer.start();
       } catch (err: unknown) {
         const errorObj = err as Error;
-        showNotice(`Full Calendar REST server failed to start: ${errorObj.message || String(err)}`);
+        showNotice(t('notices.restServerFailedStart', { error: errorObj.message || String(err) }));
         this.#localServer = null;
       }
     }

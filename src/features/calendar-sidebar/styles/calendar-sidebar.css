@@ -744,6 +744,10 @@ body.ofc-sidebar-is-resizing * {
   flex-shrink: 0;
 }
 
+.ofc-sidebar-retry-btn {
+  margin-top: 8px;
+}
+
 /* Responsive Rules */
 .is-phone .ofc-calendar-shell .ofc-calendar-sidebar,
 .is-phone .ofc-calendar-shell .ofc-calendar-sidebar-resizer,

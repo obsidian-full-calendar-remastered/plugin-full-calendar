@@ -150,7 +150,7 @@ class AutocompleteComponent {
 
   private onKeyDown = (e: KeyboardEvent) => {
     const suggestions = Array.from(this.suggestionsEl.children).filter(
-      (child): child is HTMLElement => child.instanceOf(HTMLElement)
+      (child): child is HTMLElement => child instanceof HTMLElement
     );
     if (suggestions.length === 0 && e.key !== 'Enter' && e.key !== 'Escape') return;
 

@@ -5,6 +5,7 @@
  */
 
 import { requestUrl, normalizePath } from 'obsidian';
+import { t } from '../i18n/i18n';
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
 import { FullCalendarSettings } from '../../types/settings';
@@ -255,7 +256,7 @@ export class BreakTimerManager {
       }
 
       if (!fileExists) {
-        showNotice(`Downloading break timer asset ${filename}...`);
+        showNotice(t('notices.downloadingBreakAsset', { filename }));
 
         let downloaded = false;
         const errors: string[] = [];
@@ -265,7 +266,7 @@ export class BreakTimerManager {
             const response = await requestUrl({ url, method: 'GET' });
             if (response.status === 200 && response.arrayBuffer) {
               await app.vault.adapter.writeBinary(assetPath, response.arrayBuffer);
-              showNotice(`Successfully downloaded ${filename}`);
+              showNotice(t('notices.downloadedBreakAsset', { filename }));
               downloaded = true;
               break;
             }

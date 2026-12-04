@@ -73,6 +73,7 @@ async function generateCodeChallenge(verifier: string): Promise<string> {
 }
 
 function startDesktopLogin(plugin: FullCalendarPlugin, authUrl: string): void {
+  if (!Platform.isDesktop) return;
   const http = window.require('http') as DesktopHttpModule;
   const url = window.require('url') as DesktopUrlModule;
 

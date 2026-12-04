@@ -191,6 +191,7 @@ function showAuthUI(
 }
 
 function startDesktopLogin(plugin: FullCalendarPlugin, authUrl: string): void {
+  if (!Platform.isDesktop) return;
   const http = window.require('http') as DesktopHttpModule;
   const url = window.require('url') as DesktopUrlModule;
   const useCopyPaste = PluginState.getSettings().googleUseCopyPasteAuth;

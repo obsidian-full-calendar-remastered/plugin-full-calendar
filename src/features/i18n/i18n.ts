@@ -94,6 +94,9 @@ export async function refreshCurrentI18nLocaleForVersionUpdate(
 
   const parsedData = await downloadLocaleData(app, pluginId, detectedLanguage);
   applyLocaleResource(detectedLanguage, parsedData);
+  if (i18next.isInitialized && i18next.language !== detectedLanguage) {
+    await i18next.changeLanguage(detectedLanguage);
+  }
   return true;
 }
 
@@ -151,10 +154,35 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
  */
 export const i18n = i18next;
 
+function resolveFallbackEn(key: string, options?: Record<string, string | number | null>): string {
+  const parts = key.split('.');
+  let current: unknown = en;
+  for (const part of parts) {
+    if (current && typeof current === 'object' && part in (current as Record<string, unknown>)) {
+      current = (current as Record<string, unknown>)[part];
+    } else {
+      return key;
+    }
+  }
+  if (typeof current !== 'string') {
+    return key;
+  }
+  if (!options) {
+    return current;
+  }
+  return current.replace(/\{\{(\w+)\}\}/g, (_match, varName: string) => {
+    const val = options[varName];
+    return val === null || val === undefined ? '' : String(val);
+  });
+}
+
 /**
  * Type-safe translation function
  * Usage: t('commands.newEvent')
  */
 export const t = (key: string, options?: Record<string, string | number | null>): string => {
+  if (!i18next.isInitialized) {
+    return resolveFallbackEn(key, options);
+  }
   return i18next.t(key, options);
 };

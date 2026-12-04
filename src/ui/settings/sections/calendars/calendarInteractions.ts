@@ -7,6 +7,7 @@
  */
 
 import type { Calendar, EventApi, EventClickArg } from '@fullcalendar/core';
+import { t } from '../../../../features/i18n/i18n';
 import { DateTime } from 'luxon';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
 import { resolveEffectiveTimezone } from '../../../../features/timezone/Timezone';
@@ -357,7 +358,7 @@ export function createMobileAgendaManager(
     if (dayEvents.length === 0) {
       createCalendarChildElement(listEl, 'div', {
         cls: 'ofc-mobile-agenda-empty',
-        text: 'No events'
+        text: t('ui.agenda.noEvents')
       });
       return;
     }
@@ -383,7 +384,7 @@ export function createMobileAgendaManager(
         cls: 'ofc-mobile-agenda-item-time'
       });
       if (event.allDay) {
-        timeEl.textContent = 'All day';
+        timeEl.textContent = t('ui.sidebar.allDay');
       } else if (event.start) {
         const timeFormatOptions: Intl.DateTimeFormatOptions = {
           hour: 'numeric',

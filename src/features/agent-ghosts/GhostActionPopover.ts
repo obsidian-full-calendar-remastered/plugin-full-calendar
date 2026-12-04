@@ -37,7 +37,7 @@ export class GhostActionPopover {
   private isBusy = false;
 
   constructor(private options: GhostActionPopoverOptions) {
-    this.doc = options.anchorEl.ownerDocument ?? activeDocument ?? document;
+    this.doc = options.anchorEl.ownerDocument ?? activeDocument;
     this.win = this.doc.defaultView ?? window;
   }
 

@@ -55,8 +55,8 @@ const calendarOptionsSchema = z.discriminatedUnion('type', [
     type: z.literal('caldav'),
     id: z.string(),
     name: z.string(),
-    url: z.string().url(),
-    homeUrl: z.string().url(),
+    url: z.url(),
+    homeUrl: z.url(),
     username: z.string(),
     password: z.string()
   }),
@@ -64,8 +64,8 @@ const calendarOptionsSchema = z.discriminatedUnion('type', [
     type: z.literal('caldavtasks'),
     id: z.string(),
     name: z.string(),
-    url: z.string().url(),
-    homeUrl: z.string().url(),
+    url: z.url(),
+    homeUrl: z.url(),
     username: z.string(),
     password: z.string()
   }),

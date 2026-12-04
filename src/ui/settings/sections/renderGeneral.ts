@@ -42,8 +42,8 @@ export function renderGeneralSettings(
     .setName(t('settings.general.desktopInitialView.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.desktopInitialView.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' },
-        { text: 'Views guide', path: 'user/views/' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' },
+        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
       ])
     )
     .addDropdown(dropdown => {
@@ -61,8 +61,8 @@ export function renderGeneralSettings(
     .setName(t('settings.general.mobileInitialView.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.mobileInitialView.description'), [
-        { text: 'Display and behavior', path: 'user/settings/fc_config' },
-        { text: 'Views guide', path: 'user/views/' }
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' },
+        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
       ])
     )
     .addDropdown(dropdown => {
@@ -80,7 +80,7 @@ export function renderGeneralSettings(
     .setName(t('settings.general.displayTimezone.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.displayTimezone.description'), [
-        { text: 'Timezone support', path: 'user/events/timezones' }
+        { text: t('global.docs.timezoneSupport'), path: 'user/events/timezones' }
       ])
     )
     .addDropdown(dropdown => {
@@ -102,8 +102,8 @@ export function renderGeneralSettings(
     .setName(t('settings.general.clickToCreateEvent.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.clickToCreateEvent.description'), [
-        { text: 'Interactions and gestures', path: 'user/features/interactions' },
-        { text: 'Event management', path: 'user/events/manage' }
+        { text: t('global.docs.interactionsAndGestures'), path: 'user/features/interactions' },
+        { text: t('global.docs.eventManagement'), path: 'user/events/manage' }
       ])
     )
     .addToggle(toggle => {

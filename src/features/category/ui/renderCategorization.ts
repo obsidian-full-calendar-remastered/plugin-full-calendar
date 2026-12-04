@@ -26,8 +26,8 @@ export function renderCategorizationSettings(
     .setDesc(
       createDescWithDocs(t('global.learnMore'), [
         { text: t('settings.categorization.learnMoreLink'), path: 'user/events/categories' },
-        { text: 'Event management', path: 'user/events/manage' },
-        { text: 'Tasks and categories', path: 'user/events/tasks' }
+        { text: t('global.docs.eventManagement'), path: 'user/events/manage' },
+        { text: t('global.docs.tasksAndCategories'), path: 'user/events/tasks' }
       ])
     );
 

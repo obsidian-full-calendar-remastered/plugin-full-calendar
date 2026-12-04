@@ -6,6 +6,7 @@
  */
 
 import { type App, Setting } from 'obsidian';
+import { t } from '../../../../i18n/i18n';
 import { microcreditsToWtc } from '../../../domain/Usage';
 import { bindAsyncButtonAction } from '../../../ui/uiButtonUtils';
 import { openExternalUrl } from '../../../../../utils/openExternalUrl';
@@ -51,9 +52,9 @@ export function renderManagedSettingsSection(
 
   // 0. No-Paywall Pledge & Transparency Note
   const pledgeEl = containerEl.createDiv({ cls: 'ofc-managed-pledge' });
-  pledgeEl.createEl('strong', { text: 'No-paywall pledge: ' });
+  pledgeEl.createEl('strong', { text: t('agent.managed.pledgeLabel') });
   pledgeEl.createSpan({
-    text: '100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.'
+    text: t('agent.managed.pledgeBody')
   });
 
   // 1. Visual Plan & Free Trial Comparison Grid
@@ -84,7 +85,9 @@ export function renderManagedSettingsSection(
     if (plan.id === 'pro' || plan.id === 'power') {
       const ctaBtn = card.createEl('button', {
         cls: plan.id === 'pro' ? 'mod-cta ofc-managed-plan-cta' : 'ofc-managed-plan-cta',
-        text: isActivePlan ? 'Current plan' : `Upgrade to ${plan.title}`,
+        text: isActivePlan
+          ? t('agent.managed.currentPlan')
+          : t('agent.managed.upgradeTo', { plan: plan.title }),
         attr: { type: 'button' }
       });
       ctaBtn.disabled = isActivePlan;
@@ -108,12 +111,12 @@ export function renderManagedSettingsSection(
       statusContainer.createEl('p', {
         cls: 'ofc-managed-status-line',
         text: meta.planTier
-          ? `Configured plan: ${meta.planTier}. Click "Refresh balance" or activate a license key below.`
-          : `No active session yet. Click "Start free trial" below for ${trialCreditsStr} free credits or paste a license key.`
+          ? t('agent.managed.configuredPlanStatus', { plan: meta.planTier })
+          : t('agent.managed.noActiveSessionStatus', { credits: trialCreditsStr })
       });
       statusContainer.createEl('p', {
         cls: 'ofc-managed-status-sub',
-        text: 'Credit weights: 1 uncached input token = 1 credit · 1 cached input token = 0.1 credits · 1 output token = 4 credits.'
+        text: t('agent.managed.creditWeights')
       });
       return;
     }
@@ -123,11 +126,22 @@ export function renderManagedSettingsSection(
 
     statusContainer.createEl('p', {
       cls: 'ofc-managed-status-line',
-      text: `Active plan: ${snapshot.planTier.toUpperCase()} (${snapshot.status}) · Remaining credits: ${formatNumber(remainingWtc)} / ${formatNumber(totalWtc)}`
+      text: t('agent.managed.activePlanStatus', {
+        plan: snapshot.planTier.toUpperCase(),
+        status: snapshot.status,
+        remaining: formatNumber(remainingWtc),
+        total: formatNumber(totalWtc)
+      })
     });
     statusContainer.createEl('p', {
       cls: 'ofc-managed-status-sub',
-      text: `Billing period: ${snapshot.periodStart.slice(0, 10)} to ${snapshot.periodEnd.slice(0, 10)} · Tokens used — uncached input: ${formatNumber(snapshot.uncachedInputTokensUsed)}, cached input: ${formatNumber(snapshot.cachedInputTokensUsed)}, output: ${formatNumber(snapshot.outputTokensUsed)} (4x rate).`
+      text: t('agent.managed.billingPeriodStatus', {
+        start: snapshot.periodStart.slice(0, 10),
+        end: snapshot.periodEnd.slice(0, 10),
+        uncached: formatNumber(snapshot.uncachedInputTokensUsed),
+        cached: formatNumber(snapshot.cachedInputTokensUsed),
+        output: formatNumber(snapshot.outputTokensUsed)
+      })
     });
   };
 
@@ -136,18 +150,20 @@ export function renderManagedSettingsSection(
   // 3. Free trial registration (hidden when a trial or paid license session is already active)
   if (!deps.activationService.hasActiveSession()) {
     new Setting(containerEl)
-      .setName('Free trial')
+      .setName(t('agent.managed.freeTrialName'))
       .setDesc(
-        `Activate your one-time ${formatNumber(MANAGED_PLAN_CATALOG.trial.grantWtc)}-credit lifetime free trial on this device.`
+        t('agent.managed.freeTrialDesc', {
+          credits: formatNumber(MANAGED_PLAN_CATALOG.trial.grantWtc)
+        })
       )
       .addButton(btn => {
         btn.setCta();
         bindAsyncButtonAction(
           btn,
           {
-            idleText: 'Start free trial',
-            busyText: 'Registering...',
-            fallbackError: 'Unable to start trial.'
+            idleText: t('agent.welcome.startFreeTrial'),
+            busyText: t('agent.managed.registering'),
+            fallbackError: t('agent.managed.unableToStartTrial')
           },
           async () => {
             const activated = await startTrialWithVerification(
@@ -168,15 +184,15 @@ export function renderManagedSettingsSection(
   let rawLicenseInput = '';
   const currentMasked = deps.getManagedSettings().licenseKeyMasked;
   new Setting(containerEl)
-    .setName('License key activation')
+    .setName(t('agent.managed.licenseActivationName'))
     .setDesc(
       currentMasked
-        ? `Active license: ${currentMasked}. Paste a new key to switch plans or devices.`
-        : 'Paste your Pro ($7/mo) or Power ($11/mo) license key from your purchase email.'
+        ? t('agent.managed.licenseActivationDescActive', { masked: currentMasked })
+        : t('agent.managed.licenseActivationDescEmpty')
     )
     .addText(text => {
       text.inputEl.type = 'password';
-      text.setPlaceholder('Paste license key').onChange(val => {
+      text.setPlaceholder(t('agent.welcome.pasteLicensePlaceholder')).onChange(val => {
         rawLicenseInput = val.trim();
       });
     })
@@ -184,18 +200,18 @@ export function renderManagedSettingsSection(
       bindAsyncButtonAction(
         btn,
         {
-          idleText: 'Activate key',
-          busyText: 'Activating...',
-          fallbackError: 'Activation failed.'
+          idleText: t('agent.managed.activateKey'),
+          busyText: t('agent.welcome.activating'),
+          fallbackError: t('agent.managed.activationFailed')
         },
         async () => {
           if (!rawLicenseInput) {
-            showNotice('Please enter your license key.');
+            showNotice(t('agent.managed.enterYourLicenseNotice'));
             return;
           }
           await deps.activationService.activateLicense(rawLicenseInput);
           rawLicenseInput = '';
-          showNotice('Device activated successfully.');
+          showNotice(t('agent.managed.deviceActivatedNotice'));
           deps.onStateChanged?.();
           renderManagedSettingsSection(containerEl, deps);
         }
@@ -206,23 +222,23 @@ export function renderManagedSettingsSection(
   const canDeactivateDevice =
     deps.activationService.hasActiveSession() && (activeTier === 'pro' || activeTier === 'power');
   const syncSetting = new Setting(containerEl)
-    .setName('Account synchronization')
+    .setName(t('agent.managed.accountSyncName'))
     .setDesc(
       canDeactivateDevice
-        ? 'Refresh server-authoritative credit balance or release this device activation.'
-        : 'Refresh server-authoritative credit balance.'
+        ? t('agent.managed.accountSyncDescDeactivate')
+        : t('agent.managed.accountSyncDescRefresh')
     )
     .addButton(btn => {
       bindAsyncButtonAction(
         btn,
         {
-          idleText: 'Refresh balance',
-          fallbackError: 'Unable to refresh balance.'
+          idleText: t('agent.managed.refreshBalance'),
+          fallbackError: t('agent.managed.unableToRefreshBalance')
         },
         async () => {
           const fresh = await deps.usageService.refreshUsage();
           renderSummary(fresh);
-          showNotice('Balance refreshed.');
+          showNotice(t('agent.managed.balanceRefreshedNotice'));
         }
       );
     });
@@ -233,12 +249,12 @@ export function renderManagedSettingsSection(
       bindAsyncButtonAction(
         btn,
         {
-          idleText: 'Deactivate device',
-          fallbackError: 'Deactivation failed.'
+          idleText: t('agent.managed.deactivateDevice'),
+          fallbackError: t('agent.managed.deactivationFailed')
         },
         async () => {
           await deps.activationService.deactivateDevice();
-          showNotice('Device deactivated and local credentials cleared.');
+          showNotice(t('agent.managed.deviceDeactivatedNotice'));
           deps.onStateChanged?.();
           renderManagedSettingsSection(containerEl, deps);
         }
@@ -249,8 +265,8 @@ export function renderManagedSettingsSection(
   // 6. Non-production gateway override (hidden in production builds)
   if (getBuildEnvironment() !== 'production') {
     new Setting(containerEl)
-      .setName('Staging gateway endpoint')
-      .setDesc('Non-production builds only. Production builds always use the official gateway.')
+      .setName(t('agent.managed.stagingGatewayName'))
+      .setDesc(t('agent.managed.stagingGatewayDesc'))
       .addText(text => {
         text
           .setPlaceholder('https://staging-gateway.full-calendar-remastered.in')

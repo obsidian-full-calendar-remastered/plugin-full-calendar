@@ -21,7 +21,7 @@ export function renderTasksIntegrationSettings(
     .setName(t('settings.tasksIntegration.title'))
     .setDesc(
       createDescWithDocs(t('settings.tasksIntegration.description'), [
-        { text: 'Tasks integration', path: 'user/calendars/tasks-plugin-integration' }
+        { text: t('global.docs.tasksIntegration'), path: 'user/calendars/tasks-plugin-integration' }
       ])
     )
     .setHeading()

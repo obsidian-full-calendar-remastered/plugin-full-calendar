@@ -1,4 +1,5 @@
 import { showNotice } from '../utils/showNotice';
+import { t } from '../features/i18n/i18n';
 import { PluginState } from '../core/PluginState';
 import {
   EventFilterSortEngine,
@@ -95,7 +96,7 @@ export class InternalAPI {
     if (calendar) {
       calendar.changeView(viewName);
     } else {
-      showNotice('Failed to find active calendar view.');
+      showNotice(t('notices.failedFindActiveCalendar'));
     }
   }
 

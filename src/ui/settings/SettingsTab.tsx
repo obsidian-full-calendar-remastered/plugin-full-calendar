@@ -466,23 +466,18 @@ export class FullCalendarSettingTab {
       cls: 'clickable-icon full-calendar-settings-search-trigger'
     });
     searchButtonEl.type = 'button';
-    searchButtonEl.ariaLabel = 'Search settings';
+    searchButtonEl.ariaLabel = t('settings.search.ariaLabel');
     searchButtonEl.addClass('full-calendar-settings-search-button-style');
     setIcon(searchButtonEl, 'search');
 
     const inputWrapEl = searchWrapEl.createDiv('full-calendar-settings-search-input-wrap');
-    inputWrapEl.setCssProps({
-      position: 'relative',
-      width: this.searchExpanded || this.searchQuery ? '170px' : '0px',
-      overflow: 'hidden',
-      transition: 'width 140ms ease'
-    });
+    inputWrapEl.toggleClass('is-expanded', this.searchExpanded || !!this.searchQuery);
 
     const searchInputEl = inputWrapEl.createEl('input', {
       cls: 'full-calendar-settings-search-input'
     });
     searchInputEl.type = 'text';
-    searchInputEl.placeholder = 'Search settings...';
+    searchInputEl.placeholder = t('settings.search.placeholder');
     searchInputEl.value = this.searchQuery;
     searchInputEl.addClass('full-calendar-settings-search-input-style');
 
@@ -490,30 +485,22 @@ export class FullCalendarSettingTab {
       cls: 'clickable-icon full-calendar-settings-search-clear'
     });
     clearButtonEl.type = 'button';
-    clearButtonEl.ariaLabel = 'Clear search';
-    clearButtonEl.setCssProps({
-      position: 'absolute',
-      right: '6px',
-      top: '50%',
-      transform: 'translateY(-50%)',
-      display: this.searchQuery ? 'inline-flex' : 'none'
-    });
+    clearButtonEl.ariaLabel = t('settings.search.clearAriaLabel');
+    clearButtonEl.toggleClass('is-visible', !!this.searchQuery);
     setIcon(clearButtonEl, 'x');
 
     const renderSearchResults = () => {
       void this._renderSettingsContent(contentEl);
-      clearButtonEl.setCssProps({ display: this.searchQuery ? 'inline-flex' : 'none' });
-      searchButtonEl.setCssProps({
-        display: this.searchExpanded || !!this.searchQuery ? 'none' : 'inline-flex'
-      });
+      clearButtonEl.toggleClass('is-visible', !!this.searchQuery);
+      searchButtonEl.toggleClass('is-hidden', this.searchExpanded || !!this.searchQuery);
       searchButtonEl.toggleClass('is-active', this.searchExpanded || !!this.searchQuery);
       inputWrapEl.toggleClass('is-active-query', !!this.searchQuery);
     };
 
     searchButtonEl.addEventListener('click', () => {
       this.searchExpanded = true;
-      inputWrapEl.setCssProps({ width: '170px' });
-      searchButtonEl.setCssProps({ display: 'none' });
+      inputWrapEl.addClass('is-expanded');
+      searchButtonEl.addClass('is-hidden');
       searchInputEl.focus();
       searchButtonEl.toggleClass('is-active', true);
     });
@@ -521,8 +508,8 @@ export class FullCalendarSettingTab {
     searchInputEl.addEventListener('blur', () => {
       if (this.searchQuery) return;
       this.searchExpanded = false;
-      inputWrapEl.setCssProps({ width: '0px' });
-      searchButtonEl.setCssProps({ display: 'inline-flex' });
+      inputWrapEl.removeClass('is-expanded');
+      searchButtonEl.removeClass('is-hidden');
       searchButtonEl.toggleClass('is-active', false);
     });
 
@@ -564,7 +551,7 @@ export class FullCalendarSettingTab {
       .setHeading()
       .setDesc(
         createDescWithDocs(t('settings.appearance.milestones.modal.description'), [
-          { text: 'Milestones guide', path: 'user/features/milestones/' }
+          { text: t('global.docs.milestonesGuide'), path: 'user/features/milestones/' }
         ])
       );
 
@@ -862,9 +849,9 @@ export class FullCalendarSettingTab {
       const docsPara = notice.createEl('p');
       docsPara.append(
         createDocsLinksFragment([
-          { text: 'Onboarding and daily use', path: 'user/guides/' },
-          { text: 'Calendar types', path: 'user/calendars/' },
-          { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+          { text: t('global.docs.onboardingAndDailyUse'), path: 'user/guides/' },
+          { text: t('global.docs.calendarTypes'), path: 'user/calendars/' },
+          { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
         ])
       );
     }

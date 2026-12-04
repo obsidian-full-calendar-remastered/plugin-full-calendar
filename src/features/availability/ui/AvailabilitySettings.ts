@@ -47,8 +47,7 @@ export class AvailabilitySettingsModal extends Modal {
 
     // Setup/Onboarding Helper Link
     const descEl = tokenSetting.descEl;
-    const linkDiv = descEl.createDiv();
-    linkDiv.setCssProps({ marginTop: '6px' });
+    const linkDiv = descEl.createDiv({ cls: 'ofc-availability-desc-link' });
     const tokenLink = linkDiv.createEl('a', {
       text: t('availability.settings.githubPatLink'),
       cls: 'ofc-doc-link external-link'
@@ -67,8 +66,7 @@ export class AvailabilitySettingsModal extends Modal {
       .setDesc(t('availability.settings.privacyCleanupDesc'));
 
     const privacyDescEl = privacySetting.descEl;
-    const privacyLinksDiv = privacyDescEl.createDiv();
-    privacyLinksDiv.setCssProps({ marginTop: '6px' });
+    const privacyLinksDiv = privacyDescEl.createDiv({ cls: 'ofc-availability-desc-link' });
 
     privacyLinksDiv.createSpan({
       text: `${t('availability.settings.cleanupTokenHelp')} `
@@ -95,7 +93,7 @@ export class AvailabilitySettingsModal extends Modal {
       .addText(text => {
         text
           .setValue(PluginState.getSettings().availabilityExportPath || '')
-          .setPlaceholder('E.g., calendars/availability')
+          .setPlaceholder(t('availability.settings.exportPathPlaceholder'))
           .onChange(value => {
             PluginState.getSettings().availabilityExportPath = value.trim();
             void PluginState.saveSettings(false);

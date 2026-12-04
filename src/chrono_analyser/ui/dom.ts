@@ -362,7 +362,7 @@ export function createDOMStructure(rootEl: HTMLElement): void {
   analysisTypeCard.createDiv({
     cls: 'stat-value small-text',
     attr: { id: 'currentAnalysisTypeStat' },
-    text: 'N/A'
+    text: t('global.notAvailable')
   });
   analysisTypeCard.createDiv({
     cls: 'stat-label',

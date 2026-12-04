@@ -7,6 +7,7 @@
  */
 
 import { activeDocument, type App } from 'obsidian';
+import { t } from '../../../../features/i18n/i18n';
 import { PluginState } from '../../../../core/PluginState';
 import { PLUGIN_SLUG } from '../../../../types';
 import {
@@ -43,7 +44,7 @@ export const bindDailyNoteLink = (
   }
 
   dateLabel.dataset.ofcDailyNoteBound = 'true';
-  dateLabel.setCssProps({ cursor: 'pointer' });
+  dateLabel.addClass('ofc-daily-note-link');
   dateLabel.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
@@ -101,7 +102,6 @@ export function createWeatherDecorator(
 
     panelEl.createDiv({ cls: 'ofc-weather-desc' }).setText(data.desc);
 
-    panelEl.setCssProps({ cursor: 'pointer' });
     panelEl.addEventListener('click', e => {
       e.stopPropagation();
       const doc = el?.ownerDocument || activeDocument;
@@ -129,14 +129,13 @@ export function createWeatherDecorator(
     emojiTempEl.createSpan({ cls: 'ofc-weather-emoji' }).setText('🌤️❓');
 
     if (isFirst) {
-      emojiTempEl.createSpan({ cls: 'ofc-weather-temp' }).setText('Configure');
-      panelEl.createDiv({ cls: 'ofc-weather-desc' }).setText('Set weather location');
+      emojiTempEl.createSpan({ cls: 'ofc-weather-temp' }).setText(t('ui.weather.configure'));
+      panelEl.createDiv({ cls: 'ofc-weather-desc' }).setText(t('ui.weather.setLocation'));
     } else {
-      emojiTempEl.createSpan({ cls: 'ofc-weather-temp' }).setText('Setup');
-      panelEl.createDiv({ cls: 'ofc-weather-desc' }).setText('Click to configure');
+      emojiTempEl.createSpan({ cls: 'ofc-weather-temp' }).setText(t('ui.weather.setup'));
+      panelEl.createDiv({ cls: 'ofc-weather-desc' }).setText(t('ui.weather.clickToConfigure'));
     }
 
-    panelEl.setCssProps({ cursor: 'pointer' });
     panelEl.addEventListener('click', e => {
       e.stopPropagation();
       const doc = el?.ownerDocument || activeDocument;
@@ -163,8 +162,6 @@ export function createWeatherDecorator(
 
     const emojiEl = topEl.createSpan({ cls: 'ofc-weather-month-emoji' });
     emojiEl.setText(data.emoji);
-
-    emojiEl.setCssProps({ cursor: 'pointer' });
 
     emojiEl.addEventListener('click', e => {
       e.stopPropagation();

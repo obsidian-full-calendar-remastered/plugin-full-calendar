@@ -31,10 +31,44 @@ interface VersionSectionProps {
   embedded?: boolean;
 }
 
-const renderMarkdownLinks = (text: string): React.ReactNode[] =>
-  parseMarkdownLinks(text).map((segment, idx) => {
+const renderInlineFormatting = (text: string, keyPrefix: string): React.ReactNode[] => {
+  const inlineTokenRegex = /(`[^`]+`|\*\*[^*]+\*\*)/g;
+  const nodes: React.ReactNode[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = inlineTokenRegex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      nodes.push(text.slice(lastIndex, match.index));
+    }
+    const token = match[1];
+    if (token.startsWith('`') && token.endsWith('`')) {
+      nodes.push(
+        <code className="full-calendar-inline-code" key={`${keyPrefix}-code-${match.index}`}>
+          {token.slice(1, -1)}
+        </code>
+      );
+    } else if (token.startsWith('**') && token.endsWith('**')) {
+      nodes.push(
+        <strong key={`${keyPrefix}-bold-${match.index}`}>
+          {renderInlineFormatting(token.slice(2, -2), `${keyPrefix}-bold-${match.index}`)}
+        </strong>
+      );
+    }
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (lastIndex < text.length) {
+    nodes.push(text.slice(lastIndex));
+  }
+
+  return nodes;
+};
+
+const renderMarkdownInline = (text: string): React.ReactNode[] =>
+  parseMarkdownLinks(text).flatMap((segment, idx) => {
     if (segment.kind === 'text') {
-      return segment.text;
+      return renderInlineFormatting(segment.text, `text-${idx}`);
     }
 
     return (
@@ -46,7 +80,7 @@ const renderMarkdownLinks = (text: string): React.ReactNode[] =>
         key={`md-link-${idx}`}
         onClick={e => e.stopPropagation()}
       >
-        {segment.text}
+        {renderInlineFormatting(segment.text, `link-${idx}`)}
       </a>
     );
   });
@@ -75,14 +109,15 @@ export const VersionSection = ({
             key={idx}
           >
             <div className="full-calendar-change-icon">
+              {change.type === 'notice' && '📢'}
               {change.type === 'new' && '✨'}
               {change.type === 'improvement' && '🔧'}
               {change.type === 'fix' && '🐛'}
             </div>
             <div className="change-content">
-              <div className="full-calendar-change-title">{renderMarkdownLinks(change.title)}</div>
+              <div className="full-calendar-change-title">{renderMarkdownInline(change.title)}</div>
               <div className="full-calendar-change-description">
-                {renderMarkdownLinks(change.description)}
+                {renderMarkdownInline(change.description)}
               </div>
             </div>
           </div>

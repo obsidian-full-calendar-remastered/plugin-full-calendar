@@ -41,7 +41,7 @@ export function renderGoogleSettingsContent(
     .setName(t('google.customCredentials.enable.label'))
     .setDesc(
       createDescWithDocs(t('google.customCredentials.enable.description'), [
-        { text: 'Google calendar setup', path: 'user/calendars/gcal' }
+        { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' }
       ])
     )
     .addToggle(toggle => {
@@ -134,9 +134,9 @@ export function renderGoogleSettings(
     .setName(t('google.title'))
     .setDesc(
       createDescWithDocs(t('google.description'), [
-        { text: 'Google calendar setup', path: 'user/calendars/gcal' },
-        { text: 'Calendar sources settings', path: 'user/settings/sources' },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' },
+        { text: t('global.docs.calendarSourcesSettings'), path: 'user/settings/sources' },
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .addExtraButton(button => {
@@ -149,9 +149,9 @@ export function renderGoogleSettings(
             {
               title: t('google.title') || 'Google Accounts',
               docsLinks: [
-                { text: 'Google calendar setup', path: 'user/calendars/gcal' },
-                { text: 'Calendar sources settings', path: 'user/settings/sources' },
-                { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' },
+                { text: t('global.docs.calendarSourcesSettings'), path: 'user/settings/sources' },
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
               ]
             },
             (contentEl, rerenderModal) => {

@@ -430,7 +430,7 @@ export class ViewEventInteractionHandler {
       mouseEvent.clientX,
       mouseEvent.clientY
     );
-    if (!target?.instanceOf(Element) || !target.closest('.tasks-backlog-view')) {
+    if (!(target instanceof Element) || !target.closest('.tasks-backlog-view')) {
       return;
     }
 
@@ -440,11 +440,11 @@ export class ViewEventInteractionHandler {
       }
 
       await PluginState.getCache().unscheduleTaskEvent(eventApi.id);
-      showNotice('Task returned to backlog');
+      showNotice(t('notices.taskReturnedToBacklog'));
     } catch (error) {
       console.error('Failed to return task to backlog:', error);
       const message = error instanceof Error ? error.message : 'Unknown error occurred';
-      showNotice(`Failed to return task to backlog: ${message}`);
+      showNotice(t('notices.taskReturnToBacklogFailed', { message }));
     }
   }
 }

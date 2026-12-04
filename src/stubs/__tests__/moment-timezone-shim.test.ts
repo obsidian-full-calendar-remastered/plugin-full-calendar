@@ -59,7 +59,6 @@ describe('moment-timezone-shim and moment-shim', () => {
   describe('date-holidays integration with custom vendor bundle', () => {
     it('should fetch US, CA, and JP holidays without throwing TypeError: m.default.tz is not a function', () => {
       const vendorPath = path.resolve(__dirname, '../../../vendor/date-holidays-custom.min.js');
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
       const HolidaysModule = require(vendorPath) as
         { default?: HolidaysConstructor } | HolidaysConstructor;
       const HolidaysClass = (

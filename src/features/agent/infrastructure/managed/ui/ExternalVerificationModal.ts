@@ -6,6 +6,7 @@
  */
 
 import { type App, Modal } from 'obsidian';
+import { t } from '../../../../i18n/i18n';
 import { openExternalUrl } from '../../../../../utils/openExternalUrl';
 import { showNotice } from '../../../../../utils/showNotice';
 import {
@@ -27,7 +28,9 @@ export async function startTrialWithVerification(
   const outcome = await accountService.startAnonymousTrial();
   if (outcome.status === 'active') {
     const creditsFormatted = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
-    showNotice(`Free trial activated (${creditsFormatted} credits).`);
+    showNotice(
+      t('agent.managed.verification.trialActivatedWithCredits', { credits: creditsFormatted })
+    );
     onActivated(outcome.usage);
     return true;
   }
@@ -82,22 +85,22 @@ export class ExternalVerificationModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
 
-    contentEl.createEl('h3', { text: 'Verify trial registration' });
+    contentEl.createEl('h3', { text: t('agent.managed.verification.title') });
     contentEl.createEl('p', {
-      text: 'Complete the quick security check in your browser to activate your free trial.'
+      text: t('agent.managed.verification.body')
     });
 
     const btnRow = contentEl.createDiv({ cls: 'modal-button-container' });
 
     const openBtn = btnRow.createEl('button', {
       cls: 'mod-cta',
-      text: 'Open verification page'
+      text: t('agent.managed.verification.openPage')
     });
     openBtn.addEventListener('click', () => {
       openExternalUrl(this.verificationUrl);
     });
 
-    const cancelBtn = btnRow.createEl('button', { text: 'Cancel' });
+    const cancelBtn = btnRow.createEl('button', { text: t('global.cancel') });
     cancelBtn.addEventListener('click', () => {
       this.close();
     });
@@ -108,14 +111,14 @@ export class ExternalVerificationModal extends Modal {
     void this.accountService
       .pollVerification(this.transactionId, this.abortController.signal)
       .then(() => {
-        showNotice('Free trial activated.');
+        showNotice(t('agent.managed.verification.trialActivated'));
         this.onVerified();
         this.close();
       })
       .catch(err => {
         if (this.abortController?.signal.aborted) return;
         const msg = err instanceof Error ? err.message : String(err);
-        showNotice(`Verification did not complete: ${msg}`);
+        showNotice(t('agent.managed.verification.failed', { message: msg }));
         this.close();
       });
   }

@@ -120,7 +120,7 @@ export function renderOutlookSettings(
       createDescWithDocs(t('outlook.description'), [
         { text: t('outlook.docs.setupGuide'), path: 'user/calendars/outlook' },
         { text: t('outlook.misc.settingsSourcesLink'), path: 'user/settings/sources' },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .addExtraButton(button => {
@@ -141,7 +141,7 @@ export function renderOutlookSettings(
                   text: t('outlook.misc.settingsSourcesLink'),
                   path: 'user/settings/sources'
                 },
-                { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
               ]
             },
             (contentEl, rerenderModal) => {

@@ -1,18 +1,5 @@
-import {
-  AlarmSchema,
-  CommonSchema,
-  EventSchema,
-  OFCEvent,
-  ParsedDate,
-  ParsedTime,
-  TimeSchema,
-  parseEvent,
-  serializeEvent,
-  validateEvent
-} from './schema';
-import { z } from 'zod';
+import { AlarmSchema, parseEvent, serializeEvent, validateEvent } from './schema';
 import fc from 'fast-check';
-import { ZodFastCheck } from 'zod-fast-check';
 
 describe('schema parsing tests', () => {
   describe('single events', () => {
@@ -444,41 +431,84 @@ describe('schema parsing tests', () => {
   });
 
   describe('property-based tests', () => {
-    const zfc = ZodFastCheck()
-      .override(
-        ParsedDate,
-        fc
-          .date({
-            min: new Date(2000, 0, 0),
-            max: new Date(2150, 0, 0)
-          })
-          .map(
-            date =>
-              `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date
-                .getDate()
-                .toString()
-                .padStart(2, '0')}`
-          )
-      )
-      .override(
-        ParsedTime,
-        fc
-          .date()
-          .map(
-            date =>
-              `${date.getHours().toString().padStart(2, '0')}:${date
-                .getMinutes()
-                .toString()
-                .padStart(2, '0')}`
-          )
+    const dateArb = fc
+      .date({
+        min: new Date(2000, 0, 1),
+        max: new Date(2150, 0, 1),
+        noInvalidDate: true
+      })
+      .map(
+        date =>
+          `${date.getFullYear()}-${(date.getMonth() + 1).toString().padStart(2, '0')}-${date
+            .getDate()
+            .toString()
+            .padStart(2, '0')}`
       );
 
+    const timeArb = fc
+      .tuple(fc.integer({ min: 0, max: 23 }), fc.integer({ min: 0, max: 59 }))
+      .map(([h, m]) => `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`);
+
+    const commonArb = (requireCategory: boolean) =>
+      fc.record(
+        {
+          title: fc.string(),
+          id: fc.string(),
+          uid: fc.string(),
+          category: fc.string(),
+          subCategory: fc.string(),
+          description: fc.string(),
+          location: fc.string(),
+          isTask: fc.boolean()
+        },
+        { requiredKeys: requireCategory ? ['title', 'category'] : ['title'] }
+      );
+
+    const timeUnionArb = fc.oneof(
+      fc.record({ allDay: fc.constant(true as const) }),
+      fc.record({
+        allDay: fc.constant(false as const),
+        startTime: timeArb,
+        endTime: fc.option(timeArb, { nil: null })
+      })
+    );
+
+    const eventUnionArb = fc.oneof(
+      fc.record({
+        type: fc.constant('single' as const),
+        date: dateArb,
+        endDate: fc.option(dateArb, { nil: null }),
+        completed: fc.option(
+          fc.oneof(
+            dateArb,
+            fc.constant(true as const),
+            fc.constant(false as const),
+            fc.constant(null)
+          ),
+          { nil: undefined }
+        )
+      }),
+      fc.record({
+        type: fc.constant('recurring' as const),
+        endDate: fc.option(dateArb, { nil: null }),
+        daysOfWeek: fc.array(fc.constantFrom('U', 'M', 'T', 'W', 'R', 'F', 'S'), {
+          minLength: 1,
+          maxLength: 7
+        }),
+        skipDates: fc.array(dateArb, { maxLength: 3 })
+      }),
+      fc.record({
+        type: fc.constant('rrule' as const),
+        startDate: dateArb,
+        endDate: fc.option(dateArb, { nil: null }),
+        rrule: fc.constant('FREQ=WEEKLY;BYDAY=MO'),
+        skipDates: fc.array(dateArb, { maxLength: 3 })
+      })
+    );
+
     it('parses', () => {
-      const CommonArb = zfc.inputOf(CommonSchema.extend({ category: z.string() }));
-      const TimeArb = zfc.inputOf(TimeSchema);
-      const EventArb = zfc.inputOf(EventSchema);
       const EventInputArbitrary = fc
-        .tuple(CommonArb, TimeArb, EventArb)
+        .tuple(commonArb(true), timeUnionArb, eventUnionArb)
         .map(([common, time, event]) => ({
           ...common,
           ...time,
@@ -493,18 +523,9 @@ describe('schema parsing tests', () => {
     });
 
     it('roundtrips', () => {
-      const ExtendedCommonSchema = CommonSchema.extend({ category: z.string().optional() });
-      const CommonArb = zfc.outputOf(ExtendedCommonSchema);
-      const TimeArb = zfc.outputOf(TimeSchema);
-      const EventArb = zfc.outputOf(EventSchema);
-
-      const OFCEventArbitrary: fc.Arbitrary<OFCEvent> = fc
-        .tuple(CommonArb, TimeArb, EventArb)
-        .map(([common, time, event]) => ({
-          ...common,
-          ...time,
-          ...event
-        }));
+      const OFCEventArbitrary = fc
+        .tuple(commonArb(false), timeUnionArb, eventUnionArb)
+        .map(([common, time, event]) => parseEvent({ ...common, ...time, ...event }));
 
       fc.assert(
         fc.property(OFCEventArbitrary, event => {

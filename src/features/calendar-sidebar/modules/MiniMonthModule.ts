@@ -1,4 +1,5 @@
 import { setIcon } from 'obsidian';
+import { t } from '../../i18n/i18n';
 import { ISidebarModule, SidebarContext } from '../types';
 import { PluginState } from '../../../core/PluginState';
 import { CollapsibleSection } from '../components/CollapsibleSection';
@@ -50,9 +51,9 @@ export class MiniMonthModule implements ISidebarModule {
   public renderHeaderActions(actionsEl: HTMLElement): void {
     const todayBtn = actionsEl.createEl('button', {
       cls: 'ofc-sidebar-action-btn ofc-mini-month-today-btn',
-      text: 'Today'
+      text: t('ui.sidebar.today')
     });
-    todayBtn.setAttribute('title', 'Go to today');
+    todayBtn.setAttribute('title', t('ui.sidebar.goToToday'));
     todayBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
       const now = new Date();

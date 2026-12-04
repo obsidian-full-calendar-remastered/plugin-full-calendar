@@ -198,7 +198,6 @@ describe('noteUtils', () => {
 
   describe('waitForFileAtPath', () => {
     it('should return file once it is found by getFileByPath', async () => {
-      // eslint-disable-next-line obsidianmd/no-tfile-tfolder-cast
       const mockFile = { path: 'Folder/File.md' } as unknown as TFile;
       const mockApp = {
         getFileByPath: jest.fn().mockReturnValue(mockFile)
@@ -221,7 +220,6 @@ describe('noteUtils', () => {
   describe('waitForMetadataWithTimeout', () => {
     it('should return metadata immediately if it exists in cache', async () => {
       const mockMeta = { frontmatter: {} } as CachedMetadata;
-      // eslint-disable-next-line obsidianmd/no-tfile-tfolder-cast
       const mockFile = {} as unknown as TFile;
       const mockApp = {
         getMetadata: jest.fn().mockReturnValue(mockMeta)
@@ -233,7 +231,6 @@ describe('noteUtils', () => {
 
     it('should wait for metadata promise and return it', async () => {
       const mockMeta = { frontmatter: {} } as CachedMetadata;
-      // eslint-disable-next-line obsidianmd/no-tfile-tfolder-cast
       const mockFile = {} as unknown as TFile;
       const mockApp = {
         getMetadata: jest.fn().mockReturnValue(null),

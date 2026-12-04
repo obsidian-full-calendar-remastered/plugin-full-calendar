@@ -1,4 +1,5 @@
 import { ISidebarModule, SidebarContext } from '../types';
+import { t } from '../../i18n/i18n';
 import { PluginState } from '../../../core/PluginState';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SidebarStateStore } from '../SidebarStateStore';
@@ -188,7 +189,7 @@ export class UpNextWeatherModule implements ISidebarModule {
 
     if (items.length === 0) {
       const emptyEl = this.listEl.createDiv({ cls: 'ofc-upnext-empty' });
-      emptyEl.createSpan({ text: 'No upcoming events today' });
+      emptyEl.createSpan({ text: t('ui.sidebar.noUpcomingToday') });
       return;
     }
 
@@ -220,12 +221,12 @@ export class UpNextWeatherModule implements ISidebarModule {
       const diffMins = Math.round((item.start.getTime() - now.getTime()) / 60000);
 
       if (item.allDay) {
-        timePill.setText('All day');
+        timePill.setText(t('ui.sidebar.allDay'));
       } else if (diffMins <= 0 && (!item.end || item.end > now)) {
-        timePill.setText('Now');
+        timePill.setText(t('ui.sidebar.now'));
         timePill.addClass('is-ongoing');
       } else if (diffMins > 0 && diffMins < 60) {
-        timePill.setText(`in ${diffMins}m`);
+        timePill.setText(t('ui.sidebar.inMinutes', { minutes: diffMins }));
         timePill.addClass('is-soon');
       } else {
         const hours = item.start.getHours().toString().padStart(2, '0');
@@ -236,7 +237,7 @@ export class UpNextWeatherModule implements ISidebarModule {
       // Bottom Row: Time details & Weather
       const bottomRow = contentBox.createDiv({ cls: 'ofc-upnext-bottom-row' });
       const timeRangeText = item.allDay
-        ? 'All day'
+        ? t('ui.sidebar.allDay')
         : `${this.formatTime(item.start)}${item.end ? ` - ${this.formatTime(item.end)}` : ''}`;
       bottomRow.createSpan({ cls: 'ofc-upnext-time-range', text: timeRangeText });
 
@@ -255,7 +256,10 @@ export class UpNextWeatherModule implements ISidebarModule {
             cls: 'ofc-upnext-weather-rain-warn',
             text: `🌧️ ${forecast.precipProb}%`
           });
-          rainWarn.setAttribute('title', `Precipitation probability: ${forecast.precipProb}%`);
+          rainWarn.setAttribute(
+            'title',
+            t('ui.weather.precipitationProbability', { percent: forecast.precipProb })
+          );
         }
       }
 

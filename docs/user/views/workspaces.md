@@ -10,7 +10,7 @@ Workspaces allow you to save and switch between customized calendar setups. A wo
 - **Default Calendar**: Which calendar is pre-selected when creating an event while using this workspace.
 - **Filters**: [Category overrides](../events/categories.md), tasks visibility, and all‑day event toggles.
 - **Display Options**: View type (Month, Week, Day, or [Timeline](timeline_view.md)), week start day, and time grid settings.
-- **Default Date**: The explicit start date loaded by default, selected via an interactive date picker with a Reset-to-Today button.
+- **Default Date**: The start date loaded by default—supports relative date anchors (`today`, `tomorrow`, `yesterday`, `thisWeek`, `thisMonth`), sliding offsets (`+1d`, `-1w`), or absolute ISO dates (`YYYY-MM-DD`) via preset suggestions and an interactive calendar picker with a Reset-to-Today button.
 
 ---
 
@@ -23,11 +23,12 @@ Workspaces allow you to save and switch between customized calendar setups. A wo
 
 ### Workspace Default Open Date
 
-Each workspace can specify an explicit date to jump to whenever the workspace is activated:
+Each workspace can specify a relative or fixed date anchor to jump to whenever the workspace is activated:
 
-- **Interactive Date Picker**: Choose a specific project kickoff, exam week, or milestone date directly using a native HTML5 date input rather than typing raw date strings.
+- **Relative Date Anchors & Sliding Offsets**: Enter dynamic keywords (`today`, `tomorrow`, `yesterday`, `thisWeek`, `thisMonth`) or sliding offsets (`+1d`, `-1w`, `+1m`, `-1y`) so your workspace always opens on a rolling planning window. Preset suggestions are offered inline via a native autocomplete list.
+- **Interactive Calendar Picker & ISO Dates**: Pick a fixed project kickoff, exam week, or milestone date (`YYYY-MM-DD`) directly from the built-in calendar popover button.
 - **Reset to Today**: Click the **Reset to Today** button to immediately revert the workspace to open on today's current date.
-- **Dynamic View Alignment**: When switching workspaces, Full Calendar smoothly navigates to the workspace's target date while honoring the workspace's custom view type (Month, Week, Day, Timeline).
+- **Dynamic View Alignment**: When switching workspaces, Full Calendar resolves the configured anchor dynamically and smoothly navigates to the target date while honoring the workspace's custom view type (Month, Week, Day, Timeline).
 
 ### Workspace Default Calendar
 

@@ -1,4 +1,5 @@
 import { App, Component, parseYaml, MarkdownRenderChild } from 'obsidian';
+import { t } from '../i18n/i18n';
 import { Calendar, EventSourceInput, EventClickArg, EventApi } from '@fullcalendar/core';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
@@ -428,7 +429,9 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
       parsedConfig = sanitizeEmbeddedConfig(isPlainRecord(parsed) ? parsed : {});
     } catch (e) {
       container.createEl('pre', {
-        text: `Full Calendar: Failed to parse configuration.\n${e instanceof Error ? e.message : String(e)}`
+        text: t('ui.codeblock.parseConfigFailed', {
+          error: e instanceof Error ? e.message : String(e)
+        })
       });
       return;
     }
@@ -448,7 +451,7 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
           const itemConfigType = Array.isArray(itemConfig) ? 'array' : typeof itemConfig;
           targetEl.empty();
           targetEl.createEl('pre', {
-            text: `Full Calendar: Invalid item configuration (expected object, got ${itemConfigType})`
+            text: t('ui.codeblock.invalidItemConfig', { type: itemConfigType })
           });
           return;
         }
@@ -487,7 +490,9 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
         const strategy = await getOrLoadStrategy(strategyName, plugin);
         if (!strategy) {
           targetEl.empty();
-          targetEl.createEl('pre', { text: `Unknown widget type: ${strategyName}` });
+          targetEl.createEl('pre', {
+            text: t('ui.codeblock.unknownWidgetType', { type: strategyName })
+          });
           return;
         }
 
@@ -604,7 +609,9 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
       } catch (e) {
         container.empty();
         container.createEl('pre', {
-          text: `Rendering failed: ${e instanceof Error ? e.message : String(e)}`
+          text: t('ui.codeblock.renderingFailed', {
+            error: e instanceof Error ? e.message : String(e)
+          })
         });
       }
     };

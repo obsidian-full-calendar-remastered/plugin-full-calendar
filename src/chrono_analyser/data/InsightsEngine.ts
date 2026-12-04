@@ -1,6 +1,7 @@
 // src/chrono_analyser/data/InsightsEngine.ts
 
 import { TimeRecord } from './types';
+import { t } from '../../features/i18n/i18n';
 import { InsightsConfig } from '../ui/ui';
 import { FilterPayload } from '../ui/UIService';
 
@@ -93,7 +94,7 @@ export class InsightsEngine {
           displayTextFragments: [
             // MODIFIED
             {
-              text: 'No insights found. Log more activities or configure your Insight Groups with Personas to unlock powerful analytics.',
+              text: t('chrono.analyser.insights.noInsightsFound'),
               bold: false
             }
           ],
@@ -637,7 +638,7 @@ export class InsightsEngine {
     } else if (last7DaysByHierarchy.size > 0) {
       insights.push({
         displayTextFragments: [
-          { text: 'Your wellness routines were consistent this week. Keep it up!', bold: false }
+          { text: t('chrono.analyser.insights.wellnessConsistent'), bold: false }
         ], // MODIFIED
         category: '❤️ WELLNESS & ROUTINE',
         sentiment: 'positive',

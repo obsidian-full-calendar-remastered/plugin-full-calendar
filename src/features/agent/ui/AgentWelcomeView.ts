@@ -107,12 +107,12 @@ export class AgentWelcomeView {
     setIcon(iconBadge, 'sparkles');
     headerRow.createEl('h3', {
       cls: 'ofc-agent-welcome-title',
-      text: 'Choose how to run calendar agent'
+      text: t('agent.welcome.chooseModeTitle')
     });
 
     this.rootEl.createEl('p', {
       cls: 'ofc-agent-welcome-subtitle',
-      text: '100% of features work free with BYOK — zero paywalls. Reads only your calendar events and optional weather, never your notes.'
+      text: t('agent.welcome.chooseModeSubtitle')
     });
 
     const grid = this.rootEl.createDiv({ cls: 'ofc-agent-onboarding-grid' });
@@ -123,41 +123,47 @@ export class AgentWelcomeView {
       cls: 'ofc-agent-onboarding-card ofc-agent-onboarding-card-featured'
     });
     const instantTop = instantCard.createDiv({ cls: 'ofc-agent-onboarding-card-top' });
-    instantTop.createSpan({ cls: 'ofc-agent-onboarding-badge', text: 'Recommended' });
+    instantTop.createSpan({
+      cls: 'ofc-agent-onboarding-badge',
+      text: t('agent.welcome.recommended')
+    });
     instantCard.createEl('h4', {
       cls: 'ofc-agent-onboarding-card-title',
-      text: 'Start instantly'
+      text: t('agent.welcome.startInstantly')
     });
     instantCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-desc',
-      text: `${trialCredits} free trial credits (${MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel}). No API key, no signup, no credit card.`
+      text: t('agent.welcome.trialCardDesc', {
+        credits: trialCredits,
+        estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+      })
     });
     instantCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-meta',
-      text: 'Strictly GDPR & ZDR on stateless EU inference · pre-tuned for FCR tool-calling.'
+      text: t('agent.welcome.trialCardMeta')
     });
 
     const startBtn = instantCard.createEl('button', {
       cls: 'mod-cta ofc-agent-onboarding-btn',
-      text: 'Start free trial',
+      text: t('agent.welcome.startFreeTrial'),
       attr: { type: 'button' }
     });
 
     const licenseToggle = instantCard.createEl('button', {
       cls: 'ofc-agent-onboarding-link',
-      text: 'Already have a license key?',
+      text: t('agent.welcome.alreadyHaveLicense'),
       attr: { type: 'button' }
     });
     const licenseRow = instantCard.createDiv({ cls: 'ofc-agent-onboarding-license is-hidden' });
     const licenseInput = licenseRow.createEl('input', {
       attr: {
         type: 'password',
-        placeholder: 'Paste license key'
+        placeholder: t('agent.welcome.pasteLicensePlaceholder')
       }
     });
     const activateKeyBtn = licenseRow.createEl('button', {
       cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-      text: 'Activate',
+      text: t('agent.welcome.activate'),
       attr: { type: 'button' }
     });
 
@@ -166,24 +172,24 @@ export class AgentWelcomeView {
     const byokTop = byokCard.createDiv({ cls: 'ofc-agent-onboarding-card-top' });
     byokTop.createSpan({
       cls: 'ofc-agent-onboarding-badge ofc-agent-onboarding-badge-free',
-      text: 'Free forever'
+      text: t('agent.welcome.freeForever')
     });
     byokCard.createEl('h4', {
       cls: 'ofc-agent-onboarding-card-title',
-      text: 'Bring your own key (BYOK)'
+      text: t('agent.welcome.byokTitle')
     });
     byokCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-desc',
-      text: 'Connect any OpenAI-compatible endpoint (cloud or local) directly from your device with zero gateway traffic.'
+      text: t('agent.welcome.byokDesc')
     });
     byokCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-meta',
-      text: 'Every single feature works free — zero paywalls.'
+      text: t('agent.welcome.byokMeta')
     });
 
     const byokBtn = byokCard.createEl('button', {
       cls: 'ofc-agent-onboarding-btn',
-      text: 'Use my own key',
+      text: t('agent.welcome.useMyOwnKey'),
       attr: { type: 'button' }
     });
 
@@ -196,7 +202,7 @@ export class AgentWelcomeView {
     startBtn.addEventListener('click', () => {
       void (async () => {
         setBusy(true);
-        startBtn.setText('Activating free trial...');
+        startBtn.setText(t('agent.welcome.activatingTrial'));
         try {
           const activated = await onboarding.onStartTrial();
           if (activated) {
@@ -204,11 +210,11 @@ export class AgentWelcomeView {
             return;
           }
           setBusy(false);
-          startBtn.setText('Start free trial');
+          startBtn.setText(t('agent.welcome.startFreeTrial'));
         } catch (err) {
-          showNotice(err instanceof Error ? err.message : 'Unable to start free trial.');
+          showNotice(err instanceof Error ? err.message : t('agent.welcome.unableToStartTrial'));
           setBusy(false);
-          startBtn.setText('Start free trial');
+          startBtn.setText(t('agent.welcome.startFreeTrial'));
         }
       })();
     });
@@ -224,19 +230,21 @@ export class AgentWelcomeView {
       void (async () => {
         const rawKey = licenseInput.value.trim();
         if (!rawKey) {
-          showNotice('Please enter a license key.');
+          showNotice(t('agent.welcome.enterLicenseNotice'));
           return;
         }
         setBusy(true);
-        activateKeyBtn.setText('Activating...');
+        activateKeyBtn.setText(t('agent.welcome.activating'));
         try {
           await onboarding.onActivateLicense(rawKey);
-          showNotice('License activated.');
+          showNotice(t('agent.welcome.licenseActivatedNotice'));
           options.onRefreshView?.();
         } catch (err) {
-          showNotice(err instanceof Error ? err.message : 'Unable to activate license key.');
+          showNotice(
+            err instanceof Error ? err.message : t('agent.welcome.unableToActivateLicense')
+          );
           setBusy(false);
-          activateKeyBtn.setText('Activate');
+          activateKeyBtn.setText(t('agent.welcome.activate'));
         }
       })();
     };

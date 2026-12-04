@@ -382,7 +382,7 @@ describe('AgentChatComponent', () => {
       href: a.getAttribute('href')
     }));
     expect(links).toEqual([
-      { text: 'Pricing & AI Plans', href: 'https://full-calendar-remastered.in/pricing/' },
+      { text: 'Pricing & AI plans', href: 'https://full-calendar-remastered.in/pricing/' },
       {
         text: 'BYOK',
         href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/'
@@ -390,7 +390,9 @@ describe('AgentChatComponent', () => {
     ]);
 
     const bubble = containerEl.createDiv({ cls: 'ofc-agent-msg-content' });
-    bubble.innerHTML = '<p>Summary</p><table><thead><tr><th>Date</th></tr></thead></table>';
+    bubble.createEl('p', { text: 'Summary' });
+    const table = bubble.createEl('table');
+    table.createEl('thead').createEl('tr').createEl('th', { text: 'Date' });
     (chat as unknown as { wrapScrollableTables: (el: HTMLElement) => void }).wrapScrollableTables(
       bubble
     );

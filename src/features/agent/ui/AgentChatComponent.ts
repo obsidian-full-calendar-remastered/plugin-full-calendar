@@ -632,12 +632,12 @@ export class AgentChatComponent extends Component {
   private wrapScrollableTables(container: HTMLElement): void {
     const tables = Array.from(container.querySelectorAll('table'));
     for (const table of tables) {
-      if (table.parentElement?.classList.contains('ofc-agent-table-scroll')) {
+      const parent = table.parentElement;
+      if (!parent || parent.classList.contains('ofc-agent-table-scroll')) {
         continue;
       }
-      const wrapper = document.createElement('div');
-      wrapper.className = 'ofc-agent-table-scroll';
-      table.parentNode?.insertBefore(wrapper, table);
+      const wrapper = parent.createDiv({ cls: 'ofc-agent-table-scroll' });
+      parent.insertBefore(wrapper, table);
       wrapper.appendChild(table);
     }
   }
@@ -826,35 +826,33 @@ export class AgentChatComponent extends Component {
     });
 
     const body = container.createDiv({ cls: 'ofc-agent-error-body' });
-    const message =
-      (errorText || '').trim() ||
-      'An unexpected error occurred while communicating with the model.';
+    const message = (errorText || '').trim() || t('agent.error.unexpected');
     body.setText(message);
 
     const isEntitlementError = this.isQuotaOrEntitlementError(message, errorCode);
     if (isEntitlementError) {
       const cta = container.createDiv({ cls: 'ofc-agent-error-cta' });
-      cta.appendChild(document.createTextNode('Activate it now on '));
+      cta.append(t('agent.error.entitlementCtaPrefix'));
       cta.createEl('a', {
         cls: 'ofc-agent-error-link',
-        text: 'Pricing & AI Plans',
+        text: t('agent.error.pricingPlans'),
         attr: {
           href: 'https://full-calendar-remastered.in/pricing/',
           target: '_blank',
           rel: 'noopener noreferrer'
         }
       });
-      cta.appendChild(document.createTextNode(' or use '));
+      cta.append(t('agent.error.entitlementCtaOr'));
       cta.createEl('a', {
         cls: 'ofc-agent-error-link',
-        text: 'BYOK',
+        text: t('agent.error.byok'),
         attr: {
           href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/',
           target: '_blank',
           rel: 'noopener noreferrer'
         }
       });
-      cta.appendChild(document.createTextNode(' (free forever).'));
+      cta.append(t('agent.error.entitlementCtaSuffix'));
     }
 
     const resolvedPrompt = (promptText ?? this.getLastUserPrompt() ?? '').trim();
@@ -873,7 +871,10 @@ export class AgentChatComponent extends Component {
           const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
           const upgradeBtn = actions.createEl('button', {
             cls: 'mod-cta ofc-agent-btn',
-            text: `Upgrade to ${targetSpec.title.toLowerCase()} ($${targetPlan === 'power' ? '11' : '7'}/mo)`,
+            text: t('agent.error.upgradeToPlan', {
+              plan: targetSpec.title.toLowerCase(),
+              price: targetPlan === 'power' ? '11' : '7'
+            }),
             attr: { type: 'button' }
           });
           upgradeBtn.addEventListener('click', () => {
@@ -884,7 +885,7 @@ export class AgentChatComponent extends Component {
         if (this.options.onOpenSettings) {
           const keyBtn = actions.createEl('button', {
             cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-            text: 'Enter license key',
+            text: t('agent.error.enterLicenseKey'),
             attr: { type: 'button' }
           });
           keyBtn.addEventListener('click', () => {
@@ -895,7 +896,7 @@ export class AgentChatComponent extends Component {
         if (this.options.onSwitchToByok) {
           const byokBtn = actions.createEl('button', {
             cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-            text: 'Switch to free BYOK',
+            text: t('agent.error.switchToFreeByok'),
             attr: { type: 'button' }
           });
           byokBtn.addEventListener('click', () => {

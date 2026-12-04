@@ -5,6 +5,7 @@
  */
 
 import { App, ButtonComponent, Modal, Setting } from 'obsidian';
+import { t } from '../../features/i18n/i18n';
 
 export interface DeprecatedSourceItem {
   name: string;
@@ -24,26 +25,31 @@ export class DeprecationWarningModal extends Modal {
     this.modalEl.addClass('full-calendar-deprecation-modal');
     const { contentEl } = this;
 
-    contentEl.createEl('h2', { text: 'Deprecated calendar providers in use' });
+    contentEl.createEl('h2', { text: t('modals.deprecation.title') });
 
     contentEl.createEl('p', {
-      text: 'The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:'
+      text: t('modals.deprecation.intro')
     });
 
     const listEl = contentEl.createEl('ul');
     for (const source of this.deprecatedSources) {
       const li = listEl.createEl('li');
       li.createEl('strong', { text: `${source.name} ` });
-      li.createSpan({ text: `(${source.typeName} provider) — ${source.message}` });
+      li.createSpan({
+        text: t('modals.deprecation.providerItem', {
+          typeName: source.typeName,
+          message: source.message
+        })
+      });
     }
 
     contentEl.createEl('p', {
-      text: 'Please visit the plugin settings to migrate or remove these calendar sources.'
+      text: t('modals.deprecation.footer')
     });
 
     new Setting(contentEl).addButton((btn: ButtonComponent) =>
       btn
-        .setButtonText('Dismiss')
+        .setButtonText(t('global.dismiss'))
         .setCta()
         .onClick(() => {
           this.close();

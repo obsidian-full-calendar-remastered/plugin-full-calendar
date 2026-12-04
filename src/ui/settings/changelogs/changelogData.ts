@@ -1,7 +1,7 @@
 // src/ui/changelogs/changelogData.ts
 
 export interface Change {
-  type: 'new' | 'fix' | 'improvement';
+  type: 'notice' | 'new' | 'fix' | 'improvement';
   title: string;
   description: string;
 }
@@ -13,6 +13,59 @@ export interface Version {
 
 // Add new versions to the TOP of this array.
 export const changelogData: Version[] = [
+  {
+    version: '0.13.8',
+    changes: [
+      {
+        type: 'notice',
+        title: 'BETA: Overhauled AI Calendar Agent',
+        description:
+          'Start instantly with a signup-free 1,000,000-credit trial (or optional Pro/Power plans (**Use code `BETAFCR` for 50% off**)) via our stateless GDPR & Zero Data Retention EU endpoints, or stay 100% free with BYOK. Includes real-time SSE streaming, collapsible step traces, docked live activity bar, and instant sync across the [Cockpit HUD and Right Sidebar](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/).'
+      },
+      {
+        type: 'notice',
+        title: 'Google & Outlook OAuth Server Migrated from Vercel to Cloudflare Workers',
+        description:
+          'Due to increasing traffic, the built-in Google and Microsoft Outlook OAuth handshake server has been migrated from Vercel to Cloudflare Workers. Token exchanges remain strictly stateless and in-memory only—see [Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367), [Outbound Network Requests](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/reference/network_requests/), and the [Privacy Policy](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/legal/privacy-policy/#intermediary-server-usage) for full details.'
+      },
+      {
+        type: 'new',
+        title: '[Agent] Visual Ghost Cards & On-Grid AI Proposal Review',
+        description:
+          'Preview AI schedule additions, reschedules, metadata edits, and deletions directly on the calendar grid as interactive [Ghost Cards](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#visual-ghost-cards-on-grid-reviews) with linked move highlights, hover approve/reject buttons, diff popovers, and a floating bottom-center Review HUD bar.'
+      },
+      {
+        type: 'new',
+        title: '[Agent] Inline Chrono Analytics, Weather & Plugin Docs Tools',
+        description:
+          'Ask the [Calendar Agent](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#inline-chrono-analytics-weather-plugin-help-tools) to analyze your time with interactive inline Chrono charts, check hourly/daily weather forecasts alongside upcoming plans, or search cached plugin documentation offline.'
+      },
+      {
+        type: 'new',
+        title: 'Workspaces Relative Date Anchors & Russian (ru) Locale',
+        description:
+          'Configure workspace [default open dates](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/workspaces/#workspace-default-open-date) with relative keywords (`today`, `thisWeek`, `thisMonth`) and offsets (`+1d`, `-1w`), plus complete [Russian (`ru`)](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/i18n/) UI and NLP localization and `slotMinTime`/`slotMaxTime` support in `fc-calendar` embeds.'
+      },
+      {
+        type: 'improvement',
+        title: 'Mobile & Narrow Calendar Layouts',
+        description:
+          'Overhauled [narrow and mobile views](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/interactions/#mobile-navigation) with colored per-day month dots, DST-safe day-by-day agenda browsing with a `+` create button, two-row top toolbar, safe-area bottom clearance, and auto-collapsed dismissible [Cockpit overlays](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#responsive-device-tier-strategy).'
+      },
+      {
+        type: 'improvement',
+        title: 'Safe OAuth Reconnection & Live Linked-Note Indexing',
+        description:
+          'Migrated OAuth handshakes to Cloudflare Workers with dedicated Reconnect buttons and account-mismatch protection for [Google](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/gcal/#reconnecting-an-existing-account) and [Outlook](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/outlook/#reconnecting-an-existing-account), and enabled live re-indexing when changing the [Linked Notes directory](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/event-linked-notes/).'
+      },
+      {
+        type: 'fix',
+        title: 'CalDAV Alarms, Tasks Scheduling & Agent Reliability',
+        description:
+          'Removed the 7-day [CalDAV alarm](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/reminders/#calendar-provider-reminders) cap and isolated invalid VALARMs, honored timed backlog drops and task checkbox time-block placement for [Obsidian Tasks](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/tasks-plugin-integration/), restored embedded timegrid height, and added optional BYOK temperature auto-healing for Claude and o1/o3 models.'
+      }
+    ]
+  },
   {
     version: '0.13.7',
     changes: [

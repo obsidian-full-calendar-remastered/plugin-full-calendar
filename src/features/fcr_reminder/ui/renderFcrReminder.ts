@@ -22,7 +22,7 @@ export function renderFcrReminderSettingsContent(
   const manager = plugin.fcrReminderManager;
   if (!manager) {
     containerEl.createEl('p', {
-      text: 'FCR reminder companion manager is not initialized.',
+      text: t('settings.fcrReminder.managerNotInitialized'),
       cls: 'setting-item-description'
     });
     return;
@@ -61,25 +61,10 @@ export function renderFcrReminderSettingsContent(
 
     // 2.2. Offline Warning Banner element
     const bannerEl = containerEl.createDiv('full-calendar-companion-offline-banner');
-    bannerEl.setCssProps({
-      backgroundColor: 'rgba(224, 86, 86, 0.08)',
-      border: '1px solid var(--background-modifier-error)',
-      color: 'var(--text-normal)',
-      padding: '12px 16px',
-      borderRadius: '6px',
-      marginTop: '12px',
-      marginBottom: '12px',
-      fontSize: '13px',
-      lineHeight: '1.4',
-      display: 'none'
-    });
 
-    const titleSpan = bannerEl.createEl('strong', {
+    bannerEl.createEl('strong', {
+      cls: 'full-calendar-companion-offline-banner-title',
       text: t('settings.fcrReminder.offlineBanner.title')
-    });
-    titleSpan.setCssProps({
-      display: 'block',
-      marginBottom: '4px'
     });
 
     bannerEl.createSpan({
@@ -89,11 +74,7 @@ export function renderFcrReminderSettingsContent(
     // 2.3. Asynchronous Status Verification Check
     void (async () => {
       const isOnline = await manager.checkDaemonStatus();
-      if (!isOnline) {
-        bannerEl.setCssProps({ display: 'block' });
-      } else {
-        bannerEl.setCssProps({ display: 'none' });
-      }
+      bannerEl.classList.toggle('is-visible', !isOnline);
     })();
   }
 }
@@ -116,7 +97,7 @@ export function renderFcrReminderSettings(
     .setDesc(
       createDescWithDocs(t('settings.fcrReminder.description'), [
         { text: t('settings.fcrReminder.learnMore'), path: 'user/features/fcr-reminder' },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .addToggle(toggle => {
@@ -142,7 +123,7 @@ export function renderFcrReminderSettings(
                   text: t('settings.fcrReminder.learnMore'),
                   path: 'user/features/fcr-reminder'
                 },
-                { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
               ]
             },
             (contentEl, rerenderModal) => {

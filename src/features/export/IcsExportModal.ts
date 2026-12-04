@@ -65,7 +65,7 @@ export class IcsExportModal extends Modal {
       .addText(text => {
         text
           .setValue(this.targetFolderVal)
-          .setPlaceholder('E.g., calendars/exports')
+          .setPlaceholder(t('exportModal.savePathPlaceholder'))
           .onChange(val => {
             this.targetFolderVal = val.trim();
           });
@@ -229,12 +229,6 @@ export class IcsExportModal extends Modal {
 
     // --- Action Button Row ---
     const buttonRow = contentEl.createDiv({ cls: 'ofc-ics-export-button-row' });
-    buttonRow.setCssProps({
-      display: 'flex',
-      justifyContent: 'flex-end',
-      gap: '10px',
-      marginTop: '20px'
-    });
 
     // Cancel Button
     buttonRow.createEl('button', { text: t('exportModal.btnCancel') || 'Cancel' }, button => {

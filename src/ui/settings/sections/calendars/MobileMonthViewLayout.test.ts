@@ -289,7 +289,9 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
       view: { type: 'dayGridMonth' }
     });
     expect(dec15Cell.classList.contains('ofc-day-selected')).toBe(true);
-    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe('No events');
+    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe(
+      'ui.agenda.noEvents'
+    );
 
     // Async events arrive via eventsSet
     cal.getEvents.mockReturnValue([
@@ -575,7 +577,9 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     events[0].display = 'none';
     cal.refreshMobileAgenda?.();
     expect(dec11.querySelectorAll('.ofc-month-day-dot')).toHaveLength(0);
-    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe('No events');
+    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe(
+      'ui.agenda.noEvents'
+    );
   });
 
   it('handles named display timezones and DST 23h/25h day boundaries accurately', async () => {
@@ -615,7 +619,9 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
       jsEvent: new MouseEvent('click', { button: 0 }),
       view: { type: 'dayGridMonth' }
     });
-    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe('No events');
+    expect(containerEl.querySelector('.ofc-mobile-agenda-empty')?.textContent).toBe(
+      'ui.agenda.noEvents'
+    );
 
     cal.options.dateClick?.({
       date: new Date('2026-11-01T04:00:00Z'),

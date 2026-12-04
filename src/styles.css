@@ -712,10 +712,26 @@
 }
 
 .full-calendar-settings-search-button-style {
+  display: inline-flex;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   padding: 4px;
   background-color: var(--background-secondary-alt);
+}
+
+.full-calendar-settings-search-trigger.is-hidden {
+  display: none;
+}
+
+.full-calendar-settings-search-input-wrap {
+  position: relative;
+  width: 0;
+  overflow: hidden;
+  transition: width 140ms ease;
+}
+
+.full-calendar-settings-search-input-wrap.is-expanded {
+  width: 170px;
 }
 
 .full-calendar-settings-search-input-style {
@@ -723,6 +739,18 @@
   padding: 6px 28px 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--background-modifier-border);
+}
+
+.full-calendar-settings-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+}
+
+.full-calendar-settings-search-clear.is-visible {
+  display: inline-flex;
 }
 
 /* Settings Description Links & Documentation Links */
@@ -1073,6 +1101,7 @@ a.ofc-holiday-doc-link:focus-visible {
   font-family: var(--font-interface);
   transition: transform 0.15s ease, background-color 0.15s ease;
   line-height: 1.2;
+  cursor: pointer;
 }
 
 .ofc-weather-panel:hover {
@@ -1387,6 +1416,10 @@ a.ofc-holiday-doc-link:focus-visible {
   border: 1px dashed var(--background-modifier-border);
   border-radius: 6px;
   font-size: 0.9em;
+}
+
+.ofc-weather-unconfigured {
+  cursor: pointer;
 }
 
 .ofc-weather-unconfigured:hover {
@@ -2011,5 +2044,59 @@ a.ofc-holiday-doc-link:focus-visible {
   margin-top: 0;
   margin-bottom: 0.5rem;
   font-size: 1.1em;
+}
+
+.ofc-availability-share-modal .is-hidden {
+  display: none;
+}
+
+.ofc-availability-modal-buttons {
+  margin-top: 2rem;
+}
+
+.ofc-availability-desc-link {
+  margin-top: 6px;
+}
+
+.ofc-ics-export-button-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.ofc-fcr-reminder-offline-notice {
+  font-weight: bold;
+  border-left: 4px solid var(--text-error, #ff5555);
+}
+
+.full-calendar-companion-offline-banner {
+  background-color: rgba(224, 86, 86, 0.08);
+  border: 1px solid var(--background-modifier-error);
+  color: var(--text-normal);
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  display: none;
+}
+
+.full-calendar-companion-offline-banner.is-visible {
+  display: block;
+}
+
+.full-calendar-companion-offline-banner-title {
+  display: block;
+  margin-bottom: 4px;
+}
+
+.ofc-daily-note-link {
+  cursor: pointer;
+}
+
+.ofc-pat-modal-docs {
+  margin-bottom: 12px;
 }
 

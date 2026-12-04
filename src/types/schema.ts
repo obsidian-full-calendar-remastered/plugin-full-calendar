@@ -169,7 +169,7 @@ export const EventSchema = z
 
     if (dailyDefined && (weeklyDefined || monthlyOrYearlyDefined || positionalMonthlyDefined)) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message:
           'A daily recurring event cannot define weekly, monthly, or yearly recurrence rules.',
         path: ['fcrDaily']
@@ -178,7 +178,7 @@ export const EventSchema = z
 
     if (weeklyDefined && monthlyOrYearlyDefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message:
           'A recurring event cannot be both weekly (daysOfWeek) and monthly/yearly (dayOfMonth).',
         path: ['daysOfWeek']
@@ -188,7 +188,7 @@ export const EventSchema = z
     // --- MODIFIED CHECK ---
     if (!weeklyDefined && !monthlyOrYearlyDefined && !positionalMonthlyDefined && !dailyDefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message:
           'A recurring event must define a recurrence rule (either daysOfWeek, dayOfMonth, repeatOn, or fcrDaily).'
       });
@@ -197,7 +197,7 @@ export const EventSchema = z
 
     if (data.month !== undefined && data.dayOfMonth === undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: 'A yearly recurring event (with month) must also have a dayOfMonth.',
         path: ['month']
       });
@@ -206,7 +206,7 @@ export const EventSchema = z
     // --- ADDITION: Mutual exclusivity for monthly rules ---
     if (data.dayOfMonth !== undefined && data.repeatOn !== undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message:
           'A monthly recurring event can repeat on a specific day of the month OR on a numbered weekday, but not both.',
         path: ['repeatOn']

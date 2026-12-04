@@ -127,10 +127,7 @@ export class FcrReminderManager {
             'WARNING: FCR Reminder Companion daemon is offline. You will NOT receive native desktop notifications.';
           const notice = showNotice(message, 15000);
           if (notice && notice.messageEl) {
-            notice.messageEl.setCssProps({
-              fontWeight: 'bold',
-              borderLeft: '4px solid var(--text-error, #ff5555)'
-            });
+            notice.messageEl.addClass('ofc-fcr-reminder-offline-notice');
           }
         }
       })();

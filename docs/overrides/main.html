@@ -6,14 +6,14 @@
   <meta property="og:title" content="{% if page.title %}{{ page.title }} - {% endif %}{{ config.site_name }}" />
   <meta property="og:description" content="{% if page.meta and page.meta.description %}{{ page.meta.description }}{% elif config.site_description %}{{ config.site_description }}{% else %}Professional calendar orchestration for Obsidian with local note-based and remote (Google Calendar, Outlook, CalDAV, ICS) providers.{% endif %}" />
   <meta property="og:url" content="{{ page.canonical_url }}" />
-  <meta property="og:image" content="{{ config.site_url }}assets/branding/icon-light.png" />
+  <meta property="og:image" content="{{ config.site_url }}assets/branding/favicon.png" />
   <meta property="og:site_name" content="{{ config.site_name }}" />
 
   <!-- Twitter -->
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="{% if page.title %}{{ page.title }} - {% endif %}{{ config.site_name }}" />
   <meta name="twitter:description" content="{% if page.meta and page.meta.description %}{{ page.meta.description }}{% elif config.site_description %}{{ config.site_description }}{% else %}Professional calendar orchestration for Obsidian with local note-based and remote (Google Calendar, Outlook, CalDAV, ICS) providers.{% endif %}" />
-  <meta name="twitter:image" content="{{ config.site_url }}assets/branding/icon-light.png" />
+  <meta name="twitter:image" content="{{ config.site_url }}assets/branding/favicon.png" />
 
   {% if config.extra.docs_channel == "beta" %}
   <!-- Prevent search engines from indexing unreleased Beta documentation -->
@@ -41,7 +41,7 @@
     "url": "{{ config.site_url }}",
     "description": "Professional calendar orchestration for Obsidian with local note-based and remote (Google Calendar, Outlook, CalDAV, ICS) providers.",
     "applicationSubCategory": "Calendar and Task Management",
-    "softwareVersion": "{{ config.extra.docs_version | default('0.13.7') }}",
+    "softwareVersion": "{{ config.extra.docs_version | default('0.13.8') }}",
     "offers": {
       "@type": "Offer",
       "price": "0.00",

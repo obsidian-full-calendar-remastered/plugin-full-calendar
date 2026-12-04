@@ -4,6 +4,7 @@
  */
 
 import Plotly from './plotly-custom';
+import { t } from '../../features/i18n/i18n';
 import {
   TimeRecord,
   SunburstData,
@@ -535,7 +536,10 @@ export function renderTimeSeriesChart(
               chartType === 'line' ? 'Overall Trend' : `Stacked by ${String(stackingLevel)}`
             }`
           },
-    xaxis: { title: isCompact ? undefined : { text: 'Period' }, type: 'date' },
+    xaxis: {
+      title: isCompact ? undefined : { text: t('chrono.analyser.charts.period') },
+      type: 'date'
+    },
     yaxis: { title: { text: metric === 'count' ? 'Count' : 'Hours' } },
     margin: isCompact ? { t: 16, b: 44, l: 40, r: 16 } : { t: 50, b: 80, l: 60, r: 30 },
     ...(isCompact ? { legend: { orientation: 'h', y: -0.25 } } : {}),
@@ -620,7 +624,9 @@ export function renderActivityPatternChart(
         : isCompact
           ? undefined
           : { text: `Total ${metric === 'count' ? 'Events' : 'Hours'} by Task Start Hour` },
-      xaxis: { title: isCompact ? undefined : { text: 'Hour of Day (0-23)' } },
+      xaxis: {
+        title: isCompact ? undefined : { text: t('chrono.analyser.charts.hourOfDayAxis') }
+      },
       yaxis: { title: { text: metric === 'count' ? 'Count' : 'Hours' } },
       margin: activityLayoutMargin
     };
@@ -641,8 +647,10 @@ export function renderActivityPatternChart(
         ? { text: options.title }
         : isCompact
           ? undefined
-          : { text: 'Activity Heatmap (Day vs Task Start Hour)' },
-      xaxis: { title: isCompact ? undefined : { text: 'Hour of Day (0-23)' } },
+          : { text: t('chrono.analyser.charts.activityHeatmapTitle') },
+      xaxis: {
+        title: isCompact ? undefined : { text: t('chrono.analyser.charts.hourOfDayAxis') }
+      },
       margin: isCompact ? { t: 16, b: 40, l: 64, r: 16 } : activityLayoutMargin
     };
   }
@@ -749,14 +757,15 @@ export function renderErrorLog(
   safeEmpty(errorLogEntries);
 
   if (processingErrors.length === 0) {
-    errorLogSummary.textContent =
-      'No processing issues found; all data is sourced from the main cache.';
+    errorLogSummary.textContent = t('chrono.analyser.charts.noProcessingIssues');
     errorLogContainer.addClass('is-hidden');
     errorLogContainer.removeClass('is-visible');
     return;
   }
 
-  errorLogSummary.textContent = `Found ${processingErrors.length} issue(s) during data translation:`;
+  errorLogSummary.textContent = t('chrono.analyser.charts.foundIssues', {
+    count: processingErrors.length
+  });
 
   processingErrors.forEach(err => {
     const details = safeCreateEl(errorLogEntries, 'details', {
@@ -765,15 +774,17 @@ export function renderErrorLog(
     const summary = safeCreateEl(details, 'summary');
     const content = safeCreateDiv(details, { cls: 'log-entry-content' });
 
-    summary.textContent = `⚠️ ${err.file || 'Unknown file'}`;
+    summary.textContent = `⚠️ ${err.file || t('chrono.analyser.charts.unknownFile')}`;
 
-    safeCreateEl(content, 'strong', { text: 'Path: ' });
-    content.appendChild(content.ownerDocument.createTextNode(err.path || 'N/A'));
+    safeCreateEl(content, 'strong', { text: t('chrono.analyser.charts.pathLabel') });
+    content.appendChild(content.ownerDocument.createTextNode(err.path || t('global.notAvailable')));
     safeCreateEl(content, 'br');
 
-    safeCreateEl(content, 'strong', { text: 'Reason: ' });
+    safeCreateEl(content, 'strong', { text: t('chrono.analyser.charts.reasonLabel') });
     content.appendChild(
-      content.ownerDocument.createTextNode(err.reason || 'No specific reason provided.')
+      content.ownerDocument.createTextNode(
+        err.reason || t('chrono.analyser.charts.noReasonProvided')
+      )
     );
   });
   errorLogContainer.removeClass('is-hidden');

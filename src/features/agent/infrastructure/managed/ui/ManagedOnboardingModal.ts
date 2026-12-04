@@ -6,6 +6,7 @@
  */
 
 import { type App, Modal } from 'obsidian';
+import { t } from '../../../../i18n/i18n';
 import { showNotice } from '../../../../../utils/showNotice';
 import {
   type IManagedAccountService,
@@ -57,28 +58,31 @@ class ManagedOnboardingModal extends Modal {
     contentEl.empty();
     contentEl.addClass('ofc-managed-onboarding-modal');
 
-    contentEl.createEl('h2', { text: 'Welcome to full calendar agent' });
+    contentEl.createEl('h2', { text: t('agent.managed.onboarding.title') });
 
     const intro = contentEl.createDiv({ cls: 'ofc-managed-status-panel' });
     intro.createEl('p', {
       cls: 'ofc-managed-status-line',
-      text: 'Strictly GDPR-compliant with zero data retention (ZDR)'
+      text: t('agent.managed.onboarding.gdprHeadline')
     });
     intro.createEl('p', {
       cls: 'ofc-managed-status-sub',
-      text: 'Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.'
+      text: t('agent.managed.onboarding.gdprBody')
     });
 
     const trialCredits = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
     const detailsList = contentEl.createEl('ul', { cls: 'ofc-managed-onboarding-list' });
     detailsList.createEl('li', {
-      text: `Free trial ($0): Includes ${trialCredits} lifetime credits (${MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel}) with no signup or credit card.`
+      text: t('agent.managed.onboarding.trialBullet', {
+        credits: trialCredits,
+        estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+      })
     });
     detailsList.createEl('li', {
-      text: 'Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.'
+      text: t('agent.managed.onboarding.paidBullet')
     });
     detailsList.createEl('li', {
-      text: 'Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).'
+      text: t('agent.managed.onboarding.byokBullet')
     });
 
     const activationService = this.options.activationService;
@@ -87,31 +91,32 @@ class ManagedOnboardingModal extends Modal {
       const licenseInput = licenseRow.createEl('input', {
         attr: {
           type: 'password',
-          placeholder: 'Already have a license key? Paste it here'
+          placeholder: t('agent.managed.onboarding.licensePlaceholder')
         }
       });
       const activateBtn = licenseRow.createEl('button', {
-        text: 'Activate key and continue'
+        text: t('agent.managed.onboarding.activateAndContinue')
       });
       activateBtn.addEventListener('click', () => {
         void (async () => {
           const rawKey = licenseInput.value.trim();
           if (!rawKey) {
-            showNotice('Please enter a license key.');
+            showNotice(t('agent.welcome.enterLicenseNotice'));
             return;
           }
           activateBtn.disabled = true;
-          activateBtn.setText('Activating key...');
+          activateBtn.setText(t('agent.managed.onboarding.activatingKey'));
           try {
             await activationService.activateLicense(rawKey);
             await this.options.onAcknowledgeTrial();
-            showNotice('License activated.');
+            showNotice(t('agent.welcome.licenseActivatedNotice'));
             this.finish(true);
           } catch (err) {
-            const msg = err instanceof Error ? err.message : 'Unable to activate license key.';
+            const msg =
+              err instanceof Error ? err.message : t('agent.welcome.unableToActivateLicense');
             showNotice(msg);
             activateBtn.disabled = false;
-            activateBtn.setText('Activate key and continue');
+            activateBtn.setText(t('agent.managed.onboarding.activateAndContinue'));
           }
         })();
       });
@@ -121,12 +126,12 @@ class ManagedOnboardingModal extends Modal {
 
     const trialBtn = btnRow.createEl('button', {
       cls: 'mod-cta',
-      text: 'Start free trial and continue'
+      text: t('agent.managed.onboarding.startTrialAndContinue')
     });
     trialBtn.addEventListener('click', () => {
       void (async () => {
         trialBtn.disabled = true;
-        trialBtn.setText('Activating free trial...');
+        trialBtn.setText(t('agent.welcome.activatingTrial'));
         try {
           const activated = await startTrialWithVerification(
             this.app,
@@ -139,18 +144,18 @@ class ManagedOnboardingModal extends Modal {
             return;
           }
           trialBtn.disabled = false;
-          trialBtn.setText('Start free trial and continue');
+          trialBtn.setText(t('agent.managed.onboarding.startTrialAndContinue'));
         } catch (err) {
-          const msg = err instanceof Error ? err.message : 'Unable to start free trial.';
+          const msg = err instanceof Error ? err.message : t('agent.welcome.unableToStartTrial');
           showNotice(msg);
           trialBtn.disabled = false;
-          trialBtn.setText('Start free trial and continue');
+          trialBtn.setText(t('agent.managed.onboarding.startTrialAndContinue'));
         }
       })();
     });
 
     const byokBtn = btnRow.createEl('button', {
-      text: 'Switch to bring your own key'
+      text: t('agent.managed.onboarding.switchToByok')
     });
     byokBtn.addEventListener('click', () => {
       byokBtn.disabled = true;
@@ -166,7 +171,7 @@ class ManagedOnboardingModal extends Modal {
       })();
     });
 
-    const cancelBtn = btnRow.createEl('button', { text: 'Cancel' });
+    const cancelBtn = btnRow.createEl('button', { text: t('global.cancel') });
     cancelBtn.addEventListener('click', () => {
       this.finish(false);
     });

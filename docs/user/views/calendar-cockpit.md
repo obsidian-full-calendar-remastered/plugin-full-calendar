@@ -99,7 +99,7 @@ The Cockpit automatically optimizes its display across different screen sizes:
 | Device Tier | Viewport | Default State | Behavior & Mechanics |
 | :--- | :--- | :--- | :--- |
 | **Desktop** | $\ge 1024\text{ px}$ | **Expanded** | Always open by default. Resizable split pane with persistent width. Can be collapsed via `[<<]` button or double-clicking the splitter. |
-| **Tablet** | $768\text{ px} - 1023\text{ px}$ | **Collapsed** | Collapsed by default into a subtle left edge expand tab to preserve calendar column width on medium screens. Clicking the tab slides out the panel. |
+| **Compact / Narrow Pane** | $768\text{ px} - 1023\text{ px}$ (or narrow split leaf) | **Auto-Collapsed Overlay** | Automatically collapses into a left-edge expand tab (reserving header space so controls never overlap) without overwriting your persisted desktop state. Opening it slides out a dismissible overlay that closes on backdrop click or `Escape`. |
 | **Mobile** | $< 768\text{ px}$ | **Hidden** | Completely disabled on phone viewports (`.is-phone`) to prevent touch layout crowding and maximize full-screen calendar touch targets. |
 
 ---

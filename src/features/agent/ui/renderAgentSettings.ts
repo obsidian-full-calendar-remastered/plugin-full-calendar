@@ -319,11 +319,11 @@ export function renderAgentSettingsContent(
   };
 
   new Setting(containerEl)
-    .setName('Provider mode')
-    .setDesc('Choose between the free trial and managed plans or bring your own key (BYOK).')
+    .setName(t('agent.settings.providerMode.name'))
+    .setDesc(t('agent.settings.providerMode.desc'))
     .addDropdown(dropdown => {
-      dropdown.addOption('managed', 'Free trial and managed plans');
-      dropdown.addOption('byok', 'Bring your own key (BYOK)');
+      dropdown.addOption('managed', t('agent.settings.providerMode.managed'));
+      dropdown.addOption('byok', t('agent.settings.providerMode.byok'));
       dropdown.setValue(ensureAgentSettings().mode ?? 'managed');
       dropdown.onChange(async val => {
         ensureAgentSettings().mode = val === 'byok' ? 'byok' : 'managed';
@@ -350,7 +350,7 @@ export function openAgentSettingsModal(
   SettingsModal.open(
     plugin.app,
     {
-      title: t('agent.settings.title') || 'Agentic automations',
+      title: t('agent.settings.title'),
       docsLinks: AGENT_DOCS_LINKS
     },
     contentEl => {
@@ -377,7 +377,7 @@ export function renderAgentSettings(
     .addExtraButton(button => {
       button
         .setIcon('gear')
-        .setTooltip('Configure agent settings')
+        .setTooltip(t('agent.settings.configureTooltip'))
         .onClick(() => {
           openAgentSettingsModal(plugin, storage, logger, bridge);
         });

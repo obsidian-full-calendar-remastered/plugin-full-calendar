@@ -4,6 +4,7 @@
  */
 
 import { App, type EventRef, Modal, setIcon } from 'obsidian';
+import { t } from '../../i18n/i18n';
 import type { AgentChartAttachment } from '../types';
 import type { ChronoChartSpec, ChronoKpiPill } from '../../../chrono_analyser/data/types';
 import { ChronoAnalysisService } from '../../../chrono_analyser/ChronoAnalysisService';
@@ -163,7 +164,7 @@ export class ChatAnalyticsCard {
     this.chartHostEl = this.rootEl.createDiv({ cls: 'ofc-agent-analytics-chart-host' });
     this.chartHostEl.createDiv({
       cls: 'ofc-agent-analytics-loading',
-      text: 'Loading chart...'
+      text: t('agent.analytics.loadingChart')
     });
 
     this.renderer = new ChronoChartRenderer({
@@ -246,19 +247,19 @@ export class ChatAnalyticsCard {
     const toolbar = this.rootEl.createDiv({ cls: 'ofc-agent-analytics-toolbar' });
     const leftGroup = toolbar.createDiv({
       cls: 'ofc-agent-analytics-toolbar-group',
-      attr: { role: 'group', 'aria-label': 'Chart controls' }
+      attr: { role: 'group', 'aria-label': t('agent.analytics.chartControls') }
     });
     const rightGroup = toolbar.createDiv({ cls: 'ofc-agent-analytics-toolbar-group' });
 
     const isCount = this.currentSpec.metric === 'count';
     const hoursBtn = leftGroup.createEl('button', {
       cls: `ofc-agent-analytics-toggle ${!isCount ? 'is-active' : ''}`,
-      text: 'Hours',
+      text: t('agent.analytics.hours'),
       attr: { type: 'button', 'aria-pressed': String(!isCount) }
     });
     const countBtn = leftGroup.createEl('button', {
       cls: `ofc-agent-analytics-toggle ${isCount ? 'is-active' : ''}`,
-      text: 'Count',
+      text: t('agent.analytics.count'),
       attr: { type: 'button', 'aria-pressed': String(isCount) }
     });
 
@@ -279,7 +280,11 @@ export class ChatAnalyticsCard {
 
     const expandBtn = rightGroup.createEl('button', {
       cls: 'clickable-icon ofc-agent-analytics-icon-btn',
-      attr: { type: 'button', title: 'Expand chart', 'aria-label': 'Expand chart' }
+      attr: {
+        type: 'button',
+        title: t('agent.analytics.expandChart'),
+        'aria-label': t('agent.analytics.expandChart')
+      }
     });
     setIcon(expandBtn, 'maximize-2');
     expandBtn.addEventListener('click', () => {
@@ -291,8 +296,8 @@ export class ChatAnalyticsCard {
         cls: 'clickable-icon ofc-agent-analytics-icon-btn',
         attr: {
           type: 'button',
-          title: 'Open in chrono analyzer',
-          'aria-label': 'Open in chrono analyzer'
+          title: t('agent.analytics.openInChrono'),
+          'aria-label': t('agent.analytics.openInChrono')
         }
       });
       setIcon(openTabBtn, 'external-link');
@@ -307,8 +312,8 @@ export class ChatAnalyticsCard {
       cls: 'clickable-icon ofc-agent-analytics-icon-btn',
       attr: {
         type: 'button',
-        title: 'Copy codeblock',
-        'aria-label': 'Copy codeblock'
+        title: t('agent.analytics.copyCodeblock'),
+        'aria-label': t('agent.analytics.copyCodeblock')
       }
     });
     setIcon(copyBtn, 'copy');
@@ -316,10 +321,10 @@ export class ChatAnalyticsCard {
       void navigator.clipboard
         .writeText(specToCodeblock(this.currentSpec))
         .then(() => {
-          showNotice('Codeblock copied to clipboard.');
+          showNotice(t('agent.analytics.codeblockCopied'));
         })
         .catch(() => {
-          showNotice('Failed to copy codeblock.');
+          showNotice(t('agent.analytics.codeblockCopyFailed'));
         });
     });
   }
@@ -329,12 +334,12 @@ export class ChatAnalyticsCard {
     if (type === 'pie' || type === 'sunburst') {
       const pieBtn = groupEl.createEl('button', {
         cls: `ofc-agent-analytics-toggle ${type === 'pie' ? 'is-active' : ''}`,
-        text: 'Pie',
+        text: t('agent.analytics.pie'),
         attr: { type: 'button', 'aria-pressed': String(type === 'pie') }
       });
       const sunBtn = groupEl.createEl('button', {
         cls: `ofc-agent-analytics-toggle ${type === 'sunburst' ? 'is-active' : ''}`,
-        text: 'Sunburst',
+        text: t('agent.analytics.sunburst'),
         attr: { type: 'button', 'aria-pressed': String(type === 'sunburst') }
       });
       pieBtn.addEventListener('click', () => {
@@ -361,12 +366,12 @@ export class ChatAnalyticsCard {
       const isStacked = this.currentSpec.timeSeriesType === 'stackedArea';
       const lineBtn = groupEl.createEl('button', {
         cls: `ofc-agent-analytics-toggle ${!isStacked ? 'is-active' : ''}`,
-        text: 'Line',
+        text: t('agent.analytics.line'),
         attr: { type: 'button', 'aria-pressed': String(!isStacked) }
       });
       const areaBtn = groupEl.createEl('button', {
         cls: `ofc-agent-analytics-toggle ${isStacked ? 'is-active' : ''}`,
-        text: 'Stacked',
+        text: t('agent.analytics.stacked'),
         attr: { type: 'button', 'aria-pressed': String(isStacked) }
       });
       lineBtn.addEventListener('click', () => {

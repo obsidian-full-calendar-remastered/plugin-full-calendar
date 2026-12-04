@@ -1,4 +1,5 @@
 import { Component, TFile, App } from 'obsidian';
+import { t } from '../i18n/i18n';
 import { DateTime } from 'luxon';
 import { getDateFromFile } from 'obsidian-daily-notes-interface';
 import {
@@ -81,8 +82,7 @@ export class EmbeddedWeather extends Component {
     const pluginSettings = PluginState.getSettings();
     if (pluginSettings.weatherLatitude === null || pluginSettings.weatherLongitude === null) {
       const warnEl = this.containerEl.createDiv({ cls: 'ofc-weather-unconfigured' });
-      warnEl.setText('Weather is not configured. Click here to configure weather location.');
-      warnEl.setCssProps({ cursor: 'pointer' });
+      warnEl.setText(t('ui.weather.notConfigured'));
       warnEl.addEventListener('click', () => {
         interface AppWithSetting {
           setting?: {
@@ -135,7 +135,7 @@ export class EmbeddedWeather extends Component {
       if (!forecast || !forecast[targetDateStr]) {
         this.containerEl
           .createDiv({ cls: 'ofc-weather-error' })
-          .setText(`Failed to load weather forecast for ${targetDateStr}.`);
+          .setText(t('ui.weather.loadDayFailed', { date: targetDateStr }));
         return;
       }
       this.renderDayWeather(
@@ -166,7 +166,7 @@ export class EmbeddedWeather extends Component {
       if (!forecast) {
         this.containerEl
           .createDiv({ cls: 'ofc-weather-error' })
-          .setText(`Failed to load weekly forecast.`);
+          .setText(t('ui.weather.loadWeekFailed'));
         return;
       }
       this.renderWeekWeather(this.containerEl, startOfWeek, forecast, unit, this.config);
@@ -327,7 +327,7 @@ export class EmbeddedWeather extends Component {
           .setText(formatTempRange(dayData.minTemp, dayData.maxTemp, unit));
       } else {
         dayRow.createDiv({ cls: 'ofc-weather-week-emoji' }).setText('❓');
-        dayRow.createDiv({ cls: 'ofc-weather-week-temp' }).setText('N/a');
+        dayRow.createDiv({ cls: 'ofc-weather-week-temp' }).setText(t('global.notAvailable'));
       }
     }
 

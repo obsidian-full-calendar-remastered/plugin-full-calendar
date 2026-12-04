@@ -129,12 +129,11 @@ class GeneratePatModal extends Modal {
     const { contentEl, titleEl } = this;
     titleEl.setText(t('api.settings.patModalTitle'));
 
-    const descEl = contentEl.createDiv({ cls: 'ofc-settings-modal-docs' });
-    descEl.setCssProps({ marginBottom: '12px' });
+    const descEl = contentEl.createDiv({ cls: 'ofc-settings-modal-docs ofc-pat-modal-docs' });
     descEl.appendChild(
       createDescWithDocs(t('api.settings.patModalDesc'), [
-        { text: 'PAT documentation', path: 'user/features/api' },
-        { text: 'Scopes & permissions', path: 'user/settings/api' }
+        { text: t('global.docs.patDocumentation'), path: 'user/features/api' },
+        { text: t('global.docs.scopesAndPermissions'), path: 'user/settings/api' }
       ])
     );
 
@@ -266,8 +265,8 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: 'REST Server documentation', path: 'user/features/api' },
-        { text: 'REST API architecture', path: 'architecture/api/rest-server' }
+        { text: t('global.docs.restServerDocumentation'), path: 'user/features/api' },
+        { text: t('global.docs.restApiArchitecture'), path: 'architecture/api/rest-server' }
       ])
     );
 
@@ -275,7 +274,7 @@ export function renderApiAccessSettingsContent(
     .setName(t('api.settings.serverEnable'))
     .setDesc(
       createDescWithDocs(t('api.settings.serverEnableDesc'), [
-        { text: 'Local server setup', path: 'user/features/api' }
+        { text: t('global.docs.localServerSetup'), path: 'user/features/api' }
       ])
     )
     .addToggle(toggle => {
@@ -313,8 +312,8 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: 'Personal Access Tokens', path: 'user/features/api' },
-        { text: 'Scopes & security', path: 'user/settings/api' }
+        { text: t('global.docs.personalAccessTokens'), path: 'user/features/api' },
+        { text: t('global.docs.scopesAndSecurity'), path: 'user/settings/api' }
       ])
     );
 
@@ -395,8 +394,8 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: 'Authorized plugins guide', path: 'user/settings/api' },
-        { text: 'Security best practices', path: 'user/settings/api' }
+        { text: t('global.docs.authorizedPluginsGuide'), path: 'user/settings/api' },
+        { text: t('global.docs.securityBestPractices'), path: 'user/settings/api' }
       ])
     );
 
@@ -469,9 +468,9 @@ export function renderApiAccessSettings(
       createDescWithDocs(
         'Configure local REST API server, Personal Access Tokens (PATs), and external plugin authorizations.',
         [
-          { text: 'Developer API & REST server', path: 'user/features/api' },
-          { text: 'API & Security settings', path: 'user/settings/api' },
-          { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+          { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api' },
+          { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api' },
+          { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
         ]
       )
     )
@@ -487,16 +486,16 @@ export function renderApiAccessSettings(
     .addExtraButton(button => {
       button
         .setIcon('gear')
-        .setTooltip('Configure api, rest server, and access tokens')
+        .setTooltip(t('api.settings.configureTooltip'))
         .onClick(() => {
           SettingsModal.open(
             plugin.app,
             {
               title: t('api.settings.title') || 'API access',
               docsLinks: [
-                { text: 'Developer API & REST server', path: 'user/features/api' },
-                { text: 'API & Security settings', path: 'user/settings/api' },
-                { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api' },
+                { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api' },
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
               ]
             },
             (contentEl, rerenderModal) => {

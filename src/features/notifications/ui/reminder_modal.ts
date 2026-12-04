@@ -1,4 +1,5 @@
 import { showNotice } from '../../../utils/showNotice';
+import { t } from '../../i18n/i18n';
 /**
  * @file reminder_modal.ts
  * @brief Launcher for the Reminder Modal.
@@ -32,7 +33,7 @@ export function launchReminderModal(
             try {
               await openFileForEvent(PluginState.getCache(), plugin.app, eventId);
             } catch (e) {
-              showNotice('Could not open event file.');
+              showNotice(t('notices.couldNotOpenEventFile'));
               console.error(e);
             }
             closeModal();
@@ -45,7 +46,7 @@ export function launchReminderModal(
                 if (type === 'default') {
                   // Destructive Snooze: Move Start Time
                   if (e.allDay) {
-                    showNotice('Cannot snooze start time of all-day events.');
+                    showNotice(t('notices.cannotSnoozeAllDay'));
                     return e;
                   }
 
@@ -57,7 +58,7 @@ export function launchReminderModal(
                   if (e.endTime) {
                     const end = DateTime.fromFormat(e.endTime, 'HH:mm');
                     if (end.isValid && newStart >= end) {
-                      throw new Error('Cannot snooze: New start time would be after end time.');
+                      throw new Error(t('notices.cannotSnoozeAfterEnd'));
                     }
                   }
 
@@ -74,13 +75,13 @@ export function launchReminderModal(
                   notify: { value: newNotify }
                 };
               });
-              showNotice(`Snoozed for ${minutes} minutes.`);
+              showNotice(t('notices.snoozedMinutes', { minutes }));
             } catch (e) {
               console.error('Snooze failed', e);
               if (e instanceof Error) {
                 showNotice(e.message);
               } else {
-                showNotice('Failed to snooze event.');
+                showNotice(t('notices.failedToSnooze'));
               }
             }
             closeModal();

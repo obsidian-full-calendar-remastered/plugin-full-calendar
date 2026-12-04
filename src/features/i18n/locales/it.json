@@ -71,7 +71,12 @@
         "title": "💡 Insights",
         "generate": "Genera insights",
         "configure": "Configura insights",
-        "placeholder": "Clicca su \"Genera insights\" per analizzare i tuoi dati."
+        "placeholder": "Clicca su \"Genera insights\" per analizzare i tuoi dati.",
+        "processing": "Processing...",
+        "analyzingData": "Analyzing your data...",
+        "viewInChart": "View in chart",
+        "noInsightsFound": "No insights found. Log more activities or configure your Insight Groups with Personas to unlock powerful analytics.",
+        "wellnessConsistent": "Your wellness routines were consistent this week. Keep it up!"
       },
       "filters": {
         "hierarchy": "📂 Filtra per gerarchia (sorgente calendario)",
@@ -128,7 +133,9 @@
       "stats": {
         "totalHours": "Ore totali (filtrate)",
         "filesInFilter": "File nel filtro",
-        "activeAnalysis": "Analisi attiva"
+        "activeAnalysis": "Analisi attiva",
+        "totalEvents": "Total events",
+        "totalHoursFiltered": "Total hours (filtered)"
       },
       "log": {
         "title": "📋 Log di elaborazione e problemi",
@@ -147,6 +154,27 @@
         "title": "MODALITÀ DEMO",
         "description": "Stai esplorando dati di esempio di ChronoAnalyser. Configura i tuoi gruppi di insight per passare permanentemente ai dati in tempo reale.",
         "turnOff": "Disattiva demo"
+      },
+      "detail": {
+        "titleFor": "Details for: {{category}}",
+        "columns": {
+          "project": "Project",
+          "subproject": "Subproject",
+          "duration": "Duration (h)",
+          "date": "Date",
+          "source": "Source"
+        }
+      },
+      "charts": {
+        "period": "Period",
+        "hourOfDayAxis": "Hour of Day (0-23)",
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
+        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
+        "foundIssues": "Found {{count}} issue(s) during data translation:",
+        "unknownFile": "Unknown file",
+        "pathLabel": "Path: ",
+        "reasonLabel": "Reason: ",
+        "noReasonProvided": "No specific reason provided."
       }
     }
   },
@@ -220,7 +248,21 @@
     "fcrReminderCompanionOfflineBold": "ATTENZIONE: Il demone FCR Reminder Companion è offline. NON riceverai notifiche desktop native fino al suo avvio.",
     "chronoAnalyserChartLoadFailed": "Failed to load charting library. Please check your internet connection.",
     "templateFileNotFoundPreset": "Template preset note file '{{path}}' was not found. Note creation aborted.",
-    "noPresetsConfigured": "No template presets are configured. Please add at least one template preset in settings."
+    "noPresetsConfigured": "No template presets are configured. Please add at least one template preset in settings.",
+    "failedFindActiveCalendar": "Failed to find active calendar view.",
+    "pasteGithubTokenFirst": "Please paste your GitHub Access Token first.",
+    "downloadingBreakAsset": "Downloading break timer asset {{filename}}...",
+    "downloadedBreakAsset": "Successfully downloaded {{filename}}",
+    "monthlyMilestonesSaved": "Monthly Milestones report saved permanently to your vault root! 📂",
+    "tempMilestonesDeleted": "Temporary milestones report deleted.",
+    "couldNotOpenEventFile": "Could not open event file.",
+    "cannotSnoozeAllDay": "Cannot snooze start time of all-day events.",
+    "cannotSnoozeAfterEnd": "Cannot snooze: New start time would be after end time.",
+    "snoozedMinutes": "Snoozed for {{minutes}} minutes.",
+    "failedToSnooze": "Failed to snooze event.",
+    "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
+    "taskReturnedToBacklog": "Task returned to backlog",
+    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}"
   },
   "eventCache": {
     "calendarNotFound": "Impossibile aggiungere l'evento: calendario con ID {{calendarId}} non trovato.",
@@ -1103,7 +1145,8 @@
         "title": "⚠️ App companion non in esecuzione",
         "message": "FCR Reminder non è in esecuzione. Avvia l'app companion per abilitare le notifiche native offline."
       },
-      "configButton": "Configure reminder companion settings"
+      "configButton": "Configure reminder companion settings",
+      "managerNotInitialized": "FCR reminder companion manager is not initialized."
     },
     "taskBacklog": {
       "addUnscheduledTask": "Add unscheduled task",
@@ -1248,6 +1291,11 @@
         "label": "Break duration (seconds)",
         "description": "How long the break overlay stays on screen."
       }
+    },
+    "search": {
+      "ariaLabel": "Search settings",
+      "placeholder": "Search settings...",
+      "clearAriaLabel": "Clear search"
     }
   },
   "modals": {
@@ -1552,7 +1600,8 @@
         "save": "Salva",
         "create": "Crea",
         "cancel": "Annulla"
-      }
+      },
+      "baseFilePlaceholder": "e.g., queries/work.base"
     },
     "bulkCategorize": {
       "title": "Scegli un metodo di aggiornamento massivo",
@@ -1639,6 +1688,12 @@
       "title": "Select a Template Preset",
       "description": "Choose a template to use for creating this linked note:",
       "cancel": "Cancel"
+    },
+    "deprecation": {
+      "title": "Deprecated calendar providers in use",
+      "intro": "The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:",
+      "providerItem": "({{typeName}} provider) — {{message}}",
+      "footer": "Please visit the plugin settings to migrate or remove these calendar sources."
     }
   },
   "google": {
@@ -1742,7 +1797,9 @@
         "delete": "Eliminare",
         "noActions": "Nessuna azione disponibile sugli eventi remoti",
         "openLocationUrl": "Open location in browser"
-      }
+      },
+      "syncingEvents": "Syncing calendar events...",
+      "unableToRender": "Unable to render calendar view"
     },
     "buttons": {
       "addCalendar": "Aggiungi calendario"
@@ -1754,6 +1811,65 @@
       "viewMonth": "Vista mese",
       "viewWeek": "Vista settimana",
       "viewDay": "Vista giorno"
+    },
+    "weather": {
+      "notConfigured": "Weather is not configured. Click here to configure weather location.",
+      "loadDayFailed": "Failed to load weather forecast for {{date}}.",
+      "loadWeekFailed": "Failed to load weekly forecast.",
+      "configure": "Configure",
+      "setLocation": "Set weather location",
+      "setup": "Setup",
+      "clickToConfigure": "Click to configure",
+      "precipitationProbability": "Precipitation probability: {{percent}}%"
+    },
+    "codeblock": {
+      "parseConfigFailed": "Full Calendar: Failed to parse configuration.\n{{error}}",
+      "invalidItemConfig": "Full Calendar: Invalid item configuration (expected object, got {{type}})",
+      "unknownWidgetType": "Unknown widget type: {{type}}",
+      "renderingFailed": "Rendering failed: {{error}}"
+    },
+    "sidebar": {
+      "expandCockpit": "Expand cockpit",
+      "cockpit": "Cockpit",
+      "collapseAllSections": "Collapse all sections",
+      "expandAllSections": "Expand all sections",
+      "resizerTitle": "Drag to resize, double-click to toggle",
+      "agentDisabled": "Calendar agent is disabled in plugin settings.",
+      "agentInitializing": "Agent service is initializing...",
+      "agentInitSlow": "Agent service is taking longer than expected to initialize.",
+      "today": "Today",
+      "goToToday": "Go to today",
+      "noUpcomingToday": "No upcoming events today",
+      "allDay": "All day",
+      "now": "Now",
+      "inMinutes": "in {{minutes}}m"
+    },
+    "toolbar": {
+      "viewDropdown": "View ▾",
+      "moreDropdown": "More ▾",
+      "workspace": "Workspace",
+      "goToDate": "Go to date",
+      "timelineDropdown": "Timeline ▾",
+      "timelineWeek": "Timeline week",
+      "timelineDay": "Timeline day",
+      "searchEvents": "Search events"
+    },
+    "agenda": {
+      "noEvents": "No events"
+    },
+    "breakTimer": {
+      "shooCat": "Shoo cat"
+    },
+    "milestones": {
+      "closeNotification": "Close notification"
+    },
+    "statusBar": {
+      "upcomingEvents": "Upcoming events",
+      "noUpcomingEvents": "No upcoming events"
+    },
+    "onboarding": {
+      "noCalendarsTitle": "No calendars available",
+      "noCalendarsDesc": "Thanks for downloading Full Calendar. Create a calendar below to begin."
     }
   },
   "notifications": {
@@ -1768,7 +1884,41 @@
   "global": {
     "learnMore": "Per saperne di più: ",
     "settingsHeader": "Passa tra gruppi di impostazioni focalizzati per mantenere la configurazione più snella e più facile da esaminare.",
-    "learnMoreLink": "Per saperne di più"
+    "learnMoreLink": "Per saperne di più",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "dismiss": "Dismiss",
+    "notAvailable": "N/A",
+    "docs": {
+      "troubleshooting": "Troubleshooting",
+      "activityWatchIntegration": "ActivityWatch integration",
+      "eventManagement": "Event management",
+      "tasksAndCategories": "Tasks and categories",
+      "secureCredentialStorage": "Secure credential storage",
+      "remindersAndNotifications": "Reminders and notifications",
+      "workspacesGuide": "Workspaces guide",
+      "viewsGuide": "Views guide",
+      "googleCalendarSetup": "Google calendar setup",
+      "calendarSourcesSettings": "Calendar sources settings",
+      "tasksIntegration": "Tasks integration",
+      "patDocumentation": "PAT documentation",
+      "scopesAndPermissions": "Scopes & permissions",
+      "restServerDocumentation": "REST Server documentation",
+      "restApiArchitecture": "REST API architecture",
+      "localServerSetup": "Local server setup",
+      "personalAccessTokens": "Personal Access Tokens",
+      "scopesAndSecurity": "Scopes & security",
+      "authorizedPluginsGuide": "Authorized plugins guide",
+      "securityBestPractices": "Security best practices",
+      "developerApiAndRestServer": "Developer API & REST server",
+      "apiAndSecuritySettings": "API & Security settings",
+      "displayAndBehavior": "Display and behavior",
+      "milestonesGuide": "Milestones guide",
+      "calendarTypes": "Calendar types",
+      "timezoneSupport": "Timezone support",
+      "interactionsAndGestures": "Interactions and gestures",
+      "onboardingAndDailyUse": "Onboarding and daily use"
+    }
   },
   "api": {
     "authorization": {
@@ -1810,7 +1960,8 @@
       "patSuccessDesc": "Your new Personal Access Token '{{name}}' has been created. Copy this token now. You will not be able to see it again!",
       "patSuccessCopy": "Copy",
       "patSuccessCopied": "Copied!",
-      "patSuccessClose": "I have copied the token"
+      "patSuccessClose": "I have copied the token",
+      "configureTooltip": "Configure API, REST server, and access tokens"
     }
   },
   "nlp": {
@@ -1895,9 +2046,9 @@
         "description": "ID client dell'app OAuth usato per l'accesso Microsoft."
       },
       "proxyUrl": {
-        "label": "URL proxy Vercel",
-        "description": "URL base per il tuo proxy token Microsoft (esempio: https://your-app.vercel.app).",
-        "placeholder": "https://your-app.vercel.app"
+        "label": "URL proxy token",
+        "description": "URL base per il tuo proxy token Microsoft (esempio: https://your-worker.workers.dev).",
+        "placeholder": "https://your-worker.workers.dev"
       },
       "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
@@ -1955,7 +2106,8 @@
       "privacyCleanupTitle": "Data Privacy & Cleanup",
       "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
       "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
-      "cleanupGistLink": "GitHub Gists Dashboard."
+      "cleanupGistLink": "GitHub Gists Dashboard.",
+      "exportPathPlaceholder": "E.g., calendars/availability"
     },
     "modal": {
       "title": "Share Availability",
@@ -2033,7 +2185,8 @@
     "filterDailyTimeRangeDesc": "Only export timed events occurring between specific hours of the day.",
     "dailyTimeRange": "Daily Hours",
     "dailyTimeRangeDesc": "Select the daily time window.",
-    "categoriesTitle": "Categories to Include"
+    "categoriesTitle": "Categories to Include",
+    "savePathPlaceholder": "E.g., calendars/exports"
   },
   "agent": {
     "sidebar": {
@@ -2054,7 +2207,9 @@
       "copyPrompt": "Copia prompt",
       "retryPrompt": "Riprova prompt",
       "promptCopiedNotice": "Prompt copiato negli appunti.",
-      "promptCopyFailedNotice": "Impossibile copiare il prompt."
+      "promptCopyFailedNotice": "Impossibile copiare il prompt.",
+      "openSettings": "Open agent settings",
+      "upgrade": "Upgrade"
     },
     "suggestions": {
       "today": "What's my schedule today?",
@@ -2118,7 +2273,8 @@
       "copiedNotice": "Audit log copied to clipboard!",
       "clearedNotice": "Audit logs cleared.",
       "noEntries": "No audit entries recorded yet.",
-      "payloadDetails": "Payload / details"
+      "payloadDetails": "Payload / details",
+      "errorPrefix": "Error: {{error}}"
     },
     "settings": {
       "title": "Agentic automations",
@@ -2156,7 +2312,18 @@
       "historyClearedNotice": "Agent chat history cleared.",
       "temperatureName": "Model temperature",
       "temperatureDesc": "Sampling temperature (e.g. 0.2). Leave empty to use provider default (recommended for Claude, o1/o3, and reasoning models).",
-      "temperaturePlaceholder": "Provider default (recommended)"
+      "temperaturePlaceholder": "Provider default (recommended)",
+      "configureTooltip": "Configure agent settings",
+      "providerMode": {
+        "name": "Provider mode",
+        "desc": "Choose between the free trial and managed plans or bring your own key (BYOK).",
+        "managed": "Free trial and managed plans",
+        "byok": "Bring your own key (BYOK)"
+      },
+      "docs": {
+        "agentGuide": "Full Calendar Agent guide",
+        "architectureSpec": "Agent architecture spec"
+      }
     },
     "writeBar": {
       "openAgentPanel": "Apri il pannello completo dell'agente del calendario",
@@ -2169,7 +2336,28 @@
     },
     "welcome": {
       "greeting": "Hi, how can I help?",
-      "subtitle": "Tell me what you need with your schedule, and we can get started."
+      "subtitle": "Tell me what you need with your schedule, and we can get started.",
+      "chooseModeTitle": "Choose how to run Calendar Agent",
+      "chooseModeSubtitle": "100% of features work free with BYOK — zero paywalls. Reads only your calendar events and optional weather, never your notes.",
+      "recommended": "Recommended",
+      "startInstantly": "Start instantly",
+      "trialCardDesc": "{{credits}} free trial credits ({{estimate}}). No API key, no signup, no credit card.",
+      "trialCardMeta": "Strictly GDPR & ZDR on stateless EU inference · pre-tuned for FCR tool-calling.",
+      "startFreeTrial": "Start free trial",
+      "alreadyHaveLicense": "Already have a license key?",
+      "pasteLicensePlaceholder": "Paste license key",
+      "activate": "Activate",
+      "activating": "Activating...",
+      "activatingTrial": "Activating free trial...",
+      "unableToStartTrial": "Unable to start free trial.",
+      "enterLicenseNotice": "Please enter a license key.",
+      "licenseActivatedNotice": "License activated.",
+      "unableToActivateLicense": "Unable to activate license key.",
+      "freeForever": "Free forever",
+      "byokTitle": "Bring your own key (BYOK)",
+      "byokDesc": "Connect any OpenAI-compatible endpoint (cloud or local) directly from your device with zero gateway traffic.",
+      "byokMeta": "Every single feature works free — zero paywalls.",
+      "useMyOwnKey": "Use my own key"
     },
     "trace": {
       "working": "Working...",
@@ -2203,6 +2391,89 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
+    },
+    "commandModal": {
+      "title": "Full Calendar Agent"
+    },
+    "error": {
+      "unexpected": "An unexpected error occurred while communicating with the model.",
+      "entitlementCtaPrefix": "Activate it now on ",
+      "pricingPlans": "Pricing & AI plans",
+      "entitlementCtaOr": " or use ",
+      "byok": "BYOK",
+      "entitlementCtaSuffix": " (free forever).",
+      "upgradeToPlan": "Upgrade to {{plan}} (${{price}}/mo)",
+      "enterLicenseKey": "Enter license key",
+      "switchToFreeByok": "Switch to free BYOK"
+    },
+    "analytics": {
+      "loadingChart": "Loading chart...",
+      "chartControls": "Chart controls",
+      "hours": "Hours",
+      "count": "Count",
+      "expandChart": "Expand chart",
+      "openInChrono": "Open in ChronoAnalyser",
+      "copyCodeblock": "Copy codeblock",
+      "codeblockCopied": "Codeblock copied to clipboard.",
+      "codeblockCopyFailed": "Failed to copy codeblock.",
+      "pie": "Pie",
+      "sunburst": "Sunburst",
+      "line": "Line",
+      "stacked": "Stacked"
+    },
+    "managed": {
+      "pledgeLabel": "No-paywall pledge: ",
+      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.",
+      "currentPlan": "Current plan",
+      "upgradeTo": "Upgrade to {{plan}}",
+      "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
+      "noActiveSessionStatus": "No active session yet. Click \"Start free trial\" below for {{credits}} free credits or paste a license key.",
+      "creditWeights": "Credit weights: 1 uncached input token = 1 credit · 1 cached input token = 0.1 credits · 1 output token = 4 credits.",
+      "activePlanStatus": "Active plan: {{plan}} ({{status}}) · Remaining credits: {{remaining}} / {{total}}",
+      "billingPeriodStatus": "Billing period: {{start}} to {{end}} · Tokens used — uncached input: {{uncached}}, cached input: {{cached}}, output: {{output}} (4x rate).",
+      "freeTrialName": "Free trial",
+      "freeTrialDesc": "Activate your one-time {{credits}}-credit lifetime free trial on this device.",
+      "registering": "Registering...",
+      "unableToStartTrial": "Unable to start trial.",
+      "licenseActivationName": "License key activation",
+      "licenseActivationDescActive": "Active license: {{masked}}. Paste a new key to switch plans or devices.",
+      "licenseActivationDescEmpty": "Paste your Pro ($7/mo) or Power ($11/mo) license key from your purchase email.",
+      "activateKey": "Activate key",
+      "activationFailed": "Activation failed.",
+      "enterYourLicenseNotice": "Please enter your license key.",
+      "deviceActivatedNotice": "Device activated successfully.",
+      "accountSyncName": "Account synchronization",
+      "accountSyncDescDeactivate": "Refresh server-authoritative credit balance or release this device activation.",
+      "accountSyncDescRefresh": "Refresh server-authoritative credit balance.",
+      "refreshBalance": "Refresh balance",
+      "unableToRefreshBalance": "Unable to refresh balance.",
+      "balanceRefreshedNotice": "Balance refreshed.",
+      "deactivateDevice": "Deactivate device",
+      "deactivationFailed": "Deactivation failed.",
+      "deviceDeactivatedNotice": "Device deactivated and local credentials cleared.",
+      "stagingGatewayName": "Staging gateway endpoint",
+      "stagingGatewayDesc": "Non-production builds only. Production builds always use the official gateway.",
+      "onboarding": {
+        "title": "Welcome to Full Calendar Agent",
+        "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
+        "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
+        "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
+        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.",
+        "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
+        "licensePlaceholder": "Already have a license key? Paste it here",
+        "activateAndContinue": "Activate key and continue",
+        "activatingKey": "Activating key...",
+        "startTrialAndContinue": "Start free trial and continue",
+        "switchToByok": "Switch to bring your own key"
+      },
+      "verification": {
+        "trialActivatedWithCredits": "Free trial activated ({{credits}} credits).",
+        "trialActivated": "Free trial activated.",
+        "title": "Verify trial registration",
+        "body": "Complete the quick security check in your browser to activate your free trial.",
+        "openPage": "Open verification page",
+        "failed": "Verification did not complete: {{message}}"
+      }
     }
   }
 }

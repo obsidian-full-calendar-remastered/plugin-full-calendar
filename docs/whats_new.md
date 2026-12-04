@@ -3,6 +3,20 @@
 This page highlights the latest **major features and improvements** to help you get the most out of the plugin.  
 For a detailed version-by-version breakdown, see the [Changelog](changelog.md).
 
+## 🤖 Calendar Agent (Managed AI & BYOK) + Visual On-Grid Review
+
+Converse with your schedule, analyze your time, and review AI-proposed changes directly on your calendar grid—with zero vault note access and strict cryptographic write safety:
+
+*   **1-Click Managed AI or 100% Free BYOK**: Start instantly with a signup-free **1,000,000-credit lifetime trial** (or optional Pro $7/mo and Power $11/mo plans) over our stateless, **GDPR-compliant, Zero Data Retention (ZDR)** EU gateway—or switch anytime to **Bring-Your-Own-Key (BYOK)** for OpenAI, OpenRouter, Groq, DeepSeek, and 100% offline local models (**Ollama** / **LM Studio**) with zero paywalled features.
+*   **Visual Ghost Cards & Floating Review HUD**: Pending AI creations, batch imports, reschedules (with dimmed origins, destination ghosts, and linked cross-hover glows), in-place metadata edits, and deletions project directly onto your calendar grid in real time. Hover for 1-click `✓` / `✕` actions, click for a detailed diff popover with **Show in Chat**, or use the floating bottom-center **Review HUD bar** (`GhostReviewHudBar`) for `‹` / `›` auto-navigation, preview toggling, and bulk **Approve All** / **Reject All**.
+*   **Real-Time Dual-Panel Streaming**: Live SSE streaming, collapsible step traces, a docked activity strip, and instant synchronization across the Left Cockpit HUD, Right Sidebar Leaf, and Command Modal—all backed by SHA-256 hash-bound approval cards and 5-minute TTL safety.
+*   **Inline Chrono Analytics, Weather, Offline Docs & Web Scraping**: Render interactive **Chrono Analyzer** charts inline in chat, check weather alongside upcoming events, query cached plugin docs offline, or scrape public syllabi and event schedules from URLs into batch checklists with individual ghost checkboxes.
+*   **Zero Vault Residue & OS Keychain Security**: The agent never reads your Obsidian markdown notes. Device P-256 keys, session tokens, and BYOK API keys are safeguarded in your operating system keychain (`secretStorage`), and all conversation logs reside strictly within `.obsidian/plugins/full-calendar-remastered/agent/`.
+
+➡️ Learn more in **[Calendar Agent](user/features/agent.md)**, **[Agent Architecture](architecture/system/features/agent-architecture.md)**, and **[Agent Specification](architecture/api/agent-spec.md)**.
+
+---
+
 ## 🚀 Calendar Cockpit (Left Command Panel)
 
 The **Calendar Cockpit** transforms wide desktop displays into an actionable command center situated alongside your main calendar grid:
@@ -13,23 +27,6 @@ The **Calendar Cockpit** transforms wide desktop displays into an actionable com
 *   **Persistent Resizer with Double-Click Toggle**: Smoothly clamp panel width between 200px and 520px, double-click the splitter to collapse or restore, and enjoy automatic 60fps calendar reflow.
 
 ➡️ Learn more in **[Calendar Cockpit](user/views/calendar-cockpit.md)** and **[Cockpit Architecture](architecture/views/calendar-sidebar-architecture.md)**.
-
----
-
-## 🤖 Bring-Your-Own-Key (BYOK) Calendar Agent & Visual Ghost Cards
-
-Converse with your schedule using a private, Bring-Your-Own-Key AI calendar assistant with real-time on-grid visual previews:
-
-*   **Visual Ghost Cards & On-Grid Reviews**: AI proposals are projected directly onto your active calendar grid in real time! Preview new events as dashed translucent cards, see rescheduled events with dimmed origins and destination ghosts (featuring linked cross-hover glows), inspect in-place metadata edits, and spot deletions with strikethrough styling before any commit to disk.
-*   **Floating Review HUD Bar (`GhostReviewHudBar`)**: A floating bottom-center dock displays pending counts, provides `‹` / `›` stepper navigation that auto-jumps the calendar to target dates and pulses cards, toggles ghost previews on/off, and offers one-click **Approve All** / **Reject All**. Automatically unmounts when all proposals are resolved.
-*   **On-Grid Hover Actions & Diff Popover**: Hover over any ghost card for instant 1-click `✓` Approve or `✕` Reject buttons. Click any card to open a detailed floating popover with schedule diffs and a **Show in Chat** shortcut.
-*   **Complete Model Freedom**: Connect to OpenAI, OpenRouter, Groq, DeepSeek, or run 100% offline with local models using **Ollama** or **LM Studio**.
-*   **Strict Write-Approval Gatekeeper**: The agent cannot mutate your schedule silently. All creations, updates, deletions, and batch imports are staged as interactive proposal cards requiring your explicit one-click review and approval.
-*   **Web Schedule Scraping**: Feed public syllabi, conference schedules, or timetable URLs to the agent to automatically extract events into an interactive batch import checklist with individual ghost checkboxes.
-*   **Integrated Cockpit HUD & Right Sidebar Leaf**: Interact via the compact HUD docked in the Calendar Cockpit sidebar or launch the full Right Sidebar Agent Leaf for multi-session histories and audit trails.
-*   **Zero Vault Residue & OS Keychain Security**: API keys are securely safeguarded in your operating system keychain (`secretStorage`), and all conversation logs reside strictly within `.obsidian/plugins/full-calendar-remastered/agent/`.
-
-➡️ Learn more in **[Calendar Agent](user/features/agent.md)**, **[Agent Architecture](architecture/system/features/agent-architecture.md)**, and **[Agent Specification](architecture/api/agent-spec.md)**.
 
 ---
 

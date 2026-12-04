@@ -1,6 +1,6 @@
 # Privacy Policy
 
-_Last updated: June 17, 2026_
+_Last updated: December 4, 2026_
 
 **Full Calendar (Remastered) Plugin** is a privacy-first plugin for Obsidian that allows you to synchronize your calendar data and manage it within Obsidian. 
 
@@ -49,7 +49,7 @@ Calendar and task data is transmitted directly between the user’s device and t
 
 ### **Intermediary Server Usage**
 
-During OAuth authentication (when using the default client), a temporary intermediary server hosted on a Cloudflare Worker processes the authorization code solely to complete the OAuth flow. This data:
+During Google or Microsoft Outlook OAuth authentication (when using the default client), a temporary stateless intermediary server hosted on **Cloudflare Workers** (`gcal-proxy-server.plugin-fcr.workers.dev`, migrated from Vercel in [Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367)) processes the authorization code solely to complete the OAuth flow. This data:
 
 * Is processed in memory only
 * Is not logged or stored

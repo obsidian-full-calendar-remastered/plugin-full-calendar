@@ -64,6 +64,7 @@ export class GhostReviewHudBar {
     this.unmount();
 
     const bar = this.hostEl.createDiv({ cls: 'ofc-ghost-hud-bar' });
+    this.hostEl.classList.add('ofc-has-ghost-hud');
     this.barEl = bar;
 
     const statusGroup = bar.createDiv({ cls: 'ofc-ghost-hud-status' });
@@ -125,6 +126,7 @@ export class GhostReviewHudBar {
   }
 
   private unmount(): void {
+    this.hostEl.classList.remove('ofc-has-ghost-hud');
     if (this.barEl) {
       this.barEl.remove();
       this.barEl = null;

@@ -93,7 +93,7 @@ export class TasksIntegrationSettingsModal extends Modal {
           });
         text.inputEl.rows = 6;
         text.inputEl.cols = 50;
-        text.inputEl.setCssProps({ width: '100%' });
+        text.inputEl.addClass('u-w-full');
       });
 
     new Setting(this.contentEl)

@@ -1,6 +1,7 @@
 // src/chrono_analyser/modules/DetailPopup.ts
 
 import { App, Modal } from 'obsidian';
+import { t } from '../../../features/i18n/i18n';
 import { TimeRecord } from '../../data/types';
 import * as Utils from '../../data/utils';
 
@@ -86,14 +87,20 @@ class ChronoDetailModal extends Modal {
     contentEl.empty();
     contentEl.addClass('chrono-analyser-view');
     contentEl.addClass('ofc-chrono-detail-modal');
-    this.setTitle(`Details for: ${this.categoryName}`);
+    this.setTitle(t('chrono.analyser.detail.titleFor', { category: this.categoryName }));
 
     const statsEl = contentEl.createDiv({ cls: 'summary-stats' });
     const tableWrap = contentEl.createDiv({ cls: 'detail-table-container' });
     const table = tableWrap.createEl('table', { cls: 'detail-table' });
     const thead = table.createTHead();
     const headRow = thead.insertRow();
-    for (const col of ['Project', 'Subproject', 'Duration (h)', 'Date', 'Source']) {
+    for (const col of [
+      t('chrono.analyser.detail.columns.project'),
+      t('chrono.analyser.detail.columns.subproject'),
+      t('chrono.analyser.detail.columns.duration'),
+      t('chrono.analyser.detail.columns.date'),
+      t('chrono.analyser.detail.columns.source')
+    ]) {
       headRow.createEl('th', { text: col });
     }
     const tbody = table.createTBody();
@@ -174,7 +181,7 @@ export class DetailPopup {
     if (!this.popupEl || !this.overlayEl || !this.tableBodyEl) return;
 
     this.popupBodyEl.scrollTop = 0;
-    this.titleEl.textContent = `Details for: ${categoryName}`;
+    this.titleEl.textContent = t('chrono.analyser.detail.titleFor', { category: categoryName });
 
     renderDetailStatsAndRows(this.statsEl, this.tableBodyEl, recordsList, context);
 

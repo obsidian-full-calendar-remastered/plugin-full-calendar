@@ -346,11 +346,11 @@ export class AnalysisController {
       const totalCount = records.length;
       this.uiService.renderStats(totalCount, fileCount);
       const labelEl = this.rootEl.querySelector('#totalHours + .stat-label');
-      if (labelEl) labelEl.textContent = 'Total events';
+      if (labelEl) labelEl.textContent = t('chrono.analyser.stats.totalEvents');
     } else {
       this.uiService.renderStats(totalHours, fileCount);
       const labelEl = this.rootEl.querySelector('#totalHours + .stat-label');
-      if (labelEl) labelEl.textContent = 'Total hours (filtered)';
+      if (labelEl) labelEl.textContent = t('chrono.analyser.stats.totalHoursFiltered');
     }
 
     const { newChartType } = this.uiService.getFilterState();

@@ -6,6 +6,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { t } from '../../i18n/i18n';
 import {
   DEFAULT_AGENT_SPEC_URL,
   REMOTE_AGENT_ASSET_BASE_URL,
@@ -23,9 +24,24 @@ export type ManagedSessionPersistencePayload = Pick<
 >;
 
 export const AGENT_DOCS_LINKS = [
-  { text: 'Full Calendar Agent guide', path: 'user/features/agent' },
-  { text: 'Agent architecture spec', path: 'architecture/api/agent-spec' },
-  { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+  {
+    get text() {
+      return t('agent.settings.docs.agentGuide');
+    },
+    path: 'user/features/agent'
+  },
+  {
+    get text() {
+      return t('agent.settings.docs.architectureSpec');
+    },
+    path: 'architecture/api/agent-spec'
+  },
+  {
+    get text() {
+      return t('global.docs.troubleshooting');
+    },
+    path: 'user/guides/troubleshooting'
+  }
 ];
 
 export function ensureAgentSettings(): AgentSettings {

@@ -121,12 +121,12 @@ export default tseslint.config(
             // Upgrade the Obsidian trash rule from warn to error.
             'obsidianmd/prefer-file-manager-trash-file': 'error',
 
-            // Type assertions
+            // Type assertions & deprecated API detection (matches Obsidian 1.16+ community review)
             '@typescript-eslint/no-unnecessary-type-assertion': 'warn',
             '@typescript-eslint/prefer-as-const': 'warn',
-            
-            // Remove in newer version.
-            // '@typescript-eslint/no-deprecated': 'off',
+            '@typescript-eslint/no-deprecated': 'warn',
+            // Obsidian 1.16.0 deprecated .instanceOf() in favor of native instanceof across windows.
+            'obsidianmd/prefer-instanceof': 'off',
             
             // Code style
             eqeqeq: ['error', 'always'], // Require === and !== instead of == and !=

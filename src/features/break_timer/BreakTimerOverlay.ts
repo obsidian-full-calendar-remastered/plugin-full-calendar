@@ -5,6 +5,7 @@
  */
 
 import { normalizePath } from 'obsidian';
+import { t } from '../i18n/i18n';
 import FullCalendarPlugin from '../../main';
 
 export function showBreakTimerOverlay(
@@ -102,7 +103,7 @@ export function showBreakTimerOverlay(
   // Close / Skip Button
   const button = controls.createEl('button', {
     cls: 'ofc-break-timer-close-btn',
-    text: 'Shoo cat'
+    text: t('ui.breakTimer.shooCat')
   });
 
   const cleanup = () => {

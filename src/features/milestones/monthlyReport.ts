@@ -1,4 +1,5 @@
 import { App, MarkdownView, TFile, normalizePath, requestUrl, Platform } from 'obsidian';
+import { t } from '../i18n/i18n';
 import { PluginState } from '../../core/PluginState';
 import {
   getMonthlyActivitySummary,
@@ -379,7 +380,7 @@ export function registerMilestoneProtocolHandler(plugin: FullCalendarPlugin): vo
 
           // Show celebration notice
           const { showNotice } = await import('../../utils/showNotice');
-          showNotice('Monthly Milestones report saved permanently to your vault root! 📂');
+          showNotice(t('notices.monthlyMilestonesSaved'));
         } catch (error) {
           console.warn('[Full Calendar] Failed to save milestones report permanently.', error);
         }
@@ -401,7 +402,7 @@ export function registerMilestoneProtocolHandler(plugin: FullCalendarPlugin): vo
         try {
           await app.fileManager.trashFile(file);
           const { showNotice } = await import('../../utils/showNotice');
-          showNotice('Temporary milestones report deleted.');
+          showNotice(t('notices.tempMilestonesDeleted'));
         } catch (error) {
           console.warn('[Full Calendar] Failed to delete milestones report.', error);
         }

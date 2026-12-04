@@ -11,8 +11,8 @@ export function renderCredentialsSettings(containerEl: HTMLElement, onChange: ()
     .setName(t('settings.credentials.legacyToggle.name'))
     .setDesc(
       createDescWithDocs(t('settings.credentials.legacyToggle.desc'), [
-        { text: 'Secure credential storage', path: 'user/settings/api' },
-        { text: 'Troubleshooting', path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.secureCredentialStorage'), path: 'user/settings/api' },
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
       ])
     )
     .addToggle(toggle => {

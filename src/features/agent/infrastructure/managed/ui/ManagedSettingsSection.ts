@@ -202,10 +202,16 @@ export function renderManagedSettingsSection(
       );
     });
 
-  // 5. Usage sync & deactivation
-  new Setting(containerEl)
+  // 5. Usage sync & deactivation (deactivation only applies to multi-device paid plans)
+  const canDeactivateDevice =
+    deps.activationService.hasActiveSession() && (activeTier === 'pro' || activeTier === 'power');
+  const syncSetting = new Setting(containerEl)
     .setName('Account synchronization')
-    .setDesc('Refresh server-authoritative credit balance or release this device activation.')
+    .setDesc(
+      canDeactivateDevice
+        ? 'Refresh server-authoritative credit balance or release this device activation.'
+        : 'Refresh server-authoritative credit balance.'
+    )
     .addButton(btn => {
       bindAsyncButtonAction(
         btn,
@@ -219,8 +225,10 @@ export function renderManagedSettingsSection(
           showNotice('Balance refreshed.');
         }
       );
-    })
-    .addButton(btn => {
+    });
+
+  if (canDeactivateDevice) {
+    syncSetting.addButton(btn => {
       btn.setClass('mod-warning');
       bindAsyncButtonAction(
         btn,
@@ -236,6 +244,7 @@ export function renderManagedSettingsSection(
         }
       );
     });
+  }
 
   // 6. Non-production gateway override (hidden in production builds)
   if (getBuildEnvironment() !== 'production') {

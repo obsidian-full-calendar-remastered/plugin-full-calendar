@@ -12,7 +12,7 @@
  * @license See LICENSE.md
  */
 
-import { ZodError, z } from 'zod';
+import * as z from 'zod';
 import { OFCEvent } from './schema';
 import { getNextColor } from '../ui/components/colors';
 import { t } from '../features/i18n/i18n';
@@ -148,7 +148,7 @@ export function safeParseCalendarInfo(obj: unknown): CalendarInfo | null {
   try {
     return parseCalendarInfo(obj);
   } catch (e) {
-    if (e instanceof ZodError) {
+    if (e instanceof z.ZodError) {
       // Ignore Zod errors during safe parse
     }
     return null;

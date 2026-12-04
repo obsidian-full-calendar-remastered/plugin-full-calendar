@@ -3,14 +3,13 @@
  * @brief Internationalization (i18n) module for Full Calendar plugin.
  *
  * @description
- * This module provides internationalization support using i18next.
- * It detects the user's Obsidian language setting and loads the appropriate
- * translation resources. If a translation is missing, it gracefully falls back to English.
+ * Provides lightweight internationalization support for the plugin.
+ * Detects the user's Obsidian language setting and loads localized translation
+ * resources with graceful fallback to English.
  *
  * @license See LICENSE.md
  */
 
-import i18next from 'i18next';
 import { App, requestUrl, normalizePath, getLanguage } from 'obsidian';
 
 // Load English as default and fallback statically
@@ -18,17 +17,165 @@ import en from './locales/en.json';
 
 const REMOTE_I18N_ASSET_BASE_URL = 'https://fcr-cdn.plugin-fcr.workers.dev/assets/i18n';
 
+type TranslationTree = Record<string, unknown>;
+type InterpolationOptions = Record<string, string | number | null | undefined>;
+
 /**
  * Type-safe translation resources container
  */
-const resources: Record<string, { translation: Record<string, unknown> }> = {
+const resources: Record<string, { translation: TranslationTree }> = {
   en: { translation: en }
 };
 
-function applyLocaleResource(language: LanguageCode, parsedData: Record<string, unknown>): void {
+function mergeDeep(target: TranslationTree, source: TranslationTree, overwrite: boolean): void {
+  for (const [key, value] of Object.entries(source)) {
+    const existing = target[key];
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      existing &&
+      typeof existing === 'object' &&
+      !Array.isArray(existing)
+    ) {
+      mergeDeep(existing as TranslationTree, value as TranslationTree, overwrite);
+    } else if (overwrite || !(key in target)) {
+      target[key] = value;
+    }
+  }
+}
+
+function lookupNestedValue(tree: TranslationTree | undefined, key: string): string | undefined {
+  if (!tree) return undefined;
+  const parts = key.split('.');
+  let current: unknown = tree;
+  for (const part of parts) {
+    if (current && typeof current === 'object' && part in (current as TranslationTree)) {
+      current = (current as TranslationTree)[part];
+    } else {
+      return undefined;
+    }
+  }
+  return typeof current === 'string' && current.length > 0 ? current : undefined;
+}
+
+function interpolateTemplate(template: string, options?: InterpolationOptions): string {
+  if (!options) return template;
+  return template.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, varPath: string) => {
+    const parts = varPath.split('.');
+    let current: unknown = options;
+    for (const part of parts) {
+      if (current && typeof current === 'object' && part in (current as Record<string, unknown>)) {
+        current = (current as Record<string, unknown>)[part];
+      } else {
+        current = undefined;
+        break;
+      }
+    }
+    return typeof current === 'string' || typeof current === 'number' ? String(current) : '';
+  });
+}
+
+function resolveFromTree(
+  tree: TranslationTree | undefined,
+  key: string,
+  options?: InterpolationOptions
+): string | undefined {
+  if (!tree) return undefined;
+  if (options && typeof options.count === 'number') {
+    const pluralSuffix = options.count === 1 ? '_one' : '_other';
+    const pluralVal = lookupNestedValue(tree, `${key}${pluralSuffix}`);
+    if (pluralVal !== undefined) {
+      return interpolateTemplate(pluralVal, options);
+    }
+  }
+  const directVal = lookupNestedValue(tree, key);
+  if (directVal !== undefined) {
+    return interpolateTemplate(directVal, options);
+  }
+  return undefined;
+}
+
+interface LightweightI18nInstance {
+  isInitialized: boolean;
+  language: string;
+  fallbackLng: string;
+  init(config?: {
+    lng?: string;
+    fallbackLng?: string;
+    resources?: Record<string, { translation: TranslationTree }>;
+  }): Promise<void>;
+  changeLanguage(lng: string): Promise<void>;
+  addResourceBundle(
+    lng: string,
+    ns: string,
+    bundle: TranslationTree,
+    deep?: boolean,
+    overwrite?: boolean
+  ): void;
+  t(key: string, options?: InterpolationOptions): string;
+}
+
+export const i18n: LightweightI18nInstance = {
+  isInitialized: false,
+  language: 'en',
+  fallbackLng: 'en',
+
+  init(config): Promise<void> {
+    if (config?.resources) {
+      for (const [lng, bundleWrap] of Object.entries(config.resources)) {
+        if (bundleWrap?.translation) {
+          resources[lng] = { translation: bundleWrap.translation };
+        }
+      }
+    }
+    if (config?.fallbackLng) {
+      this.fallbackLng = config.fallbackLng;
+    }
+    this.language = config?.lng || 'en';
+    this.isInitialized = true;
+    return Promise.resolve();
+  },
+
+  changeLanguage(lng: string): Promise<void> {
+    this.language = lng || 'en';
+    return Promise.resolve();
+  },
+
+  addResourceBundle(
+    lng: string,
+    _ns: string,
+    bundle: TranslationTree,
+    deep = true,
+    overwrite = true
+  ): void {
+    if (!resources[lng] || !deep) {
+      resources[lng] = { translation: { ...bundle } };
+      return;
+    }
+    mergeDeep(resources[lng].translation, bundle, overwrite);
+  },
+
+  t(key: string, options?: InterpolationOptions): string {
+    const activeLang = this.language || 'en';
+    if (activeLang !== this.fallbackLng) {
+      const localized = resolveFromTree(resources[activeLang]?.translation, key, options);
+      if (localized !== undefined) {
+        return localized;
+      }
+    }
+    const fallback = resolveFromTree(resources[this.fallbackLng]?.translation, key, options);
+    if (fallback !== undefined) {
+      return fallback;
+    }
+    return key;
+  }
+};
+
+function applyLocaleResource(language: LanguageCode, parsedData: TranslationTree): void {
   resources[language] = { translation: parsedData };
-  if (i18next.isInitialized) {
-    i18next.addResourceBundle(language, 'translation', parsedData, true, true);
+  if (i18n.isInitialized) {
+    i18n.addResourceBundle(language, 'translation', parsedData, true, true);
   }
 }
 
@@ -69,12 +216,12 @@ async function downloadLocaleData(
   app: App,
   pluginId: string,
   language: LanguageCode
-): Promise<Record<string, unknown>> {
+): Promise<TranslationTree> {
   const { localesFolder, localeFile } = getLocaleCachePath(app, pluginId, language);
   const url = `${REMOTE_I18N_ASSET_BASE_URL}/${language}.json`;
   const response = await requestUrl(url);
   const localeDataStr = response.text;
-  const parsedData = JSON.parse(localeDataStr) as Record<string, unknown>;
+  const parsedData = JSON.parse(localeDataStr) as TranslationTree;
 
   if (!(await app.vault.adapter.exists(localesFolder))) {
     await app.vault.adapter.mkdir(localesFolder);
@@ -94,8 +241,8 @@ export async function refreshCurrentI18nLocaleForVersionUpdate(
 
   const parsedData = await downloadLocaleData(app, pluginId, detectedLanguage);
   applyLocaleResource(detectedLanguage, parsedData);
-  if (i18next.isInitialized && i18next.language !== detectedLanguage) {
-    await i18next.changeLanguage(detectedLanguage);
+  if (i18n.isInitialized && i18n.language !== detectedLanguage) {
+    await i18n.changeLanguage(detectedLanguage);
   }
   return true;
 }
@@ -126,7 +273,7 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
       }
 
       if (localeDataStr) {
-        const parsedData = JSON.parse(localeDataStr) as Record<string, unknown>;
+        const parsedData = JSON.parse(localeDataStr) as TranslationTree;
         applyLocaleResource(detectedLanguage, parsedData);
         resolvedLanguage = detectedLanguage;
       }
@@ -135,45 +282,15 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
     }
   }
 
-  await i18next.init({
+  await i18n.init({
     lng: resolvedLanguage,
     fallbackLng: 'en',
-    resources,
-    interpolation: {
-      escapeValue: false // React already escapes values
-    },
-    // Return key if translation is missing
-    returnNull: false,
-    returnEmptyString: false
+    resources
   });
 }
 
-/**
- * Get the i18next instance for translations
- * Use this in your components: i18n.t('key')
- */
-export const i18n = i18next;
-
-function resolveFallbackEn(key: string, options?: Record<string, string | number | null>): string {
-  const parts = key.split('.');
-  let current: unknown = en;
-  for (const part of parts) {
-    if (current && typeof current === 'object' && part in (current as Record<string, unknown>)) {
-      current = (current as Record<string, unknown>)[part];
-    } else {
-      return key;
-    }
-  }
-  if (typeof current !== 'string') {
-    return key;
-  }
-  if (!options) {
-    return current;
-  }
-  return current.replace(/\{\{(\w+)\}\}/g, (_match, varName: string) => {
-    const val = options[varName];
-    return val === null || val === undefined ? '' : String(val);
-  });
+function resolveFallbackEn(key: string, options?: InterpolationOptions): string {
+  return resolveFromTree(en, key, options) ?? key;
 }
 
 /**
@@ -181,8 +298,8 @@ function resolveFallbackEn(key: string, options?: Record<string, string | number
  * Usage: t('commands.newEvent')
  */
 export const t = (key: string, options?: Record<string, string | number | null>): string => {
-  if (!i18next.isInitialized) {
+  if (!i18n.isInitialized) {
     return resolveFallbackEn(key, options);
   }
-  return i18next.t(key, options);
+  return i18n.t(key, options);
 };

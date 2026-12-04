@@ -1,10 +1,12 @@
 import esbuild from "esbuild";
 import process from "process";
-import { builtinModules } from "node:module";
+import { builtinModules, createRequire } from "node:module";
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 import { execSync } from 'child_process';
 
+const require = createRequire(import.meta.url);
 const builtins = [...new Set([...builtinModules, ...builtinModules.map((moduleName) => `node:${moduleName}`)])];
 
 const banner = `/*
@@ -15,6 +17,137 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === "production";
 const isLean = process.argv.includes("lean") || !prod;
+
+const icalEsmEntry = path.join(
+  path.dirname(fs.realpathSync(path.resolve('./node_modules/ical.js/package.json'))),
+  'lib/ical/module.js'
+);
+const inflateHelperPath = path.resolve('./src/utils/inflateRaw.ts');
+
+/**
+ * Strips unused sub-modules from embedded dependencies and compresses static JSON payloads in prod.
+ */
+const optimizeBundlePlugin = {
+  name: 'optimize-bundle-plugin',
+  setup(build) {
+    // 1. Zod: stub unused JSON-Schema conversion modules (runtime validation schemas are unaffected)
+    build.onLoad({ filter: /zod[\\/]v4[\\/]core[\\/]to-json-schema\.js$/ }, () => ({
+      contents: `
+        const noop = () => ({});
+        export const initializeContext = noop;
+        export const handleUnrepresentable = noop;
+        export const processSchema = noop;
+        export { noop as process };
+        export const extractDefs = noop;
+        export const finalize = noop;
+        export const createToJSONSchemaMethod = () => noop;
+        export const createStandardJSONSchemaMethod = () => noop;
+      `,
+      loader: 'js'
+    }));
+
+    build.onLoad({ filter: /zod[\\/]v4[\\/]core[\\/]json-schema-processors\.js$/ }, () => {
+      const procNames = [
+        'stringProcessor', 'numberProcessor', 'booleanProcessor', 'bigintProcessor',
+        'symbolProcessor', 'nullProcessor', 'undefinedProcessor', 'voidProcessor',
+        'neverProcessor', 'anyProcessor', 'unknownProcessor', 'dateProcessor',
+        'enumProcessor', 'literalProcessor', 'nanProcessor', 'templateLiteralProcessor',
+        'fileProcessor', 'successProcessor', 'customProcessor', 'functionProcessor',
+        'transformProcessor', 'mapProcessor', 'setProcessor', 'arrayProcessor',
+        'objectProcessor', 'unionProcessor', 'intersectionProcessor', 'tupleProcessor',
+        'recordProcessor', 'nullableProcessor', 'nonoptionalProcessor', 'defaultProcessor',
+        'prefaultProcessor', 'catchProcessor', 'pipeProcessor', 'readonlyProcessor',
+        'promiseProcessor', 'optionalProcessor', 'lazyProcessor'
+      ];
+      return {
+        contents: [
+          'const noop = () => {};',
+          'export const aggregateChecks = () => ({});',
+          ...procNames.map(n => `export const ${n} = noop;`),
+          'export const allProcessors = {};',
+          'export const toJSONSchema = () => ({});'
+        ].join('\n'),
+        loader: 'js'
+      };
+    });
+
+    // 2. ical.js: stub unused vCard contact schemas (keep all iCalendar VEVENT/VTODO/VTIMEZONE/VALARM sets)
+    build.onLoad({ filter: /ical\.js[\\/]lib[\\/]ical[\\/]vcard_time\.js$/ }, () => ({
+      contents: 'export default {};',
+      loader: 'js'
+    }));
+
+    build.onLoad({ filter: /ical\.js[\\/]lib[\\/]ical[\\/]design\.js$/ }, (args) => {
+      const raw = fs.readFileSync(args.path, 'utf8');
+      const vcardStart = raw.indexOf('const vcardValues = extend(commonValues, {');
+      const vcardEnd = raw.indexOf('const design = {');
+      if (vcardStart !== -1 && vcardEnd > vcardStart) {
+        const pruned =
+          raw.slice(0, vcardStart) +
+          'let vcardSet = icalSet;\nlet vcard3Set = icalSet;\n' +
+          raw.slice(vcardEnd);
+        return { contents: pruned, loader: 'js' };
+      }
+      return undefined;
+    });
+
+    // 3. rrule: stub unused natural-language RRule.fromText parser (.toText() is preserved)
+    build.onLoad({ filter: /rrule[\\/]dist[\\/]esm[\\/]nlp[\\/]parsetext\.js$/ }, () => ({
+      contents: 'export default function parseText() { return null; }',
+      loader: 'js'
+    }));
+
+    // 4. color-convert: keep only CSS color models (rgb, hsl, hsv, hwb, hex, keyword)
+    build.onLoad({ filter: /color-convert[\\/]conversions\.js$/ }, (args) => {
+      const orig = require(args.path);
+      const keepModels = ['rgb', 'hsl', 'hsv', 'hwb', 'hex', 'keyword'];
+      const meta = {
+        rgb: '{ channels: 3, labels: "rgb" }',
+        hsl: '{ channels: 3, labels: "hsl" }',
+        hsv: '{ channels: 3, labels: "hsv" }',
+        hwb: '{ channels: 3, labels: "hwb" }',
+        hex: '{ channels: 1, labels: ["hex"] }',
+        keyword: '{ channels: 1, labels: ["keyword"] }'
+      };
+      const fnLines = [];
+      for (const from of keepModels) {
+        for (const [to, fn] of Object.entries(orig[from] || {})) {
+          if (keepModels.includes(to) && typeof fn === 'function') {
+            fnLines.push(`convert.${from}.${to} = ${fn.toString()};`);
+          }
+        }
+      }
+      const contents = [
+        'const cssKeywords = require("color-name");',
+        'const reverseKeywords = {};',
+        'for (const key of Object.keys(cssKeywords)) reverseKeywords[cssKeywords[key]] = key;',
+        `const convert = { ${keepModels.map(m => `${m}: ${meta[m]}`).join(', ')} };`,
+        'for (const model of Object.keys(convert)) {',
+        '  const { channels, labels } = convert[model];',
+        '  delete convert[model].channels; delete convert[model].labels;',
+        '  Object.defineProperty(convert[model], "channels", { value: channels });',
+        '  Object.defineProperty(convert[model], "labels", { value: labels });',
+        '}',
+        ...fnLines,
+        'module.exports = convert;'
+      ].join('\n');
+      return { contents, loader: 'js' };
+    });
+
+    // 5. Deflate-compress large embedded static JSON payloads in production builds
+    if (prod) {
+      build.onLoad({ filter: /src[\\/]features[\\/](i18n[\\/]locales|nlp[\\/]payloads)[\\/]en\.json$/ }, (args) => {
+        const jsonMin = JSON.stringify(JSON.parse(fs.readFileSync(args.path, 'utf8')));
+        const b64 = zlib.deflateRawSync(Buffer.from(jsonMin, 'utf8'), { level: 9 }).toString('base64');
+        const helperImport = inflateHelperPath.replace(/\\/g, '/');
+        return {
+          contents: `import { inflateBase64Json } from ${JSON.stringify(helperImport)};\nexport default inflateBase64Json(${JSON.stringify(b64)});`,
+          loader: 'js'
+        };
+      });
+    }
+  }
+};
 
 async function build() {
   const context = await esbuild.context({
@@ -68,6 +201,7 @@ async function build() {
       'react': 'preact/compat',
       'react-dom/client': 'preact/compat/client',
       'react-dom': 'preact/compat',
+      'ical.js': icalEsmEntry,
       'moment': path.resolve('./src/stubs/moment-shim.ts'),
       'moment-timezone': path.resolve('./src/stubs/moment-timezone-shim.ts'),
       ...(isLean ? {
@@ -82,6 +216,7 @@ async function build() {
     treeShaking: true,
     entryNames: "[name]", // Use the entry name as the output name
     plugins: [
+      optimizeBundlePlugin,
       {
         name: 'rename-css-plugin',
         setup(build) {
@@ -92,7 +227,7 @@ async function build() {
             if (prod) {
               try {
                 console.log(" | Running Terser minification...");
-                execSync('npx -y terser@latest main.js --compress --mangle -o main.js');
+                execSync('npx -y terser@latest main.js --ecma 2022 --compress passes=2,toplevel,pure_getters --mangle toplevel -o main.js');
                 console.log(" | Terser minification completed successfully.");
               } catch (err) {
                 console.warn("⚠️ Terser minification failed:", err);

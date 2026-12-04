@@ -124,8 +124,8 @@ export class ObsidianIO implements ObsidianInterface {
     this.systemTrash = systemTrash;
   }
 
-  delete(file: TFile): Promise<void> {
-    return this.fileManager.trashFile(file);
+  async delete(file: TFile): Promise<void> {
+    await this.fileManager.trashFile(file);
   }
 
   rename(file: TFile, newPath: string): Promise<void> {

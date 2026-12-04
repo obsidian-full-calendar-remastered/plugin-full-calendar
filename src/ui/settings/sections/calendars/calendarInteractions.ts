@@ -431,25 +431,8 @@ export function setupCalendarNavigationGestures(options: {
   };
 
   const isEditableTarget = (target: EventTarget | null): boolean => {
-    let element: Element | null = null;
-    if (target instanceof Element) {
-      element = target;
-    } else if (target instanceof Node && target.nodeType === Node.ELEMENT_NODE) {
-      element = target as Element;
-    } else if (
-      target &&
-      typeof (target as unknown as { instanceOf?: (cls: unknown) => boolean }).instanceOf ===
-        'function'
-    ) {
-      element = (target as unknown as { instanceOf: (cls: unknown) => boolean }).instanceOf(Element)
-        ? (target as Element)
-        : null;
-    }
-
-    if (!element || typeof element.closest !== 'function') {
-      return false;
-    }
-
+    const element = target instanceof Element ? target : target instanceof Node && target.nodeType === Node.ELEMENT_NODE ? (target as Element) : null;
+    if (!element || typeof element.closest !== 'function') return false;
     return !!element.closest(
       'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .cm-content, .cm-editor, .markdown-source-view, .markdown-preview-view'
     );

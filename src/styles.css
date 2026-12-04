@@ -1414,11 +1414,11 @@ a.ofc-holiday-doc-link:focus-visible {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 16px;
+  padding: 6px;
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  min-width: 180px;
+  border-radius: 4px;
+  min-width: 90px;
 }
 
 .ofc-weather-day-card.is-sticky {
@@ -1435,32 +1435,32 @@ a.ofc-holiday-doc-link:focus-visible {
 }
 
 .ofc-weather-widget-day.is-horizontal .ofc-weather-day-card {
-  max-width: 220px;
+  max-width: 120px;
 }
 
 .ofc-weather-day-summary {
-  margin-bottom: 12px;
+  margin-bottom: 4px;
 }
 
 .ofc-weather-location {
   font-weight: 700;
-  font-size: 1.1em;
+  font-size: 0.75em;
   color: var(--text-normal);
 }
 
 .ofc-weather-date {
-  font-size: 0.85em;
+  font-size: 0.65em;
   color: var(--text-muted);
 }
 
 .ofc-weather-main-info {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
 }
 
 .ofc-weather-emoji-large {
-  font-size: 2.5em;
+  font-size: 1.3em;
 }
 
 .ofc-weather-temp-range {
@@ -1470,25 +1470,25 @@ a.ofc-holiday-doc-link:focus-visible {
 
 .ofc-weather-temp-val {
   font-weight: 700;
-  font-size: 1.3em;
+  font-size: 0.85em;
   color: var(--text-accent);
 }
 
 .ofc-weather-desc-text {
-  font-size: 0.85em;
+  font-size: 0.65em;
   color: var(--text-muted);
 }
 
 /* Hourly Strip */
 .ofc-weather-hourly-container {
   display: flex;
-  gap: 12px;
+  gap: 3px;
 }
 
 .ofc-weather-widget-day.is-horizontal .ofc-weather-hourly-container {
   flex-direction: row;
-  align-items: center;
-  padding-bottom: 8px;
+  align-items: stretch;
+  padding-bottom: 3px;
 }
 
 .ofc-weather-widget-day.is-vertical .ofc-weather-hourly-container {
@@ -1501,45 +1501,58 @@ a.ofc-holiday-doc-link:focus-visible {
   align-items: center;
   background-color: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  padding: 8px 12px;
+  border-radius: 3px;
+  padding: 2px 4px;
   box-sizing: border-box;
+  height: var(--ofc-hour-height, 33px);
+  min-height: var(--ofc-hour-height, 33px);
+  overflow: hidden;
 }
 
 .ofc-weather-widget-day.is-horizontal .ofc-weather-hourly-item {
   flex-direction: column;
   justify-content: center;
-  min-width: 72px;
+  min-width: 44px;
   text-align: center;
-  gap: 4px;
+  gap: 1px;
 }
 
 .ofc-weather-widget-day.is-vertical .ofc-weather-hourly-item {
   flex-direction: row;
   justify-content: space-between;
   width: 100%;
-  gap: 16px;
+  gap: 6px;
 }
 
 .ofc-weather-hour-time {
-  font-size: 0.85em;
+  font-size: 0.6em;
   font-weight: 600;
   color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ofc-weather-hour-emoji {
-  font-size: 1.4em;
+  font-size: 0.9em;
+  line-height: 1;
 }
 
 .ofc-weather-hour-temp {
   font-weight: 600;
-  font-size: 0.95em;
+  font-size: 0.7em;
   color: var(--text-normal);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ofc-weather-hour-precip {
-  font-size: 0.75em;
+  font-size: 0.55em;
   color: var(--text-accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ofc-weather-hour-desc {

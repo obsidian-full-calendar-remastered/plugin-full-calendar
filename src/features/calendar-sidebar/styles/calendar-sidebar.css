@@ -134,14 +134,14 @@ body.ofc-sidebar-is-resizing * {
 /* Expand Tab when collapsed */
 .ofc-sidebar-expand-tab {
   position: absolute;
-  top: 12px;
+  top: 6px;
   left: 0;
   z-index: 50;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 24px;
-  height: 36px;
+  height: 30px;
   border-radius: 0 6px 6px 0;
   background-color: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
@@ -160,6 +160,57 @@ body.ofc-sidebar-is-resizing * {
 }
 
 .ofc-sidebar-expand-tab.is-hidden {
+  display: none;
+}
+
+/* Reserve header toolbar left inset so the collapsed expand tab never overlaps buttons or title */
+.ofc-calendar-shell.is-sidebar-collapsed .ofc-calendar-container .fc .fc-toolbar.fc-header-toolbar {
+  padding-left: 32px;
+}
+
+.ofc-calendar-shell.is-sidebar-collapsed
+  .ofc-calendar-container
+  .ofc-calendar-render-host.ofc-is-narrow
+  .fc
+  .fc-toolbar.fc-header-toolbar {
+  padding-left: 6px;
+}
+
+.ofc-calendar-shell.is-sidebar-collapsed
+  .ofc-calendar-container
+  .ofc-calendar-render-host.ofc-is-narrow
+  .fc
+  .fc-toolbar.fc-header-toolbar
+  .fc-toolbar-chunk:first-child {
+  padding-left: 28px;
+  min-height: 32px;
+}
+
+/* Compact desktop panes (e.g. calendar placed in Obsidian left/right sidebar):
+   open Cockpit as an overlay drawer instead of crushing the calendar grid */
+.ofc-sidebar-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 55;
+  background-color: rgba(0, 0, 0, 0.35);
+}
+
+.ofc-sidebar-backdrop.is-hidden {
+  display: none;
+}
+
+.ofc-calendar-shell.is-compact-shell .ofc-calendar-sidebar:not(.is-collapsed) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 60;
+  width: min(var(--sidebar-width, 290px), 100%);
+  max-width: 100%;
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.28);
+}
+
+.ofc-calendar-shell.is-compact-shell .ofc-calendar-sidebar-resizer {
   display: none;
 }
 
@@ -696,6 +747,22 @@ body.ofc-sidebar-is-resizing * {
 /* Responsive Rules */
 .is-phone .ofc-calendar-shell .ofc-calendar-sidebar,
 .is-phone .ofc-calendar-shell .ofc-calendar-sidebar-resizer,
-.is-phone .ofc-calendar-shell .ofc-sidebar-expand-tab {
+.is-phone .ofc-calendar-shell .ofc-sidebar-expand-tab,
+.is-phone .ofc-calendar-shell .ofc-sidebar-backdrop {
   display: none;
+}
+
+.is-phone .ofc-calendar-shell.is-sidebar-collapsed .ofc-calendar-container .fc .fc-toolbar.fc-header-toolbar {
+  padding-left: var(--size-4-2);
+}
+
+.is-phone
+  .ofc-calendar-shell.is-sidebar-collapsed
+  .ofc-calendar-container
+  .ofc-calendar-render-host.ofc-is-narrow
+  .fc
+  .fc-toolbar.fc-header-toolbar
+  .fc-toolbar-chunk:first-child {
+  padding-left: 0;
+  min-height: 0;
 }

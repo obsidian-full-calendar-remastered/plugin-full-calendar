@@ -16,13 +16,16 @@ The **Calendar Cockpit** transforms wide desktop displays into an actionable com
 
 ---
 
-## 🤖 Bring-Your-Own-Key (BYOK) Calendar Agent
+## 🤖 Bring-Your-Own-Key (BYOK) Calendar Agent & Visual Ghost Cards
 
-Converse with your schedule using a private, Bring-Your-Own-Key AI calendar assistant:
+Converse with your schedule using a private, Bring-Your-Own-Key AI calendar assistant with real-time on-grid visual previews:
 
+*   **Visual Ghost Cards & On-Grid Reviews**: AI proposals are projected directly onto your active calendar grid in real time! Preview new events as dashed translucent cards, see rescheduled events with dimmed origins and destination ghosts (featuring linked cross-hover glows), inspect in-place metadata edits, and spot deletions with strikethrough styling before any commit to disk.
+*   **Floating Review HUD Bar (`GhostReviewHudBar`)**: A floating bottom-center dock displays pending counts, provides `‹` / `›` stepper navigation that auto-jumps the calendar to target dates and pulses cards, toggles ghost previews on/off, and offers one-click **Approve All** / **Reject All**. Automatically unmounts when all proposals are resolved.
+*   **On-Grid Hover Actions & Diff Popover**: Hover over any ghost card for instant 1-click `✓` Approve or `✕` Reject buttons. Click any card to open a detailed floating popover with schedule diffs and a **Show in Chat** shortcut.
 *   **Complete Model Freedom**: Connect to OpenAI, OpenRouter, Groq, DeepSeek, or run 100% offline with local models using **Ollama** or **LM Studio**.
 *   **Strict Write-Approval Gatekeeper**: The agent cannot mutate your schedule silently. All creations, updates, deletions, and batch imports are staged as interactive proposal cards requiring your explicit one-click review and approval.
-*   **Web Schedule Scraping**: Feed public syllabi, conference schedules, or timetable URLs to the agent to automatically extract events into a batch import checklist.
+*   **Web Schedule Scraping**: Feed public syllabi, conference schedules, or timetable URLs to the agent to automatically extract events into an interactive batch import checklist with individual ghost checkboxes.
 *   **Integrated Cockpit HUD & Right Sidebar Leaf**: Interact via the compact HUD docked in the Calendar Cockpit sidebar or launch the full Right Sidebar Agent Leaf for multi-session histories and audit trails.
 *   **Zero Vault Residue & OS Keychain Security**: API keys are securely safeguarded in your operating system keychain (`secretStorage`), and all conversation logs reside strictly within `.obsidian/plugins/full-calendar-remastered/agent/`.
 

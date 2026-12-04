@@ -17,7 +17,6 @@ export class FollowUpChipsView {
         attr: { type: 'button' }
       });
       chip.addEventListener('click', () => {
-        this.remove();
         onSelect(prompt);
       });
     }

@@ -1,4 +1,16 @@
-/* Stable | Beta segmented version switcher in MkDocs Material header */
+/* Stable | Beta segmented version switcher in MkDocs Material header & tabs bar */
+
+.fc-tabs-grid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.fc-tabs-grid > .md-tabs__list {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 
 .fc-version-switcher {
   display: inline-flex;
@@ -11,6 +23,16 @@
   background-color: rgba(128, 128, 128, 0.12);
   border: 1px solid rgba(128, 128, 128, 0.24);
   flex-shrink: 0;
+}
+
+.fc-version-switcher--tabs {
+  margin: 0 0.6rem 0 auto;
+}
+
+@media screen and (min-width: 76.25em) {
+  .fc-version-switcher--header {
+    display: none;
+  }
 }
 
 .fc-version-switcher__option {

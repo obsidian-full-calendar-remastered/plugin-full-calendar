@@ -5,6 +5,7 @@
 
 import { setIcon } from 'obsidian';
 import { t } from '../../i18n/i18n';
+import { isPermanentProposalFailureMessage } from '../core/ProposalActionExecutor';
 import { computeProposalApprovalHash } from '../domain/crypto/sha256';
 import type { EventProposal, ProposalStatus } from '../types';
 import { setCssProps } from './domUtils';
@@ -21,6 +22,8 @@ import {
 export interface ProposalApproveResult {
   success: boolean;
   message?: string;
+  status?: ProposalStatus;
+  actionable?: boolean;
 }
 
 export interface ProposalApprovalCardCallbacks {
@@ -33,18 +36,9 @@ export interface ProposalApprovalCardCallbacks {
   onEditInModal?: (proposal: EventProposal) => void;
   onStatusChange?: (proposalId: string, status: ProposalStatus) => void;
   onSelectionChange?: (proposalId: string) => void;
+  onHover?: (proposalId: string | null) => void;
+  onLocateOnCalendar?: (proposalId: string) => void;
   actionable?: boolean;
-}
-
-function isPermanentFailureMessage(message: string): boolean {
-  const lower = message.toLowerCase();
-  return (
-    lower.includes('expired') ||
-    lower.includes('not found') ||
-    lower.includes('no longer exists') ||
-    lower.includes('changed since preview') ||
-    lower.includes('categorization is disabled')
-  );
 }
 
 export class ProposalApprovalCard {
@@ -66,6 +60,16 @@ export class ProposalApprovalCard {
     this.callbacks = callbacks;
     this.actionable = callbacks.actionable !== false;
     this.rootEl = this.containerEl.createDiv({ cls: 'ofc-proposal-card' });
+    this.rootEl.addEventListener('mouseenter', () => {
+      if (this.isActionablePending()) {
+        this.callbacks.onHover?.(this.proposal.id);
+      }
+    });
+    this.rootEl.addEventListener('mouseleave', () => {
+      if (this.isActionablePending()) {
+        this.callbacks.onHover?.(null);
+      }
+    });
     this.render();
   }
 
@@ -78,7 +82,9 @@ export class ProposalApprovalCard {
   }
 
   public isActionablePending(): boolean {
-    return this.proposal.status === 'PENDING' && this.actionable;
+    return (
+      (this.proposal.status === 'PENDING' || this.proposal.status === 'FAILED') && this.actionable
+    );
   }
 
   /**
@@ -218,6 +224,22 @@ export class ProposalApprovalCard {
       headerEl.createSpan({
         cls: 'ofc-proposal-schedule',
         text: scheduleText
+      });
+    }
+
+    if (this.callbacks.onLocateOnCalendar && this.isActionablePending()) {
+      const locateBtn = headerEl.createEl('button', {
+        cls: 'clickable-icon ofc-proposal-locate-btn',
+        attr: {
+          type: 'button',
+          'aria-label': t('agent.ghosts.locateOnCalendar'),
+          title: t('agent.ghosts.locateOnCalendar')
+        }
+      });
+      setIcon(locateBtn, 'map-pin');
+      locateBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        this.callbacks.onLocateOnCalendar?.(this.proposal.id);
       });
     }
   }
@@ -542,12 +564,14 @@ export class ProposalApprovalCard {
         this.render();
       } else {
         const msg = result.message || t('agent.proposals.failedStatus');
-        this.proposal.status = 'FAILED';
+        const isPerm = result.actionable === false || isPermanentProposalFailureMessage(msg);
+        const nextStatus = result.status ?? (isPerm ? 'FAILED' : 'PENDING');
+        this.proposal.status = nextStatus;
         this.errorMessage = msg;
-        if (isPermanentFailureMessage(msg)) {
+        if (isPerm) {
           this.actionable = false;
         }
-        this.callbacks.onStatusChange?.(this.proposal.id, 'FAILED');
+        this.callbacks.onStatusChange?.(this.proposal.id, nextStatus);
         this.render();
       }
     } catch (err) {

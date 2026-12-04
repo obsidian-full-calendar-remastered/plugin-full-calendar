@@ -10,6 +10,7 @@ import {
   filenameForEvent,
   serializeFrontmatter,
   findUniquePath,
+  normalizeLinkedNotesDirectory,
   waitForFileAtPath,
   waitForMetadataWithTimeout
 } from './noteUtils';
@@ -271,6 +272,20 @@ describe('noteUtils', () => {
       const yaml = 'key: value';
       const result = replaceFrontmatter(page, yaml);
       expect(result).toBe('---\nkey: value\n---\n');
+    });
+  });
+
+  describe('normalizeLinkedNotesDirectory', () => {
+    it('normalizes empty, whitespace, vault root, leading/trailing slashes, and backslashes', () => {
+      expect(normalizeLinkedNotesDirectory('')).toBe('');
+      expect(normalizeLinkedNotesDirectory('   ')).toBe('');
+      expect(normalizeLinkedNotesDirectory(null)).toBe('');
+      expect(normalizeLinkedNotesDirectory('/')).toBe('/');
+      expect(normalizeLinkedNotesDirectory('///')).toBe('/');
+      expect(normalizeLinkedNotesDirectory('/Notes/')).toBe('Notes');
+      expect(normalizeLinkedNotesDirectory('FullCalendarR\\Linked Notes\\')).toBe(
+        'FullCalendarR/Linked Notes'
+      );
     });
   });
 });

@@ -13,6 +13,31 @@ const COMPLETE_TAG_REGEX = /<suggestions\b[^>]*>([\s\S]*?)<\/suggestions>/gi;
 const UNCLOSED_TAG_REGEX = /<suggestions\b[^>]*>([\s\S]*)$/i;
 const PARTIAL_TRAILING_TAG_REGEX = /\s*<sug[a-z]*$/i;
 
+const LEADING_APPROVAL_ACTION_REGEX =
+  /^(?:please\s+|can you\s+|could you\s+|go ahead and\s+|let'?s\s+)?(?:approve|reject|decline|deny|dismiss|discard)\b/i;
+const LEADING_APPLY_PROPOSAL_REGEX =
+  /^(?:please\s+|can you\s+|could you\s+|go ahead and\s+|let'?s\s+)?(?:apply|confirm|accept)\b[\s\S]*\b(?:proposal|proposals|move|moves|change|changes|update|updates|edit|edits|deletion|deletions|pending|staged|both|all|it|them|this|these|those)\b/i;
+const CONTAINS_APPROVAL_VERB_REGEX = /\b(?:approve|reject|decline|deny|dismiss|discard)\b/i;
+const CONTAINS_PROPOSAL_NOUN_REGEX =
+  /\b(?:proposal|proposals|move|moves|change|changes|update|updates|edit|edits|deletion|deletions|pending|staged|both|all|it|them|this|these|those)\b/i;
+
+/**
+ * Returns true if a follow-up suggestion asks the agent to approve, reject, or apply
+ * staged proposals—an action only the user can perform via the UI.
+ */
+function isDisallowedApprovalSuggestion(item: string): boolean {
+  if (LEADING_APPROVAL_ACTION_REGEX.test(item)) {
+    return true;
+  }
+  if (LEADING_APPLY_PROPOSAL_REGEX.test(item)) {
+    return true;
+  }
+  if (CONTAINS_APPROVAL_VERB_REGEX.test(item) && CONTAINS_PROPOSAL_NOUN_REGEX.test(item)) {
+    return true;
+  }
+  return false;
+}
+
 function stripWrappingQuotes(value: string): string {
   const trimmed = value.trim();
   if (
@@ -71,7 +96,7 @@ function parseSuggestionItems(rawBody: string): string[] {
 
   for (const rawItem of candidates) {
     const item = rawItem.replace(/\s+/g, ' ').trim();
-    if (!item || item.length > MAX_SUGGESTION_CHARS) {
+    if (!item || item.length > MAX_SUGGESTION_CHARS || isDisallowedApprovalSuggestion(item)) {
       continue;
     }
     const key = item.toLowerCase();

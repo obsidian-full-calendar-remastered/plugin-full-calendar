@@ -51,6 +51,10 @@ export class AgentCalendarBridge {
     return generateRandomId(prefix);
   }
 
+  public isProposalInFlight(proposalId: string): boolean {
+    return this.inFlightProposalIds.has(proposalId);
+  }
+
   public isProposalActionable(proposal: EventProposal): boolean {
     if (proposal.status !== 'PENDING' && proposal.status !== 'FAILED') {
       return false;
@@ -758,6 +762,8 @@ export class AgentCalendarBridge {
         proposal.mutationIdempotencyKey &&
         this.appliedMutationKeys.has(proposal.mutationIdempotencyKey)
       ) {
+        proposal.status = 'FAILED';
+        this.pendingProposals.delete(proposalId);
         return {
           success: false,
           message: 'Mutation was already executed (duplicate idempotency key).'
@@ -777,6 +783,8 @@ export class AgentCalendarBridge {
       const liveHash = computeProposalApprovalHash(proposal, overrideCalendarId);
       if (expectedApprovalHash !== undefined) {
         if (expectedApprovalHash !== liveHash) {
+          proposal.status = 'FAILED';
+          this.pendingProposals.delete(proposalId);
           return {
             success: false,
             message: 'Proposal arguments changed after preview. Approval invalidated for safety.'
@@ -788,6 +796,8 @@ export class AgentCalendarBridge {
         proposal.approvalHash &&
         proposal.approvalHash !== liveHash
       ) {
+        proposal.status = 'FAILED';
+        this.pendingProposals.delete(proposalId);
         return {
           success: false,
           message: 'Proposal arguments changed after preview. Approval invalidated for safety.'
@@ -869,7 +879,15 @@ export class AgentCalendarBridge {
             return { success: false, message: 'No items selected to import.' };
           }
           for (const item of selected) {
-            await cache.addEvent(targetCalendarId, sanitizeEventForSetting(item.eventData));
+            const added = await cache.addEvent(
+              targetCalendarId,
+              sanitizeEventForSetting(item.eventData)
+            );
+            if (!added) {
+              throw new Error(
+                `Cache refused to add event: ${item.cleanTitle || item.eventData.title}`
+              );
+            }
           }
         }
 

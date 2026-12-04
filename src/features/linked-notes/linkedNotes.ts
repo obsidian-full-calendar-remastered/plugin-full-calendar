@@ -6,7 +6,12 @@ import { ObsidianIO } from '../../ObsidianAdapter';
 import { showNotice } from '../../utils/showNotice';
 import { t } from '../i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
-import { findUniquePath, sanitizeTitleForFilename } from '../../providers/utils/noteUtils';
+import {
+  findUniquePath,
+  normalizeLinkedNotesDirectory,
+  sanitizeTitleForFilename
+} from '../../providers/utils/noteUtils';
+import { isLinkedNoteCapableProvider } from '../../providers/Provider';
 import { modifyFrontmatterString } from '../../providers/fullnote/frontmatter';
 import FullCalendarPlugin from '../../main';
 import { chooseTemplatePreset } from './TemplatePresetSelectModal';
@@ -104,10 +109,14 @@ export async function createLinkedNoteForProvider({
   templateContentOverride?: string;
 }): Promise<TFile | null> {
   const identityInstanceDate = linkedNoteIdentityInstanceDate(event, instanceDate);
-  const directory = PluginState.getSettings().linkedNotesDirectory;
+  const eventUid = event.uid || event.id || '';
+  const directory = normalizeLinkedNotesDirectory(PluginState.getSettings().linkedNotesDirectory);
   if (isNameBasedLinkedNotes() && directory) {
     const titleFile = await linkExistingTitleFile(app, event, calendarId);
     if (titleFile) {
+      if (typeof linkedNoteIndex.registerLinkedFile === 'function') {
+        linkedNoteIndex.registerLinkedFile(titleFile, eventUid);
+      }
       return titleFile;
     }
   }
@@ -137,9 +146,16 @@ export async function createLinkedNoteForProvider({
     instanceDate,
     identityInstanceDate,
     templateContentOverride
-  }).finally(() => {
-    linkedNoteCreationPromises.delete(creationKey);
-  });
+  })
+    .then(file => {
+      if (file && typeof linkedNoteIndex.registerLinkedFile === 'function') {
+        linkedNoteIndex.registerLinkedFile(file, eventUid, identityInstanceDate);
+      }
+      return file;
+    })
+    .finally(() => {
+      linkedNoteCreationPromises.delete(creationKey);
+    });
   linkedNoteCreationPromises.set(creationKey, creationPromise);
   return creationPromise;
 }
@@ -162,7 +178,7 @@ async function createLinkedNoteFile({
   templateContentOverride?: string;
 }): Promise<TFile | null> {
   const settings = PluginState.getSettings();
-  const directory = settings.linkedNotesDirectory;
+  const directory = normalizeLinkedNotesDirectory(settings.linkedNotesDirectory);
   if (!directory) {
     showNotice(t('notices.configureLinkedNotesDirFirst'));
     return null;
@@ -208,22 +224,15 @@ export async function openOrCreateLinkedNote(
   instanceDate?: string
 ): Promise<void> {
   const provider = PluginState.getProviderRegistry().getInstance(calendarId);
-  const linkedNoteProvider = provider as unknown as {
-    linkedNoteIndex?: LinkedNoteIndex;
-    createLinkedNote?: (
-      event: OFCEvent,
-      instanceDate?: string,
-      templateContentOverride?: string
-    ) => Promise<TFile | null>;
-  };
-  if (!linkedNoteProvider) {
+  if (!isLinkedNoteCapableProvider(provider)) {
     showNotice(t('notices.cannotOpenRemote'));
     return;
   }
+  const linkedNoteProvider = provider;
 
   // 1. Check if a directory is set
   const settings = PluginState.getSettings();
-  if (!settings.linkedNotesDirectory) {
+  if (!normalizeLinkedNotesDirectory(settings.linkedNotesDirectory)) {
     showNotice(t('notices.configureLinkedNotesDirFirst'));
     return;
   }
@@ -232,6 +241,10 @@ export async function openOrCreateLinkedNote(
   if (isNameBasedLinkedNotes()) {
     const titleFile = await linkExistingTitleFile(plugin.app, event, calendarId);
     if (titleFile) {
+      linkedNoteProvider.linkedNoteIndex?.registerLinkedFile(
+        titleFile,
+        event.uid || event.id || ''
+      );
       await openLinkedFileInExistingLeafOrNew(plugin.app, titleFile);
       return;
     }

@@ -16,6 +16,9 @@ export interface CalendarSidebarManagerOptions {
   getActiveDate: () => Date;
 }
 
+export const COMPACT_SHELL_BREAKPOINT = 600;
+const MIN_CALENDAR_WIDTH_BESIDE_COCKPIT = 310;
+
 export class CalendarSidebarManager extends Component {
   private plugin: FullCalendarPlugin;
   private shellEl: HTMLElement;
@@ -24,11 +27,16 @@ export class CalendarSidebarManager extends Component {
 
   private sidebarEl!: HTMLElement;
   private expandTabEl!: HTMLElement;
+  private backdropEl!: HTMLElement;
   private resizer!: SidebarResizer;
+  private resizeObserver: ResizeObserver | null = null;
   private store: SidebarStateStore;
   private registry: SidebarModuleRegistry;
 
   private isCollapsed = false;
+  private isCompactShell = false;
+  private pendingResizeRaf: number | null = null;
+  private onKeyDownBound: ((ev: KeyboardEvent) => void) | null = null;
 
   constructor(options: CalendarSidebarManagerOptions) {
     super();
@@ -39,6 +47,17 @@ export class CalendarSidebarManager extends Component {
 
     this.store = new SidebarStateStore();
     this.registry = new SidebarModuleRegistry(this.store);
+  }
+
+  private measureShellWidth(): number {
+    return this.shellEl.getBoundingClientRect().width || this.shellEl.clientWidth;
+  }
+
+  private getCompactBreakpoint(): number {
+    return Math.max(
+      COMPACT_SHELL_BREAKPOINT,
+      this.store.getSettings().width + MIN_CALENDAR_WIDTH_BESIDE_COCKPIT
+    );
   }
 
   public onload(): void {
@@ -56,6 +75,12 @@ export class CalendarSidebarManager extends Component {
 
     // Scroll container for module cards
     const scrollContainer = this.sidebarEl.createDiv({ cls: 'ofc-sidebar-scroll-container' });
+
+    // Backdrop for compact overlay mode
+    this.backdropEl = this.shellEl.createDiv({ cls: 'ofc-sidebar-backdrop is-hidden' });
+    this.backdropEl.addEventListener('click', () => {
+      this.setCollapsed(true);
+    });
 
     // Expand tab (visible when collapsed)
     this.expandTabEl = this.shellEl.createDiv({ cls: 'ofc-sidebar-expand-tab is-hidden' });
@@ -75,6 +100,7 @@ export class CalendarSidebarManager extends Component {
         this.shellEl.style.setProperty('--sidebar-width', `${width}px`);
       },
       onResizeEnd: () => {
+        this.syncCompactMode();
         this.options.triggerResize();
       },
       onDoubleClick: () => {
@@ -96,8 +122,43 @@ export class CalendarSidebarManager extends Component {
 
     void this.registry.mountAll(scrollContainer, context);
 
-    // Apply collapsed state
-    this.setCollapsed(config.isCollapsed, false);
+    // Detect compact panes (e.g. calendar placed in Obsidian left/right sidebar)
+    const initialWidth = this.measureShellWidth();
+    this.isCompactShell = initialWidth > 0 && initialWidth < this.getCompactBreakpoint();
+    this.shellEl.toggleClass('is-compact-shell', this.isCompactShell);
+
+    // Auto-collapse in compact panes without overwriting the user's desktop preference
+    this.applyCollapsedState(this.isCompactShell ? true : config.isCollapsed, false);
+
+    this.onKeyDownBound = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && this.isCompactShell && !this.isCollapsed) {
+        this.setCollapsed(true);
+      }
+    };
+    this.shellEl.ownerDocument.addEventListener('keydown', this.onKeyDownBound);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.syncCompactMode();
+      });
+      this.resizeObserver.observe(this.shellEl);
+    }
+  }
+
+  private syncCompactMode(): void {
+    const width = this.measureShellWidth();
+    if (width <= 0) {
+      return;
+    }
+
+    const shouldBeCompact = width < this.getCompactBreakpoint();
+    if (shouldBeCompact === this.isCompactShell) {
+      return;
+    }
+
+    this.isCompactShell = shouldBeCompact;
+    this.shellEl.toggleClass('is-compact-shell', shouldBeCompact);
+    this.applyCollapsedState(shouldBeCompact ? true : this.store.getSettings().isCollapsed, true);
   }
 
   private renderTopBar(): void {
@@ -157,14 +218,25 @@ export class CalendarSidebarManager extends Component {
   }
 
   public setCollapsed(collapsed: boolean, notify = true): void {
+    if (!this.isCompactShell) {
+      this.store.setCollapsed(collapsed);
+    }
+    this.applyCollapsedState(collapsed, notify);
+  }
+
+  private applyCollapsedState(collapsed: boolean, notify: boolean): void {
     this.isCollapsed = collapsed;
     this.sidebarEl.toggleClass('is-collapsed', collapsed);
     this.expandTabEl.toggleClass('is-hidden', !collapsed);
-
-    this.store.setCollapsed(collapsed);
+    this.shellEl.toggleClass('is-sidebar-collapsed', collapsed);
+    this.backdropEl.toggleClass('is-hidden', collapsed || !this.isCompactShell);
 
     if (notify) {
-      window.requestAnimationFrame(() => {
+      if (this.pendingResizeRaf !== null) {
+        window.cancelAnimationFrame(this.pendingResizeRaf);
+      }
+      this.pendingResizeRaf = window.requestAnimationFrame(() => {
+        this.pendingResizeRaf = null;
         this.options.triggerResize();
       });
     }
@@ -183,10 +255,23 @@ export class CalendarSidebarManager extends Component {
   }
 
   public onunload(): void {
+    if (this.pendingResizeRaf !== null) {
+      window.cancelAnimationFrame(this.pendingResizeRaf);
+      this.pendingResizeRaf = null;
+    }
+    if (this.onKeyDownBound) {
+      this.shellEl.ownerDocument.removeEventListener('keydown', this.onKeyDownBound);
+      this.onKeyDownBound = null;
+    }
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
     this.registry.destroyAll();
     this.resizer.destroy();
     this.store.destroy();
+    this.backdropEl.remove();
     this.expandTabEl.remove();
     this.sidebarEl.remove();
+    this.shellEl.removeClass('is-compact-shell');
+    this.shellEl.removeClass('is-sidebar-collapsed');
   }
 }

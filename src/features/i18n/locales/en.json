@@ -2050,7 +2050,11 @@
       "thinking": "Thinking...",
       "toolExecuted": "Calendar tool executed",
       "msgsCount": "msgs",
-      "errorTitle": "Request failed"
+      "errorTitle": "Request failed",
+      "copyPrompt": "Copy prompt",
+      "retryPrompt": "Retry prompt",
+      "promptCopiedNotice": "Prompt copied to clipboard.",
+      "promptCopyFailedNotice": "Failed to copy prompt."
     },
     "suggestions": {
       "today": "Plan my day with focus blocks",
@@ -2118,6 +2122,29 @@
       "notes": "Notes: {{notes}}",
       "deleteWarning": "This will permanently remove the event from your calendar.",
       "foundBatch": "Found {{count}} events for calendar: {{calendar}}"
+    },
+    "ghosts": {
+      "approve": "Approve",
+      "close": "Close",
+      "includeInBatch": "Include in batch import",
+      "includeBatchItem": "Include item",
+      "skipBatchItem": "Skip item",
+      "showInChat": "Show in chat",
+      "openOriginal": "Open original event",
+      "locateOnCalendar": "Locate on calendar",
+      "prevProposal": "Previous proposal",
+      "nextProposal": "Next proposal",
+      "toggleVisibility": "Toggle ghost preview",
+      "pendingCount": "{{count}} AI proposals",
+      "pendingCountSingle": "1 AI proposal",
+      "offScreenCount": "{{count}} off-screen",
+      "rejectBatch": "Reject batch",
+      "badgeNew": "+ New",
+      "badgeSkipped": "Skipped",
+      "badgeMoving": "↗ Moving",
+      "badgeMoved": "~ Moved",
+      "badgeEdit": "~ Edit",
+      "badgeDelete": "× Delete"
     },
     "audit": {
       "title": "Full calendar agent: Audit trail & diagnostics",

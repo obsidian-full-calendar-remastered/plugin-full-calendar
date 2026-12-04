@@ -146,12 +146,9 @@ export function getToolbarLayout(
       headerToolbar: {
         left: 'title',
         center: '',
-        right: ''
+        right: filterToolbarString('prev,today,next search more')
       },
-      footerToolbar: {
-        left: filterToolbarString('prev,today,next search'),
-        right: filterToolbarString('more')
-      }
+      footerToolbar: false
     };
   }
 
@@ -245,12 +242,17 @@ export function buildCustomButtons(options: {
   customButtonConfig.search = {
     text: '⌕',
     click: () => {
+      const searchBtn = containerEl.querySelector<HTMLButtonElement>('.fc-search-button');
+      if (searchBtn?.dataset.ofcSearchBound === 'true') {
+        return;
+      }
       const input = containerEl.querySelector<HTMLInputElement>('.ofc-toolbar-search-input');
       const wrap = containerEl.querySelector<HTMLElement>('.ofc-toolbar-search-input-wrap');
       if (!input || !wrap) {
         return;
       }
-      wrap.setCssProps({ width: '180px' });
+      const isCompactSearch = getToolbarMode() === 'narrow' || Platform.isPhone;
+      wrap.setCssProps({ width: isCompactSearch ? '140px' : '180px' });
       input.focus();
       input.select();
     }
@@ -378,13 +380,16 @@ export function createToolbarSearchController(options: {
       wrapEl.remove();
     }
 
+    const getExpandedSearchWidth = (toolbarEl: Element | null): string =>
+      Platform.isPhone || toolbarEl?.closest('.ofc-is-narrow') ? '140px' : '180px';
+
     if (searchButtonEl.dataset.ofcSearchBound === 'true' && keepWrapEl) {
       const isSearchActive = searchExpanded || !!searchQuery;
+      const toolbarEl = searchButtonEl.closest('.fc-toolbar');
       keepWrapEl.setCssProps({
-        width: isSearchActive ? (Platform.isPhone ? '140px' : '180px') : '0px'
+        width: isSearchActive ? getExpandedSearchWidth(toolbarEl) : '0px'
       });
       keepWrapEl.toggleClass('is-active-query', !!searchQuery);
-      const toolbarEl = searchButtonEl.closest('.fc-toolbar');
       toolbarEl?.classList.toggle('ofc-search-active', isSearchActive);
       return;
     }
@@ -399,8 +404,9 @@ export function createToolbarSearchController(options: {
       keepWrapEl ||
       (() => {
         const wrapEl = createDiv({ cls: 'ofc-toolbar-search-input-wrap' });
+        const toolbarEl = searchButtonEl.closest('.fc-toolbar');
         wrapEl.setCssProps({
-          width: searchExpanded || searchQuery ? '180px' : '0px'
+          width: searchExpanded || searchQuery ? getExpandedSearchWidth(toolbarEl) : '0px'
         });
 
         const inputEl = createEl('input', {
@@ -432,13 +438,13 @@ export function createToolbarSearchController(options: {
 
     const syncState = () => {
       const isSearchActive = searchExpanded || !!searchQuery;
+      const toolbarEl = searchButtonEl.closest('.fc-toolbar');
       inputWrapEl.setCssProps({
-        width: isSearchActive ? (Platform.isPhone ? '140px' : '180px') : '0px'
+        width: isSearchActive ? getExpandedSearchWidth(toolbarEl) : '0px'
       });
       clearButtonEl.setCssProps({ display: searchQuery ? 'inline-flex' : 'none' });
       searchButtonEl.toggleClass('is-active', isSearchActive);
       inputWrapEl.toggleClass('is-active-query', !!searchQuery);
-      const toolbarEl = searchButtonEl.closest('.fc-toolbar');
       toolbarEl?.classList.toggle('ofc-search-active', isSearchActive);
     };
 

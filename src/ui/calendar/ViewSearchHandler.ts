@@ -49,7 +49,7 @@ export class ViewSearchHandler {
       });
     } else {
       for (const event of events) {
-        if (event.extendedProps.isShadow) {
+        if (event.extendedProps.isShadow || event.extendedProps.isAgentGhost) {
           continue;
         }
 
@@ -72,6 +72,10 @@ export class ViewSearchHandler {
 
     fullCalendarView.batchRendering(() => {
       for (const event of events) {
+        if (event.extendedProps.isAgentGhost) {
+          this.setEventVisibility(event, true);
+          continue;
+        }
         if (event.extendedProps.isShadow) {
           const originalId = event.extendedProps.originalEventId as string | undefined;
           const isVisible = originalId ? (visibilityById.get(originalId) ?? true) : true;
@@ -82,6 +86,8 @@ export class ViewSearchHandler {
         this.setEventVisibility(event, visibilityById.get(event.id) ?? true);
       }
     });
+
+    (fullCalendarView as unknown as { refreshMobileAgenda?: () => void }).refreshMobileAgenda?.();
   }
 
   private setEventVisibility(event: EventApi, shouldShow: boolean): void {

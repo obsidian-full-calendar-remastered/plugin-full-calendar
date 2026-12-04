@@ -1,0 +1,16 @@
+{#-
+  Derived from mkdocs-material 9.7.x partials/tabs.html to place the
+  Stable | Beta version switcher on the far right of the navigation tabs bar.
+-#}
+{% import "partials/tabs-item.html" as item with context %}
+<nav class="md-tabs" aria-label="{{ lang.t('tabs') }}" data-md-component="tabs">
+  <div class="md-grid fc-tabs-grid">
+    <ul class="md-tabs__list">
+      {% for nav_item in nav.items %}
+        {{ item.render(nav_item) }}
+      {% endfor %}
+    </ul>
+    {% set switcher_placement = "tabs" %}
+    {% include "partials/version-switcher.html" %}
+  </div>
+</nav>

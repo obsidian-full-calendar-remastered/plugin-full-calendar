@@ -10,7 +10,7 @@
   {% set beta_href = base ~ 'beta/' %}
 {% endif %}
 <div
-  class="fc-version-switcher"
+  class="fc-version-switcher fc-version-switcher--{{ switcher_placement | default('header') }}"
   role="group"
   aria-label="Documentation version"
   data-fc-version-switcher

@@ -1,0 +1,439 @@
+/* ==========================================================================
+   Calendar Agent Visual Ghost Cards
+   Theme-agnostic styling using Obsidian CSS variables and color-mix()
+   ========================================================================== */
+
+/* Ghost Event Cards (CREATE, BATCH_CREATE, UPDATE destination) */
+.fc-event.ofc-ghost-event {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--event-color, var(--interactive-accent));
+  background-color: color-mix(
+    in srgb,
+    var(--event-color, var(--interactive-accent)) 18%,
+    var(--background-primary)
+  );
+  color: var(--text-normal);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 12%);
+  cursor: pointer;
+  overflow: visible;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+.fc-event.ofc-ghost-event .fc-event-main,
+.fc-event.ofc-ghost-event .fc-event-title,
+.fc-event.ofc-ghost-event .fc-event-time {
+  color: var(--text-normal);
+}
+
+.fc-event.ofc-ghost-event.ofc-ghost-create {
+  border-color: var(--event-color, var(--color-green));
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    color-mix(in srgb, var(--event-color, var(--color-green)) 8%, transparent) 6px,
+    color-mix(in srgb, var(--event-color, var(--color-green)) 8%, transparent) 12px
+  );
+}
+
+.fc-event.ofc-ghost-event.ofc-ghost-update-dest {
+  border-color: var(--color-orange, #e09145);
+  background-color: color-mix(
+    in srgb,
+    var(--color-orange, #e09145) 16%,
+    var(--background-primary)
+  );
+}
+
+.fc-event.ofc-ghost-event.ofc-ghost-unselected {
+  opacity: 0.38;
+  border-style: dotted;
+}
+
+/* In-Place Decorated Real Events (DELETE, UPDATE origin, UPDATE metadata-only) */
+.fc-event.ofc-ghost-decorated {
+  position: relative;
+  overflow: visible;
+  transition:
+    box-shadow 120ms ease,
+    opacity 120ms ease;
+}
+
+.fc-event.ofc-ghost-delete {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--color-red);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 6px,
+    color-mix(in srgb, var(--color-red) 16%, transparent) 6px,
+    color-mix(in srgb, var(--color-red) 16%, transparent) 12px
+  );
+}
+
+.fc-event.ofc-ghost-delete .fc-event-title,
+.fc-list-event.ofc-ghost-delete .fc-list-event-title {
+  text-decoration: line-through;
+  opacity: 0.85;
+}
+
+.fc-event.ofc-ghost-update-origin {
+  opacity: 0.45;
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--text-muted);
+}
+
+.fc-event.ofc-ghost-update-inplace {
+  border-style: dashed;
+  border-width: 1.5px;
+  border-color: var(--color-orange, #e09145);
+}
+
+/* Corner Badge */
+.ofc-ghost-badge,
+.ofc-ghost-overlay-badge {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 3;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  background-color: var(--background-secondary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.ofc-ghost-delete .ofc-ghost-overlay-badge {
+  color: var(--color-red);
+  border-color: color-mix(in srgb, var(--color-red) 45%, transparent);
+}
+
+/* Hover Quick Actions (✓ / ✕) */
+.ofc-ghost-hover-actions {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 4px;
+  border-radius: 999px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 24%);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(1px);
+  transition:
+    opacity 120ms ease,
+    transform 120ms ease;
+}
+
+.fc-list-event .fc-list-event-title {
+  position: relative;
+}
+
+.fc-list-event .ofc-ghost-badge,
+.fc-list-event .ofc-ghost-overlay-badge {
+  position: static;
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+.fc-list-event .ofc-ghost-hover-actions {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.fc-event.ofc-ghost-event:hover .ofc-ghost-hover-actions,
+.fc-event.ofc-ghost-event:focus-within .ofc-ghost-hover-actions,
+.fc-event.ofc-ghost-decorated:hover .ofc-ghost-hover-actions,
+.fc-event.ofc-ghost-decorated:focus-within .ofc-ghost-hover-actions {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.fc-list-event.ofc-ghost-event:hover .ofc-ghost-hover-actions,
+.fc-list-event.ofc-ghost-event:focus-within .ofc-ghost-hover-actions,
+.fc-list-event.ofc-ghost-decorated:hover .ofc-ghost-hover-actions,
+.fc-list-event.ofc-ghost-decorated:focus-within .ofc-ghost-hover-actions {
+  transform: translateY(-50%);
+}
+
+.ofc-ghost-hover-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.ofc-ghost-hover-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ofc-ghost-hover-approve:hover {
+  background-color: color-mix(in srgb, var(--color-green) 22%, transparent);
+  color: var(--color-green);
+}
+
+.ofc-ghost-hover-reject:hover {
+  background-color: color-mix(in srgb, var(--color-red) 22%, transparent);
+  color: var(--color-red);
+}
+
+.ofc-ghost-hover-toggle:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+/* Synchronized Pair Highlighting & Focus Pulse */
+.fc-event.is-ghost-highlighted,
+.ofc-calendar-shell .fc .fc-event.is-ghost-highlighted {
+  box-shadow:
+    0 0 0 2px var(--interactive-accent),
+    0 4px 12px rgb(0 0 0 / 28%);
+  z-index: 5;
+}
+
+@keyframes ofc-ghost-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px var(--interactive-accent);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 5px color-mix(in srgb, var(--interactive-accent) 45%, transparent),
+      0 6px 18px rgb(0 0 0 / 32%);
+  }
+}
+
+.fc-event.is-ghost-pulsing,
+.ofc-calendar-shell .fc .fc-event.is-ghost-pulsing {
+  animation: ofc-ghost-pulse 650ms ease-in-out 2;
+  z-index: 6;
+}
+
+/* Anchored Ghost Action Popover */
+.ofc-ghost-popover {
+  position: fixed;
+  z-index: var(--layer-popover, 60);
+  width: 300px;
+  max-width: calc(100vw - 20px);
+  padding: 12px;
+  border-radius: var(--radius-m, 8px);
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l, 0 8px 28px rgb(0 0 0 / 35%));
+  color: var(--text-normal);
+  font-size: var(--font-ui-small, 13px);
+}
+
+.ofc-ghost-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.ofc-ghost-popover-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ofc-ghost-popover-type {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  background-color: var(--background-secondary);
+  color: var(--text-accent);
+}
+
+.ofc-ghost-popover-type.is-delete {
+  color: var(--color-red);
+}
+
+.ofc-ghost-popover-cal {
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofc-ghost-popover-title {
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.ofc-ghost-popover-schedule {
+  color: var(--text-muted);
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.ofc-ghost-popover-diffs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  font-size: 12px;
+}
+
+.ofc-ghost-popover-diff-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ofc-ghost-popover-diff-key {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.ofc-ghost-popover-diff-old {
+  color: var(--color-red);
+  text-decoration: line-through;
+}
+
+.ofc-ghost-popover-diff-new {
+  color: var(--color-green);
+}
+
+.ofc-ghost-popover-reason {
+  padding: 6px 8px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.ofc-ghost-popover-batch-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  cursor: pointer;
+}
+
+.ofc-ghost-popover-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ofc-ghost-popover-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ofc-ghost-popover-links {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.ofc-ghost-popover-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-accent);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ofc-ghost-popover-link:hover {
+  text-decoration: underline;
+}
+
+/* Floating Review HUD Bar */
+.ofc-ghost-hud-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px 10px;
+  width: max-content;
+  padding: 6px 10px;
+  border-radius: 16px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 28%);
+  font-size: 12px;
+  max-width: calc(100% - 24px);
+}
+
+.ofc-ghost-hud-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ofc-ghost-hud-icon {
+  display: inline-flex;
+  color: var(--interactive-accent);
+}
+
+.ofc-ghost-hud-icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ofc-ghost-hud-nav,
+.ofc-ghost-hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ofc-ghost-hud-icon-btn.is-active {
+  color: var(--interactive-accent);
+}
+
+.ofc-ghost-hud-btn {
+  padding: 3px 10px;
+  font-size: 12px;
+  border-radius: 999px;
+}

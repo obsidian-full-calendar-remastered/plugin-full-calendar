@@ -71,7 +71,7 @@ export function getNavigationLabel(option: NavigationOption): string {
 export function getNavigationView(option: NavigationOption, isNarrow: boolean): string {
   switch (option) {
     case 'thisMonth':
-      return isNarrow ? 'timeGridWeek' : 'dayGridMonth';
+      return 'dayGridMonth';
     case 'thisWeek':
       return isNarrow ? 'timeGrid3Days' : 'timeGridWeek';
     case 'customDate':
@@ -124,7 +124,7 @@ export class DateNavigation {
     // Add view options for the specific date
     const viewOptions = [
       {
-        view: context.isNarrow ? 'timeGrid3Days' : 'dayGridMonth',
+        view: 'dayGridMonth',
         label: t('ui.navigation.viewMonth'),
         icon: 'calendar'
       },
@@ -176,7 +176,7 @@ export class DateNavigation {
     // Add view options for the detected/current date
     const viewOptions = [
       {
-        view: context.isNarrow ? 'timeGrid3Days' : 'dayGridMonth',
+        view: 'dayGridMonth',
         label: t('ui.navigation.viewMonth'),
         icon: 'calendar'
       },

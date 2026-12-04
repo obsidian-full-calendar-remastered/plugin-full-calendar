@@ -703,4 +703,33 @@ describe('AgentEngine', () => {
     expect(lastMsg?.charts?.[0].chartId).toBe('chart_1');
     ChronoAnalysisService.resetInstance();
   });
+
+  it('deduplicates trailing identical user message when retrying after an error', async () => {
+    const engine = new AgentEngine(
+      mockClient,
+      mockStorage as AgentStorage,
+      mockLogger as AgentAuditLogger,
+      mockBridge as AgentCalendarBridge,
+      mockSpecLoader as SpecLoader
+    );
+    await engine.init();
+
+    chatCompletionFn
+      .mockRejectedValueOnce(new Error('net::ERR_CONNECTION_REFUSED'))
+      .mockResolvedValueOnce({
+        content: 'Recovered response',
+        toolCalls: [],
+        durationMs: 10
+      });
+
+    await expect(engine.prompt('Retry me')).rejects.toThrow('net::ERR_CONNECTION_REFUSED');
+    expect(engine.getMessages().filter(m => m.role === 'user')).toHaveLength(1);
+
+    await engine.prompt('Retry me');
+    const messages = engine.getMessages();
+    expect(messages.filter(m => m.role === 'user')).toHaveLength(1);
+    expect(messages[0].content).toBe('Retry me');
+    expect(messages[1].role).toBe('assistant');
+    expect(messages[1].content).toBe('Recovered response');
+  });
 });

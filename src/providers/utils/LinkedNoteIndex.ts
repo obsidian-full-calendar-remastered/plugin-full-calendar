@@ -1,16 +1,21 @@
 import { App, TFile, EventRef } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
 import { OFCEvent, isRecurringEvent } from '../../types';
+import { parseUniqueSuffixNumber, normalizeLinkedNotesDirectory } from './noteUtils';
 
 export class LinkedNoteIndex {
   private app: App;
   private calendarId: string;
-  private index = new Map<string, TFile>(); // compoundKey -> TFile
-  private filesByUid = new Map<string, Map<string, TFile>>(); // eventUid -> (recurrenceKey -> TFile)
+  private index = new Map<string, TFile>(); // compoundKey -> winning TFile
+  private filesByUid = new Map<string, Map<string, TFile>>(); // eventUid -> (recurrenceKey -> winning TFile)
+  private candidatesByKey = new Map<string, Map<string, TFile>>(); // compoundKey -> (file.path -> TFile)
+  private keyByPath = new Map<string, string>(); // file.path -> compoundKey
   private eventRefs: EventRef[] = [];
   private hydrationWaiters: (() => void)[] = [];
   private revision = 0;
   private startupHydrationPending = false;
+  private isInitialized = false;
+  private activeDirectory: string | null = null;
 
   constructor(app: App, calendarId: string) {
     this.app = app;
@@ -18,7 +23,7 @@ export class LinkedNoteIndex {
   }
 
   private scanDirectory(): TFile[] {
-    const dir = this.getDirectory().trim();
+    const dir = this.getNormalizedDirectory();
     if (!dir) {
       return [];
     }
@@ -30,8 +35,9 @@ export class LinkedNoteIndex {
       if (this.isFileInDirectory(file)) {
         if (!this.app.metadataCache.getFileCache(file)) {
           unresolvedFiles.push(file);
+        } else {
+          this.processFile(file, false);
         }
-        this.processFile(file, false);
       }
     }
 
@@ -85,6 +91,7 @@ export class LinkedNoteIndex {
   }
 
   public getFileForEvent(eventUid: string, recurrenceId?: string): TFile | null {
+    this.syncWithSettings(false);
     if (!eventUid || !eventUid.trim()) {
       return null;
     }
@@ -104,6 +111,7 @@ export class LinkedNoteIndex {
    * Useful for single events where a legacy note was erroneously indexed with a recurrence ID.
    */
   public getAnyFileForEvent(eventUid: string): TFile | null {
+    this.syncWithSettings(false);
     if (!eventUid || !eventUid.trim()) {
       return null;
     }
@@ -116,7 +124,7 @@ export class LinkedNoteIndex {
     if (master) {
       return master;
     }
-    return mapForUid.values().next().value ?? null;
+    return this.selectPreferredFile(mapForUid);
   }
 
   private isNameStrategy(): boolean {
@@ -133,6 +141,7 @@ export class LinkedNoteIndex {
    * need to duplicate recurrence/fallback heuristics.
    */
   public resolveLinkedFile(event: OFCEvent, instanceDate?: string): TFile | null {
+    this.syncWithSettings(false);
     const uid = (event.uid || event.id || '').trim();
     if (!uid) {
       return null;
@@ -184,6 +193,7 @@ export class LinkedNoteIndex {
     event: OFCEvent,
     instanceDate?: string
   ): Promise<TFile | null> {
+    this.syncWithSettings(false);
     const uid = (event.uid || event.id || '').trim();
     if (!uid) {
       return null;
@@ -280,6 +290,10 @@ export class LinkedNoteIndex {
     }
   }
 
+  private getNormalizedDirectory(): string {
+    return normalizeLinkedNotesDirectory(this.getDirectory());
+  }
+
   private frontmatterString(value: unknown): string | null {
     if (typeof value === 'string') {
       const trimmed = value.trim();
@@ -292,16 +306,17 @@ export class LinkedNoteIndex {
   }
 
   private isFileInDirectory(file: TFile): boolean {
-    const dir = this.getDirectory().trim();
-    if (!dir) return false;
-    // Normalize paths
-    const normalizedDir = dir.replace(/\/$/, '');
+    const normalizedDir = this.getNormalizedDirectory();
+    if (!normalizedDir) return false;
+    if (normalizedDir === '/') return true;
     return file.path.startsWith(`${normalizedDir}/`);
   }
 
   public initialize(): void {
-    this.destroy();
-    const dir = this.getDirectory().trim();
+    this.resetRuntimeState();
+    this.isInitialized = true;
+    const dir = this.getNormalizedDirectory();
+    this.activeDirectory = dir;
     if (!dir) {
       return;
     }
@@ -318,6 +333,40 @@ export class LinkedNoteIndex {
     } else if (this.index.size > 0) {
       this.completeStartupHydration(activeRevision);
     }
+  }
+
+  /**
+   * Re-initializes the index if `linkedNotesDirectory` changed since `initialize()`.
+   * Returns true if a re-initialization occurred.
+   */
+  public syncWithSettings(triggerReloadOnChange = false): boolean {
+    if (!this.isInitialized) {
+      return false;
+    }
+    const currentDir = this.getNormalizedDirectory();
+    if (currentDir === this.activeDirectory) {
+      return false;
+    }
+
+    this.initialize();
+    if (triggerReloadOnChange) {
+      this.triggerReload();
+    }
+    return true;
+  }
+
+  /**
+   * Optimistically registers a newly created or linked note file before
+   * Obsidian's metadataCache finishes parsing its frontmatter.
+   */
+  public registerLinkedFile(file: TFile, eventUid: string, recurrenceId?: string): boolean {
+    this.syncWithSettings(false);
+    const cleanUid = eventUid?.trim();
+    if (!cleanUid || !this.isFileInDirectory(file)) {
+      return false;
+    }
+    const cleanRecurrenceId = recurrenceId?.trim() || undefined;
+    return this.upsertFileMapping(file, cleanUid, cleanRecurrenceId, true);
   }
 
   private async backfillUnresolvedFiles(files: TFile[], revision: number): Promise<void> {
@@ -353,6 +402,124 @@ export class LinkedNoteIndex {
     }
   }
 
+  private getFileBasename(file: TFile): string {
+    if (file.basename) {
+      return file.basename;
+    }
+    const filename = file.name || file.path.split('/').pop() || '';
+    return filename.replace(/\.md$/i, '');
+  }
+
+  private selectPreferredFile(candidates: Map<string, TFile>): TFile | null {
+    let best: TFile | null = null;
+    let bestSuffix: number | null = null;
+
+    for (const candidate of candidates.values()) {
+      const candidateSuffix = parseUniqueSuffixNumber(this.getFileBasename(candidate));
+      if (!best) {
+        best = candidate;
+        bestSuffix = candidateSuffix;
+        continue;
+      }
+
+      if (candidateSuffix === null && bestSuffix !== null) {
+        best = candidate;
+        bestSuffix = null;
+      } else if (candidateSuffix !== null && bestSuffix === null) {
+        continue;
+      } else if (
+        candidateSuffix !== null &&
+        bestSuffix !== null &&
+        candidateSuffix !== bestSuffix
+      ) {
+        if (candidateSuffix < bestSuffix) {
+          best = candidate;
+          bestSuffix = candidateSuffix;
+        }
+      } else if (candidate.path.localeCompare(best.path) < 0) {
+        best = candidate;
+        bestSuffix = candidateSuffix;
+      }
+    }
+
+    return best;
+  }
+
+  private parseCompoundKey(key: string): { uid: string; recId: string } {
+    const sep = key.indexOf('::');
+    return {
+      uid: sep === -1 ? key : key.slice(0, sep),
+      recId: sep === -1 ? '' : key.slice(sep + 2)
+    };
+  }
+
+  private recomputeWinnerForKey(key: string): boolean {
+    const { uid, recId } = this.parseCompoundKey(key);
+
+    const candidates = this.candidatesByKey.get(key);
+    const winner = candidates && candidates.size > 0 ? this.selectPreferredFile(candidates) : null;
+    const prevWinner = this.index.get(key);
+
+    if (winner) {
+      this.index.set(key, winner);
+      let mapForUid = this.filesByUid.get(uid);
+      if (!mapForUid) {
+        mapForUid = new Map<string, TFile>();
+        this.filesByUid.set(uid, mapForUid);
+      }
+      mapForUid.set(recId, winner);
+    } else {
+      this.candidatesByKey.delete(key);
+      this.index.delete(key);
+      const mapForUid = this.filesByUid.get(uid);
+      if (mapForUid) {
+        mapForUid.delete(recId);
+        if (mapForUid.size === 0) {
+          this.filesByUid.delete(uid);
+        }
+      }
+    }
+
+    return prevWinner?.path !== winner?.path;
+  }
+
+  private upsertFileMapping(
+    file: TFile,
+    eventUid: string,
+    recurrenceId: string | undefined,
+    triggerReload: boolean
+  ): boolean {
+    const recurrenceSuffix = recurrenceId ? `::${recurrenceId}` : '';
+    const key = `${eventUid}${recurrenceSuffix}`;
+
+    let changed = false;
+    const oldKey = this.keyByPath.get(file.path);
+    if (oldKey && oldKey !== key) {
+      this.candidatesByKey.get(oldKey)?.delete(file.path);
+      if (this.recomputeWinnerForKey(oldKey)) {
+        changed = true;
+      }
+    }
+
+    let candidates = this.candidatesByKey.get(key);
+    if (!candidates) {
+      candidates = new Map<string, TFile>();
+      this.candidatesByKey.set(key, candidates);
+    }
+    candidates.set(file.path, file);
+    this.keyByPath.set(file.path, key);
+
+    if (this.recomputeWinnerForKey(key)) {
+      changed = true;
+    }
+
+    if (changed && triggerReload) {
+      this.triggerReload();
+    }
+
+    return changed;
+  }
+
   private processFile(file: TFile, triggerReload = true): boolean {
     const cache = this.app.metadataCache.getFileCache(file);
     const frontmatter = cache?.frontmatter;
@@ -367,72 +534,25 @@ export class LinkedNoteIndex {
     const recurrenceId = this.frontmatterString(frontmatter['fc-event-recurrence-id']);
 
     if (calId === this.calendarId && eventUid) {
-      const recurrenceSuffix = recurrenceId ? `::${recurrenceId}` : '';
-      const key = `${eventUid}${recurrenceSuffix}`;
-
-      // Clean up any stale mappings in the index map that point to the same file path but have a different key
-      let removedOld = false;
-      for (const [k, indexedFile] of this.index.entries()) {
-        if (indexedFile.path === file.path && k !== key) {
-          this.index.delete(k);
-          const sep = k.indexOf('::');
-          const oldUid = sep === -1 ? k : k.slice(0, sep);
-          const oldRecId = sep === -1 ? '' : k.slice(sep + 2);
-          const oldMap = this.filesByUid.get(oldUid);
-          if (oldMap) {
-            oldMap.delete(oldRecId);
-            if (oldMap.size === 0) {
-              this.filesByUid.delete(oldUid);
-            }
-          }
-          removedOld = true;
-        }
-      }
-
-      const prevFile = this.index.get(key);
-      if (prevFile?.path !== file.path || removedOld) {
-        this.index.set(key, file);
-        let mapForUid = this.filesByUid.get(eventUid);
-        if (!mapForUid) {
-          mapForUid = new Map<string, TFile>();
-          this.filesByUid.set(eventUid, mapForUid);
-        }
-        mapForUid.set(recurrenceId || '', file);
-
-        if (triggerReload) {
-          this.triggerReload();
-        }
-        return true;
-      }
-    } else {
-      return this.removePathFromIndex(file.path, triggerReload);
+      return this.upsertFileMapping(file, eventUid, recurrenceId ?? undefined, triggerReload);
     }
-
-    return false;
+    return this.removePathFromIndex(file.path, triggerReload);
   }
 
   private removePathFromIndex(path: string, triggerReload = true): boolean {
-    let removed = false;
-    for (const [key, indexedFile] of this.index.entries()) {
-      if (indexedFile.path === path) {
-        this.index.delete(key);
-        const sep = key.indexOf('::');
-        const uid = sep === -1 ? key : key.slice(0, sep);
-        const recId = sep === -1 ? '' : key.slice(sep + 2);
-        const mapForUid = this.filesByUid.get(uid);
-        if (mapForUid) {
-          mapForUid.delete(recId);
-          if (mapForUid.size === 0) {
-            this.filesByUid.delete(uid);
-          }
-        }
-        removed = true;
-      }
+    const key = this.keyByPath.get(path);
+    if (!key) {
+      return false;
     }
-    if (removed && triggerReload) {
+
+    this.keyByPath.delete(path);
+    this.candidatesByKey.get(key)?.delete(path);
+    const winnerChanged = this.recomputeWinnerForKey(key);
+
+    if (winnerChanged && triggerReload) {
       this.triggerReload();
     }
-    return removed;
+    return winnerChanged;
   }
 
   private triggerReload(): void {
@@ -460,7 +580,11 @@ export class LinkedNoteIndex {
     this.eventRefs.push(changedRef);
 
     const createRef = this.app.vault.on('create', file => {
-      if (file instanceof TFile && this.isFileInDirectory(file)) {
+      if (
+        file instanceof TFile &&
+        this.isFileInDirectory(file) &&
+        this.app.metadataCache.getFileCache(file)
+      ) {
         this.processFile(file);
       }
     });
@@ -475,12 +599,24 @@ export class LinkedNoteIndex {
 
     const renameRef = this.app.vault.on('rename', (file, oldPath) => {
       if (file instanceof TFile) {
-        // Remove old mapping by treating it as a deleted file
+        const oldKey = this.keyByPath.get(oldPath);
         const removed = this.removePathFromIndex(oldPath, false);
 
-        // Process as new file if it's in the directory now
         if (this.isFileInDirectory(file)) {
-          this.processFile(file);
+          if (this.app.metadataCache.getFileCache(file)) {
+            const updated = this.processFile(file, false);
+            if (removed || updated) {
+              this.triggerReload();
+            }
+          } else if (oldKey) {
+            const { uid, recId } = this.parseCompoundKey(oldKey);
+            const migrated = this.upsertFileMapping(file, uid, recId || undefined, false);
+            if (removed || migrated) {
+              this.triggerReload();
+            }
+          } else if (removed) {
+            this.triggerReload();
+          }
         } else if (removed) {
           this.triggerReload();
         }
@@ -489,7 +625,7 @@ export class LinkedNoteIndex {
     this.eventRefs.push(renameRef);
   }
 
-  public destroy(): void {
+  private resetRuntimeState(): void {
     this.revision += 1;
     this.startupHydrationPending = false;
     this.resolveHydrationWaiters();
@@ -501,6 +637,14 @@ export class LinkedNoteIndex {
     this.eventRefs = [];
     this.index.clear();
     this.filesByUid.clear();
+    this.candidatesByKey.clear();
+    this.keyByPath.clear();
+  }
+
+  public destroy(): void {
+    this.isInitialized = false;
+    this.activeDirectory = null;
+    this.resetRuntimeState();
   }
 
   private resolveHydrationWaiters(): void {

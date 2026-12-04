@@ -53,6 +53,24 @@ describe('suggestionsParser', () => {
       expect(result.cleanText).toBe('Ready.');
       expect(result.suggestions).toEqual(['Valid follow-up']);
     });
+
+    it('filters out suggestions that ask the agent to approve, reject, or apply staged proposals', () => {
+      const raw = [
+        'Staged the change.',
+        '<suggestions>',
+        '["Approve the Saturday Reading move", "Approve Thursday\'s two moves too", "Reject the deletion", "Apply all pending changes", "Confirm the staged move", "Go ahead and approve both moves", "Check Sunday for conflicts", "Move Reading to 10 AM instead", "Apply Study category to Reading"]',
+        '</suggestions>'
+      ].join('\n');
+
+      const result = extractFollowUpSuggestions(raw);
+
+      expect(result.cleanText).toBe('Staged the change.');
+      expect(result.suggestions).toEqual([
+        'Check Sunday for conflicts',
+        'Move Reading to 10 AM instead',
+        'Apply Study category to Reading'
+      ]);
+    });
   });
 
   describe('StreamingSuggestionsFilter', () => {

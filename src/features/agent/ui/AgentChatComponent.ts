@@ -14,15 +14,14 @@
 
 import { App, Component, setIcon, MarkdownRenderer } from 'obsidian';
 import type { AgentActiveRunSnapshot, AgentEngine, AgentEngineEvent } from '../core/AgentEngine';
+import {
+  isPermanentProposalFailureMessage,
+  ProposalActionExecutor
+} from '../core/ProposalActionExecutor';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import { generateRandomId } from '../domain/crypto/randomId';
-import type {
-  AgentChartAttachment,
-  AgentToolStepRecord,
-  EventProposal,
-  ProposalStatus
-} from '../types';
+import type { AgentChartAttachment, AgentToolStepRecord, EventProposal } from '../types';
 import {
   extractFollowUpSuggestions,
   StreamingSuggestionsFilter
@@ -73,6 +72,7 @@ export interface AgentChatComponentOptions {
 
 interface LiveRunState {
   runId: string;
+  userPrompt: string | null;
   trace: AgentStepTraceView;
   currentBubbleEl: HTMLElement | null;
   currentContentEl: HTMLElement | null;
@@ -108,14 +108,22 @@ export class AgentChatComponent extends Component {
   private proposalCards = new Map<string, ProposalApprovalCard>();
   private analyticsCards: ChatAnalyticsCard[] = [];
   private scrollRafId: number | null = null;
+  private pulseTimer: number | null = null;
   private renderEpoch = 0;
   private destroyed = false;
   private isSubmitting = false;
+  private proposalExecutor: ProposalActionExecutor;
 
   constructor(containerEl: HTMLElement, options: AgentChatComponentOptions) {
     super();
     this.containerEl = containerEl;
     this.options = options;
+    this.proposalExecutor = new ProposalActionExecutor({
+      engine: options.engine,
+      bridge: options.bridge,
+      originPanelId: this.panelId,
+      onEventMutated: options.onEventMutated
+    });
 
     if (this.options.parentComponent) {
       this.options.parentComponent.addChild(this);
@@ -165,6 +173,10 @@ export class AgentChatComponent extends Component {
     if (this.scrollRafId !== null) {
       window.cancelAnimationFrame(this.scrollRafId);
       this.scrollRafId = null;
+    }
+    if (this.pulseTimer !== null) {
+      window.clearTimeout(this.pulseTimer);
+      this.pulseTimer = null;
     }
     this.wrapperEl.remove();
   }
@@ -336,9 +348,7 @@ export class AgentChatComponent extends Component {
       return;
     }
     this.activeFollowUps = new FollowUpChipsView(containerEl, suggestions, prompt => {
-      this.activeFollowUps = null;
-      this.setPrompt(prompt);
-      void this.handleSubmit();
+      this.fillStarterPrompt(prompt);
     });
   }
 
@@ -348,7 +358,7 @@ export class AgentChatComponent extends Component {
       const p = card.getProposal();
       const actionable =
         this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending();
-      if (actionable && p.status === 'PENDING') {
+      if (actionable && (p.status === 'PENDING' || p.status === 'FAILED')) {
         pendingCount++;
       }
     }
@@ -390,6 +400,7 @@ export class AgentChatComponent extends Component {
       return;
     }
 
+    const hasPendingChatFocus = Boolean(this.options.engine.peekPendingFocus?.('chat'));
     const hasStructuredToolTraces =
       Boolean(activeSnapshot) ||
       messages.some(
@@ -410,10 +421,7 @@ export class AgentChatComponent extends Component {
     for (let i = 0; i < messages.length; i++) {
       const msg = messages[i];
       if (msg.role === 'user') {
-        const userMsg = this.messagesContainer.createDiv({
-          cls: 'ofc-agent-msg ofc-agent-msg-user'
-        });
-        userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: msg.content || '' });
+        this.renderUserMessageBubble(msg.content || '');
       } else if (msg.role === 'assistant') {
         if (msg.toolSteps && msg.toolSteps.length > 0) {
           AgentStepTraceView.renderStatic(this.messagesContainer, msg.toolSteps);
@@ -431,7 +439,12 @@ export class AgentChatComponent extends Component {
             cls: 'ofc-agent-msg ofc-agent-msg-assistant'
           });
           const assistantContent = assistantMsg.createDiv({ cls: 'ofc-agent-msg-content' });
-          void this.renderAssistantBubbleWithCharts(assistantContent, cleanText, msg.charts, true);
+          void this.renderAssistantBubbleWithCharts(
+            assistantContent,
+            cleanText,
+            msg.charts,
+            !hasPendingChatFocus
+          );
         }
 
         if (i === lastAssistantIdx && chips.length > 0) {
@@ -455,7 +468,15 @@ export class AgentChatComponent extends Component {
     }
 
     this.refreshBulkActionBar();
-    this.scrollToBottom();
+
+    const pendingChatFocus = this.isPanelVisible()
+      ? this.options.engine.consumePendingFocus?.('chat')
+      : null;
+    if (pendingChatFocus && this.proposalCards.has(pendingChatFocus)) {
+      this.focusProposalCard(pendingChatFocus);
+    } else {
+      this.scrollToBottom();
+    }
   }
 
   private mountProposalCard(proposal: EventProposal): void {
@@ -480,58 +501,40 @@ export class AgentChatComponent extends Component {
         overrideCalendarId?: string,
         expectedApprovalHash?: string
       ): Promise<ProposalApproveResult> => {
-        try {
-          const res = await this.options.bridge.commitProposal(
-            proposalId,
-            overrideCalendarId,
-            expectedApprovalHash
-          );
-          if (res.success) {
-            showNotice(t('agent.notices.eventApplied'));
-            this.options.engine.notifyProposalUpdated?.(
-              proposalId,
-              'APPROVED',
-              undefined,
-              this.panelId
-            );
-            await this.options.engine.saveCurrentSession();
-            this.options.onEventMutated?.();
-          } else {
-            showNotice(res.message);
-            const stillActionable = this.options.bridge.getProposal
-              ? Boolean(this.options.bridge.getProposal(proposalId))
-              : true;
-            this.options.engine.notifyProposalUpdated?.(
-              proposalId,
-              'FAILED',
-              res.message,
-              this.panelId
-            );
-            if (!stillActionable) {
-              await this.options.engine.saveCurrentSession();
-            }
-          }
-          this.refreshBulkActionBar();
-          return res;
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          showNotice(t('agent.notices.failedToApply', { error: msg }));
-          this.options.engine.notifyProposalUpdated?.(proposalId, 'FAILED', msg, this.panelId);
-          this.refreshBulkActionBar();
-          return { success: false, message: msg };
-        }
+        const res = await this.proposalExecutor.approveProposal(
+          proposalId,
+          overrideCalendarId,
+          expectedApprovalHash
+        );
+        this.refreshBulkActionBar();
+        return res;
       },
       onReject: (proposalId: string) => {
-        this.options.bridge.rejectProposal(proposalId);
-        showNotice(t('agent.notices.proposalRejected'));
-        this.options.engine.notifyProposalUpdated?.(
-          proposalId,
-          'REJECTED',
-          undefined,
-          this.panelId
-        );
-        void this.options.engine.saveCurrentSession();
-        this.refreshBulkActionBar();
+        void this.proposalExecutor.rejectProposal(proposalId).then(() => {
+          this.refreshBulkActionBar();
+        });
+      },
+      onHover: (proposalId: string | null) => {
+        this.options.engine.notifyProposalHover?.(proposalId, this.panelId);
+      },
+      onLocateOnCalendar: (proposalId: string) => {
+        const workspace = this.options.app.workspace;
+        const calLeaf =
+          workspace.getLeavesOfType('full-calendar-view')[0] ??
+          workspace.getLeavesOfType('full-calendar-sidebar-view')[0];
+        if (calLeaf) {
+          void workspace.revealLeaf(calLeaf).then(() => {
+            this.options.engine.notifyProposalFocus?.(proposalId, 'calendar', this.panelId);
+          });
+          return;
+        }
+        const leaf = workspace.getLeaf(false);
+        if (leaf) {
+          this.options.engine.notifyProposalFocus?.(proposalId, 'calendar', this.panelId);
+          void leaf.setViewState({ type: 'full-calendar-view', active: true }).then(() => {
+            void workspace.revealLeaf(leaf);
+          });
+        }
       },
       onSelectionChange: (proposalId: string) => {
         this.options.engine.notifyProposalSelectionChanged?.(proposalId, this.panelId);
@@ -548,7 +551,7 @@ export class AgentChatComponent extends Component {
     const pendingCards = Array.from(this.proposalCards.values()).filter(card => {
       const p = card.getProposal();
       return (
-        p.status === 'PENDING' &&
+        (p.status === 'PENDING' || p.status === 'FAILED') &&
         (this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending())
       );
     });
@@ -558,79 +561,33 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    let applied = 0;
-    let failed = 0;
-
-    for (let i = 0; i < pendingCards.length; i++) {
-      onProgress(i + 1, pendingCards.length);
-      const card = pendingCards[i];
-      const proposal = card.getProposal();
-      try {
-        const res = await this.options.bridge.commitProposal(
-          proposal.id,
-          undefined,
-          proposal.approvalHash
-        );
-        if (res.success) {
-          applied++;
+    const cardById = new Map(pendingCards.map(c => [c.getProposal().id, c]));
+    await this.proposalExecutor.approveAllPending(
+      pendingCards.map(c => c.getProposal()),
+      onProgress,
+      (proposal, result) => {
+        const card = cardById.get(proposal.id);
+        if (!card) return;
+        if (result.success) {
           card.syncStatus('APPROVED');
-          this.options.engine.notifyProposalUpdated?.(
-            proposal.id,
-            'APPROVED',
-            undefined,
-            this.panelId
-          );
         } else {
-          failed++;
-          const msg = res.message || '';
-          const isStaleOrMissing =
-            msg.includes('expired') ||
-            msg.includes('not found') ||
-            msg.includes('no longer exists') ||
-            msg.includes('changed since preview') ||
-            msg.includes('categorization is disabled');
-          const nextStatus: ProposalStatus =
-            isStaleOrMissing || proposal.status === 'FAILED' ? 'FAILED' : 'PENDING';
-          card.syncStatus(nextStatus, msg, isStaleOrMissing ? false : undefined);
-          this.options.engine.notifyProposalUpdated?.(proposal.id, nextStatus, msg, this.panelId);
+          card.syncStatus(
+            result.status,
+            result.message ?? null,
+            result.actionable ? undefined : false
+          );
         }
-      } catch (err) {
-        failed++;
-        const msg = err instanceof Error ? err.message : String(err);
-        card.syncStatus('FAILED', msg);
-        this.options.engine.notifyProposalUpdated?.(proposal.id, 'FAILED', msg, this.panelId);
       }
-    }
+    );
 
-    await this.options.engine.saveCurrentSession();
-    if (applied > 0) {
-      this.options.onEventMutated?.();
-    }
     this.refreshBulkActionBar();
-
-    if (failed === 0) {
-      showNotice(
-        t('agent.proposals.bulkAppliedSummary', {
-          applied,
-          total: pendingCards.length
-        })
-      );
-    } else {
-      showNotice(
-        t('agent.proposals.bulkAppliedPartial', {
-          applied,
-          total: pendingCards.length,
-          failed
-        })
-      );
-    }
   }
 
   private async handleBulkRejectAll(): Promise<void> {
     const pendingCards = Array.from(this.proposalCards.values()).filter(card => {
       const p = card.getProposal();
       return (
-        p.status === 'PENDING' &&
+        (p.status === 'PENDING' || p.status === 'FAILED') &&
         (this.options.bridge.isProposalActionable?.(p) ?? card.isActionablePending())
       );
     });
@@ -640,16 +597,15 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    for (const card of pendingCards) {
-      const id = card.getProposal().id;
-      this.options.bridge.rejectProposal(id);
-      card.syncStatus('REJECTED');
-      this.options.engine.notifyProposalUpdated?.(id, 'REJECTED', undefined, this.panelId);
-    }
+    const cardById = new Map(pendingCards.map(c => [c.getProposal().id, c]));
+    await this.proposalExecutor.rejectAllPending(
+      pendingCards.map(c => c.getProposal()),
+      proposal => {
+        cardById.get(proposal.id)?.syncStatus('REJECTED');
+      }
+    );
 
-    await this.options.engine.saveCurrentSession();
     this.refreshBulkActionBar();
-    showNotice(t('agent.proposals.bulkRejectedSummary', { count: pendingCards.length }));
   }
 
   private isNearBottom(): boolean {
@@ -673,6 +629,19 @@ export class AgentChatComponent extends Component {
     });
   }
 
+  private wrapScrollableTables(container: HTMLElement): void {
+    const tables = Array.from(container.querySelectorAll('table'));
+    for (const table of tables) {
+      if (table.parentElement?.classList.contains('ofc-agent-table-scroll')) {
+        continue;
+      }
+      const wrapper = document.createElement('div');
+      wrapper.className = 'ofc-agent-table-scroll';
+      table.parentNode?.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+    }
+  }
+
   public async renderAssistantMarkdown(
     container: HTMLElement,
     markdown: string,
@@ -686,6 +655,7 @@ export class AgentChatComponent extends Component {
       '',
       this
     );
+    this.wrapScrollableTables(container);
     if (followScroll) {
       this.scrollToBottom();
     }
@@ -724,6 +694,7 @@ export class AgentChatComponent extends Component {
       if (seg.type === 'markdown') {
         const mdEl = container.createDiv({ cls: 'ofc-agent-msg-md-segment' });
         await MarkdownRenderer.render(this.options.app, seg.text, mdEl, '', this);
+        this.wrapScrollableTables(mdEl);
       } else {
         const chart = chartMap.get(seg.chartId);
         if (chart && !mountedIds.has(chart.chartId)) {
@@ -769,10 +740,78 @@ export class AgentChatComponent extends Component {
     );
   }
 
+  private getLastUserPrompt(): string | null {
+    const messages = this.options.engine.getMessages();
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const msg = messages[i];
+      if (msg.role === 'user') {
+        const trimmed = (msg.content || '').trim();
+        if (trimmed) {
+          return trimmed;
+        }
+      }
+    }
+    return null;
+  }
+
+  private async copyPromptToClipboard(promptText: string): Promise<void> {
+    if (!navigator.clipboard?.writeText) {
+      showNotice(t('agent.sidebar.promptCopyFailedNotice'));
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(promptText);
+      showNotice(t('agent.sidebar.promptCopiedNotice'));
+    } catch {
+      showNotice(t('agent.sidebar.promptCopyFailedNotice'));
+    }
+  }
+
+  private appendPromptActionButtons(container: HTMLElement, promptText: string): void {
+    const copyBtn = container.createEl('button', {
+      cls: 'clickable-icon ofc-agent-prompt-action-btn ofc-agent-prompt-copy-btn',
+      attr: {
+        type: 'button',
+        title: t('agent.sidebar.copyPrompt'),
+        'aria-label': t('agent.sidebar.copyPrompt')
+      }
+    });
+    setIcon(copyBtn, 'copy');
+    copyBtn.addEventListener('click', () => {
+      void this.copyPromptToClipboard(promptText);
+    });
+
+    const retryBtn = container.createEl('button', {
+      cls: 'clickable-icon ofc-agent-prompt-action-btn ofc-agent-prompt-retry-btn',
+      attr: {
+        type: 'button',
+        title: t('agent.sidebar.retryPrompt'),
+        'aria-label': t('agent.sidebar.retryPrompt')
+      }
+    });
+    setIcon(retryBtn, 'refresh-cw');
+    retryBtn.addEventListener('click', () => {
+      void this.handleSubmit(promptText);
+    });
+  }
+
+  private renderUserMessageBubble(content: string): HTMLElement {
+    const userMsg = this.messagesContainer.createDiv({
+      cls: 'ofc-agent-msg ofc-agent-msg-user'
+    });
+    userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: content });
+    if (content.trim().length > 0) {
+      const actions = userMsg.createDiv({ cls: 'ofc-agent-msg-actions' });
+      this.appendPromptActionButtons(actions, content);
+    }
+    return userMsg;
+  }
+
   public renderErrorCard(
     container: HTMLElement,
     errorText: string,
-    errorCode?: AgentErrorCode
+    errorCode?: AgentErrorCode,
+    promptText?: string
   ): void {
     container.empty();
     container.removeClass('ofc-agent-msg-assistant');
@@ -792,50 +831,84 @@ export class AgentChatComponent extends Component {
       'An unexpected error occurred while communicating with the model.';
     body.setText(message);
 
+    const isEntitlementError = this.isQuotaOrEntitlementError(message, errorCode);
+    if (isEntitlementError) {
+      const cta = container.createDiv({ cls: 'ofc-agent-error-cta' });
+      cta.appendChild(document.createTextNode('Activate it now on '));
+      cta.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: 'Pricing & AI Plans',
+        attr: {
+          href: 'https://full-calendar-remastered.in/pricing/',
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      cta.appendChild(document.createTextNode(' or use '));
+      cta.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: 'BYOK',
+        attr: {
+          href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/',
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      cta.appendChild(document.createTextNode(' (free forever).'));
+    }
+
+    const resolvedPrompt = (promptText ?? this.getLastUserPrompt() ?? '').trim();
     const isManaged = this.options.isManagedMode ? this.options.isManagedMode() : false;
-    if (isManaged && this.isQuotaOrEntitlementError(message, errorCode)) {
+    const showQuotaActions = isManaged && isEntitlementError;
+
+    if (resolvedPrompt || showQuotaActions) {
       const actions = container.createDiv({ cls: 'ofc-agent-error-actions' });
-      const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
-      if (activeTier !== 'power') {
-        const targetPlan = activeTier === 'pro' ? 'power' : 'pro';
-        const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
-        const upgradeBtn = actions.createEl('button', {
-          cls: 'mod-cta ofc-agent-btn',
-          text: `Upgrade to ${targetSpec.title.toLowerCase()} ($${targetPlan === 'power' ? '11' : '7'}/mo)`,
-          attr: { type: 'button' }
-        });
-        upgradeBtn.addEventListener('click', () => {
-          openExternalUrl(getPricingPlanUrl(targetPlan));
-        });
+      if (resolvedPrompt) {
+        this.appendPromptActionButtons(actions, resolvedPrompt);
       }
+      if (showQuotaActions) {
+        const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
+        if (activeTier !== 'power') {
+          const targetPlan = activeTier === 'pro' ? 'power' : 'pro';
+          const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
+          const upgradeBtn = actions.createEl('button', {
+            cls: 'mod-cta ofc-agent-btn',
+            text: `Upgrade to ${targetSpec.title.toLowerCase()} ($${targetPlan === 'power' ? '11' : '7'}/mo)`,
+            attr: { type: 'button' }
+          });
+          upgradeBtn.addEventListener('click', () => {
+            openExternalUrl(getPricingPlanUrl(targetPlan));
+          });
+        }
 
-      if (this.options.onOpenSettings) {
-        const keyBtn = actions.createEl('button', {
-          cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-          text: 'Enter license key',
-          attr: { type: 'button' }
-        });
-        keyBtn.addEventListener('click', () => {
-          this.options.onOpenSettings?.();
-        });
-      }
+        if (this.options.onOpenSettings) {
+          const keyBtn = actions.createEl('button', {
+            cls: 'ofc-agent-btn ofc-agent-btn-secondary',
+            text: 'Enter license key',
+            attr: { type: 'button' }
+          });
+          keyBtn.addEventListener('click', () => {
+            this.options.onOpenSettings?.();
+          });
+        }
 
-      if (this.options.onSwitchToByok) {
-        const byokBtn = actions.createEl('button', {
-          cls: 'ofc-agent-btn ofc-agent-btn-secondary',
-          text: 'Switch to free BYOK',
-          attr: { type: 'button' }
-        });
-        byokBtn.addEventListener('click', () => {
-          byokBtn.disabled = true;
-          void (async () => {
-            try {
-              await this.options.onSwitchToByok?.();
-            } finally {
-              byokBtn.disabled = false;
-            }
-          })();
-        });
+        if (this.options.onSwitchToByok) {
+          const byokBtn = actions.createEl('button', {
+            cls: 'ofc-agent-btn ofc-agent-btn-secondary',
+            text: 'Switch to free BYOK',
+            attr: { type: 'button' }
+          });
+          byokBtn.addEventListener('click', () => {
+            byokBtn.disabled = true;
+            void (async () => {
+              try {
+                await this.options.onSwitchToByok?.();
+              } finally {
+                byokBtn.disabled = false;
+              }
+            })();
+          });
+        }
       }
     }
   }
@@ -858,15 +931,14 @@ export class AgentChatComponent extends Component {
     this.liveRun?.trace.destroy();
 
     if (userText !== null) {
-      const userMsg = this.messagesContainer.createDiv({
-        cls: 'ofc-agent-msg ofc-agent-msg-user'
-      });
-      userMsg.createDiv({ cls: 'ofc-agent-msg-content', text: userText });
+      this.renderUserMessageBubble(userText);
     }
 
+    const resolvedUserPrompt = (userText ?? this.getLastUserPrompt())?.trim() || null;
     const trace = new AgentStepTraceView(this.messagesContainer, startedAt);
     this.liveRun = {
       runId,
+      userPrompt: resolvedUserPrompt,
       trace,
       currentBubbleEl: null,
       currentContentEl: null,
@@ -1039,7 +1111,12 @@ export class AgentChatComponent extends Component {
     }
   }
 
-  private renderLiveError(runId: string, errorText: string, errorCode?: AgentErrorCode): void {
+  private renderLiveError(
+    runId: string,
+    errorText: string,
+    errorCode?: AgentErrorCode,
+    promptText?: string
+  ): void {
     const run = this.liveRun;
     if (run && run.runId === runId) {
       run.hadError = true;
@@ -1048,10 +1125,15 @@ export class AgentChatComponent extends Component {
       }
       run.errorRendered = true;
     }
+    const resolvedPrompt =
+      promptText ??
+      (run && run.runId === runId ? run.userPrompt : null) ??
+      this.getLastUserPrompt() ??
+      undefined;
     const errEl = this.messagesContainer.createDiv({
       cls: 'ofc-agent-msg ofc-agent-msg-error'
     });
-    this.renderErrorCard(errEl, errorText, errorCode);
+    this.renderErrorCard(errEl, errorText, errorCode, resolvedPrompt);
     this.scrollToBottom();
   }
 
@@ -1136,9 +1218,11 @@ export class AgentChatComponent extends Component {
           if (event.status === 'PENDING') {
             actionable = this.options.bridge.isProposalActionable?.(card.getProposal()) ?? true;
           } else if (event.status === 'FAILED') {
-            actionable = this.options.bridge.getProposal
+            const notPermanent = !isPermanentProposalFailureMessage(event.errorMessage || '');
+            const inBridge = this.options.bridge.getProposal
               ? Boolean(this.options.bridge.getProposal(event.proposalId))
               : true;
+            actionable = notPermanent && inBridge;
           }
           card.syncStatus(event.status, event.errorMessage ?? null, actionable);
           this.refreshBulkActionBar();
@@ -1151,6 +1235,25 @@ export class AgentChatComponent extends Component {
         }
         this.proposalCards.get(event.proposalId)?.refreshDisplay();
         return;
+      case 'proposal-hover': {
+        if (event.originPanelId && event.originPanelId === this.panelId) {
+          return;
+        }
+        for (const [id, card] of this.proposalCards.entries()) {
+          card.getElement().classList.toggle('is-ghost-hovered', id === event.proposalId);
+        }
+        return;
+      }
+      case 'proposal-focus': {
+        if (event.originPanelId && event.originPanelId === this.panelId) {
+          return;
+        }
+        if (event.target === 'chat' && this.isPanelVisible()) {
+          this.options.engine.consumePendingFocus?.('chat');
+          this.focusProposalCard(event.proposalId);
+        }
+        return;
+      }
       case 'settings-changed':
         if (this.welcomeView) {
           this.renderMessages();
@@ -1176,7 +1279,47 @@ export class AgentChatComponent extends Component {
     }
   }
 
-  private async handleSubmit(): Promise<void> {
+  private isPanelVisible(): boolean {
+    if (!this.wrapperEl.isConnected) {
+      return false;
+    }
+    if (this.wrapperEl.closest('.ofc-calendar-sidebar.is-collapsed')) {
+      return false;
+    }
+    const win = this.wrapperEl.ownerDocument?.defaultView ?? window;
+    let cur: HTMLElement | null = this.wrapperEl;
+    while (cur && cur !== this.wrapperEl.ownerDocument?.body) {
+      const style = win.getComputedStyle(cur);
+      if (style.display === 'none' || style.visibility === 'hidden') {
+        return false;
+      }
+      cur = cur.parentElement;
+    }
+    return true;
+  }
+
+  private focusProposalCard(proposalId: string): void {
+    const cardEl = this.proposalCards.get(proposalId)?.getElement();
+    if (!cardEl) {
+      return;
+    }
+    if (this.scrollRafId !== null) {
+      window.cancelAnimationFrame(this.scrollRafId);
+      this.scrollRafId = null;
+    }
+    if (this.pulseTimer !== null) {
+      window.clearTimeout(this.pulseTimer);
+      this.pulseTimer = null;
+    }
+    cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    cardEl.classList.add('is-ghost-pulsing');
+    this.pulseTimer = window.setTimeout(() => {
+      this.pulseTimer = null;
+      cardEl.classList.remove('is-ghost-pulsing');
+    }, 1400);
+  }
+
+  private async handleSubmit(overrideText?: string): Promise<void> {
     if (
       this.isSubmitting ||
       this.abortController ||
@@ -1186,7 +1329,8 @@ export class AgentChatComponent extends Component {
       return;
     }
 
-    const text = this.inputEl.value.trim();
+    const isOverride = typeof overrideText === 'string';
+    const text = (isOverride ? overrideText : this.inputEl.value).trim();
     if (!text) return;
 
     if (this.options.beforeSend) {
@@ -1199,8 +1343,10 @@ export class AgentChatComponent extends Component {
       }
     }
 
-    this.inputEl.value = '';
-    setCssProps(this.inputEl, { height: 'auto' });
+    if (!isOverride) {
+      this.inputEl.value = '';
+      setCssProps(this.inputEl, { height: 'auto' });
+    }
 
     if (this.unsubscribeEngine) {
       this.lastRunErrorRendered = false;
@@ -1214,7 +1360,8 @@ export class AgentChatComponent extends Component {
           this.renderLiveError(
             active?.runId ?? '',
             err instanceof Error ? err.message : String(err),
-            isNormalizedAgentError(err) ? err.code : undefined
+            isNormalizedAgentError(err) ? err.code : undefined,
+            text
           );
         }
       }
@@ -1269,7 +1416,7 @@ export class AgentChatComponent extends Component {
             this.handleLiveProposal(legacyRunId, proposal);
           },
           onError: (err, errCode) => {
-            this.renderLiveError(legacyRunId, err, errCode);
+            this.renderLiveError(legacyRunId, err, errCode, text);
           },
           onDone: () => {
             this.options.onSessionUpdated?.();
@@ -1293,7 +1440,12 @@ export class AgentChatComponent extends Component {
     } catch (err) {
       if (!controller.signal.aborted) {
         const msg = err instanceof Error ? err.message : String(err);
-        this.renderLiveError(legacyRunId, msg);
+        this.renderLiveError(
+          legacyRunId,
+          msg,
+          isNormalizedAgentError(err) ? err.code : undefined,
+          text
+        );
       }
     } finally {
       const currentRun = this.liveRun as LiveRunState | null;

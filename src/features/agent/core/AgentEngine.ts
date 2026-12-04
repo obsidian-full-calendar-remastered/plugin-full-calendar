@@ -103,6 +103,17 @@ export type AgentEngineEvent =
       proposalId: string;
       originPanelId?: string;
     }
+  | {
+      type: 'proposal-hover';
+      proposalId: string | null;
+      originPanelId?: string;
+    }
+  | {
+      type: 'proposal-focus';
+      proposalId: string;
+      target: 'calendar' | 'chat';
+      originPanelId?: string;
+    }
   | { type: 'settings-changed' }
   | {
       type: 'retry';
@@ -432,6 +443,55 @@ export class AgentEngine {
    */
   public notifyProposalSelectionChanged(proposalId: string, originPanelId?: string): void {
     this.emit({ type: 'proposal-selection-changed', proposalId, originPanelId });
+  }
+
+  /**
+   * Broadcasts hover state for synchronized highlighting between chat cards and calendar ghosts.
+   */
+  public notifyProposalHover(proposalId: string | null, originPanelId?: string): void {
+    this.emit({ type: 'proposal-hover', proposalId, originPanelId });
+  }
+
+  /**
+   * Broadcasts a focus request to navigate/scroll either the calendar or chat to a proposal.
+   */
+  private pendingFocus: {
+    proposalId: string;
+    target: 'calendar' | 'chat';
+    timestamp: number;
+  } | null = null;
+
+  public notifyProposalFocus(
+    proposalId: string,
+    target: 'calendar' | 'chat',
+    originPanelId?: string
+  ): void {
+    this.pendingFocus = { proposalId, target, timestamp: Date.now() };
+    this.emit({ type: 'proposal-focus', proposalId, target, originPanelId });
+  }
+
+  /**
+   * Peeks at a pending focus target without consuming it (5s TTL).
+   */
+  public peekPendingFocus(target: 'calendar' | 'chat'): string | null {
+    if (!this.pendingFocus || this.pendingFocus.target !== target) {
+      return null;
+    }
+    const ageMs = Date.now() - this.pendingFocus.timestamp;
+    return ageMs < 5000 ? this.pendingFocus.proposalId : null;
+  }
+
+  /**
+   * Consumes a recently queued focus target (useful when a view finishes mounting asynchronously).
+   */
+  public consumePendingFocus(target: 'calendar' | 'chat'): string | null {
+    if (!this.pendingFocus || this.pendingFocus.target !== target) {
+      return null;
+    }
+    const ageMs = Date.now() - this.pendingFocus.timestamp;
+    const id = ageMs < 5000 ? this.pendingFocus.proposalId : null;
+    this.pendingFocus = null;
+    return id;
   }
 
   /**
@@ -960,13 +1020,18 @@ export class AgentEngine {
       this.currentSession === activeSessionAtStart;
 
     try {
-      // 1. Append user message
+      // 1. Append user message (deduplicate if retrying the exact trailing user prompt)
       const userMsg: ChatMessage = {
         role: 'user',
         content: trimmedInput,
         timestamp: Date.now()
       };
-      this.messages.push(userMsg);
+      const lastMsg = this.messages[this.messages.length - 1];
+      if (lastMsg?.role === 'user' && lastMsg.content === trimmedInput) {
+        this.messages[this.messages.length - 1] = userMsg;
+      } else {
+        this.messages.push(userMsg);
+      }
       this.emit({ type: 'run-start', runId, startedAt, userMessage: userMsg });
       this.emit({ type: 'status', runId, statusText: 'Thinking...' });
       callbacks?.onUserMessageRecorded?.();

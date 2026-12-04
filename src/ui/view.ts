@@ -49,6 +49,8 @@ import { ViewEventInteractionHandler } from './calendar/ViewEventInteractionHand
 import { ViewSettingsHandler } from './calendar/ViewSettingsHandler';
 import { buildLinkedNoteHoverPayload } from '../features/linked-notes/linkedNoteHover';
 import { CalendarSidebarManager } from '../features/calendar-sidebar';
+import { AgentGhostOverlayController } from '../features/agent-ghosts';
+import { openAgentSidebarLeaf } from '../features/agent/ui/openAgentSidebar';
 export { getCalendarColors, isLightColor } from './calendar/utils';
 
 export const FULL_CALENDAR_VIEW_TYPE = 'full-calendar-view';
@@ -90,6 +92,7 @@ export class CalendarView extends ItemView implements ViewContext {
   private interactionHandler: ViewEventInteractionHandler;
   private settingsHandler: ViewSettingsHandler;
   private sidebarManager: CalendarSidebarManager | null = null;
+  private ghostOverlayController: AgentGhostOverlayController | null = null;
 
   private renderConfig: ResolvedCalendarProps | null = null;
   private pendingSourceUpdateRaf: number | null = null;
@@ -155,6 +158,7 @@ export class CalendarView extends ItemView implements ViewContext {
     this.searchHandler.clearCaches();
     this.searchHandler.scheduleApplyFilter();
     this.sidebarManager?.notifyCacheUpdate();
+    this.ghostOverlayController?.syncAfterEventSourceReset();
   }
 
   /**
@@ -194,8 +198,43 @@ export class CalendarView extends ItemView implements ViewContext {
         this.removeChild(this.sidebarManager);
         this.sidebarManager = null;
       }
+      if (this.ghostOverlayController) {
+        this.removeChild(this.ghostOverlayController);
+        this.ghostOverlayController = null;
+      }
 
       const calendarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-container' });
+
+      if (this.plugin.agentManager) {
+        this.ghostOverlayController = new AgentGhostOverlayController({
+          calendarContainerEl: calendarEl,
+          calendarApi: () => this.fullCalendarView,
+          engine: this.plugin.agentManager.engine,
+          bridge: this.plugin.agentManager.bridge,
+          getSettings: () => PluginState.getSettings(),
+          onShowInChat: (proposalId, panelId) => {
+            const visibleChatCard = Array.from(
+              calendarShellEl.ownerDocument.querySelectorAll<HTMLElement>(
+                '.ofc-calendar-sidebar .ofc-agent-sidebar-messages .ofc-proposal-card'
+              )
+            ).find(el => {
+              if (el.closest('.ofc-calendar-sidebar.is-collapsed')) return false;
+              if (el.offsetParent === null) return false;
+              const rect = el.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            });
+            if (visibleChatCard) {
+              this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+              return;
+            }
+            void openAgentSidebarLeaf(this.app).then(() => {
+              this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+            });
+          },
+          fallbackEventClick: info => this.interactionHandler.handleEventClick(info)
+        });
+        this.addChild(this.ghostOverlayController);
+      }
 
       if (!this.inSidebar) {
         this.sidebarManager = new CalendarSidebarManager({
@@ -341,6 +380,13 @@ export class CalendarView extends ItemView implements ViewContext {
               this.searchHandler.clearCaches();
               this.searchHandler.scheduleApplyFilter();
               this.sidebarManager?.notifyCacheUpdate();
+              this.ghostOverlayController?.handleEventsSet();
+            },
+            onEventDidMount: (event, el) => {
+              this.ghostOverlayController?.handleEventDidMount(event, el);
+            },
+            onDatesSet: () => {
+              this.ghostOverlayController?.handleDatesSet();
             },
             onBlankView: liveCal => {
               const storeCount = PluginState.getCache().store.getAllEvents().length;
@@ -360,6 +406,9 @@ export class CalendarView extends ItemView implements ViewContext {
               }
             },
             eventClick: info => {
+              if (this.ghostOverlayController?.handleEventClick(info)) {
+                return;
+              }
               void this.interactionHandler.handleEventClick(info);
             },
             select: (start, end, allDay, viewType) =>
@@ -410,7 +459,9 @@ export class CalendarView extends ItemView implements ViewContext {
         );
         this.renderConfig = renderConfig;
 
-        this.fullCalendarView = await renderCalendar(calendarEl, sources, renderConfig);
+        const fcRootEl = calendarEl.createDiv({ cls: 'ofc-calendar-fc-root' });
+        this.fullCalendarView = await renderCalendar(fcRootEl, sources, renderConfig);
+        this.ghostOverlayController?.sync();
 
         // Initialize shadow events if starting in timeline view
         currentViewType = this.fullCalendarView?.view?.type || '';
@@ -428,7 +479,7 @@ export class CalendarView extends ItemView implements ViewContext {
         PluginState.getInternalAPI().registerView(this);
 
         if (this.fullCalendarView && !this.dateNavigation) {
-          this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
+          this.dateNavigation = createDateNavigation(this.fullCalendarView, fcRootEl);
         }
       } catch (err) {
         console.error('Full Calendar: Failed to render calendar UI', err);
@@ -511,6 +562,7 @@ export class CalendarView extends ItemView implements ViewContext {
               } else {
                 fullCalendarView.removeAllEventSources();
                 sources.forEach(source => fullCalendarView.addEventSource(source));
+                this.ghostOverlayController?.syncAfterEventSourceReset();
               }
 
               this.pendingAffectedCalendars.clear();
@@ -587,6 +639,10 @@ export class CalendarView extends ItemView implements ViewContext {
     if (this.sidebarManager) {
       this.removeChild(this.sidebarManager);
       this.sidebarManager = null;
+    }
+    if (this.ghostOverlayController) {
+      this.removeChild(this.ghostOverlayController);
+      this.ghostOverlayController = null;
     }
     if (this.callback) {
       PluginState.getCache().off('update', this.callback);

@@ -64,6 +64,10 @@
   color: var(--text-normal);
   border: 1px solid var(--background-modifier-border);
   border-bottom-left-radius: 2px;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-x: hidden;
 }
 
 .ofc-agent-status-indicator {
@@ -683,6 +687,8 @@
 
 .ofc-agent-msg-content {
   overflow-wrap: break-word;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .ofc-agent-msg-user .ofc-agent-msg-content {
@@ -693,11 +699,44 @@
   white-space: normal;
 }
 
+.ofc-agent-table-scroll {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  margin: 8px 0;
+  border-radius: 6px;
+}
+
 .ofc-agent-msg-content table {
   border-collapse: collapse;
-  margin: 8px 0;
-  width: 100%;
+  margin: 0;
+  width: max-content;
+  min-width: 100%;
   font-size: 0.9em;
+}
+
+.ofc-agent-msg-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.ofc-agent-error-cta {
+  margin-top: 6px;
+  font-size: 0.9em;
+  color: var(--text-normal);
+  line-height: 1.45;
+}
+
+.ofc-agent-error-link {
+  color: var(--text-accent);
+  text-decoration: underline;
+  font-weight: 500;
+}
+
+.ofc-agent-error-link:hover {
+  color: var(--text-accent-hover);
 }
 
 .ofc-agent-msg-content th,

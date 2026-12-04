@@ -94,11 +94,7 @@ export class AgentWelcomeView {
     options: AgentWelcomeViewOptions
   ): void {
     el.addEventListener('click', () => {
-      if (item.autoSend) {
-        options.onSendPrompt(item.prompt);
-      } else {
-        options.onFillPrompt(item.prompt);
-      }
+      options.onFillPrompt(item.prompt);
     });
   }
 

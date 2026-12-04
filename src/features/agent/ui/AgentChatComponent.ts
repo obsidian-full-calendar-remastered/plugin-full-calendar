@@ -348,9 +348,7 @@ export class AgentChatComponent extends Component {
       return;
     }
     this.activeFollowUps = new FollowUpChipsView(containerEl, suggestions, prompt => {
-      this.activeFollowUps = null;
-      this.setPrompt(prompt);
-      void this.handleSubmit();
+      this.fillStarterPrompt(prompt);
     });
   }
 
@@ -631,6 +629,19 @@ export class AgentChatComponent extends Component {
     });
   }
 
+  private wrapScrollableTables(container: HTMLElement): void {
+    const tables = Array.from(container.querySelectorAll('table'));
+    for (const table of tables) {
+      if (table.parentElement?.classList.contains('ofc-agent-table-scroll')) {
+        continue;
+      }
+      const wrapper = document.createElement('div');
+      wrapper.className = 'ofc-agent-table-scroll';
+      table.parentNode?.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+    }
+  }
+
   public async renderAssistantMarkdown(
     container: HTMLElement,
     markdown: string,
@@ -644,6 +655,7 @@ export class AgentChatComponent extends Component {
       '',
       this
     );
+    this.wrapScrollableTables(container);
     if (followScroll) {
       this.scrollToBottom();
     }
@@ -682,6 +694,7 @@ export class AgentChatComponent extends Component {
       if (seg.type === 'markdown') {
         const mdEl = container.createDiv({ cls: 'ofc-agent-msg-md-segment' });
         await MarkdownRenderer.render(this.options.app, seg.text, mdEl, '', this);
+        this.wrapScrollableTables(mdEl);
       } else {
         const chart = chartMap.get(seg.chartId);
         if (chart && !mountedIds.has(chart.chartId)) {
@@ -818,9 +831,35 @@ export class AgentChatComponent extends Component {
       'An unexpected error occurred while communicating with the model.';
     body.setText(message);
 
+    const isEntitlementError = this.isQuotaOrEntitlementError(message, errorCode);
+    if (isEntitlementError) {
+      const cta = container.createDiv({ cls: 'ofc-agent-error-cta' });
+      cta.appendChild(document.createTextNode('Activate it now on '));
+      cta.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: 'Pricing & AI Plans',
+        attr: {
+          href: 'https://full-calendar-remastered.in/pricing/',
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      cta.appendChild(document.createTextNode(' or use '));
+      cta.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: 'BYOK',
+        attr: {
+          href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/',
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      cta.appendChild(document.createTextNode(' (free forever).'));
+    }
+
     const resolvedPrompt = (promptText ?? this.getLastUserPrompt() ?? '').trim();
     const isManaged = this.options.isManagedMode ? this.options.isManagedMode() : false;
-    const showQuotaActions = isManaged && this.isQuotaOrEntitlementError(message, errorCode);
+    const showQuotaActions = isManaged && isEntitlementError;
 
     if (resolvedPrompt || showQuotaActions) {
       const actions = container.createDiv({ cls: 'ofc-agent-error-actions' });

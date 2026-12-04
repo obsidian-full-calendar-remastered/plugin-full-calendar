@@ -264,20 +264,16 @@ describe('AgentChatComponent', () => {
     expect(textarea.value).toBe(t('agent.suggestions.addEventPrompt'));
     expect(mockEngine.prompt).not.toHaveBeenCalled();
 
-    const autoSendCard = containerEl.querySelector(
+    const firstCard = containerEl.querySelector(
       '.ofc-agent-welcome-card[data-autosend="true"]'
     ) as HTMLButtonElement;
-    expect(autoSendCard).not.toBeNull();
-    autoSendCard.click();
-    await Promise.resolve();
+    expect(firstCard).not.toBeNull();
+    firstCard.click();
     await Promise.resolve();
 
-    expect(mockEngine.prompt).toHaveBeenCalledWith(
-      t('agent.suggestions.todayPrompt'),
-      expect.anything(),
-      expect.any(AbortSignal)
-    );
-    expect(containerEl.querySelector('.ofc-agent-welcome')).toBeNull();
+    // Clicking any starter populates the input box without auto-sending
+    expect(textarea.value).toBe(t('agent.suggestions.todayPrompt'));
+    expect(mockEngine.prompt).not.toHaveBeenCalled();
 
     chat.destroy();
   });
@@ -354,14 +350,53 @@ describe('AgentChatComponent', () => {
     expect(chips).toHaveLength(2);
     expect(chips[0].textContent).toBe('Clean YouTube titles');
 
-    // Clicking a follow-up chip removes chips and sends that prompt
+    // Clicking a follow-up chip populates the input box without auto-sending
     (chips[0] as HTMLButtonElement).click();
+    await new Promise(r => window.setTimeout(r, 10));
+    expect(textarea.value).toBe('Clean YouTube titles');
+    expect(mockEngine.prompt).toHaveBeenCalledTimes(1);
+
+    // Clicking Send manually submits the populated prompt
+    sendBtn.click();
     await new Promise(r => window.setTimeout(r, 10));
     expect(mockEngine.prompt).toHaveBeenLastCalledWith(
       'Clean YouTube titles',
       expect.anything(),
       expect.any(AbortSignal)
     );
+
+    chat.destroy();
+  });
+
+  it('renders Pricing & BYOK links on inactive subscription errors and wraps tables in scroll containers', () => {
+    const chat = new AgentChatComponent(containerEl, {
+      app: mockApp,
+      engine: mockEngine as AgentEngine,
+      bridge: mockBridge as AgentCalendarBridge
+    });
+
+    const errBox = containerEl.createDiv();
+    chat.renderErrorCard(errBox, 'Your subscription or trial is inactive.', 'entitlement_inactive');
+    const links = Array.from(errBox.querySelectorAll('a.ofc-agent-error-link')).map(a => ({
+      text: a.textContent,
+      href: a.getAttribute('href')
+    }));
+    expect(links).toEqual([
+      { text: 'Pricing & AI Plans', href: 'https://full-calendar-remastered.in/pricing/' },
+      {
+        text: 'BYOK',
+        href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/'
+      }
+    ]);
+
+    const bubble = containerEl.createDiv({ cls: 'ofc-agent-msg-content' });
+    bubble.innerHTML = '<p>Summary</p><table><thead><tr><th>Date</th></tr></thead></table>';
+    (chat as unknown as { wrapScrollableTables: (el: HTMLElement) => void }).wrapScrollableTables(
+      bubble
+    );
+    const scrollWrap = bubble.querySelector('.ofc-agent-table-scroll');
+    expect(scrollWrap).not.toBeNull();
+    expect(scrollWrap?.querySelector('table')).not.toBeNull();
 
     chat.destroy();
   });

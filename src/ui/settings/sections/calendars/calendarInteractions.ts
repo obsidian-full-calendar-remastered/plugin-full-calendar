@@ -7,84 +7,358 @@
  */
 
 import type { Calendar, EventApi, EventClickArg } from '@fullcalendar/core';
+import { DateTime } from 'luxon';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
+import { resolveEffectiveTimezone } from '../../../../features/timezone/Timezone';
 import { isLightColor } from '../../../calendar/utils';
 import type { ExtraRenderProps } from './calendar';
 
+const MAX_MONTH_CELL_DOTS = 4;
+
+const resolveZoneOption = (timeZone?: string): string | undefined => {
+  const effective = resolveEffectiveTimezone(timeZone);
+  return effective === 'local' ? undefined : effective;
+};
+
+export const formatDateKeyInZone = (date: Date, timeZone?: string): string => {
+  const zone = resolveZoneOption(timeZone);
+  const dt = zone ? DateTime.fromJSDate(date, { zone }) : DateTime.fromJSDate(date);
+  if (dt.isValid) {
+    return (
+      dt.toISODate() ??
+      `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    );
+  }
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const getDayBoundsInZone = (
+  dateKey: string,
+  timeZone?: string
+): { startOfDay: number; endOfDay: number; startDate: Date; endDate: Date } => {
+  const zone = resolveZoneOption(timeZone);
+  const startDt = (zone ? DateTime.fromISO(dateKey, { zone }) : DateTime.fromISO(dateKey)).startOf(
+    'day'
+  );
+  if (startDt.isValid) {
+    const endDt = startDt.plus({ days: 1 });
+    return {
+      startOfDay: startDt.toMillis(),
+      endOfDay: endDt.toMillis(),
+      startDate: startDt.toJSDate(),
+      endDate: endDt.toJSDate()
+    };
+  }
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const startDate = new Date(y, (m || 1) - 1, d || 1);
+  const endDate = new Date(y, (m || 1) - 1, (d || 1) + 1);
+  return {
+    startOfDay: startDate.getTime(),
+    endOfDay: endDate.getTime(),
+    startDate,
+    endDate
+  };
+};
+
+export const createCalendarChildElement = <K extends keyof HTMLElementTagNameMap>(
+  parent: HTMLElement,
+  tag: K,
+  options?: { cls?: string; text?: string; attr?: Record<string, string> }
+): HTMLElementTagNameMap[K] => {
+  if (typeof parent.createEl === 'function') {
+    return parent.createEl(tag, options);
+  }
+  const el = parent.ownerDocument.createElementNS(
+    'http://www.w3.org/1999/xhtml',
+    tag
+  ) as HTMLElementTagNameMap[K];
+  if (options?.cls) {
+    el.className = options.cls;
+  }
+  if (options?.text !== undefined) {
+    el.textContent = options.text;
+  }
+  if (options?.attr) {
+    for (const [k, v] of Object.entries(options.attr)) {
+      el.setAttribute(k, v);
+    }
+  }
+  parent.appendChild(el);
+  return el;
+};
+
+const clearElementChildren = (el: HTMLElement): void => {
+  if (typeof el.empty === 'function') {
+    el.empty();
+  } else {
+    el.replaceChildren();
+  }
+};
+
+export const eventOccursOnDay = (
+  event: EventApi,
+  dateKey: string,
+  startOfDay: number,
+  endOfDay: number
+): boolean => {
+  if (
+    event.display === 'none' ||
+    event.extendedProps?.isShadow ||
+    event.extendedProps?.isAgentGhost
+  ) {
+    return false;
+  }
+
+  if (event.allDay) {
+    const startStr = typeof event.startStr === 'string' ? event.startStr : '';
+    const endStr = typeof event.endStr === 'string' ? event.endStr : '';
+    if (/^\d{4}-\d{2}-\d{2}/.test(startStr)) {
+      const startDay = startStr.slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}/.test(endStr)) {
+        const endDay = endStr.slice(0, 10);
+        if (endDay > startDay) {
+          return dateKey >= startDay && dateKey < endDay;
+        }
+      }
+      return dateKey === startDay;
+    }
+
+    const eventStart = event.start?.getTime();
+    if (eventStart === undefined) {
+      return false;
+    }
+    const rawEnd = event.end?.getTime();
+    const eventEnd =
+      rawEnd !== undefined && rawEnd > eventStart ? rawEnd : eventStart + 24 * 60 * 60 * 1000;
+    return eventStart < endOfDay && eventEnd > startOfDay;
+  }
+
+  const eventStart = event.start?.getTime();
+  if (eventStart === undefined) {
+    return false;
+  }
+  const rawEnd = event.end?.getTime();
+  const eventEnd = rawEnd !== undefined && rawEnd > eventStart ? rawEnd : eventStart + 1;
+  return eventStart < endOfDay && eventEnd > startOfDay;
+};
+
 export function createMobileAgendaManager(
-  containerEl: HTMLElement,
-  isNarrow: boolean,
+  hostEl: HTMLElement,
   settings?: ExtraRenderProps
 ): {
   updateMobileAgenda: (
-    date: Date,
+    dateOrKey: Date | string,
     cal: Calendar | null,
     wrappedEventClick?: (info: EventClickArg) => void
   ) => void;
+  refreshIfOpen: (cal: Calendar | null, wrappedEventClick?: (info: EventClickArg) => void) => void;
   hideMobileAgenda: (cal: Calendar | null) => void;
+  getSelectedDateKey: () => string | null;
   destroy: () => void;
 } {
-  const parentEl = containerEl.parentElement;
   let agendaEl: HTMLElement | null = null;
+  let selectedDateKey: string | null = null;
+  let isOpen = false;
+  let isDestroyed = false;
+  let pendingResizeRaf: number | null = null;
+  let pendingGridSyncRaf: number | null = null;
 
-  const getOrCreateAgendaEl = (): HTMLElement | null => {
-    if (!isNarrow) return null;
-    if (agendaEl) return agendaEl;
-    if (!parentEl) return null;
-    agendaEl = parentEl.querySelector<HTMLElement>('.ofc-mobile-agenda');
-    if (!agendaEl) {
-      agendaEl = parentEl.createDiv({ cls: 'ofc-mobile-agenda' });
+  const scheduleCalendarResize = (cal: Calendar | null): void => {
+    if (!cal || typeof cal.updateSize !== 'function' || isDestroyed) {
+      return;
     }
+    if (pendingResizeRaf !== null) {
+      window.cancelAnimationFrame(pendingResizeRaf);
+    }
+    pendingResizeRaf = window.requestAnimationFrame(() => {
+      pendingResizeRaf = null;
+      if (!isDestroyed) {
+        cal.updateSize();
+      }
+    });
+  };
+
+  const clearMonthDayDots = (): void => {
+    hostEl.querySelectorAll('.ofc-month-day-dots').forEach(el => el.remove());
+  };
+
+  const syncMonthGridVisuals = (dateKey: string | null, cal: Calendar | null): void => {
+    if (pendingGridSyncRaf !== null) {
+      window.cancelAnimationFrame(pendingGridSyncRaf);
+      pendingGridSyncRaf = null;
+    }
+
+    const applyVisuals = () => {
+      if (isDestroyed) {
+        return;
+      }
+
+      const dayCells = hostEl.querySelectorAll<HTMLElement>('.fc-daygrid-day');
+      const allEvents =
+        isOpen && cal && typeof cal.getEvents === 'function' ? cal.getEvents() : null;
+
+      dayCells.forEach(cellEl => {
+        const cellDateKey = cellEl.getAttribute('data-date');
+        if (dateKey && cellDateKey === dateKey) {
+          cellEl.classList.add('ofc-day-selected');
+        } else {
+          cellEl.classList.remove('ofc-day-selected');
+        }
+
+        const existingDots = cellEl.querySelector<HTMLElement>('.ofc-month-day-dots');
+        if (!allEvents || !cellDateKey || !/^\d{4}-\d{2}-\d{2}$/.test(cellDateKey)) {
+          existingDots?.remove();
+          return;
+        }
+
+        const { startOfDay, endOfDay } = getDayBoundsInZone(cellDateKey, settings?.timeZone);
+        const matchingEvents = allEvents.filter((event: EventApi) =>
+          eventOccursOnDay(event, cellDateKey, startOfDay, endOfDay)
+        );
+
+        if (matchingEvents.length === 0) {
+          existingDots?.remove();
+          return;
+        }
+
+        const frameEl = cellEl.querySelector<HTMLElement>('.fc-daygrid-day-frame') ?? cellEl;
+        const dotsEl =
+          existingDots && existingDots.parentElement === frameEl
+            ? existingDots
+            : (() => {
+                existingDots?.remove();
+                return createCalendarChildElement(frameEl, 'div', { cls: 'ofc-month-day-dots' });
+              })();
+
+        clearElementChildren(dotsEl);
+        const visibleCount = Math.min(matchingEvents.length, MAX_MONTH_CELL_DOTS);
+        for (let i = 0; i < visibleCount; i++) {
+          const ev = matchingEvents[i];
+          const dot = createCalendarChildElement(dotsEl, 'span', { cls: 'ofc-month-day-dot' });
+          const color = ev.backgroundColor || ev.borderColor || 'var(--interactive-accent)';
+          dot.style.setProperty('background-color', color);
+        }
+        if (matchingEvents.length > MAX_MONTH_CELL_DOTS) {
+          createCalendarChildElement(dotsEl, 'span', {
+            cls: 'ofc-month-day-dot-more',
+            text: '+'
+          });
+        }
+      });
+    };
+
+    applyVisuals();
+    pendingGridSyncRaf = window.requestAnimationFrame(() => {
+      pendingGridSyncRaf = null;
+      applyVisuals();
+    });
+  };
+
+  const getOrCreateAgendaEl = (): HTMLElement => {
+    if (agendaEl && agendaEl.parentElement === hostEl) {
+      return agendaEl;
+    }
+    const existing = hostEl.querySelector<HTMLElement>(':scope > .ofc-mobile-agenda');
+    if (existing) {
+      agendaEl = existing;
+      return agendaEl;
+    }
+    agendaEl = createCalendarChildElement(hostEl, 'div', { cls: 'ofc-mobile-agenda' });
     return agendaEl;
   };
 
-  const hideMobileAgenda = (cal: Calendar | null) => {
-    const el = getOrCreateAgendaEl();
-    if (el) {
-      el.setCssProps({ display: 'none' });
-    }
-    containerEl.setCssProps({ height: '100%' });
-    if (cal) {
-      cal.updateSize();
+  const hideMobileAgenda = (cal: Calendar | null): void => {
+    const wasOpen = isOpen;
+    isOpen = false;
+    selectedDateKey = null;
+    hostEl.classList.remove('ofc-mobile-agenda-open');
+    clearMonthDayDots();
+    syncMonthGridVisuals(null, null);
+    if (wasOpen) {
+      scheduleCalendarResize(cal);
     }
   };
 
   const updateMobileAgenda = (
-    date: Date,
+    dateOrKey: Date | string,
     cal: Calendar | null,
     wrappedEventClick?: (info: EventClickArg) => void
-  ) => {
+  ): void => {
+    if (isDestroyed || !cal) {
+      return;
+    }
+
+    const dateKey =
+      typeof dateOrKey === 'string' && /^\d{4}-\d{2}-\d{2}/.test(dateOrKey)
+        ? dateOrKey.slice(0, 10)
+        : formatDateKeyInZone(
+            dateOrKey instanceof Date ? dateOrKey : new Date(dateOrKey),
+            settings?.timeZone
+          );
+    selectedDateKey = dateKey;
+
+    const { startOfDay, endOfDay, startDate, endDate } = getDayBoundsInZone(
+      dateKey,
+      settings?.timeZone
+    );
+    const zone = resolveZoneOption(settings?.timeZone);
+
     const el = getOrCreateAgendaEl();
-    if (!el || !cal) return;
+    const wasOpen = isOpen;
+    isOpen = true;
+    hostEl.classList.add('ofc-mobile-agenda-open');
+    syncMonthGridVisuals(dateKey, cal);
 
-    el.setCssProps({ display: 'flex' });
-    containerEl.setCssProps({ height: '55%' });
-    cal.updateSize();
+    if (!wasOpen) {
+      scheduleCalendarResize(cal);
+    }
 
-    el.empty();
+    clearElementChildren(el);
 
-    const headerEl = el.createDiv({ cls: 'ofc-mobile-agenda-header' });
+    const headerEl = createCalendarChildElement(el, 'div', { cls: 'ofc-mobile-agenda-header' });
     const formattedDate = new Intl.DateTimeFormat(undefined, {
       weekday: 'long',
       month: 'long',
-      day: 'numeric'
-    }).format(date);
-    headerEl.createEl('h4', { text: formattedDate });
+      day: 'numeric',
+      ...(zone ? { timeZone: zone } : {})
+    }).format(startDate);
+    createCalendarChildElement(headerEl, 'h4', { text: formattedDate });
 
-    const listEl = el.createDiv({ cls: 'ofc-mobile-agenda-list' });
+    if (settings?.select) {
+      const addBtn = createCalendarChildElement(headerEl, 'button', {
+        cls: 'clickable-icon ofc-mobile-agenda-add-btn',
+        text: '+',
+        attr: {
+          type: 'button',
+          'aria-label': 'Create event',
+          title: 'Create event'
+        }
+      });
+      addBtn.addEventListener('click', () => {
+        void settings.select?.(
+          new Date(startDate.getTime()),
+          new Date(endDate.getTime()),
+          true,
+          'mobileAgenda'
+        );
+      });
+    }
 
-    const startOfDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-    const endOfDay = startOfDay + 24 * 60 * 60 * 1000;
+    const listEl = createCalendarChildElement(el, 'div', { cls: 'ofc-mobile-agenda-list' });
 
-    const dayEvents = cal.getEvents().filter((event: EventApi) => {
-      if (event.extendedProps?.isShadow) return false;
-      const eventStart = event.start?.getTime() || 0;
-      const eventEnd = event.end?.getTime() || eventStart;
-      return eventStart < endOfDay && eventEnd > startOfDay;
-    });
+    const allEvents = typeof cal.getEvents === 'function' ? cal.getEvents() : [];
+    const dayEvents = allEvents.filter((event: EventApi) =>
+      eventOccursOnDay(event, dateKey, startOfDay, endOfDay)
+    );
 
     if (dayEvents.length === 0) {
-      listEl.createDiv({ cls: 'ofc-mobile-agenda-empty', text: 'No events' });
+      createCalendarChildElement(listEl, 'div', {
+        cls: 'ofc-mobile-agenda-empty',
+        text: 'No events'
+      });
       return;
     }
 
@@ -97,34 +371,39 @@ export function createMobileAgendaManager(
     });
 
     dayEvents.forEach((event: EventApi) => {
-      const itemEl = listEl.createDiv({ cls: 'ofc-mobile-agenda-item' });
+      const itemEl = createCalendarChildElement(listEl, 'div', { cls: 'ofc-mobile-agenda-item' });
 
-      const dotEl = itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-dot' });
+      const dotEl = createCalendarChildElement(itemEl, 'div', {
+        cls: 'ofc-mobile-agenda-item-dot'
+      });
       const eventColor = event.backgroundColor || event.borderColor || 'var(--interactive-accent)';
-      dotEl.setCssProps({ backgroundColor: eventColor });
+      dotEl.style.setProperty('background-color', eventColor);
 
-      const timeEl = itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-time' });
+      const timeEl = createCalendarChildElement(itemEl, 'div', {
+        cls: 'ofc-mobile-agenda-item-time'
+      });
       if (event.allDay) {
-        timeEl.setText('All day');
+        timeEl.textContent = 'All day';
       } else if (event.start) {
-        const startStr = new Intl.DateTimeFormat(undefined, {
+        const timeFormatOptions: Intl.DateTimeFormatOptions = {
           hour: 'numeric',
           minute: '2-digit',
-          hour12: !settings?.timeFormat24h
-        }).format(event.start);
+          hour12: !settings?.timeFormat24h,
+          ...(zone ? { timeZone: zone } : {})
+        };
+        const startStr = new Intl.DateTimeFormat(undefined, timeFormatOptions).format(event.start);
 
         let endStr = '';
         if (event.end) {
-          endStr = ` - ${new Intl.DateTimeFormat(undefined, {
-            hour: 'numeric',
-            minute: '2-digit',
-            hour12: !settings?.timeFormat24h
-          }).format(event.end)}`;
+          endStr = ` - ${new Intl.DateTimeFormat(undefined, timeFormatOptions).format(event.end)}`;
         }
-        timeEl.setText(`${startStr}${endStr}`);
+        timeEl.textContent = `${startStr}${endStr}`;
       }
 
-      itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-title', text: event.title });
+      createCalendarChildElement(itemEl, 'div', {
+        cls: 'ofc-mobile-agenda-item-title',
+        text: event.title
+      });
 
       itemEl.addEventListener('click', ev => {
         if (wrappedEventClick && cal) {
@@ -139,7 +418,30 @@ export function createMobileAgendaManager(
     });
   };
 
-  const destroy = () => {
+  const refreshIfOpen = (
+    cal: Calendar | null,
+    wrappedEventClick?: (info: EventClickArg) => void
+  ): void => {
+    if (!isOpen || !selectedDateKey || !cal || isDestroyed) {
+      return;
+    }
+    updateMobileAgenda(selectedDateKey, cal, wrappedEventClick);
+  };
+
+  const destroy = (): void => {
+    isDestroyed = true;
+    isOpen = false;
+    selectedDateKey = null;
+    if (pendingResizeRaf !== null) {
+      window.cancelAnimationFrame(pendingResizeRaf);
+      pendingResizeRaf = null;
+    }
+    if (pendingGridSyncRaf !== null) {
+      window.cancelAnimationFrame(pendingGridSyncRaf);
+      pendingGridSyncRaf = null;
+    }
+    clearMonthDayDots();
+    hostEl.classList.remove('ofc-mobile-agenda-open');
     if (agendaEl) {
       agendaEl.remove();
       agendaEl = null;
@@ -148,7 +450,9 @@ export function createMobileAgendaManager(
 
   return {
     updateMobileAgenda,
+    refreshIfOpen,
     hideMobileAgenda,
+    getSelectedDateKey: () => selectedDateKey,
     destroy
   };
 }

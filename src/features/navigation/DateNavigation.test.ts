@@ -108,7 +108,7 @@ describe('DateNavigation', () => {
     });
 
     it('should return correct views for mobile/narrow', () => {
-      expect(getNavigationView('thisMonth', true)).toBe('timeGridWeek');
+      expect(getNavigationView('thisMonth', true)).toBe('dayGridMonth');
       expect(getNavigationView('thisWeek', true)).toBe('timeGrid3Days');
       expect(getNavigationView('customDate', true)).toBe('timeGridDay');
     });
@@ -155,9 +155,9 @@ describe('DateNavigation', () => {
         isNarrow: true
       };
 
-      // Mobile should use timeGrid3Days instead of timeGridWeek
+      // Mobile should use timeGrid3Days for week and dayGridMonth for month
       expect(getNavigationView('thisWeek', narrowContext.isNarrow)).toBe('timeGrid3Days');
-      expect(getNavigationView('thisMonth', narrowContext.isNarrow)).toBe('timeGridWeek');
+      expect(getNavigationView('thisMonth', narrowContext.isNarrow)).toBe('dayGridMonth');
     });
   });
 });

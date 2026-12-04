@@ -196,15 +196,15 @@ export class ViewEventInteractionHandler {
     allDay: boolean,
     viewType: string
   ): Promise<void> {
-    if (allDay) {
-      end.setDate(end.getDate() - 1);
-    }
     const config = this.ctx.viewEnhancer
       ? (this.ctx.viewEnhancer.getCalendarConfig() as FullCalendarSettings)
       : PluginState.getSettings();
 
     const displayZone = config.displayTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const partialEvent = dateEndpointsToFrontmatter(start, end, allDay, displayZone);
+    const effectiveEnd = allDay
+      ? DateTime.fromJSDate(end).setZone(displayZone).minus({ days: 1 }).toJSDate()
+      : end;
+    const partialEvent = dateEndpointsToFrontmatter(start, effectiveEnd, allDay, displayZone);
     try {
       if (config.clickToCreateEventFromMonthView || viewType !== 'dayGridMonth') {
         const { launchCreateModal } = await import('../modals/event_modal');

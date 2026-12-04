@@ -86,6 +86,7 @@ jest.mock('../task-backlogs/EmbeddedTaskBacklog', () => ({
 
 import { SidebarStateStore } from './SidebarStateStore';
 import { SidebarResizer } from './SidebarResizer';
+import { CalendarSidebarManager, COMPACT_SHELL_BREAKPOINT } from './CalendarSidebarManager';
 import { CollapsibleSection } from './components/CollapsibleSection';
 import { SidebarModuleRegistry } from './modules/SidebarModuleRegistry';
 import { MiniMonthModule } from './modules/MiniMonthModule';
@@ -527,6 +528,173 @@ describe('Calendar Left Panel (Sidebar) Feature', () => {
         module.destroy();
       } finally {
         jest.useRealTimers();
+      }
+    });
+  });
+
+  describe('CalendarSidebarManager compact desktop pane handling', () => {
+    it('auto-collapses in narrow desktop panes without clobbering user desktop preference and supports overlay toggle', () => {
+      let shellWidth = COMPACT_SHELL_BREAKPOINT - 235; // 365px right sidebar
+      const observerHolder: { cb: ResizeObserverCallback | null } = { cb: null };
+      const disconnectMock = jest.fn();
+
+      const originalResizeObserver = window.ResizeObserver;
+      window.ResizeObserver = jest.fn().mockImplementation((cb: ResizeObserverCallback) => {
+        observerHolder.cb = cb;
+        return {
+          observe: jest.fn(),
+          unobserve: jest.fn(),
+          disconnect: disconnectMock
+        };
+      });
+
+      try {
+        const shellEl = document.createElement('div');
+        shellEl.className = 'ofc-calendar-shell';
+        const calendarEl = document.createElement('div');
+        calendarEl.className = 'ofc-calendar-container';
+        shellEl.appendChild(calendarEl);
+        document.body.appendChild(shellEl);
+
+        Object.defineProperty(shellEl, 'clientWidth', {
+          configurable: true,
+          get: () => shellWidth
+        });
+        shellEl.getBoundingClientRect = jest.fn(() => ({
+          width: shellWidth,
+          height: 400,
+          top: 0,
+          left: 0,
+          right: shellWidth,
+          bottom: 400,
+          x: 0,
+          y: 0,
+          toJSON: () => ({})
+        }));
+
+        const triggerResize = jest.fn();
+        const manager = new CalendarSidebarManager({
+          plugin: { app: {} } as unknown as FullCalendarPlugin,
+          shellEl,
+          calendarEl,
+          calendarApi: () => null,
+          triggerResize,
+          gotoDate: jest.fn(),
+          getActiveDate: () => new Date(2026, 10, 12)
+        });
+
+        manager.onload();
+
+        // Compact pane starts auto-collapsed, exposing expand tab without overwriting persisted preference
+        expect(shellEl.classList.contains('is-compact-shell')).toBe(true);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(true);
+        expect(PluginState.getSettings().sidebarConfig.isCollapsed).toBe(false);
+
+        const sidebarEl = shellEl.querySelector('.ofc-calendar-sidebar');
+        const expandTab = shellEl.querySelector('.ofc-sidebar-expand-tab');
+        const backdropEl = shellEl.querySelector('.ofc-sidebar-backdrop');
+        expect(sidebarEl?.classList.contains('is-collapsed')).toBe(true);
+        expect(expandTab?.classList.contains('is-hidden')).toBe(false);
+        expect(backdropEl?.classList.contains('is-hidden')).toBe(true);
+
+        // Clicking expand tab opens overlay drawer and shows backdrop
+        expandTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(sidebarEl?.classList.contains('is-collapsed')).toBe(false);
+        expect(backdropEl?.classList.contains('is-hidden')).toBe(false);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(false);
+
+        // Clicking backdrop re-collapses overlay drawer without modifying persisted preference
+        backdropEl?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(sidebarEl?.classList.contains('is-collapsed')).toBe(true);
+        expect(backdropEl?.classList.contains('is-hidden')).toBe(true);
+        expect(PluginState.getSettings().sidebarConfig.isCollapsed).toBe(false);
+
+        // Resizing shell wider restores user's uncollapsed desktop preference
+        shellWidth = 1000;
+        observerHolder.cb?.([], {} as ResizeObserver);
+        expect(shellEl.classList.contains('is-compact-shell')).toBe(false);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(false);
+        expect(sidebarEl?.classList.contains('is-collapsed')).toBe(false);
+
+        manager.onunload();
+        expect(disconnectMock).toHaveBeenCalledTimes(1);
+        expect(shellEl.classList.contains('is-compact-shell')).toBe(false);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(false);
+        expect(shellEl.querySelector('.ofc-sidebar-backdrop')).toBeNull();
+        shellEl.remove();
+      } finally {
+        window.ResizeObserver = originalResizeObserver;
+      }
+    });
+
+    it('adapts compact threshold for wide cockpit widths, handles width=0 inactive tabs, and dismisses overlay on Escape', () => {
+      PluginState.getSettings().sidebarConfig.width = 450;
+      let shellWidth = 0; // Inactive background tab at onload()
+      const observerHolder: { cb: ResizeObserverCallback | null } = { cb: null };
+
+      const originalResizeObserver = window.ResizeObserver;
+      window.ResizeObserver = jest.fn().mockImplementation((cb: ResizeObserverCallback) => {
+        observerHolder.cb = cb;
+        return {
+          observe: jest.fn(),
+          unobserve: jest.fn(),
+          disconnect: jest.fn()
+        };
+      });
+
+      try {
+        const shellEl = document.createElement('div');
+        shellEl.className = 'ofc-calendar-shell';
+        const calendarEl = document.createElement('div');
+        calendarEl.className = 'ofc-calendar-container';
+        shellEl.appendChild(calendarEl);
+        document.body.appendChild(shellEl);
+
+        Object.defineProperty(shellEl, 'clientWidth', {
+          configurable: true,
+          get: () => shellWidth
+        });
+        shellEl.getBoundingClientRect = jest.fn(() => ({
+          width: shellWidth,
+          height: 400,
+          top: 0,
+          left: 0,
+          right: shellWidth,
+          bottom: 400,
+          x: 0,
+          y: 0,
+          toJSON: () => ({})
+        }));
+
+        const manager = new CalendarSidebarManager({
+          plugin: { app: {} } as unknown as FullCalendarPlugin,
+          shellEl,
+          calendarEl,
+          calendarApi: () => null,
+          triggerResize: jest.fn(),
+          gotoDate: jest.fn(),
+          getActiveDate: () => new Date(2026, 10, 12)
+        });
+
+        manager.onload();
+        expect(shellEl.classList.contains('is-compact-shell')).toBe(false);
+
+        // Tab becomes visible at 650px (< 450 + 310 = 760px threshold) -> enters compact mode
+        shellWidth = 650;
+        observerHolder.cb?.([], {} as ResizeObserver);
+        expect(shellEl.classList.contains('is-compact-shell')).toBe(true);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(true);
+
+        // Expand overlay and press Escape -> dismisses overlay cleanly
+        manager.setCollapsed(false);
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(false);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(shellEl.classList.contains('is-sidebar-collapsed')).toBe(true);
+
+        manager.onunload();
+        shellEl.remove();
+      } finally {
+        window.ResizeObserver = originalResizeObserver;
       }
     });
   });

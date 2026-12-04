@@ -86,6 +86,8 @@ export class ViewSearchHandler {
         this.setEventVisibility(event, visibilityById.get(event.id) ?? true);
       }
     });
+
+    (fullCalendarView as unknown as { refreshMobileAgenda?: () => void }).refreshMobileAgenda?.();
   }
 
   private setEventVisibility(event: EventApi, shouldShow: boolean): void {

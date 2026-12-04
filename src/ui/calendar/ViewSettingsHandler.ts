@@ -106,12 +106,16 @@ export class ViewSettingsHandler {
       // Re-render FullCalendar view to apply layout/header formatting updates
       cal.render();
 
-      // Update highlight current/next event highlights live
-      const calWithHighlight = cal as unknown as {
+      // Update highlight current/next event highlights and narrow month agenda live
+      const calWithHelpers = cal as unknown as {
         updateCurrentOrNextEventHighlight?: () => void;
+        refreshMobileAgenda?: () => void;
       };
-      if (calWithHighlight.updateCurrentOrNextEventHighlight) {
-        calWithHighlight.updateCurrentOrNextEventHighlight();
+      if (calWithHelpers.updateCurrentOrNextEventHighlight) {
+        calWithHelpers.updateCurrentOrNextEventHighlight();
+      }
+      if (calWithHelpers.refreshMobileAgenda) {
+        calWithHelpers.refreshMobileAgenda();
       }
     });
 

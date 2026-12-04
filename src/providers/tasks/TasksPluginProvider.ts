@@ -81,7 +81,11 @@ export function updateTimeInLine(
   // Strip any existing time block (24h or 12h) from the line.
   const timeBlockPattern =
     /\s*\(\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?(?:-\d{1,2}:\d{2}(?:\s*[AaPp][Mm])?)?\)/g;
-  const dayPlannerPrefixPattern = /^(\s*-\s\[[ xX]\]\s+)\d{1,2}:\d{2}(?:\s*-\s*\d{1,2}:\d{2})?\s+/;
+  // Any list marker and status character: Tasks allows `* [/]`, `1. [-]` and custom statuses.
+  const taskPrefixPattern = /^\s*(?:[-*+]|\d+[.)])\s+\[[^\]]\]\s+/;
+  const dayPlannerPrefixPattern = new RegExp(
+    `(${taskPrefixPattern.source})\\d{1,2}:\\d{2}(?:\\s*-\\s*\\d{1,2}:\\d{2})?\\s+`
+  );
   let result = line.replace(timeBlockPattern, '').replace(dayPlannerPrefixPattern, '$1');
 
   if (startTime) {
@@ -91,9 +95,9 @@ export function updateTimeInLine(
     const fmtEnd = endTime && endTime !== startTime ? fmt(endTime) : null;
     if (isDayPlanner) {
       const dayPlannerPrefix = fmtEnd ? `${fmtStart} - ${fmtEnd}` : fmtStart;
-      const taskPrefixMatch = result.match(/^(\s*-\s\[[ xX]\]\s+)/);
+      const taskPrefixMatch = result.match(taskPrefixPattern);
       if (taskPrefixMatch) {
-        result = `${taskPrefixMatch[1]}${dayPlannerPrefix} ${result.slice(taskPrefixMatch[1].length)}`;
+        result = `${taskPrefixMatch[0]}${dayPlannerPrefix} ${result.slice(taskPrefixMatch[0].length)}`;
       } else {
         result = `${dayPlannerPrefix} ${result}`;
       }

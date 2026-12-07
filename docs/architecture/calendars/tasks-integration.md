@@ -137,6 +137,16 @@ graph TD
     H --> I[Return Filtered Backlog Tasks]
 ```
 
+## Dated Task Creation & Shared Toggle Helper
+
+Beyond dragging existing backlog items onto the grid, `TasksPluginProvider` supports creating dated tasks directly into a target Markdown note:
+
+| Concern | Responsibility | Implementation Anchor |
+|---|---|---|
+| **Default Note Setting** | Optional fallback vault path (`defaultTaskNotePath`) when creating new tasks | `TasksIntegrationSettingsModal` |
+| **Note Target Override** | Autocompleted per-task Markdown destination (auto-creates note if missing) | `EditEvent` / `UpNextWeatherModule` |
+| **Shared Checkbox Toggle** | Uniform completion toggle for both single tasks and recurring occurrences across views | `toggleTaskCompletionById` (`src/utils/taskToggle.ts`) |
+
 ---
 
 [Provider Architecture](architecture.md) · [Event Cache](../system/eventcache.md) · [API Surface](../system/api-architecture.md)

@@ -95,7 +95,7 @@ At the bottom of the backlog sidebar, the persistent fixed footer allows you to 
 | Action | Target Location | Date/Time State | Primary Use Case |
 |---|---|---|---|
 | **Backlog Creation** | Sidebar Footer | **None** (Undated) | Quick brainstorming or queuing a task to drag-and-schedule later. |
-| **[Grid Creation](../events/index.md)** | Calendar Grid | **Active** (Dated) | Blocking a specific date/time slot on your calendar immediately. |
+| **[Grid Creation](../events/index.md) / Quick Add** | Selected Markdown Note | **Active** (Dated) | Creating a dated task directly from the Calendar modal or Sidebar Schedule widget and writing it to a chosen note. |
 
 !!! note "Workflow"
     Creating a task in the backlog footer generates a raw, undated item within your source provider (e.g. [Tasks Plugin](tasks-plugin-integration.md) or [CalDAV](caldav.md)). Drag it from the sidebar onto the grid to [surgical block time](../guides/commands-and-shortcuts.md) instantly.
@@ -184,6 +184,7 @@ Once you add a **Tasks** source in **[Calendar Settings](../settings/sources.md)
 *   **Backlog Filter Date**: Choose which missing date makes a task "unscheduled" (e.g., show tasks missing a `⏳`).
 *   **Calendar Display Date**: Choose which date determines the task's position on the grid.
 *   **Auto-Open Edit Modal**: If enabled, dropping a task from the backlog will immediately open the Tasks plugin's native edit modal for further refinement.
+*   **Default note for new tasks**: Optional vault path (for example `Tasks/Tasks.md`) where new dated tasks created from the Calendar modal or Sidebar Quick Add are appended automatically unless overridden per task.
 *   **Task Time Format**: Choose how Full Calendar writes time back to task lines. Default is **Day Planner Format**.
 *   **Include global query in the backlog**: If enabled, applies the Obsidian Tasks global query filters to the backlog view to hide unwanted tasks.
 

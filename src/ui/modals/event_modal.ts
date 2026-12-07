@@ -33,19 +33,50 @@ import { openOrCreateLinkedNote } from '../../utils/eventActions';
 import { openLinkedFileInExistingLeafOrNew } from '../../utils/leafUtils';
 import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
-import { selectDefaultCalendar } from '../../utils/writableCalendars';
+import { selectDefaultCalendar, type WritableCalendarOption } from '../../utils/writableCalendars';
+import type { TasksPluginProvider } from '../../providers/tasks/TasksPluginProvider';
 
 export function launchCreateModal(
   plugin: FullCalendarPlugin,
   partialEvent: Partial<OFCEvent>,
   defaultCalendarId?: string | null
 ) {
-  const { candidates: calendars, index: finalCalIdx } = selectDefaultCalendar(defaultCalendarId);
+  const { candidates: writableCalendars, index: resolvedIdx } =
+    selectDefaultCalendar(defaultCalendarId);
 
-  if (calendars.length === 0) {
+  const calendars: WritableCalendarOption[] = [...writableCalendars];
+  const registry = PluginState.getProviderRegistry();
+  for (const source of registry.getAllSources()) {
+    if (source.type === 'tasks' && !calendars.some(existing => existing.id === source.id)) {
+      calendars.push({
+        id: source.id,
+        type: source.type,
+        name: source.name || 'Obsidian Tasks'
+      });
+    }
+  }
+
+  const finalCalIdx = writableCalendars.length > 0 ? resolvedIdx : calendars.length > 0 ? 0 : -1;
+
+  if (calendars.length === 0 || finalCalIdx < 0) {
     showNotice(t('modals.editEvent.errors.createNoCalendars'));
     return;
   }
+
+  const noteSuggestions =
+    plugin.app?.vault
+      ?.getMarkdownFiles?.()
+      .map(file => file.path)
+      .sort((a, b) => a.localeCompare(b)) ?? [];
+  const tasksSettings = PluginState.getSettings().tasksIntegration;
+  const activeFilePath = plugin.app?.workspace?.getActiveFile?.()?.path || '';
+  const defaultTaskNotePath =
+    tasksSettings?.defaultTaskNotePath?.trim() ||
+    tasksSettings?.lastTaskTargetNotePath?.trim() ||
+    activeFilePath ||
+    noteSuggestions.find(p => /(^|\/)(tasks?|задач)/i.test(p)) ||
+    noteSuggestions[0] ||
+    '';
 
   // MODIFICATION: Get available categories
   const availableCategories = PluginState.getCache().getAllCategories();
@@ -57,15 +88,50 @@ export function launchCreateModal(
         calendars,
         defaultCalendarIndex: finalCalIdx,
         availableCategories,
+        noteSuggestions,
+        defaultTargetNotePath: defaultTaskNotePath,
         enableCategory: PluginState.getSettings().enableAdvancedCategorization,
         enableBackgroundEvents: PluginState.getSettings().enableBackgroundEvents,
         enableReminders: PluginState.getSettings().enableReminders,
-        submit: async (data, calendarIndex) => {
-          const calendarId = calendars[calendarIndex].id;
+        onClose: () => closeModal(),
+        submit: async (data, calendarIndex, extra) => {
+          const targetCalendar = calendars[calendarIndex];
+          const calendarId = targetCalendar.id;
           try {
-            // Note: The data source layer is now responsible for constructing the full title.
-            // The `data` object here has a clean title and category.
-            await PluginState.getCache().addEvent(calendarId, data);
+            if (targetCalendar.type === 'tasks') {
+              const provider = registry.getInstance(calendarId) as TasksPluginProvider | undefined;
+              const targetNotePath = (extra?.targetNotePath || defaultTaskNotePath).trim();
+              if (!provider || typeof provider.createTaskInNote !== 'function') {
+                throw new Error('Obsidian Tasks provider is unavailable.');
+              }
+              if (!targetNotePath) {
+                showNotice(t('notices.tasks.configureNoteFirst'));
+                return;
+              }
+              const eventDate =
+                data.type === 'single'
+                  ? data.date
+                  : data.type === 'recurring'
+                    ? data.startRecur
+                    : data.startDate;
+              const created = await provider.createTaskInNote({
+                title: data.title,
+                date: eventDate || null,
+                startTime: data.allDay ? null : data.startTime,
+                endTime: data.allDay ? null : data.endTime,
+                allDay: data.allDay,
+                targetNotePath,
+                openTasksModal: Boolean(extra?.openTasksModal),
+                syncToCache: true
+              });
+              if (!created && extra?.openTasksModal) {
+                return;
+              }
+            } else {
+              // Note: The data source layer is now responsible for constructing the full title.
+              // The `data` object here has a clean title and category.
+              await PluginState.getCache().addEvent(calendarId, data);
+            }
           } catch (e) {
             if (e instanceof Error) {
               showNotice(t('modals.editEvent.errors.createError', { message: e.message }));
@@ -169,6 +235,7 @@ export function launchEditModal(
         enableCategory: PluginState.getSettings().enableAdvancedCategorization,
         enableBackgroundEvents: PluginState.getSettings().enableBackgroundEvents,
         enableReminders: PluginState.getSettings().enableReminders,
+        onClose: () => closeModal(),
         submit: async (data, calendarIndex) => {
           try {
             const newCalendarSettingsId = calendars[calendarIndex].id;

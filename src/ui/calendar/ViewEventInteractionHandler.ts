@@ -15,6 +15,7 @@ import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { openLinkedFileInExistingLeafOrNew } from '../../utils/leafUtils';
 import { getEventInstanceDate, resolveEffectiveTimezone } from '../../features/timezone/Timezone';
+import { toggleTaskCompletionById } from '../../utils/taskToggle';
 
 const shiftIsoDate = (date: string | undefined, days: number): string | undefined => {
   if (!date || days === 0) {
@@ -340,66 +341,7 @@ export class ViewEventInteractionHandler {
   }
 
   public async handleToggleTask(eventApi: EventApi, isDone: boolean): Promise<boolean> {
-    const eventId = eventApi.id;
-    const eventDetails = PluginState.getCache().store.getEventDetails(eventId);
-    if (!eventDetails) return false;
-
-    const { event, calendarId } = eventDetails;
-    const provider = PluginState.getProviderRegistry().getInstance(calendarId);
-
-    const isRecurringSystem =
-      event.type === 'recurring' || event.type === 'rrule' || !!event.recurringEventId;
-
-    if (provider && isRecurringSystem && eventApi.start) {
-      const instanceDate = getEventDate(eventApi, event.timezone);
-      if (instanceDate) {
-        if (
-          'getRecurringInstanceState' in provider &&
-          typeof provider.getRecurringInstanceState === 'function' &&
-          'setRecurringInstanceState' in provider &&
-          typeof provider.setRecurringInstanceState === 'function'
-        ) {
-          const recurringProvider = provider as unknown as RecurringInstanceStateProvider;
-          const currentState = (await recurringProvider.getRecurringInstanceState(
-            event,
-            instanceDate
-          )) ?? {
-            completed: false,
-            skipped: false
-          };
-
-          return await recurringProvider.setRecurringInstanceState(event, instanceDate, {
-            ...currentState,
-            completed: isDone
-          });
-        }
-      }
-    }
-
-    if (isRecurringSystem) {
-      if (!eventApi.start) return false;
-
-      const instanceDate = getEventDate(eventApi, event.timezone);
-      if (!instanceDate) return false;
-
-      try {
-        await PluginState.getCache().toggleRecurringInstance(eventId, instanceDate, isDone);
-        return true;
-      } catch (e) {
-        if (e instanceof Error) {
-          showNotice(e.message);
-        }
-        return false;
-      }
-    }
-
-    if (provider && provider.toggleComplete) {
-      return await provider.toggleComplete(eventId, isDone);
-    }
-
-    const { toggleTask } = await import('../../types/tasks');
-    await PluginState.getCache().updateEventWithId(eventId, toggleTask(event, isDone));
-    return true;
+    return await toggleTaskCompletionById(eventApi.id, isDone, eventApi.start, eventApi.startStr);
   }
 
   public async handleDrop(taskId: string, date: Date, allDay: boolean): Promise<void> {

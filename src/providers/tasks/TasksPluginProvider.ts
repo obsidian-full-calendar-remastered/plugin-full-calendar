@@ -15,7 +15,7 @@ import { showNotice } from '../../utils/showNotice';
  */
 
 import { PluginState } from '../../core/PluginState';
-import { EventRef, MarkdownView, TFile } from 'obsidian';
+import { EventRef, MarkdownView, TFile, normalizePath } from 'obsidian';
 import FullCalendarPlugin from '../../main';
 import { ObsidianInterface } from '../../ObsidianAdapter';
 import { OFCEvent, EventLocation } from '../../types';
@@ -148,6 +148,50 @@ function formatTimeToken(time: string, timeFormat24h: boolean): string {
     ? DateTime.fromFormat(time, 'HH:mm')
     : DateTime.fromFormat(time, 'H:mm');
   return parsed.isValid ? parsed.toFormat('h:mm a').toUpperCase() : time;
+}
+
+export function appendTaskLineToContent(
+  content: string,
+  taskLine: string
+): { nextContent: string; zeroBasedLineNumber: number } {
+  const newline = content.includes('\r\n') ? '\r\n' : '\n';
+  if (!content) {
+    return {
+      nextContent: `${taskLine}${newline}`,
+      zeroBasedLineNumber: 0
+    };
+  }
+
+  const lines = content.split(/\r?\n/);
+  while (lines.length > 0 && lines[lines.length - 1] === '') {
+    lines.pop();
+  }
+  const zeroBasedLineNumber = lines.length;
+  lines.push(taskLine);
+  return {
+    nextContent: `${lines.join(newline)}${newline}`,
+    zeroBasedLineNumber
+  };
+}
+
+export function normalizeMarkdownNotePath(rawPath: string): string {
+  const trimmed = rawPath.trim();
+  if (!trimmed) {
+    return '';
+  }
+  const withExt = trimmed.toLowerCase().endsWith('.md') ? trimmed : `${trimmed}.md`;
+  return normalizePath(withExt);
+}
+
+export interface CreateTaskInNoteParams {
+  title: string;
+  date?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  allDay?: boolean;
+  targetNotePath: string;
+  openTasksModal?: boolean;
+  syncToCache?: boolean;
 }
 
 export type EditableEventResponse = [OFCEvent, EventLocation | null];
@@ -662,10 +706,42 @@ export class TasksPluginProvider
   }
 
   public getTaskBacklogInfo(): TaskBacklogInfo {
+    const noteTarget =
+      this.getDefaultTaskNotePath() ||
+      (PluginState.getSettings().tasksIntegration?.lastTaskTargetNotePath || '').trim();
     return {
       id: this.source.id,
       name: this.source.name || 'Tasks',
-      title: 'Tasks backlog'
+      title: 'Tasks backlog',
+      supportsCreate: noteTarget.length > 0
+    };
+  }
+
+  public async createTaskBacklogItem(title: string): Promise<TaskBacklogItem> {
+    const targetNotePath =
+      this.getDefaultTaskNotePath() ||
+      (PluginState.getSettings().tasksIntegration?.lastTaskTargetNotePath || '').trim();
+    if (!targetNotePath) {
+      throw new Error(t('notices.tasks.configureNoteFirst'));
+    }
+
+    const result = await this.createTaskInNote({
+      title,
+      date: null,
+      allDay: true,
+      targetNotePath,
+      syncToCache: false
+    });
+
+    const normalizedPath = normalizeMarkdownNotePath(targetNotePath);
+    const lineNum = result?.[1]?.lineNumber ?? 1;
+    const zeroBasedLine = Math.max(0, lineNum - 1);
+    return {
+      id: `${normalizedPath}::${zeroBasedLine}`,
+      title: title.trim(),
+      completed: false,
+      subtitle: `${normalizedPath}:${zeroBasedLine}`,
+      sourceId: this.source.id
     };
   }
 
@@ -851,14 +927,244 @@ export class TasksPluginProvider
     return withoutTime.replace(dateRegex, '').trimEnd();
   }
 
+  public getDefaultTaskNotePath(): string {
+    return (PluginState.getSettings().tasksIntegration?.defaultTaskNotePath || '').trim();
+  }
+
+  public buildMarkdownTaskLine(params: {
+    title: string;
+    date?: string | null;
+    startTime?: string | null;
+    endTime?: string | null;
+    allDay?: boolean;
+  }): string {
+    const settings = PluginState.getSettings();
+    const dateTarget = settings.tasksIntegration?.calendarDisplayDateTarget ?? 'scheduledDate';
+    const dateSymbol = this.getDateTargetEmoji(dateTarget);
+    const taskDisplayFormat = settings.tasksIntegration?.taskDisplayFormat ?? 'dayPlanner';
+    const cleanTitle = params.title.trim();
+
+    let line = `- [ ] ${cleanTitle}`;
+    if (params.date) {
+      const isoDate = params.date.split('T')[0];
+      line = `${line} ${dateSymbol} ${isoDate}`;
+    }
+
+    if (params.allDay === false && params.startTime) {
+      line = updateTimeInLine(
+        line,
+        params.startTime,
+        params.endTime ?? null,
+        settings.timeFormat24h,
+        dateSymbol,
+        taskDisplayFormat
+      );
+    }
+
+    return line;
+  }
+
+  private async ensureParentFolderExists(notePath: string): Promise<void> {
+    const slashIndex = notePath.lastIndexOf('/');
+    if (slashIndex <= 0) {
+      return;
+    }
+    const folderPath = notePath.slice(0, slashIndex);
+    const segments = folderPath.split('/').filter(Boolean);
+    let current = '';
+    for (const segment of segments) {
+      current = current ? `${current}/${segment}` : segment;
+      if (!this.app.getAbstractFileByPath(current)) {
+        try {
+          await this.plugin.app.vault.createFolder(current);
+        } catch {
+          // Folder may already exist concurrently
+        }
+      }
+    }
+  }
+
+  public async createTaskInNote(
+    params: CreateTaskInNoteParams
+  ): Promise<EditableEventResponse | null> {
+    const notePath = normalizeMarkdownNotePath(params.targetNotePath);
+    if (!notePath) {
+      throw new Error(t('notices.tasks.configureNoteFirst'));
+    }
+
+    let finalLine = this.buildMarkdownTaskLine(params);
+    if (params.openTasksModal) {
+      const tasksApi = (
+        this.plugin.app as unknown as {
+          plugins?: {
+            plugins?: Record<
+              string,
+              { apiV1?: { editTaskLineModal?: (line: string) => Promise<string | undefined> } }
+            >;
+          };
+        }
+      ).plugins?.plugins?.['obsidian-tasks-plugin']?.apiV1;
+
+      if (typeof tasksApi?.editTaskLineModal !== 'function') {
+        showNotice(t('notices.tasks.apiUnavailable'));
+        return null;
+      }
+
+      const editedLine = await tasksApi.editTaskLineModal(finalLine);
+      if (!editedLine || !editedLine.trim()) {
+        return null;
+      }
+      finalLine = editedLine.trim();
+    }
+
+    const existingFile = this.app.getFileByPath(notePath);
+    let zeroBasedLineNumber = 0;
+    if (existingFile) {
+      const currentContent = await this.app.read(existingFile);
+      const appended = appendTaskLineToContent(currentContent, finalLine);
+      zeroBasedLineNumber = appended.zeroBasedLineNumber;
+    }
+
+    const oneBasedLineNumber = zeroBasedLineNumber + 1;
+    const persistentId = `${notePath}::${zeroBasedLineNumber}`;
+    const lineBody = finalLine.replace(/^\s*[-*+]\s*\[[^\]]\]\s+/, '');
+    const parsedTime = extractTimeFromTitle(lineBody);
+    const effectiveStartTime =
+      params.openTasksModal && parsedTime.startTime
+        ? parsedTime.startTime
+        : params.allDay === false
+          ? (params.startTime ?? parsedTime.startTime)
+          : parsedTime.startTime;
+    const effectiveEndTime =
+      params.openTasksModal && (parsedTime.endTime || parsedTime.startTime)
+        ? parsedTime.endTime
+        : params.allDay === false
+          ? (params.endTime ?? parsedTime.endTime)
+          : parsedTime.endTime;
+
+    const effectiveTitle = params.openTasksModal
+      ? parsedTime.cleanTitle
+          .replace(/(?:📅|⏳|🛫|➕|✅|🔁)\s*\d{4}-\d{2}-\d{2}/g, '')
+          .replace(/\s+/g, ' ')
+          .trim() || params.title.trim()
+      : params.title.trim();
+
+    const settings = PluginState.getSettings();
+    const dateTarget = settings.tasksIntegration?.calendarDisplayDateTarget ?? 'scheduledDate';
+    const targetEmoji = dateTarget === 'dueDate' ? '📅' : dateTarget === 'startDate' ? '🛫' : '⏳';
+    const emojiDateMatch = params.openTasksModal
+      ? finalLine.match(new RegExp(`${targetEmoji}\\s*(\\d{4}-\\d{2}-\\d{2})`))
+      : null;
+    const rawIsoDate = emojiDateMatch?.[1] || params.date?.split('T')[0] || '';
+    const parsedDate = rawIsoDate ? DateTime.fromISO(rawIsoDate).toJSDate() : null;
+
+    const newTask: CalendarTask = {
+      id: persistentId,
+      title: effectiveTitle,
+      startDate: dateTarget === 'startDate' ? parsedDate : null,
+      dueDate: dateTarget === 'dueDate' ? parsedDate : null,
+      scheduledDate: dateTarget === 'scheduledDate' ? parsedDate : null,
+      originalMarkdown: finalLine,
+      filePath: notePath,
+      lineNumber: oneBasedLineNumber,
+      isDone: false,
+      startTime: effectiveStartTime ?? null,
+      endTime:
+        effectiveStartTime && !effectiveEndTime
+          ? this.getDefaultEndTime(effectiveStartTime)
+          : (effectiveEndTime ?? null)
+    };
+
+    // Pre-register before writing so Tasks' async cache-update diff stays empty
+    this.allTasks.push(newTask);
+
+    try {
+      if (existingFile) {
+        await this.app.rewrite(existingFile, content => {
+          return appendTaskLineToContent(content, finalLine).nextContent;
+        });
+      } else {
+        await this.ensureParentFolderExists(notePath);
+        await this.app.create(notePath, `${finalLine}\n`);
+      }
+    } catch (err) {
+      this.allTasks = this.allTasks.filter(t => t.id !== persistentId);
+      throw err;
+    }
+
+    if (
+      settings.tasksIntegration &&
+      settings.tasksIntegration.lastTaskTargetNotePath !== notePath
+    ) {
+      settings.tasksIntegration.lastTaskTargetNotePath = notePath;
+      void PluginState.saveSettings(false).catch(() => {});
+    }
+
+    const converted = this._taskToOFCEvent(newTask);
+    const location: EventLocation = {
+      file: { path: notePath },
+      lineNumber: oneBasedLineNumber
+    };
+
+    if (converted) {
+      const [ofcEvent, ofcLocation] = converted;
+      if (params.syncToCache !== false) {
+        await PluginState.getProviderRegistry().processProviderUpdates(this.source.id, {
+          additions: [{ event: ofcEvent, location: ofcLocation }],
+          updates: [],
+          deletions: []
+        });
+      }
+      return [ofcEvent, ofcLocation];
+    }
+
+    PluginState.getProviderRegistry().refreshBacklogViews();
+    return [
+      {
+        type: 'single',
+        title: newTask.title,
+        allDay: true,
+        date: '',
+        endDate: null,
+        completed: false,
+        uid: persistentId
+      },
+      location
+    ];
+  }
+
   // --- REPLACE createEvent and updateEvent with new versions ---
-  createEvent(_event: OFCEvent): Promise<EditableEventResponse> {
-    showNotice(t('notices.tasks.createViaPlugin'));
-    return Promise.reject(
-      new Error(
+  async createEvent(event: OFCEvent): Promise<EditableEventResponse> {
+    const explicitNote = (event as OFCEvent & { targetNotePath?: string }).targetNotePath?.trim();
+    const targetNotePath = explicitNote || this.getDefaultTaskNotePath();
+    if (!targetNotePath) {
+      showNotice(t('notices.tasks.createViaPlugin'));
+      throw new Error(
         'Full Calendar cannot create tasks directly. Please use the Tasks plugin modal or commands.'
-      )
-    );
+      );
+    }
+
+    const eventDate =
+      event.type === 'single'
+        ? event.date
+        : event.type === 'recurring'
+          ? event.startRecur
+          : event.startDate;
+
+    const result = await this.createTaskInNote({
+      title: event.title,
+      date: eventDate || null,
+      startTime: event.allDay ? null : event.startTime,
+      endTime: event.allDay ? null : event.endTime,
+      allDay: event.allDay,
+      targetNotePath,
+      syncToCache: false
+    });
+
+    if (!result) {
+      throw new Error('Task creation cancelled.');
+    }
+    return result;
   }
 
   async updateEvent(
@@ -1220,7 +1526,7 @@ export class TasksPluginProvider
 
   getCapabilities(): CalendarProviderCapabilities {
     return {
-      canCreate: false, // Prevents UI creation and standard addEvent pathway.
+      canCreate: this.getDefaultTaskNotePath().length > 0,
       canEdit: true,
       canDelete: true,
       hasCustomEditUI: true,

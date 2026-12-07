@@ -111,6 +111,33 @@ export class TasksIntegrationSettingsModal extends Modal {
             this.onChange();
           });
       });
+
+    const markdownFiles = this.plugin.app.vault
+      .getMarkdownFiles()
+      .map(file => file.path)
+      .sort((a, b) => a.localeCompare(b));
+    const datalistId = 'fcr-tasks-default-note-suggestions';
+
+    new Setting(this.contentEl)
+      .setName(t('settings.tasksIntegration.defaultTaskNotePath.label'))
+      .setDesc(t('settings.tasksIntegration.defaultTaskNotePath.description'))
+      .addText(text => {
+        text
+          .setPlaceholder(t('settings.tasksIntegration.defaultTaskNotePath.placeholder'))
+          .setValue(settings.defaultTaskNotePath ?? '')
+          .onChange(value => {
+            PluginState.getSettings().tasksIntegration.defaultTaskNotePath = value.trim();
+            void PluginState.saveSettings(false).then(() => {
+              this.onChange();
+            });
+          });
+        text.inputEl.setAttribute('list', datalistId);
+      });
+
+    const datalistEl = this.contentEl.createEl('datalist', { attr: { id: datalistId } });
+    markdownFiles.forEach(filePath => {
+      datalistEl.createEl('option', { attr: { value: filePath } });
+    });
   }
 
   onClose(): void {

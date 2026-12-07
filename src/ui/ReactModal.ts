@@ -28,6 +28,7 @@ export default class ReactModal extends Modal {
   private reactRoot: ReactDOM.Root | null = null;
   onOpen(): void {
     const { contentEl } = this;
+    this.modalEl.addClass('ofc-react-modal');
 
     // Create root and render component
     this.reactRoot = ReactDOM.createRoot(contentEl);

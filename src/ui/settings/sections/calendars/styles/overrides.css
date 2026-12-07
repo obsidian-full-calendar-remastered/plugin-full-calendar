@@ -263,24 +263,133 @@
 
 .ofc-calendar-shell .fc-button-active,
 .ofc-embedded-calendar-container .fc-button-active {
+    background-color: var(--interactive-accent);
+    border-color: var(--interactive-accent);
     color: var(--text-on-accent);
 }
 
 .ofc-calendar-shell .fc .fc-button,
 .ofc-embedded-calendar-container .fc .fc-button {
-    border: 0px solid transparent;
+    border: 1px solid var(--background-modifier-border);
+    background-color: var(--background-primary);
+    color: var(--text-normal);
+    border-radius: 6px;
+    box-shadow: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    height: 28px;
+    min-height: 28px;
     line-height: 1;
-    padding: var(--size-4-1) var(--size-4-3);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 0 10px;
+    box-sizing: border-box;
+    transition:
+        background-color 0.14s ease,
+        border-color 0.14s ease,
+        color 0.14s ease;
+}
+
+.ofc-calendar-shell .fc .fc-button-group > .fc-button,
+.ofc-embedded-calendar-container .fc .fc-button-group > .fc-button {
+    border-radius: 0;
+    margin-left: -1px;
+}
+
+.ofc-calendar-shell .fc .fc-button-group > .fc-button:first-child,
+.ofc-embedded-calendar-container .fc .fc-button-group > .fc-button:first-child {
+    margin-left: 0;
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+}
+
+.ofc-calendar-shell .fc .fc-button-group > .fc-button:last-child,
+.ofc-embedded-calendar-container .fc .fc-button-group > .fc-button:last-child {
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+}
+
+.ofc-calendar-shell .fc .fc-button.fc-button-active,
+.ofc-embedded-calendar-container .fc .fc-button.fc-button-active {
+    background-color: var(--interactive-accent);
+    border-color: var(--interactive-accent);
+    color: var(--text-on-accent);
+    font-weight: 600;
+    z-index: 1;
+}
+
+.ofc-calendar-shell .fc .fc-button.fc-search-button,
+.ofc-embedded-calendar-container .fc .fc-button.fc-search-button {
+    width: 28px;
+    min-width: 28px;
+    padding: 0;
+    font-size: 0;
+    line-height: 0;
+    gap: 0;
+}
+
+.ofc-calendar-shell .fc .fc-button.fc-search-button::before,
+.ofc-embedded-calendar-container .fc .fc-button.fc-search-button::before {
+    content: '';
+    display: inline-block;
+    width: 14px;
+    height: 14px;
+    background-color: currentColor;
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E");
+    mask-repeat: no-repeat;
+    mask-position: center;
+    mask-size: contain;
+}
+
+.ofc-calendar-shell .fc .fc-button.fc-addEvent-button,
+.ofc-embedded-calendar-container .fc .fc-button.fc-addEvent-button {
+    background-color: var(--interactive-accent);
+    border-color: var(--interactive-accent);
+    color: var(--text-on-accent);
+    font-weight: 600;
+}
+
+.ofc-calendar-shell .fc .fc-button.fc-more-button,
+.ofc-calendar-shell .fc .fc-button.fc-workspace-button,
+.ofc-calendar-shell .fc .fc-button.fc-analysis-button {
+    background-color: var(--background-secondary);
+}
+
+@media (hover: hover) {
+    .ofc-calendar-shell .fc .fc-button:not(.fc-button-active):not(.fc-addEvent-button):hover,
+    .ofc-embedded-calendar-container .fc .fc-button:not(.fc-button-active):not(.fc-addEvent-button):hover {
+        background-color: var(--background-modifier-hover);
+        border-color: var(--background-modifier-border-hover);
+    }
+
+    .ofc-calendar-shell .fc .fc-button.fc-addEvent-button:hover,
+    .ofc-embedded-calendar-container .fc .fc-button.fc-addEvent-button:hover {
+        opacity: 0.92;
+    }
 }
 
 .ofc-calendar-shell .fc .fc-toolbar.fc-header-toolbar,
 .ofc-embedded-calendar-container .fc .fc-toolbar.fc-header-toolbar {
     flex-wrap: nowrap;
+    gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 4px;
+    border-bottom: 1px solid var(--background-modifier-border);
+    box-sizing: border-box;
+}
+
+.ofc-calendar-sidebar.is-collapsed ~ .ofc-calendar-main .fc .fc-toolbar.fc-header-toolbar {
+    padding-left: 38px;
 }
 
 .ofc-calendar-shell .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-chunk,
 .ofc-embedded-calendar-container .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-chunk {
     min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .ofc-calendar-shell .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-title,
@@ -288,6 +397,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    font-size: clamp(0.92rem, 1.8vw, 1.24rem);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
 }
 
 .ofc-calendar-shell .fc .ofc-toolbar-search-host,
@@ -295,7 +408,6 @@
     display: flex;
     align-items: center;
     flex-wrap: nowrap;
-    gap: 4px;
 }
 
 .ofc-calendar-shell .fc .ofc-toolbar-search-input-wrap,
@@ -308,6 +420,11 @@
     transition: width 140ms ease;
     width: 0px;
     min-width: 0;
+}
+
+.ofc-calendar-shell .fc .ofc-toolbar-search-input-wrap:not(.is-expanded),
+.ofc-embedded-calendar-container .fc .ofc-toolbar-search-input-wrap:not(.is-expanded) {
+    display: none;
 }
 
 .ofc-calendar-shell .fc .ofc-toolbar-search-input,
@@ -345,11 +462,38 @@
 .ofc-calendar-shell .ofc-has-checkbox,
 .ofc-embedded-calendar-container .ofc-has-checkbox {
     display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+}
+
+.ofc-calendar-shell .ofc-has-checkbox .ofc-event-text,
+.ofc-embedded-calendar-container .ofc-has-checkbox .ofc-event-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 16px;
+}
+
+.ofc-calendar-shell .ofc-has-checkbox input[type='checkbox'],
+.ofc-embedded-calendar-container .ofc-has-checkbox input[type='checkbox'] {
+    --checkbox-size: 13px;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    min-width: var(--checkbox-size);
+    margin: 1.5px 0 0 0;
+    flex-shrink: 0;
+    cursor: pointer;
+    vertical-align: top;
 }
 
 .ofc-calendar-shell .ofc-has-checkbox.fc-list-event-title,
 .ofc-embedded-calendar-container .ofc-has-checkbox.fc-list-event-title {
     align-items: center;
+}
+
+.ofc-calendar-shell .ofc-has-checkbox.fc-list-event-title input[type='checkbox'],
+.ofc-embedded-calendar-container .ofc-has-checkbox.fc-list-event-title input[type='checkbox'] {
+    margin-top: 0;
 }
 
 .ofc-calendar-shell .ofc-task-completed .fc-event-title,
@@ -360,10 +504,7 @@
 .ofc-embedded-calendar-container .ofc-task-completed .fc-list-event-title,
 .ofc-embedded-calendar-container .ofc-task-skipped .fc-event-title,
 .ofc-embedded-calendar-container .ofc-task-skipped .fc-list-event-title {
-    background-image: linear-gradient(currentColor, currentColor);
-    background-position: 0 50%;
-    background-repeat: no-repeat;
-    background-size: 100% 1px;
+    text-decoration: line-through;
 }
 
 .ofc-calendar-shell .ofc-task-completed,
@@ -388,13 +529,23 @@
     border-width: 1px;
 }
 
+/* Ensure system close buttons are visible on plain modals, and hide redundant close icon inside React modals */
+.modal.ofc-react-modal > .modal-close-button {
+    display: none;
+}
+
+.modal.full-calendar-confirm-modal > .modal-close-button,
+.modal .modal-close-button {
+    z-index: 10;
+}
+
 /* Styles for the Event Details (Read-Only) Modal */
 .full-calendar-event-details .modal-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5em;
-    padding-right: 24px; /* Space for the default close button */
+    gap: 10px;
+    margin-bottom: 1.2em;
 }
 
 .full-calendar-event-details .modal-header h2 {
@@ -406,48 +557,118 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 1.5em;
+    gap: 10px;
+    margin-bottom: 1.2em;
 }
 
 .full-calendar-edit-modal .modal-header h2 {
     margin: 0;
 }
 
+.ofc-modal-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ofc-modal-close-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.ofc-modal-close-btn:hover {
+    background-color: var(--background-modifier-hover);
+    color: var(--text-normal);
+}
+
+.ofc-modal-close-btn .edit-event-icon,
+.ofc-modal-close-btn .event-details-icon {
+    width: 16px;
+    height: 16px;
+}
+
+.ofc-modal-close-btn svg {
+    width: 16px;
+    height: 16px;
+}
+
 /* POINT 1: LAYOUT REFINEMENT */
 .full-calendar-edit-modal .setting-item {
     display: flex;
     align-items: center;
-    /* Vertically align label and control */
     gap: 1em;
-    /* Space between label and control */
     border-top: none;
     border-bottom: none;
-    padding: 0.6em 0;
+    padding: 0.5em 0;
     height: auto;
     max-height: none;
     overflow: visible;
 }
 
+.full-calendar-edit-modal .setting-item.ofc-setting-item-top {
+    align-items: flex-start;
+}
+
 .full-calendar-edit-modal .setting-item-info {
-    flex: 0 0 100px;
-    /* Give labels a fixed width of 100px */
+    flex: 0 0 118px;
     font-weight: 500;
+}
+
+.full-calendar-edit-modal .setting-item-info label.setting-item-name {
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.full-calendar-edit-modal .setting-item-description {
+    font-size: var(--font-ui-smaller);
+    color: var(--text-muted);
+    font-weight: 400;
+    margin-top: 3px;
+    line-height: 1.35;
 }
 
 .full-calendar-edit-modal .setting-item-control {
     flex: 1;
-    /* Allow controls to take up the remaining space */
+    min-width: 0;
     display: flex;
+    align-items: center;
+}
+
+.full-calendar-edit-modal .setting-item-control.ofc-checkbox-control {
+    justify-content: flex-start;
 }
 
 .full-calendar-edit-modal .setting-item-control input[type="text"],
 .full-calendar-edit-modal .setting-item-control input[type="date"],
+.full-calendar-edit-modal .setting-item-control input[type="time"],
+.full-calendar-edit-modal .setting-item-control input[type="number"],
 .full-calendar-edit-modal .setting-item-control select {
     width: 100%;
+    height: 32px;
+    min-height: 32px;
+    box-sizing: border-box;
+    border-radius: 6px;
+}
+
+.full-calendar-edit-modal input[type="checkbox"] {
+    margin: 0;
+    vertical-align: middle;
+    flex-shrink: 0;
+    cursor: pointer;
 }
 
 .full-calendar-edit-modal hr.modal-hr {
-    margin: 1.2em 0;
+    margin: 1.1em 0;
     border-color: var(--background-modifier-border);
 }
 
@@ -455,22 +676,31 @@
 .full-calendar-edit-modal .options-group {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     width: 100%;
+    flex-wrap: wrap;
 }
 
 .full-calendar-edit-modal .ofc-time-inputs-wrap {
     display: flex;
     align-items: center;
     gap: 8px;
-    flex: 1;
+    flex: 1 1 200px;
+    min-width: 0;
+}
+
+.full-calendar-edit-modal .ofc-time-arrow {
+    color: var(--text-muted);
+    font-size: 0.9em;
+    flex-shrink: 0;
 }
 
 .full-calendar-edit-modal .ofc-time-inputs-wrap input[type="time"] {
     flex: 1;
+    min-width: 92px;
 }
 
-/* Premium Notification inputs group */
+/* Clean Notification inputs group */
 .full-calendar-edit-modal .ofc-notify-group {
     display: flex;
     align-items: center;
@@ -479,11 +709,16 @@
     flex-wrap: wrap;
 }
 
+.full-calendar-edit-modal .ofc-notify-group.has-dual-reminders {
+    align-items: flex-end;
+}
+
 .full-calendar-edit-modal .ofc-notify-field {
     display: flex;
     flex-direction: column;
     gap: 4px;
     margin: 0;
+    flex: 1 1 120px;
 }
 
 .full-calendar-edit-modal .ofc-notify-field span {
@@ -492,23 +727,54 @@
     white-space: nowrap;
 }
 
-.full-calendar-edit-modal .ofc-notify-field input[type="number"] {
-    width: 150px;
+.full-calendar-edit-modal .ofc-notify-group input[type="number"] {
+    flex: 1 1 130px;
+    min-width: 110px;
 }
 
-.full-calendar-edit-modal .ofc-notify-group input[type="number"] {
-    width: 150px;
+.full-calendar-edit-modal .ofc-notify-field input[type="number"] {
+    width: 100%;
 }
 
 .full-calendar-edit-modal .ofc-notify-group select {
-    width: 120px;
+    width: auto;
+    min-width: 132px;
+    flex: 0 1 150px;
+}
+
+.full-calendar-edit-modal .options-group label.ofc-option-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 11px;
+    border-radius: 6px;
+    border: 1px solid var(--background-modifier-border);
+    background-color: var(--background-secondary-alt);
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 0.9em;
+    font-weight: 500;
+    box-sizing: border-box;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.full-calendar-edit-modal .options-group label.ofc-option-chip:hover:not(.is-disabled) {
+    background-color: var(--background-modifier-hover);
+    border-color: var(--background-modifier-border-hover);
 }
 
 .full-calendar-edit-modal .options-group label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.full-calendar-edit-modal .modal-footer .footer-actions-right {
     display: flex;
     align-items: center;
-    gap: 4px;
-    white-space: nowrap;
+    gap: 8px;
 }
 
 /* POINT 4: DISABLED STATE STYLING */
@@ -941,13 +1207,19 @@
 .full-calendar-edit-modal .ofc-premium-input-wrap:focus-within {
     border-color: var(--interactive-accent);
     background-color: var(--background-primary);
-    box-shadow: 0 0 0 3px rgba(var(--interactive-accent-rgb), 0.15), 0 4px 12px rgba(0, 0, 0, 0.05);
+    box-shadow: 0 0 0 2px rgba(var(--interactive-accent-rgb), 0.14);
 }
 
-/* Borderless inputs inside wrappers */
+/* Borderless inputs inside wrappers (neutralize theme focus rings to prevent double borders) */
 .full-calendar-edit-modal .ofc-premium-input-wrap input[type="text"],
+.full-calendar-edit-modal .ofc-premium-input-wrap input[type="text"]:focus,
+.full-calendar-edit-modal .ofc-premium-input-wrap input[type="text"]:focus-visible,
 .full-calendar-edit-modal .ofc-premium-input-wrap textarea,
-.full-calendar-edit-modal .ofc-premium-input-wrap .autocomplete-input-wrapper input {
+.full-calendar-edit-modal .ofc-premium-input-wrap textarea:focus,
+.full-calendar-edit-modal .ofc-premium-input-wrap textarea:focus-visible,
+.full-calendar-edit-modal .ofc-premium-input-wrap .autocomplete-input-wrapper input,
+.full-calendar-edit-modal .ofc-premium-input-wrap .autocomplete-input-wrapper input:focus,
+.full-calendar-edit-modal .ofc-premium-input-wrap .autocomplete-input-wrapper input:focus-visible {
     border: none;
     background: transparent;
     padding: 0;
@@ -968,12 +1240,18 @@
 /* Textarea wrapper adjustments */
 .full-calendar-edit-modal .ofc-premium-textarea-wrap {
     align-items: flex-start;
+    padding: 9px 12px;
+}
+
+.full-calendar-edit-modal .ofc-premium-textarea-wrap .edit-event-icon {
+    margin-top: 2px;
 }
 
 .full-calendar-edit-modal .ofc-premium-textarea-wrap textarea {
-    min-height: 70px;
+    min-height: 64px;
     font-family: inherit;
-    line-height: 1.4;
+    line-height: 1.45;
+    resize: vertical;
 }
 
 /* Icon styles inside premium inputs */
@@ -1002,9 +1280,10 @@
 .full-calendar-edit-modal .all-day-toggle-label {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 7px;
     margin-left: auto;
-    padding: 6px 12px;
+    height: 32px;
+    padding: 0 11px;
     background: var(--background-secondary-alt);
     border: 1px solid var(--background-modifier-border);
     border-radius: 6px;
@@ -1017,57 +1296,52 @@
 }
 
 .full-calendar-edit-modal .all-day-toggle-label:hover {
-    background: var(--background-secondary);
-    border-color: var(--interactive-accent);
+    background: var(--background-modifier-hover);
+    border-color: var(--background-modifier-border-hover);
 }
 
 .full-calendar-edit-modal .all-day-toggle-label.is-checked {
-    background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-secondary-alt));
-    border-color: var(--interactive-accent);
+    background: color-mix(in srgb, var(--interactive-accent) 10%, var(--background-secondary-alt));
+    border-color: color-mix(in srgb, var(--interactive-accent) 55%, var(--background-modifier-border));
 }
 
 .full-calendar-edit-modal .all-day-toggle-label input[type="checkbox"] {
-    width: 16px;
-    height: 16px;
     margin: 0;
     cursor: pointer;
     flex-shrink: 0;
-    position: static;
 }
 
-/* Premium Options Toggles */
-
-/* Premium Collapsible Advanced Options */
+/* Lightweight Collapsible Advanced Options */
 .full-calendar-edit-modal details.ofc-advanced-options-details {
-    margin-top: 1.5em;
-    margin-bottom: 1.5em;
+    margin-top: 1em;
+    margin-bottom: 1.2em;
     border: 1px solid var(--background-modifier-border);
     border-radius: 8px;
     background-color: var(--background-secondary-alt);
-    transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
     overflow: hidden;
 }
 
 .full-calendar-edit-modal details.ofc-advanced-options-details:hover {
-    border-color: var(--interactive-accent);
-}
-
-.full-calendar-edit-modal details.ofc-advanced-options-details:focus-within {
-    border-color: var(--interactive-accent);
-    box-shadow: 0 0 0 3px rgba(var(--interactive-accent-rgb), 0.15);
+    border-color: var(--background-modifier-border-hover);
 }
 
 .full-calendar-edit-modal details.ofc-advanced-options-details summary {
     display: flex;
     align-items: center;
-    padding: 12px 16px;
+    padding: 10px 14px;
     cursor: pointer;
-    font-weight: 600;
-    font-size: 0.95em;
+    font-weight: 500;
+    font-size: 0.92em;
     color: var(--text-muted);
     outline: none;
-    list-style: none; /* Hide default list marker */
-    transition: color 0.2s ease, background-color 0.2s ease;
+    list-style: none;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.full-calendar-edit-modal details.ofc-advanced-options-details summary:focus-visible {
+    outline: 2px solid var(--interactive-accent);
+    outline-offset: -2px;
 }
 
 /* Hide default arrow in WebKit/Blink browsers */
@@ -1399,8 +1673,9 @@
 }
 
 .is-phone .full-calendar-edit-modal .options-group input[type="checkbox"] {
-    width: 22px;
-    height: 22px;
+    --checkbox-size: 20px;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
     margin: 0;
 }
 
@@ -1639,11 +1914,12 @@
     box-shadow: inset 0 0 0 2px var(--interactive-accent);
 }
 
-/* Agenda list at the bottom of month view */
+/* Agenda drawer at the bottom of month view (collapsible, hidden list until clicked) */
 .ofc-mobile-agenda {
     display: none;
     flex-direction: column;
-    height: 45%;
+    flex: 0 0 42%;
+    height: 42%;
     width: 100%;
     background-color: var(--background-primary);
     border-top: 1px solid var(--background-modifier-border);
@@ -1651,40 +1927,146 @@
     overflow: hidden;
 }
 
+.ofc-mobile-agenda.is-collapsed {
+    flex: 0 0 auto;
+    height: auto;
+}
+
+.ofc-mobile-agenda.is-collapsed .ofc-mobile-agenda-list {
+    display: none;
+}
+
 .ofc-mobile-agenda-header {
-    padding: 10px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 8px 5px 6px;
     border-bottom: 1px solid var(--background-modifier-border);
     background-color: var(--background-secondary);
+    cursor: pointer;
+}
+
+.ofc-mobile-agenda.is-collapsed .ofc-mobile-agenda-header {
+    border-bottom: none;
+}
+
+.ofc-mobile-agenda-header-left {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ofc-mobile-agenda-chevron {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    margin: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+    border-radius: var(--radius-s);
+    color: var(--icon-color, var(--text-muted));
+    flex-shrink: 0;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ofc-mobile-agenda-chevron:focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+    outline-offset: 1px;
+}
+
+@media (hover: hover) {
+    .ofc-mobile-agenda-chevron:hover {
+        background-color: var(--background-modifier-hover);
+        color: var(--icon-color-hover, var(--text-normal));
+    }
+}
+
+.ofc-mobile-agenda-chevron svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ofc-mobile-agenda.is-collapsed .ofc-mobile-agenda-chevron svg {
+    transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ofc-mobile-agenda-chevron,
+    .ofc-mobile-agenda-chevron svg {
+        transition: none;
+    }
 }
 
 .ofc-mobile-agenda-header h4 {
     margin: 0;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
     font-weight: 600;
     color: var(--text-normal);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ofc-mobile-agenda-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.ofc-mobile-agenda-add-btn {
+    padding: 4px;
+    border-radius: var(--radius-s);
 }
 
 .ofc-mobile-agenda-list {
     flex-grow: 1;
     overflow-y: auto;
-    padding: 8px 0;
+    overscroll-behavior: contain;
+    padding: 6px 0;
 }
 
 .ofc-mobile-agenda-empty {
-    padding: 24px;
+    padding: 20px;
     text-align: center;
     color: var(--text-muted);
-    font-style: italic;
-    font-size: 0.9rem;
+    font-size: 0.88rem;
 }
 
 .ofc-mobile-agenda-item {
     display: flex;
-    align-items: center;
-    padding: 10px 16px;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 8px 14px;
     cursor: pointer;
-    border-bottom: 1px solid var(--background-modifier-border-focus);
+    border-bottom: 1px solid var(--background-modifier-border);
     transition: background-color 0.1s ease;
+}
+
+.ofc-mobile-agenda-item.ofc-task-completed .ofc-mobile-agenda-item-title {
+    text-decoration: line-through;
+    color: var(--text-muted);
+}
+
+.ofc-mobile-agenda-checkbox {
+    margin: 2px 0 0 0;
+    flex-shrink: 0;
+    cursor: pointer;
+}
+
+@media (hover: hover) {
+    .ofc-mobile-agenda-item:hover {
+        background-color: var(--background-modifier-hover);
+    }
 }
 
 .ofc-mobile-agenda-item:active {
@@ -1694,24 +2076,351 @@
 .ofc-mobile-agenda-item-dot {
     width: 8px;
     height: 8px;
+    margin-top: 6px;
     border-radius: 50%;
-    margin-right: 12px;
     flex-shrink: 0;
 }
 
 .ofc-mobile-agenda-item-time {
     font-size: 0.8rem;
+    font-variant-numeric: tabular-nums;
     color: var(--text-muted);
-    width: 110px;
+    width: auto;
+    min-width: 72px;
     flex-shrink: 0;
     font-weight: 500;
+    line-height: 1.38;
 }
 
 .ofc-mobile-agenda-item-title {
+    flex: 1 1 auto;
+    min-width: 0;
     font-size: 0.88rem;
+    line-height: 1.38;
     color: var(--text-normal);
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+/* Footer toolbar clean segmented look in compact/narrow desktop layouts */
+.ofc-calendar-shell .fc .fc-toolbar.fc-footer-toolbar {
+    padding: 6px 10px;
+    margin-top: 0;
+    border-top: 1px solid var(--background-modifier-border);
+    background-color: var(--background-secondary);
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.ofc-calendar-shell .fc .fc-toolbar.fc-footer-toolbar .fc-button {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
+/* Fluid scaling as calendar width shrinks */
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-toolbar.fc-header-toolbar {
+    padding: 7px 10px;
+    gap: 6px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-title {
+    font-size: clamp(0.86rem, 1.5vw, 1.04rem);
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-button {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+    font-size: 12px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-button.fc-search-button {
+    width: 26px;
+    min-width: 26px;
+    padding: 0;
+    font-size: 0;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-toolbar.fc-header-toolbar {
+    padding: 6px 8px;
+    gap: 4px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-title {
+    font-size: 0.92rem;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-button {
+    height: 25px;
+    min-height: 25px;
+    padding: 0 7px;
+    font-size: 11.5px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-button.fc-search-button {
+    width: 25px;
+    min-width: 25px;
+    padding: 0;
+    font-size: 0;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-xs .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-title {
+    font-size: 0.84rem;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-xs .fc .fc-button {
+    padding: 0 6px;
+    font-size: 11px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-xs .fc .fc-button.fc-search-button {
+    font-size: 0;
+}
+
+/* Keep column headers, time axis, and multi-day/all-day task titles legible in tight columns */
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-col-header-cell-cushion {
+    font-size: 0.76em;
+    line-height: 1.18;
+    padding: 4px 1px;
+    white-space: normal;
+    text-align: center;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-timegrid-axis-cushion,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-timegrid-slot-label-cushion {
+    font-size: 0.72em;
+    padding: 2px 3px;
+    line-height: 1.15;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-daygrid-event,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-event {
+    white-space: normal;
+    height: auto;
+    padding: 2px 3px;
+    font-size: 0.76em;
+    line-height: 1.2;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-daygrid-event .fc-event-main-frame,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-event .fc-event-main-frame {
+    display: flex;
+    align-items: flex-start;
+    min-width: 0;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-daygrid-event .fc-event-title-container,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-event .fc-event-title-container {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-daygrid-event .fc-event-title,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-event .fc-event-title,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-compact .fc .fc-daygrid-event .ofc-event-text,
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-event .ofc-event-text {
+    white-space: normal;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex-grow: 1;
+    max-height: 2.5em;
+    overflow-wrap: anywhere;
+    line-height: 1.2;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .ofc-has-checkbox input[type='checkbox'] {
+    --checkbox-size: 11px;
+    width: var(--checkbox-size);
+    height: var(--checkbox-size);
+    min-width: var(--checkbox-size);
+    margin-top: 1.5px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .ofc-has-checkbox .ofc-event-text {
+    line-height: 14px;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-daygrid-day-number {
+    padding: 2px 4px;
+    font-size: 0.84em;
+    line-height: 1.2;
+}
+
+.ofc-calendar-shell .fc .fc-view-harness {
+    min-height: 0;
+}
+
+/* Clearly visible scrollbars when calendar grid or sidebar overflows vertically */
+.ofc-calendar-shell .fc .fc-scroller::-webkit-scrollbar,
+.ofc-calendar-shell .ofc-sidebar-scroll-container::-webkit-scrollbar,
+.ofc-calendar-shell .ofc-mobile-agenda-list::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.ofc-calendar-shell .fc .fc-scroller::-webkit-scrollbar-track,
+.ofc-calendar-shell .ofc-sidebar-scroll-container::-webkit-scrollbar-track,
+.ofc-calendar-shell .ofc-mobile-agenda-list::-webkit-scrollbar-track {
+    background-color: color-mix(in srgb, var(--background-modifier-border) 28%, transparent);
+    border-radius: 999px;
+}
+
+.ofc-calendar-shell .fc .fc-scroller::-webkit-scrollbar-thumb,
+.ofc-calendar-shell .ofc-sidebar-scroll-container::-webkit-scrollbar-thumb,
+.ofc-calendar-shell .ofc-mobile-agenda-list::-webkit-scrollbar-thumb {
+    background-color: color-mix(in srgb, var(--text-muted) 56%, transparent);
+    border-radius: 999px;
+    border: 1.5px solid transparent;
+    background-clip: content-box;
+}
+
+/* Native Obsidian-like hover, focus, and tactile states for calendar events */
+.ofc-calendar-shell .fc .fc-event:not(.fc-event-shadow):not(.fc-bg-event),
+.ofc-embedded-calendar-container .fc .fc-event:not(.fc-event-shadow):not(.fc-bg-event) {
+    cursor: pointer;
+    transition:
+        filter 140ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 140ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ofc-calendar-shell .fc .fc-event:not(.fc-event-shadow):focus-visible,
+.ofc-embedded-calendar-container .fc .fc-event:not(.fc-event-shadow):focus-visible {
+    outline: 2px solid var(--background-modifier-border-focus);
+    outline-offset: 1px;
+}
+
+.ofc-calendar-shell .fc .fc-event:not(.fc-event-shadow):not(.fc-bg-event):active,
+.ofc-embedded-calendar-container .fc .fc-event:not(.fc-event-shadow):not(.fc-bg-event):active {
+    filter: brightness(0.94);
+}
+
+.ofc-calendar-shell .fc .fc-daygrid-more-link,
+.ofc-embedded-calendar-container .fc .fc-daygrid-more-link {
+    border-radius: var(--radius-s);
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+.ofc-calendar-shell .fc .fc-daygrid-day-number,
+.ofc-embedded-calendar-container .fc .fc-daygrid-day-number {
+    border-radius: var(--radius-s);
+    transition: background-color 140ms ease, color 140ms ease;
+}
+
+@media (hover: hover) {
+    .ofc-calendar-shell .fc .fc-scroller::-webkit-scrollbar-thumb:hover,
+    .ofc-calendar-shell .ofc-sidebar-scroll-container::-webkit-scrollbar-thumb:hover,
+    .ofc-calendar-shell .ofc-mobile-agenda-list::-webkit-scrollbar-thumb:hover {
+        background-color: color-mix(in srgb, var(--text-muted) 82%, transparent);
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-event-harness:hover,
+    .ofc-calendar-shell .fc .fc-timegrid-event-harness:hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-event-harness:hover,
+    .ofc-embedded-calendar-container .fc .fc-timegrid-event-harness:hover {
+        z-index: 6;
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-block-event:not(.fc-event-shadow):hover,
+    .ofc-calendar-shell .fc .fc-timegrid-event:not(.fc-event-shadow):hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-block-event:not(.fc-event-shadow):hover,
+    .ofc-embedded-calendar-container .fc .fc-timegrid-event:not(.fc-event-shadow):hover {
+        filter: brightness(1.08);
+        box-shadow:
+            0 2px 6px rgba(0, 0, 0, 0.2),
+            inset 0 0 0 1px color-mix(in srgb, var(--text-on-accent) 28%, transparent);
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-dot-event:not(.fc-event-shadow):hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-dot-event:not(.fc-event-shadow):hover {
+        background-color: var(--background-modifier-hover);
+        border-radius: var(--radius-s);
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-block-event .ofc-has-checkbox input[type='checkbox']:not(:checked):hover,
+    .ofc-calendar-shell .fc .fc-timegrid-event .ofc-has-checkbox input[type='checkbox']:not(:checked):hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-block-event .ofc-has-checkbox input[type='checkbox']:not(:checked):hover,
+    .ofc-embedded-calendar-container .fc .fc-timegrid-event .ofc-has-checkbox input[type='checkbox']:not(:checked):hover {
+        border-color: var(--text-on-accent);
+        background-color: color-mix(in srgb, var(--text-on-accent) 18%, transparent);
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-more-link:hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-more-link:hover {
+        background-color: var(--background-modifier-hover);
+        color: var(--text-normal);
+        text-decoration: none;
+    }
+
+    .ofc-calendar-shell .fc .fc-daygrid-day-number:hover,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-day-number:hover {
+        background-color: var(--background-modifier-hover);
+        text-decoration: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ofc-calendar-shell .fc .fc-event,
+    .ofc-embedded-calendar-container .fc .fc-event,
+    .ofc-calendar-shell .fc .fc-daygrid-more-link,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-more-link,
+    .ofc-calendar-shell .fc .fc-daygrid-day-number,
+    .ofc-embedded-calendar-container .fc .fc-daygrid-day-number {
+        transition: none;
+    }
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-timegrid-event {
+    padding: 1px 3px;
+    font-size: 0.75em;
+    line-height: 1.2;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-narrow .fc .fc-timegrid-event .fc-event-title {
+    overflow-wrap: anywhere;
+}
+
+.ofc-calendar-shell .ofc-calendar-container.ofc-width-xs .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-toolbar-title {
+    max-width: 110px;
+}
+
+/* Group weekday and calendar date together in list view headers instead of splitting left/right */
+.ofc-calendar-shell .fc .fc-list-day-cushion,
+.ofc-embedded-calendar-container .fc .fc-list-day-cushion {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.ofc-calendar-shell .fc .fc-list-day-cushion::after,
+.ofc-embedded-calendar-container .fc .fc-list-day-cushion::after {
+    display: none;
+}
+
+.ofc-calendar-shell .fc .fc-list-day-text,
+.ofc-calendar-shell .fc .fc-list-day-side-text,
+.ofc-embedded-calendar-container .fc .fc-list-day-text,
+.ofc-embedded-calendar-container .fc .fc-list-day-side-text {
+    float: none;
+    text-decoration: none;
+}
+
+.ofc-calendar-shell .fc .fc-list-day-text,
+.ofc-embedded-calendar-container .fc .fc-list-day-text {
+    font-weight: 600;
+    color: var(--text-normal);
+}
+
+.ofc-calendar-shell .fc .fc-list-day.fc-day-today .fc-list-day-text,
+.ofc-embedded-calendar-container .fc .fc-list-day.fc-day-today .fc-list-day-text {
+    color: var(--text-accent);
+}
+
+.ofc-calendar-shell .fc .fc-list-day-side-text,
+.ofc-embedded-calendar-container .fc .fc-list-day-side-text {
+    color: var(--text-muted);
+    font-weight: 500;
+    font-size: 0.92em;
 }

@@ -7,16 +7,24 @@
  */
 
 import type { Calendar, EventApi, EventClickArg } from '@fullcalendar/core';
+import { setIcon } from 'obsidian';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
+import { t } from '../../../../features/i18n/i18n';
 import { isLightColor } from '../../../calendar/utils';
 import type { ExtraRenderProps } from './calendar';
+import { getToolbarLocaleTag } from './calendarToolbar';
 
 export function createMobileAgendaManager(
   containerEl: HTMLElement,
-  isNarrow: boolean,
+  _isNarrow: boolean,
   settings?: ExtraRenderProps
 ): {
   updateMobileAgenda: (
+    date: Date,
+    cal: Calendar | null,
+    wrappedEventClick?: (info: EventClickArg) => void
+  ) => void;
+  openAgendaForDate: (
     date: Date,
     cal: Calendar | null,
     wrappedEventClick?: (info: EventClickArg) => void
@@ -26,9 +34,9 @@ export function createMobileAgendaManager(
 } {
   const parentEl = containerEl.parentElement;
   let agendaEl: HTMLElement | null = null;
+  let agendaCollapsed = true;
 
   const getOrCreateAgendaEl = (): HTMLElement | null => {
-    if (!isNarrow) return null;
     if (agendaEl) return agendaEl;
     if (!parentEl) return null;
     agendaEl = parentEl.querySelector<HTMLElement>('.ofc-mobile-agenda');
@@ -38,12 +46,22 @@ export function createMobileAgendaManager(
     return agendaEl;
   };
 
+  const applyContainerSplitHeight = (el: HTMLElement, cal: Calendar | null) => {
+    el.toggleClass('is-collapsed', agendaCollapsed);
+    if (agendaCollapsed) {
+      containerEl.setCssProps({ height: '', flex: '1 1 0' });
+    } else {
+      containerEl.setCssProps({ height: '58%', flex: '0 0 58%' });
+    }
+    cal?.updateSize();
+  };
+
   const hideMobileAgenda = (cal: Calendar | null) => {
-    const el = getOrCreateAgendaEl();
+    const el = agendaEl ?? parentEl?.querySelector<HTMLElement>('.ofc-mobile-agenda') ?? null;
     if (el) {
       el.setCssProps({ display: 'none' });
     }
-    containerEl.setCssProps({ height: '100%' });
+    containerEl.setCssProps({ height: '', flex: '1 1 0' });
     if (cal) {
       cal.updateSize();
     }
@@ -57,19 +75,68 @@ export function createMobileAgendaManager(
     const el = getOrCreateAgendaEl();
     if (!el || !cal) return;
 
+    const localeTag = getToolbarLocaleTag();
     el.setCssProps({ display: 'flex' });
-    containerEl.setCssProps({ height: '55%' });
-    cal.updateSize();
+    applyContainerSplitHeight(el, cal);
 
     el.empty();
 
     const headerEl = el.createDiv({ cls: 'ofc-mobile-agenda-header' });
-    const formattedDate = new Intl.DateTimeFormat(undefined, {
+    const titleGroup = headerEl.createDiv({ cls: 'ofc-mobile-agenda-header-left' });
+    const toggleLabel = agendaCollapsed ? t('ui.view.agenda.open') : t('ui.view.agenda.close');
+    const chevronBtn = titleGroup.createEl('button', {
+      cls: 'clickable-icon collapse-icon ofc-mobile-agenda-chevron',
+      attr: {
+        type: 'button',
+        'aria-expanded': String(!agendaCollapsed),
+        'aria-label': toggleLabel,
+        title: toggleLabel
+      }
+    });
+    setIcon(chevronBtn, 'chevron-down');
+
+    const formattedDate = new Intl.DateTimeFormat(localeTag, {
       weekday: 'long',
       month: 'long',
       day: 'numeric'
     }).format(date);
-    headerEl.createEl('h4', { text: formattedDate });
+    titleGroup.createEl('h4', { text: formattedDate });
+
+    const toggleCollapsed = () => {
+      agendaCollapsed = !agendaCollapsed;
+      applyContainerSplitHeight(el, cal);
+      const nextLabel = agendaCollapsed ? t('ui.view.agenda.open') : t('ui.view.agenda.close');
+      chevronBtn.setAttribute('aria-expanded', String(!agendaCollapsed));
+      chevronBtn.setAttribute('aria-label', nextLabel);
+      chevronBtn.setAttribute('title', nextLabel);
+    };
+
+    chevronBtn.addEventListener('click', ev => {
+      ev.stopPropagation();
+      toggleCollapsed();
+    });
+
+    headerEl.addEventListener('click', () => {
+      toggleCollapsed();
+    });
+
+    const headerActions = headerEl.createDiv({ cls: 'ofc-mobile-agenda-header-actions' });
+
+    if (settings?.onAddForDate) {
+      const addBtn = headerActions.createEl('button', {
+        cls: 'clickable-icon ofc-mobile-agenda-add-btn',
+        attr: {
+          type: 'button',
+          'aria-label': t('commands.newEvent'),
+          title: t('commands.newEvent')
+        }
+      });
+      setIcon(addBtn, 'plus');
+      addBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        settings.onAddForDate?.(new Date(date));
+      });
+    }
 
     const listEl = el.createDiv({ cls: 'ofc-mobile-agenda-list' });
 
@@ -80,11 +147,14 @@ export function createMobileAgendaManager(
       if (event.extendedProps?.isShadow) return false;
       const eventStart = event.start?.getTime() || 0;
       const eventEnd = event.end?.getTime() || eventStart;
+      if (event.allDay && eventEnd === eventStart) {
+        return eventStart >= startOfDay && eventStart < endOfDay;
+      }
       return eventStart < endOfDay && eventEnd > startOfDay;
     });
 
     if (dayEvents.length === 0) {
-      listEl.createDiv({ cls: 'ofc-mobile-agenda-empty', text: 'No events' });
+      listEl.createDiv({ cls: 'ofc-mobile-agenda-empty', text: t('ui.view.agenda.noEvents') });
       return;
     }
 
@@ -98,16 +168,41 @@ export function createMobileAgendaManager(
 
     dayEvents.forEach((event: EventApi) => {
       const itemEl = listEl.createDiv({ cls: 'ofc-mobile-agenda-item' });
+      const isTaskEvent = Boolean(event.extendedProps?.isTask);
+      const isCompleted = Boolean(event.extendedProps?.taskCompleted);
+      if (isCompleted) {
+        itemEl.addClass('ofc-task-completed');
+      }
 
-      const dotEl = itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-dot' });
-      const eventColor = event.backgroundColor || event.borderColor || 'var(--interactive-accent)';
-      dotEl.setCssProps({ backgroundColor: eventColor });
+      if (isTaskEvent && settings?.toggleTask) {
+        const checkbox = itemEl.createEl('input', {
+          cls: 'ofc-mobile-agenda-checkbox',
+          attr: { type: 'checkbox' }
+        });
+        checkbox.checked = isCompleted;
+        checkbox.addEventListener('click', ev => ev.stopPropagation());
+        checkbox.addEventListener('change', () => {
+          const targetDone = checkbox.checked;
+          itemEl.toggleClass('ofc-task-completed', targetDone);
+          void settings.toggleTask?.(event, targetDone).then(ok => {
+            if (!ok) {
+              checkbox.checked = !targetDone;
+              itemEl.toggleClass('ofc-task-completed', !targetDone);
+            }
+          });
+        });
+      } else {
+        const dotEl = itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-dot' });
+        const eventColor =
+          event.backgroundColor || event.borderColor || 'var(--interactive-accent)';
+        dotEl.setCssProps({ backgroundColor: eventColor });
+      }
 
       const timeEl = itemEl.createDiv({ cls: 'ofc-mobile-agenda-item-time' });
       if (event.allDay) {
-        timeEl.setText('All day');
+        timeEl.setText(t('ui.view.agenda.allDay'));
       } else if (event.start) {
-        const startStr = new Intl.DateTimeFormat(undefined, {
+        const startStr = new Intl.DateTimeFormat(localeTag, {
           hour: 'numeric',
           minute: '2-digit',
           hour12: !settings?.timeFormat24h
@@ -115,7 +210,7 @@ export function createMobileAgendaManager(
 
         let endStr = '';
         if (event.end) {
-          endStr = ` - ${new Intl.DateTimeFormat(undefined, {
+          endStr = ` - ${new Intl.DateTimeFormat(localeTag, {
             hour: 'numeric',
             minute: '2-digit',
             hour12: !settings?.timeFormat24h
@@ -139,6 +234,15 @@ export function createMobileAgendaManager(
     });
   };
 
+  const openAgendaForDate = (
+    date: Date,
+    cal: Calendar | null,
+    wrappedEventClick?: (info: EventClickArg) => void
+  ) => {
+    agendaCollapsed = false;
+    updateMobileAgenda(date, cal, wrappedEventClick);
+  };
+
   const destroy = () => {
     if (agendaEl) {
       agendaEl.remove();
@@ -148,6 +252,7 @@ export function createMobileAgendaManager(
 
   return {
     updateMobileAgenda,
+    openAgendaForDate,
     hideMobileAgenda,
     destroy
   };
@@ -402,8 +507,18 @@ export function attachTaskCheckbox(options: {
     el.querySelector('.fc-event-title') ||
     el.querySelector('.fc-list-event-title');
 
-  container?.addClass('ofc-has-checkbox');
-  container?.prepend(checkbox);
+  if (container) {
+    if (!container.querySelector('.ofc-event-text') && container.childNodes.length > 0) {
+      const textSpan = container.ownerDocument.createElement('span');
+      textSpan.className = 'ofc-event-text';
+      while (container.firstChild) {
+        textSpan.appendChild(container.firstChild);
+      }
+      container.appendChild(textSpan);
+    }
+    container.addClass('ofc-has-checkbox');
+    container.prepend(checkbox);
+  }
 }
 
 export function setupCalendarNavigationGestures(options: {

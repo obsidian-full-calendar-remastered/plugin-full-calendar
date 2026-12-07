@@ -84,8 +84,17 @@ const DaySelect = ({
 
 type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
 
+export interface EditEventSubmitExtra {
+  targetNotePath?: string;
+  openTasksModal?: boolean;
+}
+
 interface EditEventProps {
-  submit: (frontmatter: OFCEvent, calendarIndex: number) => Promise<void>;
+  submit: (
+    frontmatter: OFCEvent,
+    calendarIndex: number,
+    extra?: EditEventSubmitExtra
+  ) => Promise<void>;
   readonly calendars: {
     id: string;
     name: string;
@@ -94,11 +103,14 @@ interface EditEventProps {
   defaultCalendarIndex: number;
   initialEvent?: Partial<OFCEvent>;
   availableCategories?: string[];
+  noteSuggestions?: string[];
+  defaultTargetNotePath?: string;
   enableCategory: boolean;
   enableBackgroundEvents?: boolean;
   enableReminders: boolean; // ADD THIS
   open?: () => Promise<void>;
   deleteEvent?: () => Promise<void>;
+  onClose?: () => void;
   onAttemptEditInherited?: () => void;
   mode: 'create' | 'edit';
 }
@@ -165,9 +177,12 @@ export const EditEvent = ({
   calendars,
   defaultCalendarIndex,
   availableCategories = [],
+  noteSuggestions = [],
+  defaultTargetNotePath = '',
   enableCategory,
   enableBackgroundEvents = false,
   enableReminders, // ADD THIS
+  onClose,
   onAttemptEditInherited,
   mode
 }: EditEventProps) => {
@@ -259,6 +274,9 @@ export const EditEvent = ({
     initialDisplay
   );
 
+  const [targetNotePath, setTargetNotePath] = useState(defaultTargetNotePath);
+  const [openTasksModal, setOpenTasksModal] = useState(false);
+
   const titleRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (titleRef.current) {
@@ -266,10 +284,14 @@ export const EditEvent = ({
     }
   }, [titleRef]);
 
-  const selectedCalendar = calendars[calendarIndex];
+  const selectedCalendar = calendars[calendarIndex] ?? calendars[0];
   const isDailyNoteCalendar =
     selectedCalendar.type === 'dailynote' || selectedCalendar.type === 'journals';
   const isCalDAVTaskCalendar = selectedCalendar.type === 'caldavtasks';
+  const isTasksPluginCalendar = selectedCalendar.type === 'tasks';
+  const hasDisplayOption = enableBackgroundEvents && !isTasksPluginCalendar;
+  const hasRecurrenceOption = !isTasksPluginCalendar;
+  const hasAdvancedOptions = hasDisplayOption || hasRecurrenceOption;
   const provider = PluginState.getProviderRegistry().getInstance(selectedCalendar.id);
   const useBooleanTaskCompletion = Boolean(
     provider &&
@@ -292,11 +314,11 @@ export const EditEvent = ({
   }, [isDailyNoteCalendar]);
 
   useEffect(() => {
-    if (isCalDAVTaskCalendar) {
+    if (isCalDAVTaskCalendar || isTasksPluginCalendar) {
       setIsTask(true);
       if (mode === 'create') setRecurrenceType('none');
     }
-  }, [isCalDAVTaskCalendar, mode]);
+  }, [isCalDAVTaskCalendar, isTasksPluginCalendar, mode]);
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -393,7 +415,11 @@ export const EditEvent = ({
         : {})
     } as OFCEvent;
 
-    await submit(finalEvent, calendarIndex);
+    await submit(
+      finalEvent,
+      calendarIndex,
+      isTasksPluginCalendar ? { targetNotePath, openTasksModal } : undefined
+    );
   };
 
   return (
@@ -403,11 +429,24 @@ export const EditEvent = ({
           <h2>
             {mode === 'edit' ? t('modals.editEvent.title.edit') : t('modals.editEvent.title.new')}
           </h2>
-          {open && (
-            <button type="button" className="mod-subtle" onClick={() => void open()}>
-              {t('modals.editEvent.buttons.openNote')}
-            </button>
-          )}
+          <div className="ofc-modal-header-actions">
+            {open && (
+              <button type="button" className="mod-subtle" onClick={() => void open()}>
+                {t('modals.editEvent.buttons.openNote')}
+              </button>
+            )}
+            {onClose && (
+              <button
+                type="button"
+                className="clickable-icon ofc-modal-close-btn"
+                aria-label={t('modals.editEvent.buttons.close')}
+                title={t('modals.editEvent.buttons.close')}
+                onClick={onClose}
+              >
+                <Icon name="x" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="premium-title-item">
@@ -429,55 +468,61 @@ export const EditEvent = ({
           </div>
         </div>
 
-        <div className="ofc-premium-fields-row">
-          {enableCategory && (
-            <div className="premium-field-col">
-              <div
-                className={`ofc-premium-input-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
-                onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                title={isChildOverride ? disabledTooltip : ''}
-              >
-                <Icon name="tag" />
-                <AutocompleteInput
-                  id="category-autocomplete"
-                  value={category}
-                  onChange={setCategory}
-                  suggestions={availableCategories}
+        {!isTasksPluginCalendar && (
+          <>
+            <div className="ofc-premium-fields-row">
+              {enableCategory && (
+                <div className="premium-field-col">
+                  <div
+                    className={`ofc-premium-input-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
+                    onClick={isChildOverride ? onAttemptEditInherited : undefined}
+                    title={isChildOverride ? disabledTooltip : ''}
+                  >
+                    <Icon name="tag" />
+                    <AutocompleteInput
+                      id="category-autocomplete"
+                      value={category}
+                      onChange={setCategory}
+                      suggestions={availableCategories}
+                      placeholder={
+                        t('modals.editEvent.fields.category.placeholder') || 'Category (optional)'
+                      }
+                      readOnly={isChildOverride}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="premium-field-col">
+                <div className="ofc-premium-input-wrap">
+                  <Icon name="map-pin" />
+                  <input
+                    type="text"
+                    value={location}
+                    placeholder={
+                      t('modals.editEvent.fields.location.placeholder') || 'Add location...'
+                    }
+                    onChange={e => setLocation(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="premium-field-full">
+              <div className="ofc-premium-input-wrap ofc-premium-textarea-wrap">
+                <Icon name="align-left" />
+                <textarea
+                  value={description}
                   placeholder={
-                    t('modals.editEvent.fields.category.placeholder') || 'Category (optional)'
+                    t('modals.editEvent.fields.description.placeholder') || 'Add description...'
                   }
-                  readOnly={isChildOverride}
+                  onChange={e => setDescription(e.target.value)}
+                  rows={3}
                 />
               </div>
             </div>
-          )}
-
-          <div className="premium-field-col">
-            <div className="ofc-premium-input-wrap">
-              <Icon name="map-pin" />
-              <input
-                type="text"
-                value={location}
-                placeholder={t('modals.editEvent.fields.location.placeholder') || 'Add location...'}
-                onChange={e => setLocation(e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="premium-field-full">
-          <div className="ofc-premium-input-wrap ofc-premium-textarea-wrap">
-            <Icon name="align-left" />
-            <textarea
-              value={description}
-              placeholder={
-                t('modals.editEvent.fields.description.placeholder') || 'Add description...'
-              }
-              onChange={e => setDescription(e.target.value)}
-              rows={3}
-            />
-          </div>
-        </div>
+          </>
+        )}
 
         <div className="setting-item">
           <div className="setting-item-info">
@@ -499,6 +544,46 @@ export const EditEvent = ({
             </select>
           </div>
         </div>
+
+        {isTasksPluginCalendar && mode === 'create' && (
+          <>
+            <div className="setting-item">
+              <div className="setting-item-info">
+                <div className="setting-item-name">
+                  {t('modals.editEvent.fields.taskNote.label')}
+                </div>
+                <div className="setting-item-description">
+                  {t('modals.editEvent.fields.taskNote.description')}
+                </div>
+              </div>
+              <div className="setting-item-control">
+                <AutocompleteInput
+                  id="task-target-note-autocomplete"
+                  value={targetNotePath}
+                  onChange={setTargetNotePath}
+                  suggestions={noteSuggestions}
+                  placeholder={t('modals.editEvent.fields.taskNote.placeholder')}
+                />
+              </div>
+            </div>
+
+            <div className="setting-item ofc-setting-item-checkbox">
+              <div className="setting-item-info">
+                <label className="setting-item-name" htmlFor="ofc-open-tasks-modal-checkbox">
+                  {t('modals.editEvent.fields.taskNote.openTasksModalLabel')}
+                </label>
+              </div>
+              <div className="setting-item-control ofc-checkbox-control">
+                <input
+                  id="ofc-open-tasks-modal-checkbox"
+                  type="checkbox"
+                  checked={openTasksModal}
+                  onChange={e => setOpenTasksModal(e.target.checked)}
+                />
+              </div>
+            </div>
+          </>
+        )}
 
         <div className="setting-item">
           <div className="setting-item-info">
@@ -522,7 +607,7 @@ export const EditEvent = ({
                 disabled={allDay}
                 onChange={e => setStartTime(e.target.value)}
               />
-              <span>➔</span>
+              <span className="ofc-time-arrow">→</span>
               <input
                 type="time"
                 value={endTime}
@@ -545,44 +630,47 @@ export const EditEvent = ({
           </div>
         </div>
 
-        <div className="setting-item">
-          <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
-          </div>
-          <div className="setting-item-control options-group">
-            <label>
-              <input
-                type="checkbox"
-                checked={isTask}
-                onChange={e => setIsTask(e.target.checked)}
-                disabled={isCalDAVTaskCalendar}
-              />
-              <span> {t('modals.editEvent.fields.options.isTask')}</span>
-            </label>
-            {isTask && (
-              <label
-                title={isRecurring ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''}
-              >
+        {!isTasksPluginCalendar && (
+          <div className="setting-item">
+            <div className="setting-item-info">
+              <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
+            </div>
+            <div className="setting-item-control options-group">
+              <label className="ofc-option-chip">
                 <input
                   type="checkbox"
-                  checked={isRecurring ? false : !!complete}
-                  onChange={e =>
-                    !isRecurring &&
-                    setComplete(
-                      e.target.checked
-                        ? useBooleanTaskCompletion
-                          ? true
-                          : DateTime.now().toISO()
-                        : false
-                    )
-                  }
-                  disabled={isRecurring}
+                  checked={isTask}
+                  onChange={e => setIsTask(e.target.checked)}
+                  disabled={isCalDAVTaskCalendar}
                 />
-                <span> {t('modals.editEvent.fields.options.completed')}</span>
+                <span>{t('modals.editEvent.fields.options.isTask')}</span>
               </label>
-            )}
+              {isTask && (
+                <label
+                  className={`ofc-option-chip ${isRecurring ? 'is-disabled' : ''}`}
+                  title={isRecurring ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''}
+                >
+                  <input
+                    type="checkbox"
+                    checked={isRecurring ? false : !!complete}
+                    onChange={e =>
+                      !isRecurring &&
+                      setComplete(
+                        e.target.checked
+                          ? useBooleanTaskCompletion
+                            ? true
+                            : DateTime.now().toISO()
+                          : false
+                      )
+                    }
+                    disabled={isRecurring}
+                  />
+                  <span>{t('modals.editEvent.fields.options.completed')}</span>
+                </label>
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
         {enableReminders && (
           <div className="setting-item">
@@ -590,35 +678,61 @@ export const EditEvent = ({
               <div className="setting-item-name">
                 {t('modals.editEvent.fields.notification.label')}
               </div>
+              {!supportsProviderNotifications && (
+                <div className="setting-item-description">
+                  {t('modals.editEvent.fields.notification.obsidianReminder')}
+                </div>
+              )}
             </div>
-            <div className="setting-item-control ofc-notify-group">
-              <label className="ofc-notify-field">
-                <span>Obsidian reminder</span>
+            <div
+              className={`setting-item-control ofc-notify-group ${
+                supportsProviderNotifications ? 'has-dual-reminders' : ''
+              }`}
+            >
+              {supportsProviderNotifications ? (
+                <>
+                  <label className="ofc-notify-field">
+                    <span>{t('modals.editEvent.fields.notification.obsidianReminder')}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="1440"
+                      placeholder={t(
+                        'modals.editEvent.fields.notification.minutesBeforePlaceholder'
+                      )}
+                      value={notifyValue}
+                      onChange={e => setNotifyValue(e.target.value)}
+                      title={t('modals.editEvent.fields.notification.minutesBeforeTitle')}
+                    />
+                  </label>
+                  <label className="ofc-notify-field">
+                    <span>{t('modals.editEvent.fields.notification.providerReminder')}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      placeholder={t(
+                        'modals.editEvent.fields.notification.minutesBeforePlaceholder'
+                      )}
+                      value={providerNotifyValue}
+                      onChange={e => {
+                        setProviderNotifyValue(e.target.value);
+                        setProviderNotifyTouched(true);
+                      }}
+                      title={t('modals.editEvent.fields.notification.minutesBeforeTitle')}
+                    />
+                  </label>
+                </>
+              ) : (
                 <input
                   type="number"
                   min="0"
                   max="1440"
-                  placeholder="Minutes before start"
+                  placeholder={t('modals.editEvent.fields.notification.minutesBeforePlaceholder')}
+                  aria-label={t('modals.editEvent.fields.notification.obsidianReminder')}
                   value={notifyValue}
                   onChange={e => setNotifyValue(e.target.value)}
-                  title="Minutes before the event starts"
+                  title={t('modals.editEvent.fields.notification.minutesBeforeTitle')}
                 />
-              </label>
-              {supportsProviderNotifications && (
-                <label className="ofc-notify-field">
-                  <span>Calendar provider reminder</span>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Minutes before start"
-                    value={providerNotifyValue}
-                    onChange={e => {
-                      setProviderNotifyValue(e.target.value);
-                      setProviderNotifyTouched(true);
-                    }}
-                    title="Minutes before the event starts"
-                  />
-                </label>
               )}
               <select
                 onChange={e => {
@@ -632,10 +746,10 @@ export const EditEvent = ({
                   }
                 }}
                 value="" // Always reset to allow re-selection
-                title="Reminder time preset"
+                title={t('modals.editEvent.fields.notification.presetTitle')}
               >
                 <option value="" disabled>
-                  Preset
+                  {t('modals.editEvent.fields.notification.presetLabel')}
                 </option>
                 <option value="30">{t('modals.editEvent.fields.notification.presets.30m')}</option>
                 <option value="60">{t('modals.editEvent.fields.notification.presets.1h')}</option>
@@ -649,232 +763,241 @@ export const EditEvent = ({
           </div>
         )}
 
-        <details className="ofc-advanced-options-details">
-          <summary>{t('modals.editEvent.advancedOptions') || 'Advanced Options'}</summary>
-          <div className="ofc-advanced-options-content">
-            {enableBackgroundEvents && (
-              <div className="setting-item">
-                <div
-                  className="setting-item-info"
-                  title={
-                    t('modals.editEvent.fields.display.tooltip') ||
-                    'Choose how this event appears on the calendar'
-                  }
-                >
-                  <div className="setting-item-name">
-                    {t('modals.editEvent.fields.display.label')}
-                  </div>
-                </div>
-                <div
-                  className={`setting-item-control ${isChildOverride ? 'is-override-disabled' : ''}`}
-                  onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                  title={isChildOverride ? disabledTooltip : ''}
-                >
-                  <select
-                    value={display}
-                    onChange={e => setDisplay(e.target.value as typeof display)}
-                    disabled={isChildOverride}
+        {hasAdvancedOptions && (
+          <details className="ofc-advanced-options-details">
+            <summary>{t('modals.editEvent.advancedOptions') || 'Advanced Options'}</summary>
+            <div className="ofc-advanced-options-content">
+              {hasDisplayOption && (
+                <div className="setting-item ofc-setting-item-top">
+                  <div
+                    className="setting-item-info"
+                    title={
+                      t('modals.editEvent.fields.display.tooltip') ||
+                      'Choose how this event appears on the calendar'
+                    }
                   >
-                    <option value="auto">
-                      {t('modals.editEvent.fields.display.options.auto')}
-                    </option>
-                    <option value="background">
-                      {t('modals.editEvent.fields.display.options.background')}
-                    </option>
-                    <option value="none">
-                      {t('modals.editEvent.fields.display.options.none')}
-                    </option>
-                  </select>
-                </div>
-              </div>
-            )}
-
-            <div className="setting-item">
-              <div className="setting-item-info">
-                <div className="setting-item-name">
-                  {t('modals.editEvent.fields.repeats.label')}
-                </div>
-              </div>
-              <div className="setting-item-control">
-                <select
-                  value={recurrenceType}
-                  onChange={e => setRecurrenceType(e.target.value as RecurrenceType)}
-                  disabled={isDailyNoteCalendar || isCalDAVTaskCalendar}
-                  title={
-                    isCalDAVTaskCalendar
-                      ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
-                      : recurringTooltip
-                  }
-                >
-                  <option value="none">{t('modals.editEvent.fields.repeats.options.none')}</option>
-                  <option value="daily">
-                    {t('modals.editEvent.fields.repeats.options.daily')}
-                  </option>
-                  <option value="weekly">
-                    {t('modals.editEvent.fields.repeats.options.weekly')}
-                  </option>
-                  <option value="monthly">
-                    {t('modals.editEvent.fields.repeats.options.monthly')}
-                  </option>
-                  <option value="yearly">
-                    {t('modals.editEvent.fields.repeats.options.yearly')}
-                  </option>
-                </select>
-              </div>
-            </div>
-            {isRecurring && (
-              <div className="setting-item">
-                <div className="setting-item-info"></div>
-                <div className="setting-item-control u-flex-align-center u-gap-8px">
-                  <span>{t('modals.editEvent.fields.repeats.repeatEvery')}</span>
-                  <input
-                    type="number"
-                    min="1"
-                    value={repeatInterval}
-                    onChange={e => setRepeatInterval(parseInt(e.target.value, 10) || 1)}
-                    className="u-w-60px"
-                  />
-                  <span>
-                    {recurrenceType === 'daily' &&
-                      (repeatInterval > 1
-                        ? t('modals.editEvent.fields.repeats.days')
-                        : t('modals.editEvent.fields.repeats.day'))}
-                    {recurrenceType === 'weekly' &&
-                      (repeatInterval > 1
-                        ? t('modals.editEvent.fields.repeats.weeks')
-                        : t('modals.editEvent.fields.repeats.week'))}
-                    {recurrenceType === 'monthly' &&
-                      (repeatInterval > 1
-                        ? t('modals.editEvent.fields.repeats.months')
-                        : t('modals.editEvent.fields.repeats.month'))}
-                    {recurrenceType === 'yearly' &&
-                      (repeatInterval > 1
-                        ? t('modals.editEvent.fields.repeats.years')
-                        : t('modals.editEvent.fields.repeats.year'))}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {isRecurring && (
-              <>
-                {recurrenceType === 'weekly' && (
-                  <div className="setting-item">
-                    <div className="setting-item-info">
-                      <div className="setting-item-name">
-                        {t('modals.editEvent.fields.repeats.repeatOn')}
-                      </div>
+                    <div className="setting-item-name">
+                      {t('modals.editEvent.fields.display.label')}
                     </div>
-                    <div className="setting-item-control">
-                      <DaySelect value={daysOfWeek} onChange={setDaysOfWeek} />
+                    <div className="setting-item-description">
+                      {t('modals.editEvent.fields.display.description')}
                     </div>
                   </div>
-                )}
-                {recurrenceType === 'monthly' && date && (
-                  <div className="setting-item">
-                    <div className="setting-item-info"></div>
-                    <div className="setting-item-control u-display-block">
-                      <div>
-                        <input
-                          type="radio"
-                          id="monthly-day-of-month"
-                          name="monthly-mode"
-                          value="dayOfMonth"
-                          checked={monthlyMode === 'dayOfMonth'}
-                          onChange={() => setMonthlyMode('dayOfMonth')}
-                        />
-                        <label htmlFor="monthly-day-of-month">
-                          {' '}
-                          {t('modals.editEvent.fields.repeats.onDay', {
-                            day: DateTime.fromISO(date).day
-                          })}
-                        </label>
-                      </div>
-                      <div className="u-flex-align-center u-gap-8px u-mt-8px">
-                        <input
-                          type="radio"
-                          id="monthly-on-the"
-                          name="monthly-mode"
-                          value="onThe"
-                          checked={monthlyMode === 'onThe'}
-                          onChange={() => setMonthlyMode('onThe')}
-                        />
-                        <label htmlFor="monthly-on-the">
-                          {t('modals.editEvent.fields.repeats.onThe')}
-                        </label>
-                        <select
-                          value={repeatOnWeek}
-                          onChange={e => setRepeatOnWeek(parseInt(e.target.value, 10))}
-                          disabled={monthlyMode !== 'onThe'}
-                        >
-                          <option value="1">
-                            {t('modals.editEvent.fields.repeats.ordinal.first')}
-                          </option>
-                          <option value="2">
-                            {t('modals.editEvent.fields.repeats.ordinal.second')}
-                          </option>
-                          <option value="3">
-                            {t('modals.editEvent.fields.repeats.ordinal.third')}
-                          </option>
-                          <option value="4">
-                            {t('modals.editEvent.fields.repeats.ordinal.fourth')}
-                          </option>
-                          <option value="-1">
-                            {t('modals.editEvent.fields.repeats.ordinal.last')}
-                          </option>
-                        </select>
-                        <select
-                          value={repeatOnWeekday}
-                          onChange={e => setRepeatOnWeekday(parseInt(e.target.value, 10))}
-                          disabled={monthlyMode !== 'onThe'}
-                        >
-                          {[
-                            t('settings.weekdays.sunday'),
-                            t('settings.weekdays.monday'),
-                            t('settings.weekdays.tuesday'),
-                            t('settings.weekdays.wednesday'),
-                            t('settings.weekdays.thursday'),
-                            t('settings.weekdays.friday'),
-                            t('settings.weekdays.saturday')
-                          ].map((day, index) => (
-                            <option key={index} value={index}>
-                              {day}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
+                  <div
+                    className={`setting-item-control ${isChildOverride ? 'is-override-disabled' : ''}`}
+                    onClick={isChildOverride ? onAttemptEditInherited : undefined}
+                    title={isChildOverride ? disabledTooltip : ''}
+                  >
+                    <select
+                      value={display}
+                      onChange={e => setDisplay(e.target.value as typeof display)}
+                      disabled={isChildOverride}
+                    >
+                      <option value="auto">
+                        {t('modals.editEvent.fields.display.options.auto')}
+                      </option>
+                      <option value="background">
+                        {t('modals.editEvent.fields.display.options.background')}
+                      </option>
+                      <option value="none">
+                        {t('modals.editEvent.fields.display.options.none')}
+                      </option>
+                    </select>
                   </div>
-                )}
-                {recurrenceType === 'yearly' && date && (
-                  <div className="setting-item">
-                    <div className="setting-item-info"></div>
-                    <div className="setting-item-control">
-                      {t('modals.editEvent.fields.repeats.yearlyText', {
-                        date: DateTime.fromISO(date).toFormat('MMMM d')
-                      })}
-                    </div>
-                  </div>
-                )}
+                </div>
+              )}
 
+              {hasRecurrenceOption && (
                 <div className="setting-item">
                   <div className="setting-item-info">
                     <div className="setting-item-name">
-                      {t('modals.editEvent.fields.repeats.endRepeat')}
+                      {t('modals.editEvent.fields.repeats.label')}
                     </div>
                   </div>
                   <div className="setting-item-control">
-                    <input
-                      type="date"
-                      value={endRecur || ''}
-                      onChange={e => setEndRecur(e.target.value || undefined)}
-                    />
+                    <select
+                      value={recurrenceType}
+                      onChange={e => setRecurrenceType(e.target.value as RecurrenceType)}
+                      disabled={isDailyNoteCalendar || isCalDAVTaskCalendar}
+                      title={
+                        isCalDAVTaskCalendar
+                          ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
+                          : recurringTooltip
+                      }
+                    >
+                      <option value="none">
+                        {t('modals.editEvent.fields.repeats.options.none')}
+                      </option>
+                      <option value="daily">
+                        {t('modals.editEvent.fields.repeats.options.daily')}
+                      </option>
+                      <option value="weekly">
+                        {t('modals.editEvent.fields.repeats.options.weekly')}
+                      </option>
+                      <option value="monthly">
+                        {t('modals.editEvent.fields.repeats.options.monthly')}
+                      </option>
+                      <option value="yearly">
+                        {t('modals.editEvent.fields.repeats.options.yearly')}
+                      </option>
+                    </select>
                   </div>
                 </div>
-              </>
-            )}
-          </div>
-        </details>
+              )}
+              {isRecurring && (
+                <div className="setting-item">
+                  <div className="setting-item-info"></div>
+                  <div className="setting-item-control u-flex-align-center u-gap-8px">
+                    <span>{t('modals.editEvent.fields.repeats.repeatEvery')}</span>
+                    <input
+                      type="number"
+                      min="1"
+                      value={repeatInterval}
+                      onChange={e => setRepeatInterval(parseInt(e.target.value, 10) || 1)}
+                      className="u-w-60px"
+                    />
+                    <span>
+                      {recurrenceType === 'daily' &&
+                        (repeatInterval > 1
+                          ? t('modals.editEvent.fields.repeats.days')
+                          : t('modals.editEvent.fields.repeats.day'))}
+                      {recurrenceType === 'weekly' &&
+                        (repeatInterval > 1
+                          ? t('modals.editEvent.fields.repeats.weeks')
+                          : t('modals.editEvent.fields.repeats.week'))}
+                      {recurrenceType === 'monthly' &&
+                        (repeatInterval > 1
+                          ? t('modals.editEvent.fields.repeats.months')
+                          : t('modals.editEvent.fields.repeats.month'))}
+                      {recurrenceType === 'yearly' &&
+                        (repeatInterval > 1
+                          ? t('modals.editEvent.fields.repeats.years')
+                          : t('modals.editEvent.fields.repeats.year'))}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {isRecurring && (
+                <>
+                  {recurrenceType === 'weekly' && (
+                    <div className="setting-item">
+                      <div className="setting-item-info">
+                        <div className="setting-item-name">
+                          {t('modals.editEvent.fields.repeats.repeatOn')}
+                        </div>
+                      </div>
+                      <div className="setting-item-control">
+                        <DaySelect value={daysOfWeek} onChange={setDaysOfWeek} />
+                      </div>
+                    </div>
+                  )}
+                  {recurrenceType === 'monthly' && date && (
+                    <div className="setting-item">
+                      <div className="setting-item-info"></div>
+                      <div className="setting-item-control u-display-block">
+                        <div>
+                          <input
+                            type="radio"
+                            id="monthly-day-of-month"
+                            name="monthly-mode"
+                            value="dayOfMonth"
+                            checked={monthlyMode === 'dayOfMonth'}
+                            onChange={() => setMonthlyMode('dayOfMonth')}
+                          />
+                          <label htmlFor="monthly-day-of-month">
+                            {' '}
+                            {t('modals.editEvent.fields.repeats.onDay', {
+                              day: DateTime.fromISO(date).day
+                            })}
+                          </label>
+                        </div>
+                        <div className="u-flex-align-center u-gap-8px u-mt-8px">
+                          <input
+                            type="radio"
+                            id="monthly-on-the"
+                            name="monthly-mode"
+                            value="onThe"
+                            checked={monthlyMode === 'onThe'}
+                            onChange={() => setMonthlyMode('onThe')}
+                          />
+                          <label htmlFor="monthly-on-the">
+                            {t('modals.editEvent.fields.repeats.onThe')}
+                          </label>
+                          <select
+                            value={repeatOnWeek}
+                            onChange={e => setRepeatOnWeek(parseInt(e.target.value, 10))}
+                            disabled={monthlyMode !== 'onThe'}
+                          >
+                            <option value="1">
+                              {t('modals.editEvent.fields.repeats.ordinal.first')}
+                            </option>
+                            <option value="2">
+                              {t('modals.editEvent.fields.repeats.ordinal.second')}
+                            </option>
+                            <option value="3">
+                              {t('modals.editEvent.fields.repeats.ordinal.third')}
+                            </option>
+                            <option value="4">
+                              {t('modals.editEvent.fields.repeats.ordinal.fourth')}
+                            </option>
+                            <option value="-1">
+                              {t('modals.editEvent.fields.repeats.ordinal.last')}
+                            </option>
+                          </select>
+                          <select
+                            value={repeatOnWeekday}
+                            onChange={e => setRepeatOnWeekday(parseInt(e.target.value, 10))}
+                            disabled={monthlyMode !== 'onThe'}
+                          >
+                            {[
+                              t('settings.weekdays.sunday'),
+                              t('settings.weekdays.monday'),
+                              t('settings.weekdays.tuesday'),
+                              t('settings.weekdays.wednesday'),
+                              t('settings.weekdays.thursday'),
+                              t('settings.weekdays.friday'),
+                              t('settings.weekdays.saturday')
+                            ].map((day, index) => (
+                              <option key={index} value={index}>
+                                {day}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {recurrenceType === 'yearly' && date && (
+                    <div className="setting-item">
+                      <div className="setting-item-info"></div>
+                      <div className="setting-item-control">
+                        {t('modals.editEvent.fields.repeats.yearlyText', {
+                          date: DateTime.fromISO(date).toFormat('MMMM d')
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="setting-item">
+                    <div className="setting-item-info">
+                      <div className="setting-item-name">
+                        {t('modals.editEvent.fields.repeats.endRepeat')}
+                      </div>
+                    </div>
+                    <div className="setting-item-control">
+                      <input
+                        type="date"
+                        value={endRecur || ''}
+                        onChange={e => setEndRecur(e.target.value || undefined)}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </details>
+        )}
 
         <div className="modal-footer">
           <div className="footer-actions-left">
@@ -885,6 +1008,11 @@ export const EditEvent = ({
             )}
           </div>
           <div className="footer-actions-right">
+            {onClose && (
+              <button type="button" className="mod-subtle" onClick={onClose}>
+                {t('modals.editEvent.buttons.cancel')}
+              </button>
+            )}
             <button type="submit" className="mod-cta">
               {t('modals.editEvent.buttons.save') || 'Save Event'}
             </button>

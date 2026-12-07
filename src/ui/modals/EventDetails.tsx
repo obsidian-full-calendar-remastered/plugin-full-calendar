@@ -104,11 +104,22 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
           </div>
           <h2 className="event-details-title">{event.title || t('modals.editEvent.title.edit')}</h2>
         </div>
-        {onOpenNote && (
-          <button type="button" className="mod-subtle fc-open-note-btn" onClick={onOpenNote}>
-            {t('modals.editEvent.buttons.openNote')}
+        <div className="ofc-modal-header-actions">
+          {onOpenNote && (
+            <button type="button" className="mod-subtle fc-open-note-btn" onClick={onOpenNote}>
+              {t('modals.editEvent.buttons.openNote')}
+            </button>
+          )}
+          <button
+            type="button"
+            className="clickable-icon ofc-modal-close-btn"
+            aria-label={t('modals.editEvent.buttons.close')}
+            title={t('modals.editEvent.buttons.close')}
+            onClick={onClose}
+          >
+            <Icon name="x" />
           </button>
-        )}
+        </div>
       </div>
 
       <div className="event-details-row">
@@ -120,7 +131,9 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
           {isRecurring && (
             <span className="event-details-action" onClick={() => setShowInstances(!showInstances)}>
               <Icon name="refresh-ccw" />
-              {showInstances ? 'Hide series' : 'View series'}
+              {showInstances
+                ? t('modals.editEvent.buttons.hideSeries')
+                : t('modals.editEvent.buttons.viewSeries')}
             </span>
           )}
         </div>
@@ -131,7 +144,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
           <div className="event-details-icon" /> {/* Spacer */}
           <div className="event-details-content">
             <div className="ofc-upcoming-instances">
-              <strong>Upcoming Instances:</strong>
+              <strong>{t('modals.editEvent.buttons.upcomingInstances')}</strong>
               <ul>
                 {instances.map((date, i) => (
                   <li key={i}>{formatJsDate(date)}</li>
@@ -200,7 +213,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
       <div className="modal-footer">
         <div className="footer-actions-right" style={{ marginLeft: 'auto' }}>
           <button type="button" className="mod-cta" onClick={onClose}>
-            Close
+            {t('modals.editEvent.buttons.close')}
           </button>
         </div>
       </div>

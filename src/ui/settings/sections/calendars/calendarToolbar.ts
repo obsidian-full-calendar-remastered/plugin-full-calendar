@@ -8,12 +8,41 @@
 import { Menu, Platform } from 'obsidian';
 import type { Calendar } from '@fullcalendar/core';
 import type { createDateNavigation } from '../../../../features/navigation/DateNavigation';
+import { i18n, t } from '../../../../features/i18n/i18n';
 import type { ExtraRenderProps } from './calendar';
 
+const TOOLBAR_LOCALE_TAG_MAP: Record<string, string> = {
+  en: 'en-US',
+  ru: 'ru-RU',
+  de: 'de-DE',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  es: 'es-ES',
+  zh: 'zh-CN',
+  'pt-BR': 'pt-BR'
+};
+
+export function getToolbarLocaleTag(): string {
+  const lang = i18n?.language || 'en';
+  return TOOLBAR_LOCALE_TAG_MAP[lang] || 'en-US';
+}
+
 export const MOBILE_BREAKPOINT = 500;
+export const COMPACT_HEADER_BREAKPOINT = 600;
 export const COMPACT_DESKTOP_BREAKPOINT = 910;
 
 export type ToolbarMode = 'narrow' | 'compact-desktop' | 'desktop';
+export type ButtonLabelDensity = 'full' | 'compact' | 'xs';
+
+export function getButtonLabelDensity(containerWidth: number): ButtonLabelDensity {
+  if (containerWidth < 405 || (Platform.isPhone && containerWidth < 430)) {
+    return 'xs';
+  }
+  if (containerWidth < 600) {
+    return 'compact';
+  }
+  return 'full';
+}
 
 export type ToolbarLayout = {
   mode: ToolbarMode;
@@ -34,7 +63,7 @@ export type ViewSpec = {
 
 export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: string): string => {
   const format = (timeGridDayHeaderFormat as TimeGridDayHeaderFormat | undefined) || 'day-mmdd';
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date);
+  const weekday = new Intl.DateTimeFormat(getToolbarLocaleTag(), { weekday: 'short' }).format(date);
   const day = date.getDate();
   const month = date.getMonth() + 1;
   const dd = String(day).padStart(2, '0');
@@ -60,28 +89,47 @@ export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: st
 
 export function buildCalendarViews(options: {
   isNarrow: boolean;
+  labelDensity?: ButtonLabelDensity;
   showResourceViews: boolean;
   timeGridDayHeaderFormat?: string;
 }): Record<string, ViewSpec> {
-  const { isNarrow, showResourceViews, timeGridDayHeaderFormat } = options;
+  const { isNarrow, labelDensity, showResourceViews, timeGridDayHeaderFormat } = options;
+  const effectiveDensity: ButtonLabelDensity = labelDensity ?? (isNarrow ? 'xs' : 'full');
+
+  const weekLabel =
+    effectiveDensity === 'xs'
+      ? t('ui.view.toolbar.shortWeek')
+      : effectiveDensity === 'compact'
+        ? t('ui.view.toolbar.compactWeek')
+        : t('ui.view.toolbar.week');
+  const dayLabel =
+    effectiveDensity === 'xs'
+      ? t('ui.view.toolbar.shortDay')
+      : effectiveDensity === 'compact'
+        ? t('ui.view.toolbar.compactDay')
+        : t('ui.view.toolbar.day');
+  const threeDaysLabel =
+    effectiveDensity === 'xs'
+      ? t('ui.view.toolbar.shortThreeDays')
+      : t('ui.view.toolbar.compactThreeDays');
 
   const views: Record<string, ViewSpec> = {
     timeGridWeek: {
       type: 'timeGrid',
       duration: { weeks: 1 },
-      buttonText: 'week',
+      buttonText: weekLabel,
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
     },
     timeGridDay: {
       type: 'timeGrid',
       duration: { days: 1 },
-      buttonText: isNarrow ? '1' : 'day',
+      buttonText: dayLabel,
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
     },
     timeGrid3Days: {
       type: 'timeGrid',
       duration: { days: 3 },
-      buttonText: '3',
+      buttonText: threeDaysLabel,
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
     }
   };
@@ -90,12 +138,12 @@ export function buildCalendarViews(options: {
     views.resourceTimelineDay = {
       type: 'resourceTimeline',
       duration: { days: 1 },
-      buttonText: 'Timeline day'
+      buttonText: t('ui.view.toolbar.timelineDay')
     };
     views.resourceTimelineWeek = {
       type: 'resourceTimeline',
       duration: { weeks: 1 },
-      buttonText: 'Timeline week',
+      buttonText: t('ui.view.toolbar.timelineWeek'),
       slotMinWidth: 100
     };
   }
@@ -112,13 +160,25 @@ export function getToolbarLayout(
   }
 ): ToolbarLayout {
   const { forceNarrow, customButtons, showResourceViews } = options;
-  const narrow = !!forceNarrow || Platform.isPhone || windowWidth < MOBILE_BREAKPOINT;
+  const narrow = !!forceNarrow || Platform.isPhone || windowWidth < COMPACT_HEADER_BREAKPOINT;
 
   const hasButton = (name: string): boolean => {
     if (['prev', 'next', 'prevYear', 'nextYear', 'today', 'title'].includes(name)) {
       return true;
     }
-    if (['views', 'search', 'navigate', 'more'].includes(name)) {
+    if (
+      [
+        'views',
+        'search',
+        'navigate',
+        'more',
+        'dayGridMonth',
+        'timeGridWeek',
+        'timeGridDay',
+        'timeGrid3Days',
+        'listWeek'
+      ].includes(name)
+    ) {
       return true;
     }
     if (name === 'timeline') {
@@ -141,16 +201,19 @@ export function getToolbarLayout(
   };
 
   if (narrow) {
+    const narrowViews = Platform.isPhone
+      ? 'dayGridMonth,timeGrid3Days,timeGridDay,listWeek'
+      : 'dayGridMonth,timeGridWeek,timeGridDay,listWeek';
     return {
       mode: 'narrow',
       headerToolbar: {
         left: 'title',
         center: '',
-        right: ''
+        right: filterToolbarString('addEvent search more')
       },
       footerToolbar: {
-        left: filterToolbarString('prev,today,next search'),
-        right: filterToolbarString('more')
+        left: filterToolbarString('prev,today,next'),
+        right: filterToolbarString(narrowViews)
       }
     };
   }
@@ -161,22 +224,28 @@ export function getToolbarLayout(
       headerToolbar: {
         left: filterToolbarString('prev,today,next search'),
         center: 'title',
-        right: filterToolbarString('analysis more')
+        right: filterToolbarString('addEvent more')
       },
-      footerToolbar: false
+      footerToolbar: {
+        left: filterToolbarString('dayGridMonth,timeGridWeek,timeGridDay,listWeek'),
+        right: filterToolbarString('workspace')
+      }
     };
   }
 
-  const fullDesktopViewGroup = ['views', showResourceViews ? 'timeline' : null]
+  const fullDesktopViewGroup = [
+    'dayGridMonth,timeGridWeek,timeGridDay,listWeek',
+    showResourceViews ? 'timeline' : null
+  ]
     .filter(Boolean)
-    .join(',');
+    .join(' ');
 
   return {
     mode: 'desktop',
     headerToolbar: {
       left: filterToolbarString('workspace prev,today,navigate,next search'),
       center: 'title',
-      right: filterToolbarString(`analysis ${fullDesktopViewGroup}`)
+      right: filterToolbarString(`${fullDesktopViewGroup} addEvent analysis`)
     },
     footerToolbar: false
   };
@@ -188,18 +257,18 @@ export function addViewOptionsToMenu(
   getCalendar: () => Calendar | null
 ): void {
   const viewOptions =
-    mode === 'narrow'
+    mode === 'narrow' && Platform.isPhone
       ? {
-          dayGridMonth: 'Month',
-          timeGrid3Days: '3 Days',
-          timeGridDay: 'Day',
-          listWeek: 'List'
+          dayGridMonth: t('settings.viewOptions.month'),
+          timeGrid3Days: t('settings.viewOptions.threeDays'),
+          timeGridDay: t('settings.viewOptions.day'),
+          listWeek: t('settings.viewOptions.list')
         }
       : {
-          dayGridMonth: 'Month',
-          timeGridWeek: 'Week',
-          timeGridDay: 'Day',
-          listWeek: 'List'
+          dayGridMonth: t('settings.viewOptions.month'),
+          timeGridWeek: t('settings.viewOptions.week'),
+          timeGridDay: t('settings.viewOptions.day'),
+          listWeek: t('settings.viewOptions.list')
         };
 
   for (const [viewName, viewLabel] of Object.entries(viewOptions) as [string, string][]) {
@@ -215,6 +284,7 @@ export function buildCustomButtons(options: {
   customButtons?: ExtraRenderProps['customButtons'];
   showResourceViews: boolean;
   getToolbarMode: () => ToolbarMode;
+  hasFooterToolbar?: () => boolean;
   getCalendar: () => Calendar | null;
   getDateNavigation: () => ReturnType<typeof createDateNavigation> | null;
   containerEl: HTMLElement;
@@ -223,6 +293,7 @@ export function buildCustomButtons(options: {
     customButtons,
     showResourceViews,
     getToolbarMode,
+    hasFooterToolbar,
     getCalendar,
     getDateNavigation,
     containerEl
@@ -234,7 +305,7 @@ export function buildCustomButtons(options: {
 
   // Always add the "Views" dropdown
   customButtonConfig.views = {
-    text: 'View ▾',
+    text: `${t('ui.view.toolbar.view')} ▾`,
     click: (ev: MouseEvent) => {
       const menu = new Menu();
       addViewOptionsToMenu(menu, getToolbarMode(), getCalendar);
@@ -242,15 +313,30 @@ export function buildCustomButtons(options: {
     }
   };
 
+  const getSearchExpandedWidth = (): string => {
+    const measuredWidth =
+      containerEl.getBoundingClientRect().width || containerEl.clientWidth || window.innerWidth;
+    if (Platform.isPhone || (measuredWidth > 0 && measuredWidth < 480)) {
+      return `${Math.max(104, Math.floor(measuredWidth * 0.34))}px`;
+    }
+    if (measuredWidth > 0 && measuredWidth < 660) {
+      return '136px';
+    }
+    return '180px';
+  };
+
   customButtonConfig.search = {
-    text: '⌕',
+    text: '\u200B',
     click: () => {
       const input = containerEl.querySelector<HTMLInputElement>('.ofc-toolbar-search-input');
       const wrap = containerEl.querySelector<HTMLElement>('.ofc-toolbar-search-input-wrap');
       if (!input || !wrap) {
         return;
       }
-      wrap.setCssProps({ width: '180px' });
+      wrap.classList.add('is-expanded');
+      wrap.setCssProps({ width: getSearchExpandedWidth() });
+      wrap.closest('.fc-toolbar')?.classList.add('ofc-search-active');
+      containerEl.querySelector('.fc-search-button')?.classList.add('is-active');
       input.focus();
       input.select();
     }
@@ -264,28 +350,37 @@ export function buildCustomButtons(options: {
     }
   };
 
-  // Keep compact layouts uncluttered by routing secondary actions into a single menu.
+  // Route only hidden secondary actions into More so visible toolbar controls are never duplicated.
   customButtonConfig.more = {
-    text: 'More ▾',
+    text: `${t('ui.view.toolbar.more')} ▾`,
     click: (ev: MouseEvent) => {
       const menu = new Menu();
+      const mode = getToolbarMode();
+      const footerVisible = hasFooterToolbar ? hasFooterToolbar() : true;
 
-      if (customButtons?.workspace) {
+      if (customButtons?.workspace && (mode === 'narrow' || !footerVisible)) {
         menu.addItem(item => {
-          item.setTitle('Workspace').onClick(() => {
+          item.setTitle(t('ui.view.workspace.menuLabel')).onClick(() => {
             void customButtons.workspace.click(ev);
           });
         });
       }
 
+      if (customButtons?.analysis) {
+        menu.addItem(item => {
+          item.setTitle(t('ui.view.buttons.analysis')).onClick(() => {
+            void customButtons.analysis.click(ev);
+          });
+        });
+      }
+
       menu.addItem(item => {
-        item.setTitle('Go to date').onClick(() => {
+        item.setTitle(t('ui.view.toolbar.goToDate')).onClick(() => {
           getDateNavigation()?.showNavigationMenu(ev);
         });
       });
 
-      const mode = getToolbarMode();
-      if (mode === 'compact-desktop' || mode === 'narrow') {
+      if ((mode === 'compact-desktop' || mode === 'narrow') && !footerVisible) {
         menu.addSeparator();
         addViewOptionsToMenu(menu, mode, getCalendar);
       }
@@ -293,12 +388,12 @@ export function buildCustomButtons(options: {
       if (showResourceViews) {
         menu.addSeparator();
         menu.addItem(item =>
-          item.setTitle('Timeline week').onClick(() => {
+          item.setTitle(t('ui.view.toolbar.timelineWeek')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineWeek');
           })
         );
         menu.addItem(item =>
-          item.setTitle('Timeline day').onClick(() => {
+          item.setTitle(t('ui.view.toolbar.timelineDay')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineDay');
           })
         );
@@ -311,16 +406,16 @@ export function buildCustomButtons(options: {
   // Conditionally add the "Timeline" dropdown
   if (showResourceViews) {
     customButtonConfig.timeline = {
-      text: 'Timeline ▾',
+      text: `${t('ui.view.toolbar.timeline')} ▾`,
       click: (ev: MouseEvent) => {
         const menu = new Menu();
         menu.addItem(item =>
-          item.setTitle('Timeline week').onClick(() => {
+          item.setTitle(t('ui.view.toolbar.timelineWeek')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineWeek');
           })
         );
         menu.addItem(item =>
-          item.setTitle('Timeline day').onClick(() => {
+          item.setTitle(t('ui.view.toolbar.timelineDay')).onClick(() => {
             getCalendar()?.changeView('resourceTimelineDay');
           })
         );
@@ -378,41 +473,54 @@ export function createToolbarSearchController(options: {
       wrapEl.remove();
     }
 
-    if (searchButtonEl.dataset.ofcSearchBound === 'true' && keepWrapEl) {
-      const isSearchActive = searchExpanded || !!searchQuery;
-      keepWrapEl.setCssProps({
-        width: isSearchActive ? (Platform.isPhone ? '140px' : '180px') : '0px'
+    containerEl
+      .querySelectorAll<HTMLButtonElement>('.fc-button.clickable-icon:not(.fc-search-button)')
+      .forEach(btn => {
+        btn.classList.remove('clickable-icon');
       });
-      keepWrapEl.toggleClass('is-active-query', !!searchQuery);
-      const toolbarEl = searchButtonEl.closest('.fc-toolbar');
-      toolbarEl?.classList.toggle('ofc-search-active', isSearchActive);
-      return;
-    }
 
-    searchButtonEl.dataset.ofcSearchBound = 'true';
+    const getExpandedWidth = () => {
+      const measuredWidth =
+        containerEl.getBoundingClientRect().width || containerEl.clientWidth || window.innerWidth;
+      if (Platform.isPhone || (measuredWidth > 0 && measuredWidth < 480)) {
+        return `${Math.max(104, Math.floor(measuredWidth * 0.34))}px`;
+      }
+      if (measuredWidth > 0 && measuredWidth < 660) {
+        return '136px';
+      }
+      return '180px';
+    };
+
     searchButtonEl.type = 'button';
-    searchButtonEl.ariaLabel = 'Search events';
-    searchButtonEl.toggleClass('clickable-icon', true);
-    searchButtonEl.parentElement?.toggleClass('ofc-toolbar-search-host', true);
+    searchButtonEl.ariaLabel = t('ui.view.toolbar.searchEvents');
+    searchButtonEl.title = t('ui.view.toolbar.searchEvents');
+    searchButtonEl.classList.add('clickable-icon');
+    searchButtonEl.parentElement?.classList.add('ofc-toolbar-search-host');
 
     const inputWrapEl =
       keepWrapEl ||
       (() => {
         const wrapEl = createDiv({ cls: 'ofc-toolbar-search-input-wrap' });
+        const initialActive = searchExpanded || !!searchQuery;
+        wrapEl.classList.toggle('is-expanded', initialActive);
         wrapEl.setCssProps({
-          width: searchExpanded || searchQuery ? '180px' : '0px'
+          width: initialActive ? getExpandedWidth() : '0px'
         });
 
         const inputEl = createEl('input', {
           cls: 'ofc-toolbar-search-input',
-          attr: { type: 'text', placeholder: 'Search events...', 'aria-label': 'Search events' },
+          attr: {
+            type: 'text',
+            placeholder: t('ui.view.toolbar.searchPlaceholder'),
+            'aria-label': t('ui.view.toolbar.searchEvents')
+          },
           value: searchQuery
         });
 
         const clearEl = createEl('button', {
           cls: 'clickable-icon ofc-toolbar-search-clear',
           text: '×',
-          attr: { type: 'button', 'aria-label': 'Clear search' }
+          attr: { type: 'button', 'aria-label': t('ui.view.toolbar.clearSearch') }
         });
         clearEl.setCssProps({ display: searchQuery ? 'inline-flex' : 'none' });
 
@@ -432,59 +540,62 @@ export function createToolbarSearchController(options: {
 
     const syncState = () => {
       const isSearchActive = searchExpanded || !!searchQuery;
+      inputWrapEl.classList.toggle('is-expanded', isSearchActive);
       inputWrapEl.setCssProps({
-        width: isSearchActive ? (Platform.isPhone ? '140px' : '180px') : '0px'
+        width: isSearchActive ? getExpandedWidth() : '0px'
       });
       clearButtonEl.setCssProps({ display: searchQuery ? 'inline-flex' : 'none' });
-      searchButtonEl.toggleClass('is-active', isSearchActive);
-      inputWrapEl.toggleClass('is-active-query', !!searchQuery);
+      searchButtonEl.classList.toggle('is-active', isSearchActive);
+      inputWrapEl.classList.toggle('is-active-query', !!searchQuery);
       const toolbarEl = searchButtonEl.closest('.fc-toolbar');
       toolbarEl?.classList.toggle('ofc-search-active', isSearchActive);
     };
 
-    searchButtonEl.addEventListener('click', () => {
-      searchExpanded = true;
-      syncState();
-      searchInputEl.focus();
-      searchInputEl.select();
-    });
+    if (!searchInputEl.dataset.ofcListenersBound) {
+      searchInputEl.dataset.ofcListenersBound = 'true';
 
-    searchInputEl.addEventListener('input', () => {
-      searchQuery = searchInputEl.value;
-      syncState();
-      scheduleSearchQueryUpdate();
-    });
-
-    searchInputEl.addEventListener('blur', () => {
-      if (searchQuery) {
-        return;
-      }
-      searchExpanded = false;
-      syncState();
-    });
-
-    searchInputEl.addEventListener('keydown', evt => {
-      if (evt.key === 'Escape') {
-        if (searchQuery) {
-          searchQuery = '';
-          searchInputEl.value = '';
-          scheduleSearchQueryUpdate();
-        } else {
-          searchExpanded = false;
-        }
+      searchInputEl.addEventListener('focus', () => {
+        searchExpanded = true;
         syncState();
-        searchInputEl.blur();
-      }
-    });
+      });
 
-    clearButtonEl.addEventListener('mousedown', evt => {
-      evt.preventDefault();
-      searchQuery = '';
-      searchInputEl.value = '';
-      scheduleSearchQueryUpdate();
-      syncState();
-      searchInputEl.focus();
-    });
+      searchInputEl.addEventListener('input', () => {
+        searchQuery = searchInputEl.value;
+        syncState();
+        scheduleSearchQueryUpdate();
+      });
+
+      searchInputEl.addEventListener('blur', () => {
+        if (searchQuery) {
+          return;
+        }
+        searchExpanded = false;
+        syncState();
+      });
+
+      searchInputEl.addEventListener('keydown', evt => {
+        if (evt.key === 'Escape') {
+          if (searchQuery) {
+            searchQuery = '';
+            searchInputEl.value = '';
+            scheduleSearchQueryUpdate();
+          } else {
+            searchExpanded = false;
+          }
+          syncState();
+          searchInputEl.blur();
+        }
+      });
+
+      clearButtonEl.addEventListener('mousedown', evt => {
+        evt.preventDefault();
+        searchQuery = '';
+        searchInputEl.value = '';
+        scheduleSearchQueryUpdate();
+        syncState();
+        searchInputEl.focus();
+      });
+    }
 
     syncState();
   };

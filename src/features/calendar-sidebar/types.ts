@@ -11,6 +11,9 @@ export interface SidebarContext {
   triggerResize: () => void;
   gotoDate: (date: Date) => void;
   getActiveDate: () => Date;
+  onSelectDate?: (date: Date) => void;
+  getSelectedDate?: () => Date;
+  onCreateTaskForDate?: (date: Date) => void;
 }
 
 export interface ISidebarModule {

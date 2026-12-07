@@ -1,11 +1,12 @@
 import { ISidebarModule, SidebarContext } from '../types';
+import { t } from '../../i18n/i18n';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SidebarStateStore } from '../SidebarStateStore';
 import { EmbeddedTaskBacklog } from '../../task-backlogs/EmbeddedTaskBacklog';
 
 export class TaskBacklogModule implements ISidebarModule {
   public readonly id = 'task-backlog';
-  public readonly title = 'Task Backlog';
+  public readonly title = t('sidebar.taskBacklog.title');
   public readonly icon = 'list-todo';
   public readonly defaultCollapsed = false;
 
@@ -24,7 +25,7 @@ export class TaskBacklogModule implements ISidebarModule {
 
     this.section = new CollapsibleSection(containerEl, {
       id: this.id,
-      title: this.title,
+      title: t('sidebar.taskBacklog.title'),
       icon: this.icon,
       store: this.store,
       defaultCollapsed: this.defaultCollapsed

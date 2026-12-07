@@ -49,6 +49,7 @@ import { ViewEventInteractionHandler } from './calendar/ViewEventInteractionHand
 import { ViewSettingsHandler } from './calendar/ViewSettingsHandler';
 import { buildLinkedNoteHoverPayload } from '../features/linked-notes/linkedNoteHover';
 import { CalendarSidebarManager } from '../features/calendar-sidebar';
+import { toLocalIsoDate } from '../utils/taskToggle';
 export { getCalendarColors, isLightColor } from './calendar/utils';
 
 export const FULL_CALENDAR_VIEW_TYPE = 'full-calendar-view';
@@ -92,6 +93,7 @@ export class CalendarView extends ItemView implements ViewContext {
   private sidebarManager: CalendarSidebarManager | null = null;
 
   private renderConfig: ResolvedCalendarProps | null = null;
+  private sidebarDisplayMode: 'planner' | 'calendar' = 'planner';
   private pendingSourceUpdateRaf: number | null = null;
   private pendingAffectedCalendars = new Set<string>();
   private updateAllSources = false;
@@ -117,6 +119,15 @@ export class CalendarView extends ItemView implements ViewContext {
     this.settingsHandler.register();
   }
 
+  private isDockedSidebarView(): boolean {
+    if (this.inSidebar) {
+      return true;
+    }
+    const leafRoot = this.leaf?.getRoot?.();
+    const ws = this.app?.workspace as { leftSplit?: unknown; rightSplit?: unknown } | undefined;
+    return Boolean(leafRoot && ws && (leafRoot === ws.leftSplit || leafRoot === ws.rightSplit));
+  }
+
   // Implementation of ViewContext
   public async refreshView(): Promise<void> {
     await this.onOpen();
@@ -131,7 +142,46 @@ export class CalendarView extends ItemView implements ViewContext {
   }
 
   getDisplayText() {
-    return this.inSidebar ? 'Full Calendar' : 'Calendar';
+    return this.isDockedSidebarView()
+      ? t('ui.view.sidebarDisplayTitle')
+      : t('ui.view.displayTitle');
+  }
+
+  private navigateCalendarToDate(date: Date): void {
+    const syncAndGoto = (cal: Calendar | null) => {
+      if (!cal) {
+        return;
+      }
+      const calWithSync = cal as unknown as {
+        syncSelectedDate?: (target: Date) => void;
+      };
+      calWithSync.syncSelectedDate?.(date);
+      cal.gotoDate(date);
+    };
+
+    syncAndGoto(this.fullCalendarView);
+
+    if (this.inSidebar) {
+      const mainLeaves = this.app.workspace
+        .getLeavesOfType(FULL_CALENDAR_VIEW_TYPE)
+        .filter(leaf => !(leaf.view as CalendarView).inSidebar);
+      for (const leaf of mainLeaves) {
+        const mainView = leaf.view as CalendarView;
+        if (mainView.fullCalendarView) {
+          syncAndGoto(mainView.fullCalendarView);
+        }
+      }
+    }
+  }
+
+  private async launchCreateForDate(date: Date): Promise<void> {
+    const { launchCreateModal } = await import('./modals/event_modal');
+    launchCreateModal(this.plugin, {
+      type: 'single',
+      date: toLocalIsoDate(date),
+      endDate: null,
+      allDay: true
+    });
   }
 
   private refreshEventSourcesFromCache(): void {
@@ -170,16 +220,44 @@ export class CalendarView extends ItemView implements ViewContext {
 
       this.viewEnhancer = new ViewEnhancer(PluginState.getSettings());
 
+      const isDockedView = this.isDockedSidebarView();
+
       const container = this.contentEl;
       container.empty();
       container.addClass('ofc-calendar-view-container');
-      const calendarShellEl = container.createDiv({ cls: 'ofc-calendar-shell' });
+      const calendarShellEl = container.createDiv({
+        cls: `ofc-calendar-shell${isDockedView ? ' is-obsidian-sidebar' : ''}`
+      });
+
+      if (this.sidebarManager) {
+        this.removeChild(this.sidebarManager);
+        this.sidebarManager = null;
+      }
+
+      let sidebarModePlannerBtn: HTMLButtonElement | null = null;
+      let sidebarModeCalendarBtn: HTMLButtonElement | null = null;
+
+      if (isDockedView) {
+        const modeBar = calendarShellEl.createDiv({ cls: 'ofc-obsidian-sidebar-mode-bar' });
+        sidebarModePlannerBtn = modeBar.createEl('button', {
+          cls: 'ofc-obsidian-sidebar-mode-btn',
+          text: t('sidebar.modeSwitcher.widget'),
+          attr: { type: 'button' }
+        });
+        sidebarModeCalendarBtn = modeBar.createEl('button', {
+          cls: 'ofc-obsidian-sidebar-mode-btn',
+          text: t('sidebar.modeSwitcher.calendar'),
+          attr: { type: 'button' }
+        });
+      }
+
+      const calendarMainEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-main' });
 
       // Add loading progress bar and floating status badge for background syncing when cache is populating
-      const loadingBarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-loading-bar' });
-      const syncBadgeEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-sync-badge' });
+      const loadingBarEl = calendarMainEl.createDiv({ cls: 'ofc-calendar-loading-bar' });
+      const syncBadgeEl = calendarMainEl.createDiv({ cls: 'ofc-calendar-sync-badge' });
       syncBadgeEl.createDiv({ cls: 'ofc-sync-spinner' });
-      syncBadgeEl.createSpan({ text: 'Syncing calendar events...' });
+      syncBadgeEl.createSpan({ text: t('ui.view.loading.syncing') });
 
       const hideLoadingIndicators = () => {
         loadingBarEl.addClass('is-hidden');
@@ -190,34 +268,63 @@ export class CalendarView extends ItemView implements ViewContext {
         hideLoadingIndicators();
       }
 
-      if (this.sidebarManager) {
-        this.removeChild(this.sidebarManager);
-        this.sidebarManager = null;
+      const calendarEl = calendarMainEl.createDiv({ cls: 'ofc-calendar-container' });
+
+      const applyObsidianSidebarMode = (nextMode: 'planner' | 'calendar') => {
+        this.sidebarDisplayMode = nextMode;
+        if (!isDockedView) {
+          return;
+        }
+        const isPlanner = nextMode === 'planner';
+        this.sidebarManager?.getSidebarEl().toggleClass('is-mode-hidden', !isPlanner);
+        calendarMainEl.toggleClass('is-mode-hidden', isPlanner);
+        sidebarModePlannerBtn?.toggleClass('is-active', isPlanner);
+        sidebarModeCalendarBtn?.toggleClass('is-active', !isPlanner);
+        if (!isPlanner && this.fullCalendarView) {
+          window.requestAnimationFrame(() => {
+            this.fullCalendarView?.updateSize();
+          });
+        }
+      };
+
+      if (isDockedView) {
+        sidebarModePlannerBtn?.addEventListener('click', () => applyObsidianSidebarMode('planner'));
+        sidebarModeCalendarBtn?.addEventListener('click', () =>
+          applyObsidianSidebarMode('calendar')
+        );
       }
 
-      const calendarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-container' });
-
-      if (!this.inSidebar) {
-        this.sidebarManager = new CalendarSidebarManager({
-          plugin: this.plugin,
-          shellEl: calendarShellEl,
-          calendarEl: calendarEl,
-          calendarApi: () => this.fullCalendarView,
-          triggerResize: () => {
-            if (this.fullCalendarView) {
-              this.fullCalendarView.updateSize();
-            }
-          },
-          gotoDate: (date: Date) => {
-            if (this.fullCalendarView) {
-              this.fullCalendarView.gotoDate(date);
-            }
-          },
-          getActiveDate: () => {
-            return this.fullCalendarView?.getDate() || new Date();
+      this.sidebarManager = new CalendarSidebarManager({
+        plugin: this.plugin,
+        shellEl: calendarShellEl,
+        calendarEl: calendarEl,
+        anchorEl: calendarMainEl,
+        embeddedInObsidianSidebar: isDockedView,
+        calendarApi: () => this.fullCalendarView,
+        triggerResize: () => {
+          if (this.fullCalendarView) {
+            (
+              this.fullCalendarView as unknown as {
+                refreshResponsiveLayout?: () => void;
+              }
+            ).refreshResponsiveLayout?.();
+            this.fullCalendarView.updateSize();
           }
-        });
-        this.addChild(this.sidebarManager);
+        },
+        gotoDate: (date: Date) => {
+          this.navigateCalendarToDate(date);
+        },
+        getActiveDate: () => {
+          return this.fullCalendarView?.getDate() || new Date();
+        },
+        onCreateTaskForDate: (date: Date) => {
+          void this.launchCreateForDate(date);
+        }
+      });
+      this.addChild(this.sidebarManager);
+
+      if (isDockedView) {
+        applyObsidianSidebarMode(this.sidebarDisplayMode);
       }
 
       this.registerDomEvent(
@@ -315,8 +422,33 @@ export class CalendarView extends ItemView implements ViewContext {
           calendarConfig,
           PluginState.getSettings(),
           {
-            forceNarrow: this.inSidebar,
+            forceNarrow: isDockedView,
             onViewChange: handleViewChange,
+            onDateSelect: (selectedDate: Date) => {
+              this.sidebarManager?.notifyDateChange(selectedDate);
+            },
+            onDatesSet: ({ activeStart, activeEnd, currentDate, forceSelectDate }) => {
+              if (!this.sidebarManager) {
+                return;
+              }
+              this.sidebarManager.notifyDateRangeChange({ start: activeStart, end: activeEnd });
+              if (forceSelectDate) {
+                this.sidebarManager.notifyDateChange(currentDate);
+                return;
+              }
+              const selected = this.sidebarManager.getSelectedDate();
+              if (
+                selected.getTime() < activeStart.getTime() ||
+                selected.getTime() >= activeEnd.getTime()
+              ) {
+                const now = new Date();
+                const nextSelected =
+                  now.getTime() >= activeStart.getTime() && now.getTime() < activeEnd.getTime()
+                    ? now
+                    : currentDate;
+                this.sidebarManager.notifyDateChange(nextSelected);
+              }
+            },
             initialView: calendarConfig.initialView,
             defaultDate: calendarConfig.defaultDate,
             slotMinTime: calendarConfig.slotMinTime,
@@ -357,7 +489,20 @@ export class CalendarView extends ItemView implements ViewContext {
               analysis: {
                 text: t('ui.view.buttons.analysis'),
                 click: () => this.uiHandler.activateChronoAnalyser()
+              },
+              addEvent: {
+                text: `+ ${t('ui.view.toolbar.add')}`,
+                click: () => {
+                  const targetDate =
+                    this.sidebarManager?.getSelectedDate() ||
+                    this.fullCalendarView?.getDate() ||
+                    new Date();
+                  void this.launchCreateForDate(targetDate);
+                }
               }
+            },
+            onAddForDate: (date: Date) => {
+              void this.launchCreateForDate(date);
             },
             eventClick: info => {
               void this.interactionHandler.handleEventClick(info);
@@ -433,10 +578,13 @@ export class CalendarView extends ItemView implements ViewContext {
       } catch (err) {
         console.error('Full Calendar: Failed to render calendar UI', err);
         hideLoadingIndicators();
-        const errorContainer = calendarShellEl.createDiv({ cls: 'ofc-calendar-error-container' });
-        errorContainer.createEl('h3', { text: 'Unable to render calendar view' });
+        const errorContainer = calendarMainEl.createDiv({ cls: 'ofc-calendar-error-container' });
+        errorContainer.createEl('h3', { text: t('ui.view.errors.renderFailed') });
         errorContainer.createEl('p', { text: String(err) });
-        const retryBtn = errorContainer.createEl('button', { text: 'Retry', cls: 'mod-cta' });
+        const retryBtn = errorContainer.createEl('button', {
+          text: t('sidebar.agent.retry'),
+          cls: 'mod-cta'
+        });
         retryBtn.addEventListener('click', () => {
           void this.onOpen();
         });

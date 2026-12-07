@@ -144,3 +144,15 @@ The split-pane layout uses native CSS Flexbox with custom properties:
 
 * **Dynamic Reflow:** As the user drags the splitter, [`SidebarResizer`](file:///d:/Codes/plugin-full-calendar/src/features/calendar-sidebar/SidebarResizer.ts) updates `--sidebar-width` on the container element in real-time. On pointer release, it executes `context.triggerResize()`, invoking `fullCalendarView.updateSize()`.
 * **Zero Mobile Interference:** Mobile clients (`.is-phone`) completely omit `.ofc-calendar-sidebar` and `.ofc-calendar-sidebar-resizer` via `display: none`, giving the calendar canvas 100% viewport width without runtime overhead.
+
+---
+
+## Docked Side Split & Schedule Scope Extensions
+
+When `CalendarView` opens inside Obsidian's side dock, it enables docked split adaptation alongside enhanced `UpNextWeatherModule` scheduling:
+
+| Capability | Architectural Behavior |
+|---|---|
+| **Docked View Switcher** | Detects side-dock hosting and switches between `.is-embedded-obsidian-sidebar` widget mode and full grid mode (`Widget` / `Calendar`) instead of squeezing both columns side-by-side. |
+| **Day / Week Agenda Helper** | [`agendaEvents`](../../../src/features/calendar-sidebar/agendaEvents.ts) collects and expands workspace-filtered single and recurring items (`SidebarAgendaItem`) for either a single selected day or a full 7-day week. |
+| **Inline Quick Add & Completion** | `UpNextWeatherModule` connects inline task creation (writing dated Markdown tasks or calendar events) and calls shared completion helpers so widget checkboxes stay synchronized with `EventCache`. |

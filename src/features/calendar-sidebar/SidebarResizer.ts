@@ -1,4 +1,5 @@
 import { SidebarStateStore } from './SidebarStateStore';
+import { t } from '../i18n/i18n';
 
 export interface SidebarResizerOptions {
   shellEl: HTMLElement;
@@ -43,7 +44,7 @@ export class SidebarResizer {
     this.resizerEl = createDiv({ cls: 'ofc-calendar-sidebar-resizer' });
     this.resizerEl.setAttribute('role', 'separator');
     this.resizerEl.setAttribute('aria-orientation', 'vertical');
-    this.resizerEl.setAttribute('title', 'Drag to resize, double-click to toggle');
+    this.resizerEl.setAttribute('title', t('sidebar.cockpit.resizeHandle'));
     this.resizerEl.createDiv({ cls: 'ofc-resizer-handle' });
 
     this.boundPointerMove = this.handlePointerMove.bind(this);

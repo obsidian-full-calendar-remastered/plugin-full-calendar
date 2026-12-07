@@ -1,12 +1,14 @@
 import { setIcon } from 'obsidian';
 import { ISidebarModule, SidebarContext } from '../types';
 import { PluginState } from '../../../core/PluginState';
+import { getEffectiveLocaleTag, t } from '../../i18n/i18n';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SidebarStateStore } from '../SidebarStateStore';
+import { expandStoredEventsInRange } from '../agendaEvents';
 
 export class MiniMonthModule implements ISidebarModule {
   public readonly id = 'mini-month';
-  public readonly title = 'Mini Calendar';
+  public readonly title = t('sidebar.miniMonth.title');
   public readonly icon = 'calendar';
   public readonly defaultCollapsed = false;
 
@@ -30,14 +32,18 @@ export class MiniMonthModule implements ISidebarModule {
     this.containerEl = containerEl;
     this.context = context;
 
-    const initialDate = context.getActiveDate ? context.getActiveDate() : new Date();
+    const initialDate = context.getSelectedDate
+      ? context.getSelectedDate()
+      : context.getActiveDate
+        ? context.getActiveDate()
+        : new Date();
     this.selectedDate = new Date(initialDate);
     this.displayedYear = this.selectedDate.getFullYear();
     this.displayedMonth = this.selectedDate.getMonth();
 
     this.section = new CollapsibleSection(containerEl, {
       id: this.id,
-      title: this.title,
+      title: t('sidebar.miniMonth.title'),
       icon: this.icon,
       store: this.store,
       defaultCollapsed: this.defaultCollapsed
@@ -50,17 +56,12 @@ export class MiniMonthModule implements ISidebarModule {
   public renderHeaderActions(actionsEl: HTMLElement): void {
     const todayBtn = actionsEl.createEl('button', {
       cls: 'ofc-sidebar-action-btn ofc-mini-month-today-btn',
-      text: 'Today'
+      text: t('sidebar.miniMonth.today')
     });
-    todayBtn.setAttribute('title', 'Go to today');
+    todayBtn.setAttribute('title', t('sidebar.miniMonth.goToToday'));
     todayBtn.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
-      const now = new Date();
-      this.selectedDate = new Date(now);
-      this.displayedYear = now.getFullYear();
-      this.displayedMonth = now.getMonth();
-      this.updateView();
-      this.context.gotoDate(now);
+      this.selectDate(new Date());
     });
   }
 
@@ -71,7 +72,7 @@ export class MiniMonthModule implements ISidebarModule {
     const navBar = miniMonthEl.createDiv({ cls: 'ofc-mini-month-nav' });
     const prevBtn = navBar.createEl('button', {
       cls: 'ofc-sidebar-icon-btn ofc-mini-month-prev',
-      attr: { 'aria-label': 'Previous month' }
+      attr: { 'aria-label': t('sidebar.miniMonth.prevMonth') }
     });
     setIcon(prevBtn, 'chevron-left');
     prevBtn.addEventListener('click', (e: MouseEvent) => {
@@ -81,21 +82,16 @@ export class MiniMonthModule implements ISidebarModule {
 
     this.monthTitleEl = navBar.createSpan({
       cls: 'ofc-mini-month-title ofc-clickable',
-      attr: { title: 'Jump to current date' }
+      attr: { title: t('sidebar.miniMonth.jumpToToday') }
     });
     this.monthTitleEl.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
-      const now = new Date();
-      this.selectedDate = new Date(now);
-      this.displayedYear = now.getFullYear();
-      this.displayedMonth = now.getMonth();
-      this.updateView();
-      this.context.gotoDate(now);
+      this.selectDate(new Date());
     });
 
     const nextBtn = navBar.createEl('button', {
       cls: 'ofc-sidebar-icon-btn ofc-mini-month-next',
-      attr: { 'aria-label': 'Next month' }
+      attr: { 'aria-label': t('sidebar.miniMonth.nextMonth') }
     });
     setIcon(nextBtn, 'chevron-right');
     nextBtn.addEventListener('click', (e: MouseEvent) => {
@@ -124,18 +120,27 @@ export class MiniMonthModule implements ISidebarModule {
   private updateView(): void {
     if (!this.monthTitleEl || !this.gridEl) return;
 
+    const localeTag = getEffectiveLocaleTag();
     const monthDate = new Date(this.displayedYear, this.displayedMonth, 1);
-    const monthName = monthDate.toLocaleString('default', { month: 'long', year: 'numeric' });
+    const monthName = monthDate.toLocaleString(localeTag, { month: 'long', year: 'numeric' });
     this.monthTitleEl.setText(monthName);
 
-    this.renderDaysGrid();
+    this.renderDaysGrid(localeTag);
   }
 
-  private renderDaysGrid(): void {
+  private renderDaysGrid(localeTag: string): void {
     this.gridEl.empty();
 
     const firstDaySetting = PluginState.getSettings().firstDay ?? 0; // 0=Sun, 1=Mon
-    const daysOfWeek = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const daysOfWeek = [
+      t('sidebar.miniMonth.weekdays.sun'),
+      t('sidebar.miniMonth.weekdays.mon'),
+      t('sidebar.miniMonth.weekdays.tue'),
+      t('sidebar.miniMonth.weekdays.wed'),
+      t('sidebar.miniMonth.weekdays.thu'),
+      t('sidebar.miniMonth.weekdays.fri'),
+      t('sidebar.miniMonth.weekdays.sat')
+    ];
     const rotatedDays = [
       ...daysOfWeek.slice(firstDaySetting),
       ...daysOfWeek.slice(0, firstDaySetting)
@@ -170,7 +175,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell is-other-month',
         text: String(dayNum),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
+          title: cellDate.toLocaleDateString(localeTag, {
             weekday: 'short',
             month: 'short',
             day: 'numeric',
@@ -190,7 +195,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell',
         text: String(day),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
+          title: cellDate.toLocaleDateString(localeTag, {
             weekday: 'short',
             month: 'short',
             day: 'numeric',
@@ -230,7 +235,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell is-other-month',
         text: String(day),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
+          title: cellDate.toLocaleDateString(localeTag, {
             weekday: 'short',
             month: 'short',
             day: 'numeric',
@@ -249,6 +254,7 @@ export class MiniMonthModule implements ISidebarModule {
     this.displayedYear = date.getFullYear();
     this.displayedMonth = date.getMonth();
     this.updateView();
+    this.context.onSelectDate?.(new Date(date));
     this.context.gotoDate(date);
   }
 
@@ -256,35 +262,31 @@ export class MiniMonthModule implements ISidebarModule {
     const busy = new Set<number>();
     try {
       const cache = PluginState.getCache();
-      if (!cache) return busy;
+      if (!cache?.store) return busy;
 
-      // Check occurrences (covers single and recurring events)
-      try {
-        const occurrences = cache.getOccurrenceCache();
-        if (occurrences) {
-          occurrences.forEach(occ => {
-            const jsDate = occ.start.toJSDate();
-            if (jsDate.getFullYear() === year && jsDate.getMonth() === month) {
-              busy.add(jsDate.getDate());
-            }
-          });
-        }
-      } catch {
-        // Ignore if occurrences are still building
-      }
+      const monthStart = new Date(year, month, 1, 0, 0, 0, 0);
+      const monthEndExclusive = new Date(year, month + 1, 1, 0, 0, 0, 0);
+      const settings = PluginState.getSettings();
+      const items = expandStoredEventsInRange(
+        cache.store.getAllEvents(),
+        monthStart,
+        monthEndExclusive,
+        settings
+      );
 
-      // Check stored single events
-      if (cache.store) {
-        const events = cache.store.getAllEvents();
-        events.forEach(item => {
-          const ev = item.event;
-          if (ev.type === 'single' && ev.date) {
-            const [y, m, d] = ev.date.split('-').map(Number);
-            if (y === year && m === month + 1 && d) {
-              busy.add(d);
+      for (const item of items) {
+        if (item.allDay && item.end) {
+          const cursor = new Date(Math.max(item.start.getTime(), monthStart.getTime()));
+          const clampEnd = Math.min(item.end.getTime(), monthEndExclusive.getTime());
+          while (cursor.getTime() < clampEnd) {
+            if (cursor.getFullYear() === year && cursor.getMonth() === month) {
+              busy.add(cursor.getDate());
             }
+            cursor.setDate(cursor.getDate() + 1);
           }
-        });
+        } else if (item.start.getFullYear() === year && item.start.getMonth() === month) {
+          busy.add(item.start.getDate());
+        }
       }
     } catch {
       // Fallback gracefully if cache isn't accessible

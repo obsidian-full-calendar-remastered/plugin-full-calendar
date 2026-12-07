@@ -1,11 +1,12 @@
 import { ISidebarModule, SidebarContext } from '../types';
+import { t } from '../../i18n/i18n';
 import { SidebarStateStore } from '../SidebarStateStore';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { PluginState } from '../../../core/PluginState';
 
 export class AgentHudModule implements ISidebarModule {
   public readonly id = 'agent';
-  public readonly title = 'Calendar Agent';
+  public readonly title = t('sidebar.agent.title');
   public readonly icon = 'bot';
   public readonly defaultCollapsed = false;
 
@@ -26,7 +27,7 @@ export class AgentHudModule implements ISidebarModule {
 
     this.section = new CollapsibleSection(containerEl, {
       id: 'agent',
-      title: 'Calendar Agent',
+      title: t('sidebar.agent.title'),
       icon: 'bot',
       store: this.store,
       defaultCollapsed: false
@@ -54,7 +55,7 @@ export class AgentHudModule implements ISidebarModule {
       }
       const disabledMsg = contentEl.createDiv({ cls: 'ofc-sidebar-empty-state' });
       disabledMsg.createSpan({
-        text: 'Calendar agent is disabled in plugin settings.'
+        text: t('sidebar.agent.disabled')
       });
       return;
     }
@@ -75,7 +76,7 @@ export class AgentHudModule implements ISidebarModule {
     } else {
       const emptyMsg = contentEl.createDiv({ cls: 'ofc-sidebar-empty-state' });
       emptyMsg.createSpan({
-        text: 'Agent service is initializing...'
+        text: t('sidebar.agent.initializing')
       });
 
       this.scheduleRetry(0);
@@ -95,11 +96,11 @@ export class AgentHudModule implements ISidebarModule {
       contentEl.empty();
       const emptyMsg = contentEl.createDiv({ cls: 'ofc-sidebar-empty-state' });
       emptyMsg.createSpan({
-        text: 'Agent service is taking longer than expected to initialize.'
+        text: t('sidebar.agent.slowInit')
       });
       const retryBtn = emptyMsg.createEl('button', {
         cls: 'mod-cta',
-        text: 'Retry'
+        text: t('sidebar.agent.retry')
       });
       if (typeof retryBtn.setCssProps === 'function') {
         retryBtn.setCssProps({ marginTop: '8px' });

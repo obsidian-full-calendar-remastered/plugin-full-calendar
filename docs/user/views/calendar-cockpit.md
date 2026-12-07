@@ -58,17 +58,13 @@ The Cockpit is built on a modular widget system. Every module is wrapped in a co
 !!! tip "Fast Date Hopping"
     When in weekly or daily timegrid view, clicking any date in the Mini Month immediately navigates the main view without switching calendar modes. The selected day is highlighted with an accent ring.
 
-### 2. Up Next & Contextual Weather (`UpNextWeatherModule`)
+### 2. Schedule / Up Next & Contextual Weather (`UpNextWeatherModule`)
 
-* **Chronological 24-Hour Stream:** Surfaces the immediate next 5 events scheduled between `now` and the next 24 hours.
-* **Relative Countdown Pills:** Real-time visual status pills indicate immediacy:
-    * `Now` (accent green) for currently active events.
-    * `in 15m` / `in 45m` (amber) for upcoming events starting within the hour.
-    * `HH:mm` for later scheduled items.
-* **Hourly Weather Integration:** Hooks directly into the [Weather Forecasts](../features/weather.md) service. By matching the event start time with the hourly weather forecast:
-    * Displays the predicted temperature and condition emoji (`⛅ 16°C`).
-    * Shows an alert accent badge when precipitation probability exceeds 40% (`🌧️ 60%`), allowing you to prepare for inclement weather during outdoor activities.
-* **Fast Navigation:** Clicking any card smoothly focuses and highlights that event in the main calendar.
+* **Day & Week Scopes:** Switch between the selected **Day** view and a grouped **Week** plan (showing all 7 days of the selected week) directly from the section header, or step day-by-day / week-by-week with `<` and `>` arrows. Picking any date in the Mini Month updates the schedule stream automatically.
+* **Direct Task Checkboxes & Source Links:** Mark tasks complete or incomplete directly from the widget list via inline checkboxes, or open the underlying Markdown note at the exact line.
+* **Inline Quick Add (`+`):** Add a dated task or event from the widget header (or on any day header in Week view), optionally selecting time and the target Markdown note (auto-completed from your vault).
+* **Relative Countdown Pills & Weather:** Displays `Now` / `in 15m` countdown pills for today's active/upcoming items alongside hourly [Weather Forecasts](../features/weather.md) (`⛅ 16°C`, rain alert badge above 40% probability).
+* **Fast Navigation & Sidebar Mode:** Clicking an item focuses it in the calendar. When opened via **Open calendar sidebar** in Obsidian's side dock, a compact **Widget / Calendar** toggle lets you use this full widget alongside the docked calendar view without cramped narrow layouts.
 
 !!! note "Weather Cache & Privacy"
     Weather forecasts are powered by Open-Meteo, fetched client-side, and cached in-memory. If weather is disabled in settings or coordinates are unconfigured, events gracefully render without weather badges.

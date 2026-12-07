@@ -400,6 +400,13 @@
         "addDesc": "Selecione um arquivo de modelo do seu cofre para adicionar à lista de predefinições.",
         "addPlaceholder": "Escolha uma nota de modelo para adicionar...",
         "removeButton": "Remover"
+      },
+      "interfaceLanguage": {
+        "label": "Interface language",
+        "description": "Choose the language for plugin UI, settings, and calendar dates.",
+        "options": {
+          "auto": "Auto (follow Obsidian)"
+        }
       }
     },
     "reminders": {
@@ -1334,7 +1341,8 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "empty": "No settings match \"{{query}}\"."
     }
   },
   "modals": {
@@ -2473,6 +2481,19 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
+      }
+    }
+  },
+  "sidebar": {
+    "miniMonth": {
+      "weekdays": {
+        "sun": "S",
+        "mon": "M",
+        "tue": "T",
+        "wed": "W",
+        "thu": "T",
+        "fri": "F",
+        "sat": "S"
       }
     }
   }

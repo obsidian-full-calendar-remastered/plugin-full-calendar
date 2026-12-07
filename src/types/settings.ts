@@ -42,6 +42,7 @@ export type LinkedNoteLinkStrategy = 'name' | 'deadline';
 
 export type TasksBacklogDateTarget = TasksDateTarget;
 export type TasksDisplayFormat = 'standard' | 'dayPlanner';
+export type InterfaceLanguage = 'auto' | 'en' | 'ru';
 
 export interface TasksIntegrationSettings {
   backlogDateTarget: TasksBacklogDateTarget;
@@ -50,6 +51,8 @@ export interface TasksIntegrationSettings {
   taskDisplayFormat?: TasksDisplayFormat;
   includeGlobalQueryInBacklog?: boolean;
   backlogQuery?: string;
+  defaultTaskNotePath?: string;
+  lastTaskTargetNotePath?: string;
 }
 
 export interface MilestonesSettings {
@@ -167,6 +170,11 @@ export interface FcrReminderCompanionSettings {
 
 export interface FullCalendarSettings {
   calendarSources: CalendarInfo[];
+  /**
+   * Optional language override for plugin UI, settings, and date formatting.
+   * 'auto' follows Obsidian's configured language.
+   */
+  interfaceLanguage?: InterfaceLanguage;
   /**
    * ID of the calendar pre-selected when creating an event. Undefined or null
    * means "use the first writable calendar in settings order".
@@ -304,6 +312,7 @@ export const REMOTE_AGENT_ASSET_BASE_URL = 'https://fcr-cdn.plugin-fcr.workers.d
 export const DEFAULT_AGENT_SPEC_URL = `${REMOTE_AGENT_ASSET_BASE_URL}/agent-spec.md`;
 
 export const DEFAULT_SETTINGS: FullCalendarSettings = {
+  interfaceLanguage: 'auto',
   sidebarConfig: {
     enabled: true,
     width: 290,
@@ -384,7 +393,9 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
     openEditModalAfterBacklogDrop: false,
     taskDisplayFormat: 'dayPlanner',
     includeGlobalQueryInBacklog: false,
-    backlogQuery: ''
+    backlogQuery: '',
+    defaultTaskNotePath: '',
+    lastTaskTargetNotePath: ''
   },
   milestones: {
     counters: {},

@@ -8,6 +8,7 @@ import { EventRef, Workspace } from 'obsidian';
 import { FullCalendarSettings } from '../../types/settings';
 import { ViewContext } from './ViewContext';
 import { resolveCalendarRenderConfig, ResolvedCalendarProps } from './CalendarViewConfigResolver';
+import { i18n } from '../../features/i18n/i18n';
 
 type WorkspaceWithCustomEvents = Workspace & {
   on(
@@ -19,6 +20,7 @@ type WorkspaceWithCustomEvents = Workspace & {
 
 export class ViewSettingsHandler {
   private eventRef: EventRef | null = null;
+  private lastLanguage: string = i18n.language || 'en';
 
   constructor(
     private ctx: ViewContext,
@@ -32,6 +34,13 @@ export class ViewSettingsHandler {
     const customWorkspace = this.ctx.app.workspace as WorkspaceWithCustomEvents;
 
     this.eventRef = customWorkspace.on('full-calendar:settings-updated', updatedSettings => {
+      const currentLanguage = i18n.language || 'en';
+      if (currentLanguage !== this.lastLanguage) {
+        this.lastLanguage = currentLanguage;
+        void this.ctx.refreshView();
+        return;
+      }
+
       const cal = this.ctx.fullCalendarView;
       const renderConfig = this.getRenderConfig();
       if (!cal || !renderConfig || !this.ctx.viewEnhancer) {

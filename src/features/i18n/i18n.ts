@@ -13,8 +13,9 @@
 import i18next from 'i18next';
 import { App, requestUrl, normalizePath, getLanguage } from 'obsidian';
 
-// Load English as default and fallback statically
+// Load English as default and fallback statically; bundle Russian so offline/CDN issues never leave mixed locales
 import en from './locales/en.json';
+import ru from './locales/ru.json';
 
 const REMOTE_I18N_ASSET_BASE_URL = 'https://fcr-cdn.plugin-fcr.workers.dev/assets/i18n';
 
@@ -22,7 +23,8 @@ const REMOTE_I18N_ASSET_BASE_URL = 'https://fcr-cdn.plugin-fcr.workers.dev/asset
  * Type-safe translation resources container
  */
 const resources: Record<string, { translation: Record<string, unknown> }> = {
-  en: { translation: en }
+  en: { translation: en },
+  ru: { translation: ru }
 };
 
 function applyLocaleResource(language: LanguageCode, parsedData: Record<string, unknown>): void {
@@ -100,24 +102,57 @@ export async function refreshCurrentI18nLocaleForVersionUpdate(
   return true;
 }
 
-/**
- * Initialize the i18n system
- * @param app Obsidian App instance
- * @param pluginId The plugin's manifest ID (e.g. plugin.manifest.id)
- */
-export async function initializeI18n(app: App, pluginId: string): Promise<void> {
-  const detectedLanguage = getObsidianLanguage(app);
+function deepMergeRecords(
+  base: Record<string, unknown>,
+  override: Record<string, unknown>
+): Record<string, unknown> {
+  const result: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    const baseVal = result[key];
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      typeof baseVal === 'object' &&
+      baseVal !== null &&
+      !Array.isArray(baseVal)
+    ) {
+      result[key] = deepMergeRecords(
+        baseVal as Record<string, unknown>,
+        value as Record<string, unknown>
+      );
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function resolveTargetLanguage(app: App, languageOverride?: string): string {
+  if (languageOverride && languageOverride !== 'auto') {
+    return languageOverride;
+  }
+  return getObsidianLanguage(app);
+}
+
+async function resolveLanguageResource(
+  app: App,
+  pluginId: string,
+  languageOverride?: string
+): Promise<string> {
+  const detectedLanguage = resolveTargetLanguage(app, languageOverride);
   let resolvedLanguage = 'en';
 
   if (isSupportedLanguage(detectedLanguage) && detectedLanguage !== 'en') {
+    const hasBundledResource = Object.prototype.hasOwnProperty.call(resources, detectedLanguage);
     try {
       const { localeFile } = getLocaleCachePath(app, pluginId, detectedLanguage);
-
       let localeDataStr = '';
 
-      // Check if the localized translation is already present in the plugin directory
       if (await app.vault.adapter.exists(localeFile)) {
         localeDataStr = await app.vault.adapter.read(localeFile);
+      } else if (hasBundledResource) {
+        resolvedLanguage = detectedLanguage;
       } else {
         const parsedData = await downloadLocaleData(app, pluginId, detectedLanguage);
         applyLocaleResource(detectedLanguage, parsedData);
@@ -127,13 +162,33 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
 
       if (localeDataStr) {
         const parsedData = JSON.parse(localeDataStr) as Record<string, unknown>;
-        applyLocaleResource(detectedLanguage, parsedData);
+        const bundledBase = hasBundledResource ? resources[detectedLanguage].translation : {};
+        applyLocaleResource(detectedLanguage, deepMergeRecords(bundledBase, parsedData));
         resolvedLanguage = detectedLanguage;
       }
     } catch {
-      // Fails gracefully back to 'en' if network is down and cache is empty
+      if (hasBundledResource) {
+        resolvedLanguage = detectedLanguage;
+      }
+      // Otherwise fails gracefully back to 'en' if network is down and cache is empty
     }
   }
+
+  return resolvedLanguage;
+}
+
+/**
+ * Initialize the i18n system
+ * @param app Obsidian App instance
+ * @param pluginId The plugin's manifest ID (e.g. plugin.manifest.id)
+ * @param languageOverride Optional explicit language code or 'auto'
+ */
+export async function initializeI18n(
+  app: App,
+  pluginId: string,
+  languageOverride = 'auto'
+): Promise<void> {
+  const resolvedLanguage = await resolveLanguageResource(app, pluginId, languageOverride);
 
   await i18next.init({
     lng: resolvedLanguage,
@@ -149,6 +204,43 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
 }
 
 /**
+ * Switch the active plugin language at runtime without restarting Obsidian.
+ */
+export async function applyPluginLanguage(
+  app: App,
+  pluginId: string,
+  languageOverride = 'auto'
+): Promise<string> {
+  const resolvedLanguage = await resolveLanguageResource(app, pluginId, languageOverride);
+  if (!i18next.isInitialized) {
+    await initializeI18n(app, pluginId, languageOverride);
+    return i18next.language || resolvedLanguage;
+  }
+  await i18next.changeLanguage(resolvedLanguage);
+  return i18next.language || resolvedLanguage;
+}
+
+const LOCALE_TAG_MAP: Record<string, string> = {
+  en: 'en-US',
+  ru: 'ru-RU',
+  de: 'de-DE',
+  fr: 'fr-FR',
+  it: 'it-IT',
+  es: 'es-ES',
+  zh: 'zh-CN',
+  'pt-BR': 'pt-BR'
+};
+
+/**
+ * Returns a BCP-47 locale tag aligned with the active plugin language so
+ * date/time formatting never leaks a mismatched OS locale.
+ */
+export function getEffectiveLocaleTag(): string {
+  const lang = i18next.language || 'en';
+  return LOCALE_TAG_MAP[lang] || 'en-US';
+}
+
+/**
  * Get the i18next instance for translations
  * Use this in your components: i18n.t('key')
  */
@@ -158,7 +250,11 @@ function resolveFallbackEn(key: string, options?: Record<string, string | number
   const parts = key.split('.');
   let current: unknown = en;
   for (const part of parts) {
-    if (current && typeof current === 'object' && part in (current as Record<string, unknown>)) {
+    if (
+      current &&
+      typeof current === 'object' &&
+      Object.prototype.hasOwnProperty.call(current, part)
+    ) {
       current = (current as Record<string, unknown>)[part];
     } else {
       return key;
@@ -184,5 +280,6 @@ export const t = (key: string, options?: Record<string, string | number | null>)
   if (!i18next.isInitialized) {
     return resolveFallbackEn(key, options);
   }
-  return i18next.t(key, options);
+  const translated = i18next.t(key, options);
+  return typeof translated === 'string' ? translated : resolveFallbackEn(key, options);
 };

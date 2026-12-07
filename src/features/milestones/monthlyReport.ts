@@ -10,6 +10,7 @@ import type FullCalendarPlugin from '../../main';
 import baseTemplate from './assets/template.md';
 import { FullCalendarSettings } from '../../types/settings';
 import { CalendarInfo } from '../../types/calendar_settings';
+import { getEffectiveLocaleTag } from '../i18n/i18n';
 
 const REMOTE_TEMPLATE_URL = 'https://fcr-cdn.plugin-fcr.workers.dev/assets/milestones/template.md';
 const TEMP_FILE_NAME = 'Full Calendar - Monthly Milestones (Temp).md';
@@ -183,7 +184,7 @@ function formatMonthName(monthKey: string): string {
   try {
     const [year, month] = monthKey.split('-').map(Number);
     const date = new Date(year, month - 1, 1);
-    return date.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return date.toLocaleDateString(getEffectiveLocaleTag(), { month: 'long', year: 'numeric' });
   } catch {
     return monthKey;
   }

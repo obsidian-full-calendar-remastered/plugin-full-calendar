@@ -637,7 +637,7 @@ export class FullCalendarSettingTab {
     if (!hasAnyMatches) {
       const emptyEl = containerEl.createDiv('full-calendar-settings-search-empty');
       emptyEl.createEl('p', {
-        text: `No settings match "${query}".`
+        text: t('settings.search.empty', { query })
       });
     }
   }

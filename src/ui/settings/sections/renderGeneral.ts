@@ -7,7 +7,8 @@
 import { PluginState } from '../../../core/PluginState';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
-import { t } from '../../../features/i18n/i18n';
+import { applyPluginLanguage, t } from '../../../features/i18n/i18n';
+import type { InterfaceLanguage } from '../../../types/settings';
 import { createDescWithDocs } from '../docsLinks';
 import { renderWeatherSettings } from '../../../features/weather/WeatherSettings';
 import { showLoadDebugLogModal } from '../../modals/showLoadDebugLogModal';
@@ -32,6 +33,23 @@ export function renderGeneralSettings(
   _plugin: FullCalendarPlugin,
   _rerender: () => void
 ): void {
+  new Setting(containerEl)
+    .setName(t('settings.general.interfaceLanguage.label'))
+    .setDesc(t('settings.general.interfaceLanguage.description'))
+    .addDropdown(dropdown => {
+      dropdown.addOption('auto', t('settings.general.interfaceLanguage.options.auto'));
+      dropdown.addOption('en', 'English');
+      dropdown.addOption('ru', 'Русский');
+      dropdown.setValue(PluginState.getSettings().interfaceLanguage ?? 'auto');
+      dropdown.onChange(async value => {
+        const nextLanguage = value as InterfaceLanguage;
+        PluginState.getSettings().interfaceLanguage = nextLanguage;
+        await applyPluginLanguage(_plugin.app, _plugin.manifest.id, nextLanguage);
+        await PluginState.saveSettings();
+        _rerender();
+      });
+    });
+
   const desktopViewOptions: { [key: string]: string } = { ...INITIAL_VIEW_OPTIONS.DESKTOP };
   if (PluginState.getSettings().enableAdvancedCategorization) {
     desktopViewOptions['resourceTimelineWeek'] = 'settings.viewOptions.timelineWeek';

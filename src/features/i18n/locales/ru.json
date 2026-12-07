@@ -350,6 +350,13 @@
       }
     },
     "general": {
+      "interfaceLanguage": {
+        "label": "Язык интерфейса",
+        "description": "Выберите язык интерфейса, настроек и формата дат в плагине.",
+        "options": {
+          "auto": "Авто (как в Obsidian)"
+        }
+      },
       "desktopInitialView": {
         "label": "Начальное представление на компьютере",
         "description": "Выберите начальный диапазон просмотра на настольных устройствах."
@@ -1275,6 +1282,12 @@
         "dayPlanner": "Формат Day Planner"
       }
     },
+    "search": {
+      "ariaLabel": "Search settings",
+      "placeholder": "Search settings...",
+      "clearAriaLabel": "Clear search",
+      "empty": "No settings match \"{{query}}\"."
+    },
     "tasknotesIntegration": {
       "title": "Интеграция TaskNotes",
       "descriptionConfigured": "Настройте, как NLP-запросы направляются в TaskNotes.",
@@ -1330,11 +1343,6 @@
         "desc": "Включите, если вы синхронизируете хранилище Obsidian между устройствами и хотите избежать повторного входа на каждом устройстве. Оставьте выключенным для максимальной локальной безопасности (используется цепочка ключей ОС)."
       },
       "keychainMissing": "Учётные данные цепочки ключей отсутствуют на этом устройстве"
-    },
-    "search": {
-      "ariaLabel": "Search settings",
-      "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
     }
   },
   "modals": {
@@ -1367,7 +1375,7 @@
       "buttons": {
         "openNote": "Открыть заметку",
         "delete": "Удалить",
-        "save": "Сохранить событие"
+        "save": "Сохранить"
       },
       "errors": {
         "createNoCalendars": "Нельзя создать событие: нет доступных календарей для записи.",
@@ -1888,7 +1896,7 @@
         "taskScheduled": "Задача успешно запланирована"
       },
       "workspace": {
-        "switcherLabel": "Рабочее пространство"
+        "switcherLabel": "Пространство"
       },
       "buttons": {
         "analysis": "Анализ",
@@ -2473,6 +2481,19 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
+      }
+    }
+  },
+  "sidebar": {
+    "miniMonth": {
+      "weekdays": {
+        "sun": "Вс",
+        "mon": "Пн",
+        "tue": "Вт",
+        "wed": "Ср",
+        "thu": "Чт",
+        "fri": "Пт",
+        "sat": "Сб"
       }
     }
   }

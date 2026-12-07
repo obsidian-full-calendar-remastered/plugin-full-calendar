@@ -28,7 +28,7 @@ import EventCache from './core/EventCache';
 import { manageTimezone } from './features/timezone/Timezone';
 import { Plugin, TFile, TFolder, App, EventRef, normalizePath } from 'obsidian';
 import type { Workspace } from 'obsidian';
-import { initializeI18n, t } from './features/i18n/i18n';
+import { applyPluginLanguage, initializeI18n, t } from './features/i18n/i18n';
 import './styles.css';
 import { livePreviewCoordinator } from './features/livepreview/LivePreviewCoordinator';
 import { LoadDebugProfiler } from './utils/LoadDebugProfiler';
@@ -608,6 +608,11 @@ export default class FullCalendarPlugin extends Plugin {
     PluginState.setSettings(migratedSettings);
     this.#loadedSettings = JSON.stringify(PluginState.getSettings());
     PluginState.getCache().enhancer.updateSettings(PluginState.getSettings());
+    await applyPluginLanguage(
+      this.app,
+      this.manifest.id,
+      migratedSettings.interfaceLanguage ?? 'auto'
+    );
 
     // Save back to disk if any migration or sanitization occurred.
     if (needsSave) {
@@ -688,11 +693,22 @@ export default class FullCalendarPlugin extends Plugin {
     const newSourcesString = JSON.stringify(newSettingsObj.calendarSources);
     const oldSourcesString = JSON.stringify(oldSettingsObj.calendarSources);
 
+    const languageChanged = oldSettingsObj.interfaceLanguage !== newSettingsObj.interfaceLanguage;
+    if (languageChanged) {
+      await applyPluginLanguage(
+        this.app,
+        this.manifest.id,
+        newSettingsObj.interfaceLanguage ?? 'auto'
+      );
+      PluginState.getProviderRegistry().refreshBacklogViews();
+    }
+
     if (newSourcesString !== oldSourcesString) {
       this.app.workspace.trigger('full-calendar:sources-changed');
     }
 
     const viewSettingsChanged =
+      languageChanged ||
       oldSettingsObj.firstDay !== newSettingsObj.firstDay ||
       oldSettingsObj.timeFormat24h !== newSettingsObj.timeFormat24h ||
       JSON.stringify(oldSettingsObj.initialView) !== JSON.stringify(newSettingsObj.initialView) ||

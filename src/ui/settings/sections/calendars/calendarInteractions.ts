@@ -12,7 +12,11 @@ import { DateTime } from 'luxon';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
 import { resolveEffectiveTimezone } from '../../../../features/timezone/Timezone';
 import { isLightColor } from '../../../calendar/utils';
+import { createCalendarChildElement } from './calendarDom';
+import { appendEventLocationElement } from './calendarEventLocation';
 import type { ExtraRenderProps } from './calendar';
+
+export { createCalendarChildElement } from './calendarDom';
 
 const MAX_MONTH_CELL_DOTS = 4;
 
@@ -62,33 +66,6 @@ const getDayBoundsInZone = (
     startDate,
     endDate
   };
-};
-
-export const createCalendarChildElement = <K extends keyof HTMLElementTagNameMap>(
-  parent: HTMLElement,
-  tag: K,
-  options?: { cls?: string; text?: string; attr?: Record<string, string> }
-): HTMLElementTagNameMap[K] => {
-  if (typeof parent.createEl === 'function') {
-    return parent.createEl(tag, options);
-  }
-  const el = parent.ownerDocument.createElementNS(
-    'http://www.w3.org/1999/xhtml',
-    tag
-  ) as HTMLElementTagNameMap[K];
-  if (options?.cls) {
-    el.className = options.cls;
-  }
-  if (options?.text !== undefined) {
-    el.textContent = options.text;
-  }
-  if (options?.attr) {
-    for (const [k, v] of Object.entries(options.attr)) {
-      el.setAttribute(k, v);
-    }
-  }
-  parent.appendChild(el);
-  return el;
 };
 
 const clearElementChildren = (el: HTMLElement): void => {
@@ -401,9 +378,17 @@ export function createMobileAgendaManager(
         timeEl.textContent = `${startStr}${endStr}`;
       }
 
-      createCalendarChildElement(itemEl, 'div', {
+      const contentEl = createCalendarChildElement(itemEl, 'div', {
+        cls: 'ofc-mobile-agenda-item-content'
+      });
+
+      createCalendarChildElement(contentEl, 'div', {
         cls: 'ofc-mobile-agenda-item-title',
         text: event.title
+      });
+
+      appendEventLocationElement(contentEl, event.extendedProps?.location, {
+        extraClass: 'ofc-mobile-agenda-item-location'
       });
 
       itemEl.addEventListener('click', ev => {

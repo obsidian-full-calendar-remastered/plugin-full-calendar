@@ -47,6 +47,7 @@ import {
   getEventInstanceKey,
   setupCalendarNavigationGestures
 } from './calendarInteractions';
+import { attachListEventLocation } from './calendarEventLocation';
 import { createWeatherDecorator } from './calendarWeather';
 import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorResolver';
 
@@ -539,7 +540,7 @@ export async function renderCalendar(
     eventDrop: modifyEventCallback,
     eventResize: modifyEventCallback,
 
-    eventDidMount: ({ event, el }) => {
+    eventDidMount: ({ event, el, view }) => {
       if (event.extendedProps.isShadow) {
         el.addClass('fc-event-shadow');
         return;
@@ -550,6 +551,12 @@ export async function renderCalendar(
         if (ghostColor) {
           el.style.setProperty('--event-color', ghostColor);
         }
+        attachListEventLocation({
+          event,
+          el,
+          viewType: view?.type,
+          interactiveLinks: false
+        });
         onEventDidMount?.(event, el);
         return;
       }
@@ -589,6 +596,8 @@ export async function renderCalendar(
         toggleTask,
         getRecurringInstanceState
       });
+
+      attachListEventLocation({ event, el, viewType: view?.type });
 
       onEventDidMount?.(event, el);
     },

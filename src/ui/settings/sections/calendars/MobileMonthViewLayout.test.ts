@@ -684,4 +684,79 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     await renderCalendar(nestedEmbedEl, [], {});
     expect(nestedEmbedEl.classList.contains('ofc-calendar-height-auto')).toBe(false);
   });
+
+  it('renders event locations inside mobile agenda items, stops row click on URL links, and preserves row click on plain text', async () => {
+    const eventClick = jest.fn();
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+    mockPlatform.isMobile = true;
+
+    try {
+      const cal = (await renderCalendar(containerEl, [], {
+        forceNarrow: true,
+        initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' },
+        eventClick
+      })) as unknown as MockCalendarInstance;
+
+      cal.getEvents.mockReturnValue([
+        {
+          id: 'loc-1',
+          title: 'Lunch',
+          allDay: false,
+          start: new Date(2026, 11, 8, 12, 0),
+          end: new Date(2026, 11, 8, 13, 0),
+          extendedProps: { location: 'Main Street 3' }
+        },
+        {
+          id: 'loc-2',
+          title: 'Standup',
+          allDay: false,
+          start: new Date(2026, 11, 8, 14, 0),
+          end: new Date(2026, 11, 8, 14, 30),
+          extendedProps: { location: 'https://meet.google.com/abc-def' }
+        },
+        {
+          id: 'loc-3',
+          title: 'Focus Block',
+          allDay: false,
+          start: new Date(2026, 11, 8, 15, 0),
+          end: new Date(2026, 11, 8, 16, 0),
+          extendedProps: {}
+        }
+      ]);
+
+      cal.options.dateClick?.({
+        date: new Date(2026, 11, 8),
+        dateStr: '2026-12-08',
+        dayEl: document.createElement('div'),
+        jsEvent: new MouseEvent('click', { button: 0 }),
+        view: { type: 'dayGridMonth' }
+      });
+
+      const items = Array.from(
+        containerEl.querySelectorAll<HTMLElement>('.ofc-mobile-agenda-item')
+      );
+      expect(items).toHaveLength(3);
+
+      const plainLocText = items[0].querySelector(
+        '.ofc-mobile-agenda-item-location .ofc-event-location-text'
+      );
+      expect(plainLocText?.textContent).toBe('Main Street 3');
+      plainLocText?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      expect(eventClick).toHaveBeenCalledTimes(1);
+
+      const urlLink = items[1].querySelector<HTMLAnchorElement>(
+        '.ofc-mobile-agenda-item-location a.ofc-event-location-link'
+      );
+      expect(urlLink?.getAttribute('href')).toBe('https://meet.google.com/abc-def');
+      const linkClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+      urlLink?.dispatchEvent(linkClick);
+      expect(linkClick.defaultPrevented).toBe(true);
+      expect(openSpy).toHaveBeenCalledWith('https://meet.google.com/abc-def');
+      expect(eventClick).toHaveBeenCalledTimes(1);
+
+      expect(items[2].querySelector('.ofc-mobile-agenda-item-location')).toBeNull();
+    } finally {
+      openSpy.mockRestore();
+    }
+  });
 });

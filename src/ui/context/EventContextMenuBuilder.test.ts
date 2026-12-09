@@ -414,6 +414,30 @@ describe('EventContextMenuBuilder location URL actions', () => {
     openSpy.mockRestore();
   });
 
+  it('trims surrounding whitespace/newlines from location URL before opening', async () => {
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { mockEventApi } = await makeContextMenuSetup({
+      location: '  https://meet.google.com/padded-url \n',
+      isEditable: false
+    });
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      mockEventApi as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    const item = mockMenuItems.find(i => i.title === 'ui.view.contextMenu.openLocationUrl');
+    expect(item).toBeDefined();
+    item?.onClick?.();
+    await new Promise(resolve => window.setTimeout(resolve, 10));
+
+    expect(openSpy).toHaveBeenCalledWith('https://meet.google.com/padded-url', '_blank');
+    openSpy.mockRestore();
+  });
+
   it('does NOT show location menu item when location is a plain string', async () => {
     const { openEventContextMenu } = await import('./EventContextMenuBuilder');
     const { mockEventApi } = await makeContextMenuSetup({

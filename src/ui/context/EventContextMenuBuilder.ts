@@ -12,18 +12,7 @@ import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { getEventInstanceDate } from '../../features/timezone/Timezone';
-
-/**
- * Returns true when `str` is an absolute URL with an http or https scheme.
- */
-function isValidUrl(str: string): boolean {
-  try {
-    const url = new URL(str);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 
 type ActionGroup = EventContextAction[];
 
@@ -91,8 +80,8 @@ export async function openEventContextMenu(
 
   // Location URL action: available for all events regardless of provider or editability.
   const hasPriorItems = { value: false };
-  const locationStr = event.location;
-  if (locationStr && isValidUrl(locationStr)) {
+  const locationUrl = normalizeEventLocation(event.location);
+  if (locationUrl && isHttpLocationUrl(locationUrl)) {
     addActionGroup(
       menu,
       [
@@ -101,7 +90,7 @@ export async function openEventContextMenu(
           title: t('ui.view.contextMenu.openLocationUrl'),
           icon: 'external-link',
           run: async () => {
-            window.open(locationStr, '_blank');
+            window.open(locationUrl, '_blank');
           }
         }
       ],

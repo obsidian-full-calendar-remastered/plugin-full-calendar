@@ -85,7 +85,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'CalDAV Auto-Discovery',
         description:
-          'Standard RFC 5397 / RFC 4791 [CalDAV auto-discovery](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav/#fastmail) for Fastmail, Nextcloud, and [Apple Reminders](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) collections, querying principal endpoints and calendar home sets for one-click setup.'
+          'Standard RFC 5397 / RFC 4791 [CalDAV auto-discovery](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav/#fastmail) for Fastmail, Nextcloud, and [CalDAV Tasks](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) collections, querying principal endpoints and calendar home sets for one-click setup.'
       },
       {
         type: 'new',
@@ -132,7 +132,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Dedicated CalDAV Tasks Provider',
         description:
-          'Manage [CalDAV tasks (VTODO)](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) with Apple Reminders compatibility, task backlog integration, and ETag conflict safety.'
+          'Manage [CalDAV tasks (VTODO)](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) with task backlog integration and ETag conflict safety.'
       },
       {
         type: 'new',

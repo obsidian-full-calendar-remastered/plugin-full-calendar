@@ -43,12 +43,12 @@ Full Calendar now features dedicated, first-class support for the **Obsidian Jou
 
 ---
 
-## 🗓️ Dedicated CalDAV Tasks Provider & Apple Reminders Sync
+## 🗓️ Dedicated CalDAV Tasks Provider
 
 Manage tasks and to-dos stored as standard iCalendar `VTODO` resources independently from appointment calendars.
 
 *   **Isolated Task Collection**: Add dedicated CalDAV task collections that strictly enforce RFC 5545 task semantics and keep tasks separated from appointment schedules.
-*   **Apple Reminders Compatibility**: Tested with iCloud Reminders via CalDAV, preserving vendor-specific properties (`X-APPLE-*`) and handling complex alarm structures.
+*   **Standard VTODO Compatibility**: Preserves vendor-specific properties and handles complex alarm structures across standard CalDAV task servers (such as Fastmail and Nextcloud).
 *   **Task Backlog Integration**: Undated tasks automatically feed into the unified [Task Backlog](user/features/tasks-backlog.md) for drag-and-drop scheduling onto the calendar grid.
 *   **Conflict-Safe Synchronization**: Employs conditional HTTP headers (`If-Match` with quoted ETags and `If-None-Match: *`) to prevent overwriting edits made on other devices.
 

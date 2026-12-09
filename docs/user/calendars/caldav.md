@@ -98,7 +98,7 @@ caldav.fastmail.com
 
 or `https://caldav.fastmail.com/`.
 
-Full Calendar will automatically discover your principal and query your calendar home set using standard CalDAV auto-discovery (RFC 5397 / RFC 4791). Both your event calendars and all your Apple Reminders / task categories (*Habits*, *Work*, *Personal*, etc.) will be found and presented for selection.
+Full Calendar will automatically discover your principal and query your calendar home set using standard CalDAV auto-discovery (RFC 5397 / RFC 4791). Both your event calendars and all your task lists (*Habits*, *Work*, *Personal*, etc.) will be found and presented for selection.
 
 If you prefer to connect directly to a specific collection without discovery, check **Manual collection URL** and provide the direct collection URL.
 

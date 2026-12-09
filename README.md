@@ -31,7 +31,7 @@ Full Calendar supports multiple calendar sources:
 - [**Journals**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/journals/): Events from selected Obsidian Journals Day journals
 - [**ICS**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/ics/): Read-only remote or local ICS files
 - [**CalDAV**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav/): Two-way sync with CalDAV servers
-- [**CalDAV Tasks**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/): Two-way VTODO task/reminder sync, tested with iCloud Reminders
+- [**CalDAV Tasks**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/): Two-way VTODO task sync with standard CalDAV servers (e.g., Fastmail, Nextcloud)
 - [**Google Calendar**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/gcal/): Two-way sync with Google Calendar
 - [**Google Tasks**](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/gtasks/): Two-way sync with Google Tasks
 

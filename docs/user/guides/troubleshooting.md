@@ -151,7 +151,7 @@ Use this page as a first response checklist for common issues.
 ??? question "CalDAV Tasks: 401 Unauthorized, collection errors, or task conflicts"
     <a id="caldav-tasks-troubleshooting"></a>
     - **Use direct VTODO collection URL:** CalDAV Tasks requires the direct URL to the task/reminder collection itself (typically ending in `/tasks/` or a collection UUID), rather than an account principal root.
-    - **Apple Reminders app-specific password:** For iCloud Reminders via CalDAV, generate an [Apple app-specific password](https://support.apple.com/en-us/HT204397) from appleid.apple.com. Standard Apple Account passwords will be rejected with 401 Unauthorized.
+    - **iCloud Reminders (`Reminders ⚠️`) not syncing:** Apple migrated upgraded iCloud Reminders (iOS 13 / macOS Catalina and later) to a private CloudKit store that does not sync over CalDAV. Any remaining `Reminders ⚠️` collection on `caldav.icloud.com` is an empty legacy placeholder. Use a standard CalDAV task provider (such as Fastmail or Nextcloud) instead.
     - **ETag conflict errors (412 Precondition Failed):** The task was edited on another device since the last refresh. Run `Full Calendar: Revalidate remote calendars` to refresh task state and ETags before retrying your update.
     - **Backlog vs Calendar placement:** Tasks without `DTSTART` or `DUE` dates automatically land in the [Task Backlog](../features/tasks-backlog.md) rather than the calendar grid. Drag them onto the calendar to schedule them.
 

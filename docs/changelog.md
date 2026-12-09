@@ -93,7 +93,7 @@ Corresponds to
     - [Agent Tool Specification](architecture/api/agent-spec.md)
 
 -   **[CalDAV Auto-Discovery](user/calendars/caldav.md)** ([#419](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/419))
-    _Implemented standard RFC 5397 / RFC 4791 CalDAV auto-discovery. Automatically queries principal endpoints and calendar-home-sets for Fastmail, Apple Reminders, and Nextcloud, presenting event calendars and task lists for one-click selection._
+    _Implemented standard RFC 5397 / RFC 4791 CalDAV auto-discovery. Automatically queries principal endpoints and calendar-home-sets for standard CalDAV servers like Fastmail and Nextcloud, presenting event calendars and task lists for one-click selection._
     - [CalDAV Guide](user/calendars/caldav.md)
     - [CalDAV Tasks Guide](user/calendars/caldav-tasks.md)
 
@@ -168,7 +168,7 @@ Corresponds to
     - [Provider Implementations & Architecture](architecture/calendars/provider-implementations.md#daily-note-provider)
 
 -   **[Dedicated CalDAV Tasks (VTODO) Provider](user/calendars/caldav-tasks.md)** ([#369](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/369))
-    _Added dedicated CalDAV Tasks calendar source supporting RFC 5545 VTODO semantics, Apple Reminders compatibility, undated task backlog caching, and ETag conditional conflict protection._
+    _Added dedicated CalDAV Tasks calendar source supporting RFC 5545 VTODO semantics, vendor-extension preservation, undated task backlog caching, and ETag conditional conflict protection._
     - [CalDAV Tasks Guide](user/calendars/caldav-tasks.md)
     - [CalDAV Tasks Architecture](architecture/calendars/provider-implementations.md#caldav-tasks-provider)
 

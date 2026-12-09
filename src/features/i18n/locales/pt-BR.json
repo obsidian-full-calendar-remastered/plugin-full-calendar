@@ -993,7 +993,7 @@
       },
       "caldavTasks": {
         "title": "Tarefas CalDAV",
-        "description": "Conecte listas de tarefas CalDAV compatíveis com VTODO, incluindo o Lembretes da Apple.",
+        "description": "Conecte listas de tarefas CalDAV compatíveis com VTODO (ex.: Fastmail, Nextcloud).",
         "backlogTitle": "Backlog de tarefas CalDAV",
         "untitledTask": "Tarefa sem título",
         "importButton": "Adicionar lista de tarefas",

@@ -1752,7 +1752,9 @@
       "waitingModalTitle": "Aguardando autenticação",
       "waitingModalDesc": "O Obsidian está aguardando a conclusão da autenticação no navegador. Depois de concluída, esta janela será fechada automaticamente.",
       "waitingModalCancel": "Cancelar",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Contas do Google",
     "copyPasteAuth": {
@@ -1821,7 +1823,9 @@
       "failed": "Falha ao conectar a conta do Outlook. Confira o console do desenvolvedor para mais detalhes.",
       "callbackSuccess": "Autenticação concluída! Volte ao Obsidian.",
       "callbackFailed": "Falha na autenticação. Confira o console do Obsidian e tente novamente.",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Contas do Outlook",
     "docs": {

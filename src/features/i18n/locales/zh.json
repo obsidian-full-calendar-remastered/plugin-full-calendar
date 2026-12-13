@@ -1713,7 +1713,9 @@
       "waitingModalTitle": "Waiting for Authentication",
       "waitingModalDesc": "Obsidian is waiting for you to complete the authentication in your browser. Once completed, this window will close automatically.",
       "waitingModalCancel": "Cancel",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Google 账户",
     "customCredentials": {
@@ -2028,7 +2030,9 @@
       "failed": "连接 Outlook 帐户失败。请检查开发者控制台以获取详细信息。",
       "callbackSuccess": "身份验证成功！请返回 Obsidian。",
       "callbackFailed": "身份验证失败。请检查 Obsidian 控制台并重试。",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Outlook 帐户",
     "docs": {

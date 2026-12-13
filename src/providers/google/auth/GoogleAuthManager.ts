@@ -14,9 +14,17 @@ import { GoogleAccount } from '../../../types/settings';
 import { t } from '../../../features/i18n/i18n';
 import { AccountMismatchError } from '../../utils/oauthSessionStore';
 import { CredentialStore } from '../../../features/credentials/CredentialStore';
+import {
+  DEFAULT_AUTH_PROXY_BASE_URL,
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse,
+  recordRefreshFailure,
+  recordRefreshSuccess
+} from '../../utils/oauthProxyNotice';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const PROXY_REFRESH_URL = 'https://gcal-proxy-server.plugin-fcr.workers.dev/api/google/refresh';
+const PROXY_REFRESH_URL = `${DEFAULT_AUTH_PROXY_BASE_URL}/api/google/refresh`;
 const PUBLIC_CLIENT_ID = '272284435724-ltjbog78np5lnbjhgecudaqhsfba9voi.apps.googleusercontent.com';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 
@@ -90,8 +98,10 @@ export class GoogleAuthManager {
         refresh_token: refreshToken
       };
       requestBody = JSON.stringify(body);
-      requestHeaders = { 'Content-Type': 'application/json' };
+      requestHeaders = getProxyRequestHeaders(this.plugin?.manifest?.version);
     }
+
+    const accountKey = accountId || 'legacy';
 
     try {
       const response = await requestUrl({
@@ -102,7 +112,12 @@ export class GoogleAuthManager {
         throw: false
       });
 
+      if (!settings.useCustomGoogleClient) {
+        handleProxyServerNotice(response);
+      }
+
       if (response.status >= 200 && response.status < 300) {
+        recordRefreshSuccess('google', accountKey);
         const data = response.json as GoogleTokenResponse;
         // Mutate the object that was passed in / save tokens
         if (accountId) {
@@ -128,9 +143,13 @@ export class GoogleAuthManager {
         `Failed to refresh Google access token. Status: ${response.status} Body: ${response.text}`
       );
 
+      if (!settings.useCustomGoogleClient && handleUpgradeRequiredResponse('google', response)) {
+        return null;
+      }
+
       // Only permanently wipe credentials if the response body contains an explicit OAuth
       // revocation error code. Generic 400/401 responses can be caused by transient proxy
-      // failures (e.g. cold-start timeouts on gcal-proxy-server.plugin-fcr.workers.dev), captive portals,
+      // failures (e.g. cold-start timeouts on oauth.full-calendar-remastered.in), captive portals,
       // or temporary Google service disruptions — none of which should log the user out.
       const isPermanentRevocation = (() => {
         try {
@@ -143,6 +162,7 @@ export class GoogleAuthManager {
       })();
 
       if (isPermanentRevocation && !isLegacy && accountId) {
+        recordRefreshSuccess('google', accountKey);
         const account = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
         if (account) {
           CredentialStore.setGoogleAccessToken(accountId, null);
@@ -151,6 +171,8 @@ export class GoogleAuthManager {
           await PluginState.saveSettings();
           showNotice(t('google.auth.expired'));
         }
+      } else if (!isPermanentRevocation) {
+        recordRefreshFailure('google', accountKey);
       }
 
       return null;

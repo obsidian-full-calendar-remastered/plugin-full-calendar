@@ -8,6 +8,13 @@ import { t } from '../../../features/i18n/i18n';
 import { resolveOutlookAuthConfig } from './config';
 import { AccountMismatchError } from '../../utils/oauthSessionStore';
 import { CredentialStore } from '../../../features/credentials/CredentialStore';
+import {
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse,
+  recordRefreshFailure,
+  recordRefreshSuccess
+} from '../../utils/oauthProxyNotice';
 
 const ME_URL = 'https://graph.microsoft.com/v1.0/me';
 
@@ -43,12 +50,15 @@ export class OutlookAuthManager {
       const response = await requestUrl({
         method: 'POST',
         url: `${proxyBaseUrl}/api/microsoft/refresh`,
-        headers: { 'Content-Type': 'application/json' },
+        headers: getProxyRequestHeaders(this.plugin?.manifest?.version),
         body: JSON.stringify({ refresh_token: refreshToken }),
         throw: false
       });
 
+      handleProxyServerNotice(response);
+
       if (response.status >= 200 && response.status < 300) {
+        recordRefreshSuccess('outlook', account.id);
         const data = response.json as RefreshResponse;
         CredentialStore.setMicrosoftAccessToken(account.id, data.access_token);
         account.expiryDate = Date.now() + data.expires_in * 1000;
@@ -60,12 +70,18 @@ export class OutlookAuthManager {
       }
 
       console.error('Failed to refresh Outlook access token:', response.status, response.text);
+      if (handleUpgradeRequiredResponse('outlook', response)) {
+        return null;
+      }
       if (response.status === 400 || response.status === 401) {
+        recordRefreshSuccess('outlook', account.id);
         CredentialStore.setMicrosoftAccessToken(account.id, null);
         CredentialStore.setMicrosoftRefreshToken(account.id, null);
         account.expiryDate = null;
         await PluginState.saveSettings();
         showNotice(t('outlook.auth.expired'));
+      } else {
+        recordRefreshFailure('outlook', account.id);
       }
       return null;
     } catch (error) {

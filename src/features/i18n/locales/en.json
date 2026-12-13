@@ -1747,6 +1747,8 @@
       "failed": "Failed to connect Google Account. Check the developer console for details.",
       "copyModalTitle": "Google Authorization Link",
       "copyModalDesc": "Please copy the link below, paste it into your browser of choice, complete the authorization, and then return to Obsidian.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates.",
       "copyModalCopyButton": "Copy Link",
       "copyModalCopiedButton": "Copied!",
       "copyModalCloseButton": "Close",
@@ -1821,7 +1823,9 @@
       "success": "Successfully connected Outlook account!",
       "failed": "Failed to connect Outlook account. Check the developer console for details.",
       "callbackSuccess": "Authentication successful! Please return to Obsidian.",
-      "callbackFailed": "Authentication failed. Check Obsidian console and try again."
+      "callbackFailed": "Authentication failed. Check Obsidian console and try again.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Outlook Accounts",
     "description": "Manage Microsoft Outlook accounts and custom OAuth credentials.",

@@ -31,6 +31,7 @@ import { t } from '../features/i18n/i18n';
 import { LoadDebugProfiler } from '../utils/LoadDebugProfiler';
 
 import { ViewEnhancer } from '../core/ViewEnhancer';
+import { isResourceTimelineView } from './calendar/views/ViewRegistry';
 import { createDateNavigation, DateNavigation } from '../features/navigation/DateNavigation';
 import { openEventContextMenu } from './context/EventContextMenuBuilder';
 
@@ -125,6 +126,10 @@ export class CalendarView extends ItemView implements ViewContext {
     await this.onOpen();
   }
 
+  public refreshEventSources(): void {
+    this.refreshEventSourcesFromCache();
+  }
+
   getIcon(): string {
     return 'calendar-glyph';
   }
@@ -151,7 +156,7 @@ export class CalendarView extends ItemView implements ViewContext {
     sources.forEach(source => fullCalendarView.addEventSource(source));
 
     const viewType = fullCalendarView.view?.type;
-    if (viewType && viewType.includes('resourceTimeline')) {
+    if (isResourceTimelineView(viewType)) {
       this.timelineHandler.addShadowEventsToView();
     }
 
@@ -306,6 +311,9 @@ export class CalendarView extends ItemView implements ViewContext {
       }
 
       try {
+        if (this.viewEnhancer.getActiveWorkspace()?.basisQueryPath) {
+          await this.viewEnhancer.loadBasesFilter();
+        }
         const allSources = cache.getAllEvents();
         const { sources, config: calendarConfig } = this.viewEnhancer.getEnhancedData(allSources);
 
@@ -321,8 +329,8 @@ export class CalendarView extends ItemView implements ViewContext {
 
         const handleViewChange = () => {
           const newViewType = this.fullCalendarView?.view?.type || '';
-          const wasTimeline = currentViewType.includes('resourceTimeline');
-          const isTimeline = newViewType.includes('resourceTimeline');
+          const wasTimeline = isResourceTimelineView(currentViewType);
+          const isTimeline = isResourceTimelineView(newViewType);
 
           if (wasTimeline !== isTimeline) {
             if (isTimeline) {
@@ -340,6 +348,10 @@ export class CalendarView extends ItemView implements ViewContext {
           this.zoomHandler.applyZoomForView(newViewType);
           currentViewType = newViewType;
 
+          syncSidebarDateState();
+        };
+
+        const syncSidebarDateState = () => {
           if (this.sidebarManager && this.fullCalendarView) {
             this.sidebarManager.notifyDateChange(this.fullCalendarView.getDate());
             const activeStart = this.fullCalendarView.view?.activeStart;
@@ -356,21 +368,6 @@ export class CalendarView extends ItemView implements ViewContext {
           {
             forceNarrow: this.inSidebar,
             onViewChange: handleViewChange,
-            initialView: calendarConfig.initialView,
-            defaultDate: calendarConfig.defaultDate,
-            slotMinTime: calendarConfig.slotMinTime,
-            slotMaxTime: calendarConfig.slotMaxTime,
-            allDaySlot: calendarConfig.allDaySlot,
-            timeGridDayHeaderFormat: calendarConfig.timeGridDayHeaderFormat,
-            weekends: calendarConfig.weekends,
-            hiddenDays: calendarConfig.hiddenDays,
-            dayMaxEvents: calendarConfig.dayMaxEvents,
-            slotDuration: calendarConfig.slotDuration,
-            slotLabelInterval: calendarConfig.slotLabelInterval,
-            headerToolbar: calendarConfig.headerToolbar,
-            footerToolbar: calendarConfig.footerToolbar,
-            height: calendarConfig.height,
-            weatherHide: calendarConfig.weatherHide,
             initialSearchQuery: this.searchHandler.eventSearchQuery,
             onSearchQueryChange: (query: string) => {
               this.searchHandler.eventSearchQuery = query;
@@ -387,6 +384,7 @@ export class CalendarView extends ItemView implements ViewContext {
             },
             onDatesSet: () => {
               this.ghostOverlayController?.handleDatesSet();
+              syncSidebarDateState();
             },
             onBlankView: liveCal => {
               const storeCount = PluginState.getCache().store.getAllEvents().length;
@@ -458,6 +456,7 @@ export class CalendarView extends ItemView implements ViewContext {
           }
         );
         this.renderConfig = renderConfig;
+        this.settingsHandler.recordMountedState(PluginState.getSettings(), renderConfig);
 
         const fcRootEl = calendarEl.createDiv({ cls: 'ofc-calendar-fc-root' });
         this.fullCalendarView = await renderCalendar(fcRootEl, sources, renderConfig);
@@ -465,7 +464,7 @@ export class CalendarView extends ItemView implements ViewContext {
 
         // Initialize shadow events if starting in timeline view
         currentViewType = this.fullCalendarView?.view?.type || '';
-        if (currentViewType.includes('resourceTimeline')) {
+        if (isResourceTimelineView(currentViewType)) {
           if (!this.timelineHandler.timelineResources) {
             const resources = this.timelineHandler.buildTimelineResources();
             this.fullCalendarView?.setOption('resources', resources);
@@ -587,7 +586,7 @@ export class CalendarView extends ItemView implements ViewContext {
             }
 
             const viewType = fullCalendarView.view?.type;
-            if (viewType && viewType.includes('resourceTimeline')) {
+            if (isResourceTimelineView(viewType)) {
               this.timelineHandler.addShadowEventsToView();
             }
           });
@@ -596,13 +595,9 @@ export class CalendarView extends ItemView implements ViewContext {
 
       this.refreshEventSourcesFromCache();
 
-      // Non-blocking background initialization for Bases filter and event cache population
+      // Non-blocking background initialization for event cache population
       void (async () => {
         try {
-          if (this.viewEnhancer) {
-            await this.viewEnhancer.loadBasesFilter();
-            this.refreshEventSourcesFromCache();
-          }
           if (!cache.initialized) {
             await cache.populate();
           }

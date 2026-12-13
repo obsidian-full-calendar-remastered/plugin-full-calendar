@@ -4,6 +4,31 @@ import { FullCalendarSettings } from '../../types/settings';
 import { toEventInput } from '../../core/interop';
 import { CachedEvent } from '../../core/EventCache';
 import { ViewContext } from './ViewContext';
+import { isResourceTimelineView } from './views/ViewRegistry';
+
+export function projectSubcategoryShadowEvents(mainEvents: EventInput[]): EventInput[] {
+  const shadowEvents: EventInput[] = [];
+  for (const event of mainEvents) {
+    if (typeof event.resourceId === 'string' && event.resourceId.includes('::')) {
+      const parentCategory = event.resourceId.split('::')[0];
+      shadowEvents.push({
+        ...event,
+        id: `${event.id}-shadow`,
+        resourceId: parentCategory,
+        extendedProps: {
+          ...event.extendedProps,
+          isShadow: true,
+          originalEventId: event.id
+        },
+        className: 'fc-event-shadow',
+        editable: false,
+        durationEditable: false,
+        startEditable: false
+      });
+    }
+  }
+  return shadowEvents;
+}
 
 interface ResourceItem {
   id: string;
@@ -18,14 +43,14 @@ export class ViewTimelineHandler {
 
   constructor(private ctx: ViewContext) {}
 
-  public buildTimelineResources(): ResourceItem[] {
+  public buildTimelineResources(options?: { forceEnable?: boolean }): ResourceItem[] {
     const resources: ResourceItem[] = [];
     const viewEnhancer = this.ctx.viewEnhancer;
     const config = viewEnhancer
       ? (viewEnhancer.getCalendarConfig() as FullCalendarSettings)
       : PluginState.getSettings();
 
-    if (!config.enableAdvancedCategorization) {
+    if (!options?.forceEnable && !config.enableAdvancedCategorization) {
       return resources;
     }
 
@@ -104,32 +129,11 @@ export class ViewTimelineHandler {
     }
 
     const currentView = this.ctx.fullCalendarView?.view?.type;
-    if (!forceTimeline && currentView && !currentView.includes('resourceTimeline')) {
+    if (!forceTimeline && currentView && !isResourceTimelineView(currentView)) {
       return shadowEvents;
     }
 
-    for (const event of mainEvents) {
-      if (typeof event.resourceId === 'string' && event.resourceId.includes('::')) {
-        const parentCategory = event.resourceId.split('::')[0];
-        const shadowEvent: EventInput = {
-          ...event,
-          id: `${event.id}-shadow`,
-          resourceId: parentCategory,
-          extendedProps: {
-            ...event.extendedProps,
-            isShadow: true,
-            originalEventId: event.id
-          },
-          className: 'fc-event-shadow',
-          editable: false,
-          durationEditable: false,
-          startEditable: false
-        };
-        shadowEvents.push(shadowEvent);
-      }
-    }
-
-    return shadowEvents;
+    return projectSubcategoryShadowEvents(mainEvents);
   }
 
   public addShadowEventsToView() {

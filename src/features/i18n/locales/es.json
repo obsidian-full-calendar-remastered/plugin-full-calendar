@@ -1008,7 +1008,11 @@
       "list": "Lista",
       "threeDays": "3 días",
       "timelineWeek": "Semana en línea de tiempo",
-      "timelineDay": "Día en línea de tiempo"
+      "timelineDay": "Día en línea de tiempo",
+      "multiWeek": "Multisemana (cuadrícula móvil)",
+      "multiDay": "Multidía (cuadrícula horaria móvil)",
+      "multiList": "Lista multisemana / multidía",
+      "timelineMulti": "Línea temporal (multisemana / multidía)"
     },
     "weekdays": {
       "sunday": "Domingo",
@@ -1598,7 +1602,28 @@
           "options": {
             "useDefault": "Use global default"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "Semanas a mostrar",
+          "description": "Número de semanas consecutivas en la vista multisemana",
+          "weeksOption": "{{count}} semanas"
+        },
+        "multiDayCount": {
+          "label": "Días móviles a mostrar",
+          "description": "Número de días consecutivos en la vista multidía",
+          "daysOption": "{{count}} días"
+        },
+        "listSpan": {
+          "label": "Rango de lista",
+          "description": "Duración mostrada en la vista de lista móvil",
+          "weeksOption": "Semanas",
+          "daysOption": "Días"
+        },
+        "timelineSpan": {
+          "label": "Rango de línea temporal",
+          "description": "Duración mostrada en la línea temporal móvil"
+        },
+        "spanResetTooltip": "Borrar anulación de rango móvil"
       },
       "calendarTypes": {
         "local": "Local:",
@@ -1866,7 +1891,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "Línea temporal ({{count}}s)",
+      "timelineMultiDaysOption": "Línea temporal ({{count}}d)",
+      "multiWeekOption": "{{count}} Semanas",
+      "multiDayOption": "{{count}} Días",
+      "multiListWeeksOption": "Lista ({{count}}s)",
+      "multiListDaysOption": "Lista ({{count}}d)",
+      "jumpBackward": "Saltar atrás",
+      "jumpForward": "Saltar adelante",
+      "units": {
+        "day": "día",
+        "days": "días",
+        "week": "semana",
+        "weeks": "semanas",
+        "month": "mes",
+        "months": "meses",
+        "year": "año",
+        "years": "años"
+      },
+      "navHints": {
+        "prev": "{{unit}} anterior",
+        "next": "{{unit}} siguiente",
+        "jumpBack": "Retroceder {{count}} {{unit}}",
+        "jumpForward": "Avanzar {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"

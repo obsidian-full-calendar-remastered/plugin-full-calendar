@@ -14,7 +14,12 @@ Access these settings in **Full Calendar Settings → Workspaces**.
 
 Each workspace can store its own set of display and filtering rules:
 
-*   **View Defaults**: Set a specific initial view (Desktop/Mobile) and default date (e.g., `Today`, `Start of Month`) for when this workspace is activated.
+*   **View Defaults**: Set a specific initial view (Desktop/Mobile) and default date (e.g., `today`, `thisWeek`, `nextWeek`, `thisMonth`, `+1d`) for when this workspace is activated. Selecting a rolling multi-unit view reveals contextual span controls:
+    *   **Multi-Week (`dayGridMultiWeek`)**: Display `2–8` consecutive weeks (default `4`), sliding 1 week or jumping a full span at a time.
+    *   **Multi-Day (`timeGridMultiDay`)**: Display `2–7` rolling days (default `3`), sliding 1 day or jumping a full span at a time.
+    *   **Multi-List (`listMulti`)**: Display `1–12` weeks or `1–60` days in list format.
+    *   **Timeline Custom Span (`resourceTimelineMulti`)**: Display `1–12` weeks or `1–31` days in Timeline format (requires [Advanced Categorization](categories.md)).
+    *   To keep the calendar toolbar uncluttered, the `Views ▾` menu keeps its standard 4 views (`Month`, `Week`/`3 Days`, `Day`, `List`) by default and surfaces configured rolling views dynamically when active in the current workspace.
 *   **Visible Calendars**: Choose a subset of your [Calendar Sources](sources.md) to display.
 *   **Default Calendar**: Override which calendar is pre-selected when creating an event in this workspace. Defaults to *Use global default*, which falls back to the [global setting](sources.md#global-source-settings). A calendar hidden by **Visible Calendars** is skipped, so new events never land somewhere this workspace cannot show them.
 *   **Category Filtering**: 

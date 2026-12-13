@@ -1153,8 +1153,12 @@
       "month": "Month",
       "list": "List",
       "threeDays": "3 Days",
+      "multiWeek": "Multi-week (rolling grid)",
+      "multiDay": "Multi-day (rolling time grid)",
+      "multiList": "Multi-week / multi-day list",
       "timelineWeek": "Timeline Week",
-      "timelineDay": "Timeline Day"
+      "timelineDay": "Timeline Day",
+      "timelineMulti": "Timeline (multi-week / multi-day)"
     },
     "weekdays": {
       "sunday": "Sunday",
@@ -1547,6 +1551,27 @@
           "label": "Mobile view",
           "description": "Default view for mobile devices"
         },
+        "multiWeekCount": {
+          "label": "Weeks to display",
+          "description": "Number of consecutive weeks shown in multi-week view",
+          "weeksOption": "{{count}} weeks"
+        },
+        "multiDayCount": {
+          "label": "Rolling days to display",
+          "description": "Number of consecutive days shown in multi-day time grid",
+          "daysOption": "{{count}} days"
+        },
+        "listSpan": {
+          "label": "List span",
+          "description": "Duration shown in the rolling list view",
+          "weeksOption": "Weeks",
+          "daysOption": "Days"
+        },
+        "timelineSpan": {
+          "label": "Timeline span",
+          "description": "Duration shown in the rolling timeline view"
+        },
+        "spanResetTooltip": "Clear rolling span override",
         "defaultDate": {
           "label": "Default open date",
           "description": "Date the calendar opens to when this workspace is active (defaults to today)",
@@ -1973,6 +1998,30 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
+      "timelineMultiWeeksOption": "Timeline ({{count}}w)",
+      "timelineMultiDaysOption": "Timeline ({{count}}d)",
+      "multiWeekOption": "{{count}} Weeks",
+      "multiDayOption": "{{count}} Days",
+      "multiListWeeksOption": "List ({{count}}w)",
+      "multiListDaysOption": "List ({{count}}d)",
+      "jumpBackward": "Jump backward",
+      "jumpForward": "Jump forward",
+      "units": {
+        "day": "day",
+        "days": "days",
+        "week": "week",
+        "weeks": "weeks",
+        "month": "month",
+        "months": "months",
+        "year": "year",
+        "years": "years"
+      },
+      "navHints": {
+        "prev": "Previous {{unit}}",
+        "next": "Next {{unit}}",
+        "jumpBack": "Jump back {{count}} {{unit}}",
+        "jumpForward": "Jump forward {{count}} {{unit}}"
+      },
       "searchEvents": "Search events"
     },
     "agenda": {

@@ -1154,7 +1154,11 @@
       "list": "Список",
       "threeDays": "3 дня",
       "timelineWeek": "Timeline: неделя",
-      "timelineDay": "Timeline: день"
+      "timelineDay": "Timeline: день",
+      "multiWeek": "Несколько недель (скользящая сетка)",
+      "multiDay": "Несколько дней (скользящая сетка времени)",
+      "multiList": "Список (несколько недель / дней)",
+      "timelineMulti": "Шкала времени (несколько недель / дней)"
     },
     "weekdays": {
       "sunday": "Воскресенье",
@@ -1658,7 +1662,28 @@
             "five": "5 событий",
             "ten": "10 событий"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "Количество недель",
+          "description": "Число последовательных недель в многонедельном режиме",
+          "weeksOption": "{{count}} нед."
+        },
+        "multiDayCount": {
+          "label": "Количество дней",
+          "description": "Число последовательных дней в многодневной сетке времени",
+          "daysOption": "{{count}} дн."
+        },
+        "listSpan": {
+          "label": "Период списка",
+          "description": "Длительность скользящего представления списка",
+          "weeksOption": "Недели",
+          "daysOption": "Дни"
+        },
+        "timelineSpan": {
+          "label": "Период шкалы времени",
+          "description": "Длительность скользящей шкалы времени"
+        },
+        "spanResetTooltip": "Сбросить настройку периода"
       },
       "calendarTypes": {
         "local": "Локальные:",
@@ -1973,7 +1998,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "Шкала ({{count}}н)",
+      "timelineMultiDaysOption": "Шкала ({{count}}д)",
+      "multiWeekOption": "{{count}} нед.",
+      "multiDayOption": "{{count}} дн.",
+      "multiListWeeksOption": "Список ({{count}}н)",
+      "multiListDaysOption": "Список ({{count}}д)",
+      "jumpBackward": "Перейти назад",
+      "jumpForward": "Перейти вперёд",
+      "units": {
+        "day": "день",
+        "days": "дн.",
+        "week": "неделя",
+        "weeks": "нед.",
+        "month": "месяц",
+        "months": "мес.",
+        "year": "год",
+        "years": "лет"
+      },
+      "navHints": {
+        "prev": "Пред. {{unit}}",
+        "next": "След. {{unit}}",
+        "jumpBack": "Назад на {{count}} {{unit}}",
+        "jumpForward": "Вперёд на {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"

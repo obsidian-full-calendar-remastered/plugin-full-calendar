@@ -9,6 +9,7 @@ import { FullCalendarSettings, GoogleAccount, DEFAULT_SETTINGS } from '../../typ
 import { CalendarInfo, generateCalendarId } from '../../types/calendar_settings';
 import { t } from '../../features/i18n/i18n';
 import { deepClone } from '../../core/SettingsPersistence';
+import { isResourceTimelineView } from '../calendar/views/ViewRegistry';
 
 interface ObsidianSecretStorage {
   getSecret(key: string): string;
@@ -422,17 +423,56 @@ export function ensureCalendarIds(sources: unknown[]): {
  * Sanitize initial view if timeline is disabled. Pure and UI-free aside from a Notice.
  */
 export function sanitizeInitialView(settings: FullCalendarSettings): FullCalendarSettings {
-  if (
-    !settings.enableAdvancedCategorization &&
-    settings.initialView.desktop.startsWith('resourceTimeline')
-  ) {
+  if (settings.enableAdvancedCategorization) {
+    return settings;
+  }
+
+  let modified = false;
+  let nextInitialView = settings.initialView;
+
+  if (isResourceTimelineView(settings.initialView.desktop)) {
+    nextInitialView = { ...nextInitialView, desktop: 'timeGridWeek' };
+    modified = true;
+  }
+  if (isResourceTimelineView(settings.initialView.mobile)) {
+    nextInitialView = { ...nextInitialView, mobile: 'timeGrid3Days' };
+    modified = true;
+  }
+
+  let nextWorkspaces = settings.workspaces;
+  if (Array.isArray(settings.workspaces)) {
+    let workspaceModified = false;
+    const sanitizedWorkspaces = settings.workspaces.map(w => {
+      if (w.enableAdvancedCategorization === true) {
+        return w;
+      }
+      const deskInvalid = isResourceTimelineView(w.defaultView?.desktop);
+      const mobInvalid = isResourceTimelineView(w.defaultView?.mobile);
+      if (!deskInvalid && !mobInvalid) {
+        return w;
+      }
+      workspaceModified = true;
+      return {
+        ...w,
+        defaultView: {
+          ...w.defaultView,
+          ...(deskInvalid && { desktop: 'timeGridWeek' }),
+          ...(mobInvalid && { mobile: 'timeGrid3Days' })
+        }
+      };
+    });
+    if (workspaceModified) {
+      nextWorkspaces = sanitizedWorkspaces;
+      modified = true;
+    }
+  }
+
+  if (modified) {
     showNotice(t('settings.utils.timelineDisabled'), 5000);
     return {
       ...settings,
-      initialView: {
-        ...settings.initialView,
-        desktop: 'timeGridWeek'
-      }
+      initialView: nextInitialView,
+      workspaces: nextWorkspaces
     };
   }
   return settings;

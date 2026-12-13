@@ -1008,7 +1008,11 @@
       "list": "列表",
       "threeDays": "3天",
       "timelineWeek": "时间线周",
-      "timelineDay": "时间线日"
+      "timelineDay": "时间线日",
+      "multiWeek": "多周（滚动网格）",
+      "multiDay": "多天（滚动时间网格）",
+      "multiList": "多周 / 多天列表",
+      "timelineMulti": "时间线（多周 / 多天）"
     },
     "weekdays": {
       "sunday": "周日",
@@ -1598,7 +1602,28 @@
           "options": {
             "useDefault": "Use global default"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "显示周数",
+          "description": "多周视图中连续显示的周数",
+          "weeksOption": "{{count}} 周"
+        },
+        "multiDayCount": {
+          "label": "滚动显示天数",
+          "description": "多天时间网格中连续显示的天数",
+          "daysOption": "{{count}} 天"
+        },
+        "listSpan": {
+          "label": "列表跨度",
+          "description": "滚动列表视图中显示的时间跨度",
+          "weeksOption": "周",
+          "daysOption": "天"
+        },
+        "timelineSpan": {
+          "label": "时间线跨度",
+          "description": "滚动时间线视图中显示的时间跨度"
+        },
+        "spanResetTooltip": "清除滚动跨度覆盖"
       },
       "calendarTypes": {
         "local": "本地：",
@@ -1866,7 +1891,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "时间线 ({{count}}周)",
+      "timelineMultiDaysOption": "时间线 ({{count}}天)",
+      "multiWeekOption": "{{count}} 周",
+      "multiDayOption": "{{count}} 天",
+      "multiListWeeksOption": "列表 ({{count}}周)",
+      "multiListDaysOption": "列表 ({{count}}天)",
+      "jumpBackward": "向后跳转",
+      "jumpForward": "向前跳转",
+      "units": {
+        "day": "天",
+        "days": "天",
+        "week": "周",
+        "weeks": "周",
+        "month": "月",
+        "months": "个月",
+        "year": "年",
+        "years": "年"
+      },
+      "navHints": {
+        "prev": "上一{{unit}}",
+        "next": "下一{{unit}}",
+        "jumpBack": "后退 {{count}} {{unit}}",
+        "jumpForward": "前进 {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"

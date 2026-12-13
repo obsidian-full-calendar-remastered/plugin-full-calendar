@@ -25,20 +25,62 @@ export function isDateAnchorPreset(value: string): value is DateAnchorPreset {
   return DATE_ANCHOR_PRESETS.includes(value as DateAnchorPreset);
 }
 
+export function getNowInTimezone(timeZone?: string | null): DateTime {
+  if (timeZone && timeZone !== 'local') {
+    const zoned = DateTime.now().setZone(timeZone);
+    if (zoned.isValid) return zoned;
+  }
+  return DateTime.now();
+}
+
+/**
+ * Parses and applies a relative offset (e.g., '+1d', '-2w', '+1m', '-1y') to a baseDate.
+ * Returns undefined if the string does not match a valid offset token.
+ */
+export function applyRelativeOffset(offsetStr: string, baseDate: DateTime): DateTime | undefined {
+  const offsetMatch = offsetStr
+    .trim()
+    .toLowerCase()
+    .match(/^([+-]?\d+)\s*([dwmy])$/);
+  if (!offsetMatch) {
+    return undefined;
+  }
+  const amount = parseInt(offsetMatch[1], 10);
+  const unit = offsetMatch[2];
+  if (unit === 'd') return baseDate.plus({ days: amount });
+  if (unit === 'w') return baseDate.plus({ weeks: amount });
+  if (unit === 'm') return baseDate.plus({ months: amount });
+  if (unit === 'y') return baseDate.plus({ years: amount });
+  return undefined;
+}
+
+function resolveWeekStart(baseDate: DateTime, firstDay: number): DateTime {
+  const safeFirstDay = typeof firstDay === 'number' && Number.isFinite(firstDay) ? firstDay : 1;
+  const currentDow = baseDate.weekday % 7; // 0 = Sunday .. 6 = Saturday
+  const normalizedFirstDay = ((Math.trunc(safeFirstDay) % 7) + 7) % 7;
+  const diff = (currentDow - normalizedFirstDay + 7) % 7;
+  return baseDate.minus({ days: diff });
+}
+
 /**
  * Resolves a date anchor string (relative token, offset, or ISO date) to an ISO YYYY-MM-DD string.
  *
- * @param anchor The input string (e.g., 'today', 'tomorrow', 'yesterday', 'thisWeek', 'thisMonth', '+1d', '2026-11-01').
+ * @param anchor The input string or YAML-parsed Date (e.g., 'today', 'tomorrow', 'yesterday', 'thisWeek', 'thisMonth', '+1d', '2026-11-01').
  * @param baseDate Reference date, defaults to current moment.
  * @param preserveDefaultToday If true, 'today' returns today's ISO date; if false (default), returns undefined so callers default naturally.
+ * @param firstDay First day of the week (0=Sunday .. 6=Saturday), defaults to 1 (Monday) for ISO compatibility.
  * @returns An ISO date string ('YYYY-MM-DD') or undefined if unresolvable / default today.
  */
 export function resolveDateAnchor(
-  anchor?: string | null,
+  anchor?: unknown,
   baseDate: DateTime = DateTime.now(),
-  preserveDefaultToday = false
+  preserveDefaultToday = false,
+  firstDay = 1
 ): string | undefined {
-  if (!anchor) {
+  if (anchor instanceof Date) {
+    return Number.isNaN(anchor.getTime()) ? undefined : anchor.toISOString().slice(0, 10);
+  }
+  if (typeof anchor !== 'string' || !anchor) {
     return undefined;
   }
 
@@ -52,22 +94,21 @@ export function resolveDateAnchor(
     case 'yesterday':
       return baseDate.minus({ days: 1 }).toISODate() ?? undefined;
     case 'thisweek':
-      return baseDate.startOf('week').toISODate() ?? undefined;
+    case 'this-week':
+      return resolveWeekStart(baseDate, firstDay).toISODate() ?? undefined;
+    case 'nextweek':
+    case 'next-week':
+      return resolveWeekStart(baseDate, firstDay).plus({ weeks: 1 }).toISODate() ?? undefined;
     case 'thismonth':
+    case 'this-month':
+    case 'start-of-month':
       return baseDate.startOf('month').toISODate() ?? undefined;
   }
 
   // Handle relative offsets like +1d, -2w, +1m, -1y
-  const offsetMatch = trimmed.match(/^([+-]?\d+)\s*([dwmy])$/);
-  if (offsetMatch) {
-    const amount = parseInt(offsetMatch[1], 10);
-    const unit = offsetMatch[2];
-    let target = baseDate;
-    if (unit === 'd') target = target.plus({ days: amount });
-    else if (unit === 'w') target = target.plus({ weeks: amount });
-    else if (unit === 'm') target = target.plus({ months: amount });
-    else if (unit === 'y') target = target.plus({ years: amount });
-    return target.toISODate() ?? undefined;
+  const offsetTarget = applyRelativeOffset(trimmed, baseDate);
+  if (offsetTarget) {
+    return offsetTarget.toISODate() ?? undefined;
   }
 
   // Attempt to parse as ISO date (e.g., YYYY-MM-DD)

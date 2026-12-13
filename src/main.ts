@@ -264,22 +264,31 @@ export default class FullCalendarPlugin extends Plugin {
     );
 
     // Respond to obsidian events
-    const handleFileUpdateWrapper = (file: TFile) => {
-      void PluginState.getProviderRegistry().handleFileUpdate(file);
-
-      // If the modified file is the active workspace's Bases query file, trigger cache resync to reload it
+    const notifyIfActiveBasesFile = (file: TFile) => {
       const activeWorkspaceId = PluginState.getSettings().activeWorkspace;
-      if (activeWorkspaceId) {
-        const activeWorkspace = PluginState.getSettings().workspaces.find(
-          w => w.id === activeWorkspaceId
-        );
-        if (activeWorkspace && activeWorkspace.basisQueryPath === file.path) {
-          PluginState.getCache().resync();
-        }
+      if (!activeWorkspaceId) {
+        return;
+      }
+      const activeWorkspace = PluginState.getSettings().workspaces.find(
+        w => w.id === activeWorkspaceId
+      );
+      if (activeWorkspace && activeWorkspace.basisQueryPath === file.path) {
+        this.app.workspace.trigger('full-calendar:settings-updated', PluginState.getSettings());
       }
     };
 
+    const handleFileUpdateWrapper = (file: TFile) => {
+      void PluginState.getProviderRegistry().handleFileUpdate(file);
+    };
+
     this.registerEvent(this.app.metadataCache.on('changed', handleFileUpdateWrapper));
+    this.registerEvent(
+      this.app.vault.on('modify', file => {
+        if (file instanceof TFile) {
+          notifyIfActiveBasesFile(file);
+        }
+      })
+    );
 
     // Also listen to 'resolve' for when Obsidian finishes parsing metadata after renames/moves
     const extendedMetadataCache = this.app.metadataCache as unknown as {
@@ -699,6 +708,7 @@ export default class FullCalendarPlugin extends Plugin {
       oldSettingsObj.timeFormat24h !== newSettingsObj.timeFormat24h ||
       JSON.stringify(oldSettingsObj.initialView) !== JSON.stringify(newSettingsObj.initialView) ||
       oldSettingsObj.activeWorkspace !== newSettingsObj.activeWorkspace ||
+      JSON.stringify(oldSettingsObj.workspaces) !== JSON.stringify(newSettingsObj.workspaces) ||
       JSON.stringify(oldSettingsObj.businessHours) !==
         JSON.stringify(newSettingsObj.businessHours) ||
       oldSettingsObj.enableAdvancedCategorization !== newSettingsObj.enableAdvancedCategorization ||

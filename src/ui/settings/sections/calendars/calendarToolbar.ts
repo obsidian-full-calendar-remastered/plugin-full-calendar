@@ -6,13 +6,28 @@
  */
 
 import { Menu, Platform } from 'obsidian';
+import { DateTime } from 'luxon';
 import { t } from '../../../../features/i18n/i18n';
 import type { Calendar } from '@fullcalendar/core';
 import type { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import type { ExtraRenderProps } from './calendar';
+import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorResolver';
+import { formatDateKeyInZone } from './calendarInteractions';
+import {
+  COMPACT_DESKTOP_BREAKPOINT,
+  MOBILE_BREAKPOINT,
+  clampMultiDayCount,
+  clampMultiWeekCount,
+  negateDurationDelta,
+  normalizeListSpan,
+  normalizeTimelineSpan,
+  resolveEffectiveViewSpan,
+  resolveNavigationSteps,
+  type NavigationUnit,
+  type ViewSpanSettings
+} from '../../../calendar/views/ViewRegistry';
 
-export const MOBILE_BREAKPOINT = 500;
-export const COMPACT_DESKTOP_BREAKPOINT = 910;
+export { COMPACT_DESKTOP_BREAKPOINT, MOBILE_BREAKPOINT };
 
 export type ToolbarMode = 'narrow' | 'compact-desktop' | 'desktop';
 
@@ -28,9 +43,12 @@ export type TimeGridDayHeaderFormat =
 export type ViewSpec = {
   type: string;
   duration?: { days?: number; weeks?: number };
-  buttonText: string;
+  dateIncrement?: { days?: number; weeks?: number };
+  buttonText?: string;
   slotMinWidth?: number;
   dayHeaderContent?: (arg: { date: Date }) => string;
+  listDayFormat?: Record<string, string>;
+  listDaySideFormat?: Record<string, string>;
 };
 
 export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: string): string => {
@@ -63,27 +81,56 @@ export function buildCalendarViews(options: {
   isNarrow: boolean;
   showResourceViews: boolean;
   timeGridDayHeaderFormat?: string;
+  spans?: ViewSpanSettings;
 }): Record<string, ViewSpec> {
-  const { isNarrow, showResourceViews, timeGridDayHeaderFormat } = options;
+  const { isNarrow, showResourceViews, timeGridDayHeaderFormat, spans } = options;
+  const multiWeekCount = clampMultiWeekCount(spans?.multiWeekCount);
+  const multiDayCount = clampMultiDayCount(spans?.multiDayCount);
+  const listSpan = normalizeListSpan(spans?.listSpan);
+  const timelineSpan = normalizeTimelineSpan(spans?.timelineSpan);
 
   const views: Record<string, ViewSpec> = {
     timeGridWeek: {
       type: 'timeGrid',
       duration: { weeks: 1 },
+      dateIncrement: { weeks: 1 },
       buttonText: 'week',
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
     },
     timeGridDay: {
       type: 'timeGrid',
       duration: { days: 1 },
+      dateIncrement: { days: 1 },
       buttonText: isNarrow ? '1' : 'day',
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
     },
     timeGrid3Days: {
       type: 'timeGrid',
       duration: { days: 3 },
+      dateIncrement: { days: 1 },
       buttonText: '3',
       dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+    },
+    timeGridMultiDay: {
+      type: 'timeGrid',
+      duration: { days: multiDayCount },
+      dateIncrement: { days: 1 },
+      buttonText: `${multiDayCount}d`,
+      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+    },
+    dayGridMultiWeek: {
+      type: 'dayGrid',
+      duration: { weeks: multiWeekCount },
+      dateIncrement: { weeks: 1 },
+      buttonText: `${multiWeekCount}w`
+    },
+    listMulti: {
+      type: 'list',
+      duration: listSpan.unit === 'day' ? { days: listSpan.count } : { weeks: listSpan.count },
+      dateIncrement: listSpan.unit === 'day' ? { days: 1 } : { weeks: 1 },
+      buttonText: listSpan.unit === 'day' ? `${listSpan.count}d` : `${listSpan.count}w`,
+      listDayFormat: { weekday: 'long' },
+      listDaySideFormat: { month: 'long', day: 'numeric', year: 'numeric' }
     }
   };
 
@@ -91,13 +138,23 @@ export function buildCalendarViews(options: {
     views.resourceTimelineDay = {
       type: 'resourceTimeline',
       duration: { days: 1 },
+      dateIncrement: { days: 1 },
       buttonText: 'Timeline day'
     };
     views.resourceTimelineWeek = {
       type: 'resourceTimeline',
       duration: { weeks: 1 },
+      dateIncrement: { weeks: 1 },
       buttonText: 'Timeline week',
       slotMinWidth: 100
+    };
+    views.resourceTimelineMulti = {
+      type: 'resourceTimeline',
+      duration:
+        timelineSpan.unit === 'day' ? { days: timelineSpan.count } : { weeks: timelineSpan.count },
+      dateIncrement: timelineSpan.unit === 'day' ? { days: 1 } : { weeks: 1 },
+      buttonText: timelineSpan.unit === 'day' ? `${timelineSpan.count}d` : `${timelineSpan.count}w`,
+      slotMinWidth: timelineSpan.unit === 'week' && timelineSpan.count >= 2 ? 60 : 100
     };
   }
 
@@ -119,7 +176,7 @@ export function getToolbarLayout(
     if (['prev', 'next', 'prevYear', 'nextYear', 'today', 'title'].includes(name)) {
       return true;
     }
-    if (['views', 'search', 'navigate', 'more'].includes(name)) {
+    if (['prevJump', 'nextJump', 'views', 'search', 'navigate', 'more'].includes(name)) {
       return true;
     }
     if (name === 'timeline') {
@@ -157,7 +214,7 @@ export function getToolbarLayout(
     return {
       mode: 'compact-desktop',
       headerToolbar: {
-        left: filterToolbarString('prev,today,next search'),
+        left: filterToolbarString('prevJump,prev,today,next,nextJump search'),
         center: 'title',
         right: filterToolbarString('analysis more')
       },
@@ -172,7 +229,7 @@ export function getToolbarLayout(
   return {
     mode: 'desktop',
     headerToolbar: {
-      left: filterToolbarString('workspace prev,today,navigate,next search'),
+      left: filterToolbarString('workspace prevJump,prev,today,navigate,next,nextJump search'),
       center: 'title',
       right: filterToolbarString(`analysis ${fullDesktopViewGroup}`)
     },
@@ -180,54 +237,307 @@ export function getToolbarLayout(
   };
 }
 
+export interface ViewMenuContext {
+  spans?: ViewSpanSettings;
+  initialView?: { desktop?: string; mobile?: string };
+}
+
 export function addViewOptionsToMenu(
   menu: Menu,
   mode: ToolbarMode,
-  getCalendar: () => Calendar | null
+  getCalendar: () => Calendar | null,
+  context?: ViewMenuContext
 ): void {
-  const viewOptions =
-    mode === 'narrow'
-      ? {
-          dayGridMonth: 'Month',
-          timeGrid3Days: '3 Days',
-          timeGridDay: 'Day',
-          listWeek: 'List'
-        }
-      : {
-          dayGridMonth: 'Month',
-          timeGridWeek: 'Week',
-          timeGridDay: 'Day',
-          listWeek: 'List'
-        };
+  const spans = context?.spans;
+  const initialView = context?.initialView;
+  const activeViewType = getCalendar()?.view?.type;
 
-  for (const [viewName, viewLabel] of Object.entries(viewOptions) as [string, string][]) {
-    menu.addItem(item =>
+  const hasMultiWeek =
+    spans?.multiWeekCount !== undefined ||
+    initialView?.desktop === 'dayGridMultiWeek' ||
+    initialView?.mobile === 'dayGridMultiWeek' ||
+    activeViewType === 'dayGridMultiWeek';
+
+  const multiDayCount = clampMultiDayCount(spans?.multiDayCount);
+  const hasMultiDay =
+    spans?.multiDayCount !== undefined ||
+    initialView?.desktop === 'timeGridMultiDay' ||
+    initialView?.mobile === 'timeGridMultiDay' ||
+    activeViewType === 'timeGridMultiDay';
+
+  const hasMultiList =
+    spans?.listSpan !== undefined ||
+    initialView?.desktop === 'listMulti' ||
+    initialView?.mobile === 'listMulti' ||
+    activeViewType === 'listMulti';
+
+  const viewOptions: Record<string, string> = {};
+  viewOptions.dayGridMonth = t('settings.viewOptions.month');
+  if (hasMultiWeek) {
+    viewOptions.dayGridMultiWeek = t('ui.toolbar.multiWeekOption', {
+      count: clampMultiWeekCount(spans?.multiWeekCount)
+    });
+  }
+
+  if (mode === 'narrow') {
+    if (hasMultiDay && multiDayCount === 3 && activeViewType === 'timeGridMultiDay') {
+      viewOptions.timeGridMultiDay = t('settings.viewOptions.threeDays');
+    } else {
+      viewOptions.timeGrid3Days = t('settings.viewOptions.threeDays');
+      if (hasMultiDay && multiDayCount !== 3) {
+        viewOptions.timeGridMultiDay = t('ui.toolbar.multiDayOption', { count: multiDayCount });
+      }
+    }
+  } else {
+    viewOptions.timeGridWeek = t('settings.viewOptions.week');
+    if (hasMultiDay) {
+      viewOptions.timeGridMultiDay = t('ui.toolbar.multiDayOption', { count: multiDayCount });
+    }
+  }
+
+  viewOptions.timeGridDay = t('settings.viewOptions.day');
+  viewOptions.listWeek = t('settings.viewOptions.list');
+  if (hasMultiList) {
+    const listSpan = normalizeListSpan(spans?.listSpan);
+    viewOptions.listMulti =
+      listSpan.unit === 'day'
+        ? t('ui.toolbar.multiListDaysOption', { count: listSpan.count })
+        : t('ui.toolbar.multiListWeeksOption', { count: listSpan.count });
+  }
+
+  for (const [viewName, viewLabel] of Object.entries(viewOptions)) {
+    menu.addItem(item => {
       item.setTitle(viewLabel).onClick(() => {
         getCalendar()?.changeView(viewName);
-      })
-    );
+      });
+      if (activeViewType && typeof item.setIcon === 'function') {
+        item.setIcon(activeViewType === viewName ? 'check' : '');
+      }
+    });
   }
 }
 
+export function addTimelineOptionsToMenu(
+  menu: Menu,
+  getCalendar: () => Calendar | null,
+  context?: ViewMenuContext
+): void {
+  const spans = context?.spans;
+  const initialView = context?.initialView;
+  const activeViewType = getCalendar()?.view?.type;
+
+  const hasMultiTimeline =
+    spans?.timelineSpan !== undefined ||
+    initialView?.desktop === 'resourceTimelineMulti' ||
+    initialView?.mobile === 'resourceTimelineMulti' ||
+    activeViewType === 'resourceTimelineMulti';
+
+  const items: [string, string][] = [
+    ['resourceTimelineWeek', t('ui.toolbar.timelineWeek')],
+    ['resourceTimelineDay', t('ui.toolbar.timelineDay')]
+  ];
+
+  if (hasMultiTimeline) {
+    const timelineSpan = normalizeTimelineSpan(spans?.timelineSpan);
+    const label =
+      timelineSpan.unit === 'day'
+        ? t('ui.toolbar.timelineMultiDaysOption', { count: timelineSpan.count })
+        : t('ui.toolbar.timelineMultiWeeksOption', { count: timelineSpan.count });
+    items.push(['resourceTimelineMulti', label]);
+  }
+
+  for (const [viewName, label] of items) {
+    menu.addItem(item => {
+      item.setTitle(label).onClick(() => {
+        getCalendar()?.changeView(viewName);
+      });
+      if (activeViewType && typeof item.setIcon === 'function') {
+        item.setIcon(activeViewType === viewName ? 'check' : '');
+      }
+    });
+  }
+}
+
+export function syncRollingTodayButtonState(options: {
+  containerEl: HTMLElement;
+  viewType?: string;
+  currentStart?: Date;
+  spans?: ViewSpanSettings;
+  timeZone?: string;
+  firstDay?: number;
+  weekends?: boolean;
+  hiddenDays?: number[];
+  now?: Date;
+}): void {
+  const {
+    containerEl,
+    viewType,
+    currentStart,
+    spans,
+    timeZone,
+    firstDay = 0,
+    weekends,
+    hiddenDays,
+    now = new Date()
+  } = options;
+  if (!viewType || !currentStart) {
+    return;
+  }
+  const { unit, count } = resolveEffectiveViewSpan(viewType, spans);
+  if (count <= 1) {
+    return;
+  }
+
+  const currentStartKey = formatDateKeyInZone(currentStart, timeZone);
+  const todayKey = formatDateKeyInZone(now, timeZone);
+  const baseAnchorKey =
+    unit === 'week'
+      ? (resolveDateAnchor('thisWeek', DateTime.fromISO(todayKey), true, firstDay) ?? todayKey)
+      : todayKey;
+
+  let expectedDt = DateTime.fromISO(baseAnchorKey);
+  const excludedDows = new Set<number>(hiddenDays ?? []);
+  if (weekends === false) {
+    excludedDows.add(0);
+    excludedDows.add(6);
+  }
+  const spanDays = unit === 'week' ? count * 7 : count;
+  if (expectedDt.isValid && excludedDows.size > 0 && excludedDows.size < 7 && spanDays < 7) {
+    let allDaysHidden = true;
+    for (let offset = 0; offset < spanDays; offset++) {
+      if (!excludedDows.has(expectedDt.plus({ days: offset }).weekday % 7)) {
+        allDaysHidden = false;
+        break;
+      }
+    }
+    if (allDaysHidden) {
+      for (let i = 0; i < 7 && excludedDows.has(expectedDt.weekday % 7); i++) {
+        expectedDt = expectedDt.plus({ days: 1 });
+      }
+    }
+  }
+  const expectedStartKey = expectedDt.isValid
+    ? (expectedDt.toISODate() ?? baseAnchorKey)
+    : baseAnchorKey;
+
+  if (currentStartKey !== expectedStartKey) {
+    containerEl.querySelectorAll<HTMLButtonElement>('.fc-today-button').forEach(btn => {
+      btn.disabled = false;
+      btn.removeAttribute('disabled');
+    });
+  }
+}
+
+export function triggerCoarseJump(
+  cal: Calendar | null,
+  direction: -1 | 1,
+  spans?: ViewSpanSettings
+): void {
+  if (!cal || typeof cal.incrementDate !== 'function') {
+    return;
+  }
+  const { coarseStep } = resolveNavigationSteps(cal.view?.type, spans);
+  cal.incrementDate(direction < 0 ? negateDurationDelta(coarseStep) : coarseStep);
+}
+
+function getLocalizedUnitLabel(unit: NavigationUnit, count: number): string {
+  const plural = count !== 1;
+  switch (unit) {
+    case 'day':
+      return plural ? t('ui.toolbar.units.days') : t('ui.toolbar.units.day');
+    case 'week':
+      return plural ? t('ui.toolbar.units.weeks') : t('ui.toolbar.units.week');
+    case 'month':
+      return plural ? t('ui.toolbar.units.months') : t('ui.toolbar.units.month');
+    case 'year':
+      return plural ? t('ui.toolbar.units.years') : t('ui.toolbar.units.year');
+  }
+}
+
+export function updateNavigationButtonTooltips(
+  containerEl: HTMLElement,
+  viewType: string | undefined,
+  spans?: ViewSpanSettings
+): void {
+  const steps = resolveNavigationSteps(viewType, spans);
+  const fineUnitLabel = getLocalizedUnitLabel(steps.fineUnit, steps.fineCount);
+  const coarseUnitLabel = getLocalizedUnitLabel(steps.coarseUnit, steps.coarseCount);
+
+  const prevHint = t('ui.toolbar.navHints.prev', { unit: fineUnitLabel });
+  const nextHint = t('ui.toolbar.navHints.next', { unit: fineUnitLabel });
+  const prevJumpHint = t('ui.toolbar.navHints.jumpBack', {
+    count: steps.coarseCount,
+    unit: coarseUnitLabel
+  });
+  const nextJumpHint = t('ui.toolbar.navHints.jumpForward', {
+    count: steps.coarseCount,
+    unit: coarseUnitLabel
+  });
+
+  const applyHint = (selector: string, hint: string) => {
+    containerEl.querySelectorAll<HTMLElement>(selector).forEach(btn => {
+      btn.setAttribute('title', hint);
+      btn.setAttribute('aria-label', hint);
+    });
+  };
+
+  applyHint('.fc-prev-button', prevHint);
+  applyHint('.fc-next-button', nextHint);
+  applyHint('.fc-prevJump-button', prevJumpHint);
+  applyHint('.fc-nextJump-button', nextJumpHint);
+}
+
+export type CustomToolbarButton = {
+  text?: string;
+  icon?: string;
+  hint?: string;
+  click: (ev: MouseEvent) => void;
+};
+
 export function buildCustomButtons(options: {
   customButtons?: ExtraRenderProps['customButtons'];
-  showResourceViews: boolean;
+  showResourceViews: boolean | (() => boolean);
   getToolbarMode: () => ToolbarMode;
   getCalendar: () => Calendar | null;
   getDateNavigation: () => ReturnType<typeof createDateNavigation> | null;
   containerEl: HTMLElement;
-}): Record<string, { text: string; click: (ev: MouseEvent) => void }> {
+  getSpans?: () => ViewSpanSettings;
+  getInitialView?: () => { desktop?: string; mobile?: string } | undefined;
+}): Record<string, CustomToolbarButton> {
   const {
     customButtons,
     showResourceViews,
     getToolbarMode,
     getCalendar,
     getDateNavigation,
-    containerEl
+    containerEl,
+    getSpans,
+    getInitialView
   } = options;
 
-  const customButtonConfig: Record<string, { text: string; click: (ev: MouseEvent) => void }> = {
+  const resolveShowResourceViews = () =>
+    typeof showResourceViews === 'function' ? showResourceViews() : showResourceViews;
+  const resolveSpans = () => getSpans?.();
+  const resolveInitView = () => getInitialView?.();
+
+  const customButtonConfig: Record<string, CustomToolbarButton> = {
     ...customButtons
+  };
+
+  customButtonConfig.prevJump = {
+    icon: 'chevrons-left',
+    hint: t('ui.toolbar.jumpBackward'),
+    click: () => {
+      triggerCoarseJump(getCalendar(), -1, resolveSpans());
+    }
+  };
+
+  customButtonConfig.nextJump = {
+    icon: 'chevrons-right',
+    hint: t('ui.toolbar.jumpForward'),
+    click: () => {
+      triggerCoarseJump(getCalendar(), 1, resolveSpans());
+    }
   };
 
   // Always add the "Views" dropdown
@@ -235,7 +545,10 @@ export function buildCustomButtons(options: {
     text: t('ui.toolbar.viewDropdown'),
     click: (ev: MouseEvent) => {
       const menu = new Menu();
-      addViewOptionsToMenu(menu, getToolbarMode(), getCalendar);
+      addViewOptionsToMenu(menu, getToolbarMode(), getCalendar, {
+        spans: resolveSpans(),
+        initialView: resolveInitView()
+      });
       menu.showAtMouseEvent(ev);
     }
   };
@@ -288,49 +601,54 @@ export function buildCustomButtons(options: {
       });
 
       const mode = getToolbarMode();
-      if (mode === 'compact-desktop' || mode === 'narrow') {
-        menu.addSeparator();
-        addViewOptionsToMenu(menu, mode, getCalendar);
+      if (mode === 'narrow') {
+        menu.addItem(item => {
+          item.setTitle(t('ui.toolbar.jumpBackward')).onClick(() => {
+            triggerCoarseJump(getCalendar(), -1, resolveSpans());
+          });
+        });
+        menu.addItem(item => {
+          item.setTitle(t('ui.toolbar.jumpForward')).onClick(() => {
+            triggerCoarseJump(getCalendar(), 1, resolveSpans());
+          });
+        });
       }
 
-      if (showResourceViews) {
+      if (mode === 'compact-desktop' || mode === 'narrow') {
         menu.addSeparator();
-        menu.addItem(item =>
-          item.setTitle(t('ui.toolbar.timelineWeek')).onClick(() => {
-            getCalendar()?.changeView('resourceTimelineWeek');
-          })
-        );
-        menu.addItem(item =>
-          item.setTitle(t('ui.toolbar.timelineDay')).onClick(() => {
-            getCalendar()?.changeView('resourceTimelineDay');
-          })
-        );
+        addViewOptionsToMenu(menu, mode, getCalendar, {
+          spans: resolveSpans(),
+          initialView: resolveInitView()
+        });
+      }
+
+      if (resolveShowResourceViews()) {
+        menu.addSeparator();
+        addTimelineOptionsToMenu(menu, getCalendar, {
+          spans: resolveSpans(),
+          initialView: resolveInitView()
+        });
       }
 
       menu.showAtMouseEvent(ev);
     }
   };
 
-  // Conditionally add the "Timeline" dropdown
-  if (showResourceViews) {
-    customButtonConfig.timeline = {
-      text: t('ui.toolbar.timelineDropdown'),
-      click: (ev: MouseEvent) => {
-        const menu = new Menu();
-        menu.addItem(item =>
-          item.setTitle(t('ui.toolbar.timelineWeek')).onClick(() => {
-            getCalendar()?.changeView('resourceTimelineWeek');
-          })
-        );
-        menu.addItem(item =>
-          item.setTitle(t('ui.toolbar.timelineDay')).onClick(() => {
-            getCalendar()?.changeView('resourceTimelineDay');
-          })
-        );
-        menu.showAtMouseEvent(ev);
+  // Always register "Timeline" custom button; toolbar layout controls visibility via hasButton('timeline')
+  customButtonConfig.timeline = {
+    text: t('ui.toolbar.timelineDropdown'),
+    click: (ev: MouseEvent) => {
+      if (!resolveShowResourceViews()) {
+        return;
       }
-    };
-  }
+      const menu = new Menu();
+      addTimelineOptionsToMenu(menu, getCalendar, {
+        spans: resolveSpans(),
+        initialView: resolveInitView()
+      });
+      menu.showAtMouseEvent(ev);
+    }
+  };
 
   return customButtonConfig;
 }
@@ -377,8 +695,11 @@ export function createToolbarSearchController(options: {
       wrapEl.remove();
     }
 
-    const getExpandedSearchWidth = (toolbarEl: Element | null): string =>
-      Platform.isPhone || toolbarEl?.closest('.ofc-is-narrow') ? '140px' : '180px';
+    const getExpandedSearchWidth = (toolbarEl: Element | null): string => {
+      if (Platform.isPhone || toolbarEl?.closest('.ofc-is-narrow')) return '140px';
+      if (toolbarEl?.closest('.ofc-is-compact-desktop')) return '130px';
+      return '180px';
+    };
 
     if (searchButtonEl.dataset.ofcSearchBound === 'true' && keepWrapEl) {
       const isSearchActive = searchExpanded || !!searchQuery;

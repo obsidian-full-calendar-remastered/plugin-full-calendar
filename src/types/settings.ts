@@ -3,6 +3,7 @@ import { CalendarInfo } from './calendar_settings';
 // Placed inside a type-only import to avoid pulling heavy modules at runtime here.
 
 import type { InsightsConfig } from '../chrono_analyser/ui/ui';
+import type { ViewSpanSettings } from '../ui/calendar/views/ViewRegistry';
 
 export interface TriggerRule {
   id: string;
@@ -87,7 +88,7 @@ export interface BusinessHoursSettings {
   endTime: string; // Format: 'HH:mm'
 }
 
-export interface WorkspaceSettings {
+export interface WorkspaceSettings extends ViewSpanSettings {
   id: string;
   name: string;
 
@@ -96,7 +97,7 @@ export interface WorkspaceSettings {
     desktop?: string;
     mobile?: string;
   };
-  defaultDate?: string; // 'today' | 'start-of-month' | 'next-week' | ISO date string
+  defaultDate?: string; // 'today' | 'thisWeek' | 'thisMonth' | '+1d' | ISO date string
 
   // Source & Content Filtering
   visibleCalendars?: string[]; // Calendar IDs to show (if empty, show all)
@@ -165,7 +166,7 @@ export interface FcrReminderCompanionSettings {
   apiUrl: string;
 }
 
-export interface FullCalendarSettings {
+export interface FullCalendarSettings extends ViewSpanSettings {
   calendarSources: CalendarInfo[];
   /**
    * ID of the calendar pre-selected when creating an event. Undefined or null

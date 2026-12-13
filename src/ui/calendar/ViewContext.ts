@@ -15,4 +15,5 @@ export interface ViewContext {
 
   // Method to trigger a full re-render (onOpen)
   refreshView(): Promise<void>;
+  refreshEventSources?(): void;
 }

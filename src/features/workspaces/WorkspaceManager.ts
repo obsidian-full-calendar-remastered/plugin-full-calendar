@@ -23,6 +23,11 @@ import { TFile, parseYaml } from 'obsidian';
 import { evaluateBaseFilter, BaseFile } from './bases/BasesFilterEvaluator';
 import { PluginState } from '../../core/PluginState';
 import { getCalendarColors } from '../../ui/calendar/utils';
+import {
+  isResourceTimelineView,
+  pickViewSpans,
+  sanitizeViewForCategorization
+} from '../../ui/calendar/views/ViewRegistry';
 
 export class WorkspaceManager {
   private settings: FullCalendarSettings;
@@ -70,6 +75,16 @@ export class WorkspaceManager {
     }
   }
 
+  public invalidateBasesCache(): void {
+    this.cachedBasesData = null;
+    this.cachedBasesQueryPath = null;
+  }
+
+  public async reloadBasesFilter(): Promise<void> {
+    this.invalidateBasesCache();
+    await this.loadBasesFilter();
+  }
+
   /**
    * Updates the manager's internal copy of the plugin settings.
    * This should be called whenever the settings are saved.
@@ -77,6 +92,9 @@ export class WorkspaceManager {
    */
   public updateSettings(newSettings: FullCalendarSettings): void {
     this.settings = newSettings;
+    if ((this.getActiveWorkspace()?.basisQueryPath ?? null) !== this.cachedBasesQueryPath) {
+      this.invalidateBasesCache();
+    }
   }
 
   // ====================================================================
@@ -105,7 +123,20 @@ export class WorkspaceManager {
     // Resolve combined config, prioritizing overrides inside the .base file settings block
     const activeConfig = { ...workspace };
     if (this.cachedBasesData?.settings) {
-      Object.assign(activeConfig, this.cachedBasesData.settings);
+      const baseSettings = this.cachedBasesData.settings;
+      Object.assign(activeConfig, baseSettings);
+      if (baseSettings.defaultView) {
+        activeConfig.defaultView = {
+          ...workspace.defaultView,
+          ...baseSettings.defaultView
+        };
+      }
+      if ((activeConfig.defaultDate as unknown) instanceof Date) {
+        const dt = activeConfig.defaultDate as unknown as Date;
+        activeConfig.defaultDate = Number.isNaN(dt.getTime())
+          ? undefined
+          : dt.toISOString().slice(0, 10);
+      }
     }
 
     // Apply view overrides
@@ -116,91 +147,55 @@ export class WorkspaceManager {
       };
     }
 
-    // Apply default open date override
-    if (activeConfig.defaultDate !== undefined) {
-      workspaceSettings.defaultDate = activeConfig.defaultDate;
+    // Apply scalar overrides from activeConfig
+    const scalarOverrideKeys = [
+      'defaultDate',
+      'defaultCalendarId',
+      'businessHours',
+      'slotMinTime',
+      'slotMaxTime',
+      'allDaySlot',
+      'timeGridDayHeaderFormat',
+      'weekends',
+      'hiddenDays',
+      'dayMaxEvents',
+      'firstDay',
+      'timeFormat24h',
+      'clickToCreateEventFromMonthView',
+      'displayTimezone',
+      'enableAdvancedCategorization',
+      'enableBackgroundEvents',
+      'showEventInStatusBar',
+      'highlightCurrentOrNextEvent',
+      'categorySettings',
+      'slotDuration',
+      'slotLabelInterval',
+      'headerToolbar',
+      'footerToolbar',
+      'height',
+      'weatherHide'
+    ] as const;
+
+    const targetRecord = workspaceSettings as unknown as Record<string, unknown>;
+    const sourceRecord = activeConfig as unknown as Record<string, unknown>;
+    for (const key of scalarOverrideKeys) {
+      if (sourceRecord[key] !== undefined) {
+        targetRecord[key] = sourceRecord[key];
+      }
     }
 
-    // Apply business hours override
-    if (activeConfig.businessHours !== undefined) {
-      workspaceSettings.businessHours = activeConfig.businessHours;
-    }
+    // Apply rolling view span overrides
+    Object.assign(workspaceSettings, pickViewSpans(activeConfig));
 
-    // Apply granular view configuration overrides
-    if (activeConfig.slotMinTime !== undefined) {
-      workspaceSettings.slotMinTime = activeConfig.slotMinTime;
-    }
-
-    if (activeConfig.slotMaxTime !== undefined) {
-      workspaceSettings.slotMaxTime = activeConfig.slotMaxTime;
-    }
-
-    if (activeConfig.allDaySlot !== undefined) {
-      workspaceSettings.allDaySlot = activeConfig.allDaySlot;
-    }
-
-    if (activeConfig.timeGridDayHeaderFormat !== undefined) {
-      workspaceSettings.timeGridDayHeaderFormat = activeConfig.timeGridDayHeaderFormat;
-    }
-
-    if (activeConfig.weekends !== undefined) {
-      workspaceSettings.weekends = activeConfig.weekends;
-    }
-
-    if (activeConfig.hiddenDays !== undefined) {
-      workspaceSettings.hiddenDays = activeConfig.hiddenDays;
-    }
-
-    if (activeConfig.dayMaxEvents !== undefined) {
-      workspaceSettings.dayMaxEvents = activeConfig.dayMaxEvents;
-    }
-
-    // Apply general & appearance overrides
-    if (activeConfig.firstDay !== undefined) {
-      workspaceSettings.firstDay = activeConfig.firstDay;
-    }
-    if (activeConfig.timeFormat24h !== undefined) {
-      workspaceSettings.timeFormat24h = activeConfig.timeFormat24h;
-    }
-    if (activeConfig.clickToCreateEventFromMonthView !== undefined) {
-      workspaceSettings.clickToCreateEventFromMonthView =
-        activeConfig.clickToCreateEventFromMonthView;
-    }
-    if (activeConfig.displayTimezone !== undefined) {
-      workspaceSettings.displayTimezone = activeConfig.displayTimezone;
-    }
-    if (activeConfig.enableAdvancedCategorization !== undefined) {
-      workspaceSettings.enableAdvancedCategorization = activeConfig.enableAdvancedCategorization;
-    }
-    if (activeConfig.enableBackgroundEvents !== undefined) {
-      workspaceSettings.enableBackgroundEvents = activeConfig.enableBackgroundEvents;
-    }
-    if (activeConfig.showEventInStatusBar !== undefined) {
-      workspaceSettings.showEventInStatusBar = activeConfig.showEventInStatusBar;
-    }
-    if (activeConfig.highlightCurrentOrNextEvent !== undefined) {
-      workspaceSettings.highlightCurrentOrNextEvent = activeConfig.highlightCurrentOrNextEvent;
-    }
-    if (activeConfig.categorySettings !== undefined) {
-      workspaceSettings.categorySettings = activeConfig.categorySettings;
-    }
-    if (activeConfig.slotDuration !== undefined) {
-      workspaceSettings.slotDuration = activeConfig.slotDuration;
-    }
-    if (activeConfig.slotLabelInterval !== undefined) {
-      workspaceSettings.slotLabelInterval = activeConfig.slotLabelInterval;
-    }
-    if (activeConfig.headerToolbar !== undefined) {
-      workspaceSettings.headerToolbar = activeConfig.headerToolbar;
-    }
-    if (activeConfig.footerToolbar !== undefined) {
-      workspaceSettings.footerToolbar = activeConfig.footerToolbar;
-    }
-    if (activeConfig.height !== undefined) {
-      workspaceSettings.height = activeConfig.height;
-    }
-    if (activeConfig.weatherHide !== undefined) {
-      workspaceSettings.weatherHide = activeConfig.weatherHide;
+    if (!workspaceSettings.enableAdvancedCategorization && workspaceSettings.initialView) {
+      const desktop = workspaceSettings.initialView.desktop;
+      const mobile = workspaceSettings.initialView.mobile;
+      if (isResourceTimelineView(desktop) || isResourceTimelineView(mobile)) {
+        workspaceSettings.initialView = {
+          desktop: sanitizeViewForCategorization(desktop, false, false) || 'timeGridWeek',
+          mobile: sanitizeViewForCategorization(mobile, false, true) || 'timeGrid3Days'
+        };
+      }
     }
 
     return workspaceSettings;

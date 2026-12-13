@@ -263,6 +263,15 @@ describe('EmbeddedCalendar getSourcesAndConfig filtering by configured name', ()
     });
     expect(result.sources).toHaveLength(0);
   });
+
+  it('ignores unresolvable defaultDate tokens instead of passing invalid date strings', () => {
+    const result = (
+      EmbeddedCalendar.prototype as unknown as EmbeddedCalendarWithPrivate
+    ).getSourcesAndConfig.call(fakeContext as unknown as EmbeddedCalendar, {
+      defaultDate: 'not-a-valid-date-token'
+    });
+    expect(result.initialDate).toBeUndefined();
+  });
 });
 
 describe('sanitizeEmbeddedConfig', () => {
@@ -367,5 +376,15 @@ describe('EmbeddedCalendar multi-day all-day event rendering', () => {
     expect(eventInput.allDay).toBe(true);
 
     PluginState.clear();
+  });
+
+  test('sanitizeEmbeddedConfig preserves unquoted YAML Date instances as ISO YYYY-MM-DD', () => {
+    const sanitized = sanitizeEmbeddedConfig({
+      defaultDate: new Date('2026-11-01T00:00:00.000Z'),
+      invalidDate: new Date('invalid')
+    });
+
+    expect(sanitized.defaultDate).toBe('2026-11-01');
+    expect(sanitized.invalidDate).toBeUndefined();
   });
 });

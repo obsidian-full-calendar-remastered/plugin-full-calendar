@@ -42,6 +42,10 @@ export class ViewEnhancer {
     await this.workspaceManager.loadBasesFilter();
   }
 
+  public async reloadBasesFilter(): Promise<void> {
+    await this.workspaceManager.reloadBasesFilter();
+  }
+
   /**
    * The main enhancement pipeline.
    * Takes raw sources from the cache and returns the final, filtered, and

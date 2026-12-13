@@ -21,7 +21,7 @@ Timeline View organizes your calendar into horizontal lanes, each representing a
    - Configure your categories and colors as desired.
 
 2. **Switch to Timeline View:**
-   - In the calendar toolbar, click the "Timeline" dropdown and select "Timeline Week" or "Timeline Day".
+   - In the calendar toolbar, click the "Timeline" dropdown and select "Timeline Week", "Timeline Day", or (when configured on the active workspace) "Timeline (Custom Span)".
    - The calendar will reorganize events into lanes by category/sub-category.
 
 3. **Interact with Events:**

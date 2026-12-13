@@ -1,4 +1,12 @@
 import { ViewContext } from './ViewContext';
+import { isMultiDayTimeGridPinchZoomSupported } from './views/ViewRegistry';
+
+const TIMELINE_MULTI_DAY_LEVELS = [
+  { slotDuration: '06:00:00', slotLabelInterval: '06:00:00' },
+  { slotDuration: '04:00:00', slotLabelInterval: '04:00:00' },
+  { slotDuration: '02:00:00', slotLabelInterval: '02:00:00' }, // Default
+  { slotDuration: '01:00:00', slotLabelInterval: '01:00:00' }
+];
 
 export const VIEW_ZOOM_CONFIG: {
   [viewPrefix: string]: {
@@ -17,12 +25,11 @@ export const VIEW_ZOOM_CONFIG: {
   },
   resourceTimelineWeek: {
     defaultIndex: 2, // Start more zoomed out
-    levels: [
-      { slotDuration: '06:00:00', slotLabelInterval: '06:00:00' },
-      { slotDuration: '04:00:00', slotLabelInterval: '04:00:00' },
-      { slotDuration: '02:00:00', slotLabelInterval: '02:00:00' }, // Default
-      { slotDuration: '01:00:00', slotLabelInterval: '01:00:00' }
-    ]
+    levels: TIMELINE_MULTI_DAY_LEVELS
+  },
+  resourceTimelineMulti: {
+    defaultIndex: 2, // Start more zoomed out for multi-week timelines
+    levels: TIMELINE_MULTI_DAY_LEVELS
   },
   resourceTimeline: {
     defaultIndex: 1, // Same as timeGrid, for resourceTimelineDay
@@ -35,6 +42,18 @@ export const VIEW_ZOOM_CONFIG: {
   }
 };
 
+export function findBestZoomConfigKey(viewType: string): string | null {
+  let bestMatchKey: string | null = null;
+  for (const key in VIEW_ZOOM_CONFIG) {
+    if (viewType.startsWith(key)) {
+      if (!bestMatchKey || key.length > bestMatchKey.length) {
+        bestMatchKey = key;
+      }
+    }
+  }
+  return bestMatchKey;
+}
+
 export class ViewZoomHandler {
   public zoomIndexByView: { [viewType: string]: number } = {};
 
@@ -46,15 +65,7 @@ export class ViewZoomHandler {
   constructor(private ctx: ViewContext) {}
 
   public findBestZoomConfigKey(viewType: string): string | null {
-    let bestMatchKey: string | null = null;
-    for (const key in VIEW_ZOOM_CONFIG) {
-      if (viewType.startsWith(key)) {
-        if (!bestMatchKey || key.length > bestMatchKey.length) {
-          bestMatchKey = key;
-        }
-      }
-    }
-    return bestMatchKey;
+    return findBestZoomConfigKey(viewType);
   }
 
   public handleWheelZoom(event: WheelEvent): void {
@@ -113,8 +124,7 @@ export class ViewZoomHandler {
     }
 
     const viewType = fullCalendarView.view.type;
-    // Only support 1 day (timeGridDay) and 3 day (timeGrid3Days) views as requested
-    if (viewType !== 'timeGridDay' && viewType !== 'timeGrid3Days') {
+    if (!isMultiDayTimeGridPinchZoomSupported(viewType)) {
       return;
     }
 

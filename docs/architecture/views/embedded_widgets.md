@@ -51,10 +51,11 @@ export interface ViewContext {
   get fullCalendarView(): Calendar | null;
   get viewEnhancer(): ViewEnhancer | null;
   refreshView(): Promise<void>;
+  refreshEventSources?(): void;
 }
 ```
 
-By satisfying this interface, the calendar strategy can delegate **all** user event callbacks directly to the existing `ViewEventInteractionHandler` class without rewriting any event synchronization or vault editing logic.
+By satisfying this interface, the calendar strategy delegates **all** user event callbacks directly to `ViewEventInteractionHandler` and shares the view-layer SSOTs (`ViewRegistry.ts` for view/span resolution and `pickInheritedEmbeddedSpans` in `layout.views`, `CalendarViewConfigResolver.ts` for option precedence while isolating note embeds from workspace toolbars/heights/spans, `DateAnchorResolver.ts` for timezone-aware relative anchors/offsets and YAML `Date` normalization, and `ViewTimelineHandler.projectSubcategoryShadowEvents` for timeline subcategory aggregation) without duplicating calendar rendering or vault editing logic.
 
 ### C. Isolated Chrono Analyzer Strategies (Pure Hooks)
 In alignment with strict decoupling rules:

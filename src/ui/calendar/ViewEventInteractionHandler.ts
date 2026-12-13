@@ -17,6 +17,7 @@ import { openLinkedFileInExistingLeafOrNew } from '../../utils/leafUtils';
 import { getEventInstanceDate, resolveEffectiveTimezone } from '../../features/timezone/Timezone';
 import { shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
 import { findRecurringMasterSessionIdInEntries } from '../../features/recur_events/recurringMasterLookup';
+import { isDayGridView } from './views/ViewRegistry';
 
 const shiftIsoDate = (date: string | undefined, days: number): string | undefined => {
   if (!date || days === 0) {
@@ -230,7 +231,7 @@ export class ViewEventInteractionHandler {
       : end;
     const partialEvent = dateEndpointsToFrontmatter(start, effectiveEnd, allDay, displayZone);
     try {
-      if (config.clickToCreateEventFromMonthView || viewType !== 'dayGridMonth') {
+      if (config.clickToCreateEventFromMonthView || !isDayGridView(viewType)) {
         const { launchCreateModal } = await import('../modals/event_modal');
         launchCreateModal(this.ctx.plugin, partialEvent);
       } else {

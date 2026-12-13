@@ -7,9 +7,18 @@ import { ViewContext } from '../../ui/calendar/ViewContext';
 import { ViewEnhancer } from '../../core/ViewEnhancer';
 import { ViewEventInteractionHandler } from '../../ui/calendar/ViewEventInteractionHandler';
 import { renderCalendar } from '../../ui/settings/sections/calendars/calendar';
-import { VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
+import { findBestZoomConfigKey, VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
 import { ViewTimelineHandler } from '../../ui/calendar/ViewTimelineHandler';
 import { resolveCalendarRenderConfig } from '../../ui/calendar/CalendarViewConfigResolver';
+import {
+  assignViewSpans,
+  isResourceTimelineView,
+  pickInheritedEmbeddedSpans,
+  pickViewSpans,
+  resolveEmbeddedViewAndSpans,
+  shouldInheritEmbeddedDuration,
+  type ViewSpanSettings
+} from '../../ui/calendar/views/ViewRegistry';
 import {
   EmbeddedWidgetStrategy,
   EmbeddedWidgetInstance,
@@ -19,7 +28,7 @@ import {
 
 import './codeblock.css';
 
-export interface ViewConfig {
+export interface ViewConfig extends ViewSpanSettings {
   view?: string;
   type?: string;
   orientation?: 'horizontal' | 'vertical';
@@ -48,6 +57,7 @@ export interface ViewConfig {
   slotLabelInterval?: string;
   slotMinTime?: string;
   slotMaxTime?: string;
+  duration?: string;
   styles?: Record<string, string>;
   weather?: boolean;
   stickyHeader?: boolean;
@@ -62,12 +72,18 @@ export interface CodeBlockConfig extends ViewConfig {
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return (
+    typeof value === 'object' && value !== null && !Array.isArray(value) && !(value instanceof Date)
+  );
 }
 
 function sanitizeEmbeddedConfigValue(value: unknown): unknown {
   if (value === null || value === undefined) {
     return undefined;
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? undefined : value.toISOString().slice(0, 10);
   }
 
   if (typeof value === 'string') {
@@ -222,19 +238,19 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
     const { sources, initialDate } = this.getSourcesAndConfig(config);
 
+    const { resolvedView, spans: resolvedSpans } = resolveEmbeddedViewAndSpans(
+      config.view,
+      config.duration,
+      pickViewSpans(config)
+    );
+
+    const viewType = resolvedView || 'dayGridMonth';
+
     let slotDuration = config.slotDuration;
     let slotLabelInterval = config.slotLabelInterval;
 
     if (config.zoomLevel !== undefined) {
-      const viewType = config.view || 'dayGridMonth';
-      let bestMatchKey: string | null = null;
-      for (const key in VIEW_ZOOM_CONFIG) {
-        if (viewType.startsWith(key)) {
-          if (!bestMatchKey || key.length > bestMatchKey.length) {
-            bestMatchKey = key;
-          }
-        }
-      }
+      const bestMatchKey = findBestZoomConfigKey(viewType);
       if (bestMatchKey) {
         const levels = VIEW_ZOOM_CONFIG[bestMatchKey].levels;
         const idx = Math.max(0, Math.min(levels.length - 1, config.zoomLevel));
@@ -246,26 +262,39 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       }
     }
 
-    const isTimelineView =
-      config.view?.includes('resourceTimeline') || config.view?.includes('Timeline') || false;
-    const resources = isTimelineView ? this.timelineHandler.buildTimelineResources() : undefined;
+    const isTimelineView = isResourceTimelineView(resolvedView);
+    const resources = isTimelineView
+      ? this.timelineHandler.buildTimelineResources({ forceEnable: true })
+      : undefined;
 
     const calendarConfig = this.enhancerInstance.getCalendarConfig();
+    const embedBaseConfig = {
+      ...calendarConfig,
+      headerToolbar: undefined,
+      footerToolbar: undefined,
+      height: undefined,
+      slotMinTime: undefined,
+      slotMaxTime: undefined
+    };
+    assignViewSpans(embedBaseConfig, {});
 
     // Render using renderCalendar factory
-    const renderProps = resolveCalendarRenderConfig(calendarConfig, PluginState.getSettings(), {
+    const renderProps = resolveCalendarRenderConfig(embedBaseConfig, PluginState.getSettings(), {
       initialView: {
-        desktop: config.view || 'dayGridMonth',
-        mobile: config.view || 'timeGrid3Days'
+        desktop: resolvedView || 'dayGridMonth',
+        mobile: resolvedView || 'timeGrid3Days'
       },
+      defaultDate: initialDate ?? 'today',
+      dayMaxEvents: true,
+      slotMinTime: config.slotMinTime ?? '00:00',
+      slotMaxTime: config.slotMaxTime ?? '24:00',
+      ...pickViewSpans(resolvedSpans),
       height: config.height === 'fit' ? 'auto' : undefined,
       headerToolbar: config.header === false ? false : undefined,
       footerToolbar: config.header === false ? false : undefined,
       weatherHide: config.weather === false,
       ...(slotDuration !== undefined && { slotDuration }),
       ...(slotLabelInterval !== undefined && { slotLabelInterval }),
-      ...(config.slotMinTime && { slotMinTime: config.slotMinTime }),
-      ...(config.slotMaxTime && { slotMaxTime: config.slotMaxTime }),
       ...(isTimelineView && { enableAdvancedCategorization: true }),
       ...(resources !== undefined && { resources }),
       eventClick: (info: EventClickArg) => {
@@ -293,10 +322,6 @@ export class EmbeddedCalendar extends Component implements ViewContext {
     });
 
     const cal = await renderCalendar(el, sources, renderProps);
-
-    if (initialDate) {
-      cal.gotoDate(initialDate);
-    }
 
     this.calendars.push(cal);
 
@@ -547,6 +572,7 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
 
             const shouldInherit =
               viewConfig.inheritFilters !== false && parsedConfig.inheritFilters !== false;
+            const childViewName = typeof viewConfig.view === 'string' ? viewConfig.view : undefined;
             const mergedViewConfig = {
               ...(shouldInherit && {
                 calendars: parsedConfig.calendars,
@@ -568,6 +594,12 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
                 zoomLevel: parsedConfig.zoomLevel,
                 slotDuration: parsedConfig.slotDuration,
                 slotLabelInterval: parsedConfig.slotLabelInterval,
+                slotMinTime: parsedConfig.slotMinTime,
+                slotMaxTime: parsedConfig.slotMaxTime,
+                ...(shouldInheritEmbeddedDuration(childViewName) && {
+                  duration: parsedConfig.duration
+                }),
+                ...pickInheritedEmbeddedSpans(parsedConfig, childViewName),
                 header: parsedConfig.header,
                 searchQuery: parsedConfig.searchQuery,
                 showSearch: parsedConfig.showSearch,

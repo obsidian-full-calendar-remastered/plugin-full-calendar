@@ -700,11 +700,12 @@ export function setupCalendarNavigationGestures(options: {
   containerEl: HTMLElement;
   getCalendar: () => Calendar | null;
   interactionDocument: Document;
+  onCoarseNavigate?: (direction: -1 | 1) => void;
 }): {
   cancelSwipeGesture: () => void;
   teardown: () => void;
 } {
-  const { containerEl, getCalendar, interactionDocument } = options;
+  const { containerEl, getCalendar, interactionDocument, onCoarseNavigate } = options;
 
   const SWIPE_MIN_DISTANCE = 60;
   const SWIPE_DIRECTION_RATIO = 1.2;
@@ -740,8 +741,17 @@ export function setupCalendarNavigationGestures(options: {
       return false;
     }
 
-    return !!element.closest(
-      'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"], .cm-content, .cm-editor, .markdown-source-view, .markdown-preview-view'
+    if (
+      element.closest(
+        'input, textarea, select, [contenteditable=""], [contenteditable="true"], [contenteditable="plaintext-only"]'
+      )
+    ) {
+      return true;
+    }
+
+    return (
+      !containerEl.contains(element) &&
+      !!element.closest('.cm-content, .cm-editor, .markdown-source-view, .markdown-preview-view')
     );
   };
 
@@ -762,11 +772,19 @@ export function setupCalendarNavigationGestures(options: {
       return;
     }
 
-    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) {
+    if (event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
 
     if (isEditableTarget(event.target) || isEditableTarget(interactionDocument.activeElement)) {
+      return;
+    }
+
+    if (event.shiftKey) {
+      if (onCoarseNavigate) {
+        event.preventDefault();
+        onCoarseNavigate(event.key === 'ArrowLeft' ? -1 : 1);
+      }
       return;
     }
 

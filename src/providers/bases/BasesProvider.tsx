@@ -5,6 +5,7 @@ import { FCReactComponent, EventHandle } from '../typesProvider';
 import FullCalendarPlugin from '../../main';
 import { ObsidianInterface } from '../../ObsidianAdapter';
 import { extractCleanTitleFromBasename } from '../utils/noteUtils';
+import { parseFlexibleTime } from '../../utils/eventTimeUtils';
 import { BasesConfigComponent, BasesConfigComponentProps } from './BasesConfigComponent';
 
 export interface BasesProviderConfig {
@@ -212,7 +213,9 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
 
     // Construct a raw object to pass to validateEvent for standard processing
     const metadataType = typeof metadata.type === 'string' ? metadata.type : 'single';
-    const metadataAllDay = typeof metadata.allDay === 'boolean' ? metadata.allDay : true;
+    const hasStartTime =
+      typeof metadata.startTime === 'string' && parseFlexibleTime(metadata.startTime) !== null;
+    const metadataAllDay = typeof metadata.allDay === 'boolean' ? metadata.allDay : !hasStartTime;
     const rawEvent: Record<string, unknown> = {
       ...metadata,
       title: finalTitle,

@@ -1225,6 +1225,7 @@ export class TasksPluginProvider
       canDelete: true,
       hasCustomEditUI: true,
       supportsMultiDay: false,
+      supportsRecurrence: false,
       taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,

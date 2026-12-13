@@ -62,6 +62,7 @@ export class CalDAVTaskProvider extends CalDAVProvider {
       canEdit: true,
       canDelete: true,
       supportsMultiDay: false,
+      supportsRecurrence: false,
       ownsRecurringInstanceOverrides: false,
       taskSupport: 'task-only',
       contextMenu: {

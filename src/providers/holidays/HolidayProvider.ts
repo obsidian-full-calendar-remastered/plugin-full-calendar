@@ -140,6 +140,7 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
       canEdit: false,
       canDelete: false,
       supportsMultiDay: false,
+      supportsTimedEvents: false,
       taskSupport: 'none'
     };
   }

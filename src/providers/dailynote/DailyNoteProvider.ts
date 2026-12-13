@@ -226,6 +226,7 @@ export class DailyNoteProvider
       canEdit: true,
       canDelete: true,
       supportsMultiDay: true,
+      supportsRecurrence: false,
       taskSupport: 'optional'
     };
   }

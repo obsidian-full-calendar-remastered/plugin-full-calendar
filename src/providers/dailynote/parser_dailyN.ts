@@ -15,6 +15,7 @@ import { DateTime } from 'luxon';
 
 import { OFCEvent, validateEvent } from '../../types';
 import { DailyNoteProviderConfig, getDailyNoteEventFormat } from './typesDaily';
+import { parseFlexibleTime } from '../../utils/eventTimeUtils';
 
 // TYPES AND CONSTANTS
 // =================================================================================================
@@ -245,7 +246,9 @@ export const getInlineEventFromLine = (
     typeof startTimeValue === 'string' &&
     typeof endTimeValue === 'string'
   ) {
-    if (endTimeValue < startTimeValue) {
+    const parsedStart = parseFlexibleTime(startTimeValue);
+    const parsedEnd = parseFlexibleTime(endTimeValue);
+    if (parsedStart && parsedEnd && parsedEnd < parsedStart) {
       const startDate = attrsForValidation.date as string;
       if (startDate) {
         attrsForValidation.endDate = DateTime.fromISO(startDate).plus({ days: 1 }).toISODate();

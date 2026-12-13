@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { parseFlexibleTime } from '../../utils/eventTimeUtils';
 import { OFCEvent, EventLocation } from '../../types';
 import { RecurringInstanceState } from '../Provider';
 import { t } from '../../features/i18n/i18n';
@@ -113,12 +114,15 @@ export function computeEndTime(date: string, startTime: string, minutes: number)
 }
 
 export function computeMinutes(startTime: string, endTime: string): number | null {
-  const start = DateTime.fromFormat(startTime, 'HH:mm');
-  const end = DateTime.fromFormat(endTime, 'HH:mm');
-  if (!start.isValid || !end.isValid) return null;
+  const start = parseFlexibleTime(startTime);
+  const end = parseFlexibleTime(endTime);
+  if (!start || !end) return null;
 
   let diff = end.diff(start, 'minutes').minutes;
-  if (diff <= 0) {
+  if (diff === 0) {
+    return null;
+  }
+  if (diff < 0) {
     diff += 24 * 60;
   }
   return Math.round(diff);

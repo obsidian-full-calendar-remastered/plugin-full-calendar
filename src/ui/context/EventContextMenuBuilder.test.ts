@@ -529,4 +529,89 @@ describe('EventContextMenuBuilder location URL actions', () => {
     const item = mockMenuItems.find(i => i.title === 'ui.view.contextMenu.openLocationUrl');
     expect(item).toBeUndefined();
   });
+
+  it('offers navigation actions on read-only ICS/Holidays/Bases calendars and suppresses Turn into task on CalDAV recurring events (#26)', async () => {
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { PluginState } = await import('../../core/PluginState');
+
+    // 1. Read-only ICS event with createLinkedNote -> shows Open linked note
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'ics-1',
+            title: 'ICS Event',
+            type: 'single' as const,
+            date: '2026-09-05',
+            endDate: null,
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => ({ type: 'ics', createLinkedNote: jest.fn() }),
+      getCapabilities: () => ({ canCreate: false, canEdit: false, canDelete: false })
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'ics-1',
+        title: 'ICS Event',
+        start: new Date('2026-09-05T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+    expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.openLinkedNote')).toBe(true);
+
+    // 2. Editable CalDAV recurring event -> does NOT offer Turn into task
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'caldav-cal',
+          event: {
+            id: 'caldav-rec-1',
+            title: 'CalDAV Weekly',
+            type: 'rrule' as const,
+            startDate: '2026-09-05',
+            endDate: null,
+            rrule: 'FREQ=WEEKLY',
+            skipDates: [],
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => true
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => ({ type: 'caldav', createLinkedNote: jest.fn() }),
+      getCapabilities: () => ({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        supportsRecurringTasks: false,
+        taskSupport: 'optional'
+      })
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'caldav-rec-1',
+        title: 'CalDAV Weekly',
+        start: new Date('2026-09-05T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+    expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.turnIntoTask')).toBe(false);
+  });
 });

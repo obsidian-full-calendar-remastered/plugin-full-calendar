@@ -1531,7 +1531,8 @@ describe('editable calendars', () => {
 
         // ASSERTIONS
 
-        // 1. Master Created in New Cal
+        // 1. Master Created ONCE and Child Created ONCE in New Cal (NO duplicate master creation! #1)
+        expect(providerRegistry.createEventInProvider).toHaveBeenCalledTimes(2);
         expect(providerRegistry.createEventInProvider).toHaveBeenCalledWith(
           'cal2',
           expect.objectContaining({ title: 'Master', type: 'recurring' })
@@ -1603,6 +1604,77 @@ describe('editable calendars', () => {
         expect(deleteSpy).toHaveBeenCalledWith(childId, expect.anything(), 'test');
 
         // 3. Master Skip Dates updated (hard to test with mocks unless we inspect calls to updateEvent)
+      });
+
+      it('never deletes the original event when moving to a delegated-create provider like TaskNotes (#2)', async () => {
+        const { DelegatedProviderActionError } = await import('../providers/Provider');
+        const singleTuple = mockEventResponse();
+        const [cache] = makeEditableCache([singleTuple]);
+        await cache.populate();
+
+        const providerRegistry = PluginState.getProviderRegistry();
+        const deleteSpy = jest.spyOn(providerRegistry, 'deleteEventInProvider');
+        (
+          providerRegistry.createEventInProvider as jest.Mock<Promise<unknown>, unknown[]>
+        ).mockRejectedValueOnce(new DelegatedProviderActionError('Delegated to TaskNotes modal'));
+
+        const testSource = cache.getAllEvents().find(s => s.id === 'test')!;
+        const eventId = testSource.events[0].id;
+
+        await expect(cache.moveEventToCalendar(eventId, 'cal2')).rejects.toThrow(
+          'Failed to move event'
+        );
+        expect(deleteSpy).not.toHaveBeenCalled();
+        expect(cache.getEventById(eventId)).toBeDefined();
+      });
+
+      it('preserves child overrides when a recurring master is downgraded to type "single" on move (#C2)', async () => {
+        const masterTuple = mockEventResponse();
+        const masterEvent = {
+          ...masterTuple[0],
+          type: 'recurring',
+          title: 'Series',
+          daysOfWeek: ['M'],
+          skipDates: ['2026-06-08']
+        } as OFCEvent;
+        const childTuple = mockEventResponse();
+        const childEvent = {
+          ...childTuple[0],
+          type: 'single',
+          title: 'Series Override',
+          date: '2026-06-08',
+          recurringEventId: 'Master.md'
+        } as OFCEvent;
+        const masterLocation = {
+          file: Object.assign(new TFile(), { path: 'folder/Master.md' }),
+          lineNumber: 1
+        };
+
+        const [cache] = makeEditableCache([
+          [masterEvent, masterLocation],
+          [childEvent, childTuple[1]]
+        ]);
+        await cache.populate();
+
+        const providerRegistry = PluginState.getProviderRegistry();
+        const deleteSpy = jest.spyOn(providerRegistry, 'deleteEventInProvider');
+
+        const testSource = cache.getAllEvents().find(s => s.id === 'test')!;
+        const masterId = testSource.events.find(e => e.event.type === 'recurring')!.id;
+        const childId = testSource.events.find(e => e.event.type === 'single')!.id;
+
+        const downgradedSingle: OFCEvent = {
+          type: 'single',
+          title: 'Series Single',
+          date: '2026-06-01',
+          endDate: null,
+          allDay: true
+        };
+        await cache.moveEventToCalendar(masterId, 'cal2', downgradedSingle);
+
+        expect(deleteSpy).toHaveBeenCalledWith(masterId, expect.anything(), 'test');
+        expect(deleteSpy).not.toHaveBeenCalledWith(childId, expect.anything(), 'test');
+        expect(cache.getEventById(childId)?.recurringEventId).toBeUndefined();
       });
     });
 

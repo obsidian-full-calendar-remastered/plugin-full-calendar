@@ -2,16 +2,33 @@ import {
   computeDefaultTimedEnd,
   isEndBeforeStart,
   normalizeTimeString,
+  parseFlexibleTime,
+  recurrenceIdToMasterDate,
   shiftEndDatePreservingSpan,
-  shiftEndForStartTimeChange
+  toHtmlTimeInputValue
 } from './eventTimeUtils';
 
 describe('eventTimeUtils', () => {
-  describe('normalizeTimeString', () => {
-    it('zero-pads single-digit hours and preserves already padded values', () => {
+  describe('normalizeTimeString & toHtmlTimeInputValue', () => {
+    it('zero-pads single-digit hours, normalizes 12-hour AM/PM, and formats HTML time input values', () => {
       expect(normalizeTimeString('9:05')).toBe('09:05');
       expect(normalizeTimeString('9:05:30')).toBe('09:05:30');
+      expect(normalizeTimeString('2:30 PM')).toBe('14:30');
       expect(normalizeTimeString('23:58')).toBe('23:58');
+      expect(toHtmlTimeInputValue('9:00')).toBe('09:00');
+      expect(toHtmlTimeInputValue('9:00 AM')).toBe('09:00');
+      expect(toHtmlTimeInputValue('2:15 PM')).toBe('14:15');
+      expect(toHtmlTimeInputValue('2:15pm')).toBe('14:15');
+      expect(toHtmlTimeInputValue('14:15:00')).toBe('14:15');
+      expect(toHtmlTimeInputValue('14:15:45')).toBe('14:15:45');
+      expect(parseFlexibleTime('10:00')! > parseFlexibleTime('9:00')!).toBe(true);
+      // Floating RECURRENCE-ID preserves wall-clock date without shifting across masterTimezone
+      expect(recurrenceIdToMasterDate('2026-06-08T02:00:00', 'America/New_York')).toBe(
+        '2026-06-08'
+      );
+      expect(recurrenceIdToMasterDate('2026-06-09T01:00:00Z', 'America/Los_Angeles')).toBe(
+        '2026-06-08'
+      );
     });
   });
 
@@ -19,43 +36,51 @@ describe('eventTimeUtils', () => {
     it('adds 1 hour on the same day without setting endDate', () => {
       expect(computeDefaultTimedEnd('2026-06-01', '09:00')).toEqual({
         endDate: null,
-        endTime: '10:00'
+        endTime: '10:00',
+        crossedMidnight: false
       });
       expect(computeDefaultTimedEnd('2026-06-01', '9:30')).toEqual({
         endDate: null,
-        endTime: '10:30'
+        endTime: '10:30',
+        crossedMidnight: false
       });
     });
 
     it('rolls endDate forward when adding default duration crosses midnight', () => {
       expect(computeDefaultTimedEnd('2026-06-01', '23:30')).toEqual({
         endDate: '2026-06-02',
-        endTime: '00:30'
+        endTime: '00:30',
+        crossedMidnight: true
       });
       expect(computeDefaultTimedEnd('2026-06-01', '23:58')).toEqual({
         endDate: '2026-06-02',
-        endTime: '00:58'
+        endTime: '00:58',
+        crossedMidnight: true
       });
       expect(computeDefaultTimedEnd('2026-12-31', '23:30')).toEqual({
         endDate: '2027-01-01',
-        endTime: '00:30'
+        endTime: '00:30',
+        crossedMidnight: true
       });
       // Leap year boundary
       expect(computeDefaultTimedEnd('2028-02-28', '23:30')).toEqual({
         endDate: '2028-02-29',
-        endTime: '00:30'
+        endTime: '00:30',
+        crossedMidnight: true
       });
       // 24:00 rolls to next day 01:00
       expect(computeDefaultTimedEnd('2026-06-01', '24:00')).toEqual({
         endDate: '2026-06-02',
-        endTime: '01:00'
+        endTime: '01:00',
+        crossedMidnight: true
       });
     });
 
-    it('handles empty startDate without producing a synthetic endDate', () => {
+    it('handles empty startDate without producing a synthetic endDate while still flagging midnight rollover', () => {
       expect(computeDefaultTimedEnd('', '23:30')).toEqual({
         endDate: null,
-        endTime: '00:30'
+        endTime: '00:30',
+        crossedMidnight: true
       });
     });
 
@@ -83,130 +108,6 @@ describe('eventTimeUtils', () => {
       expect(shiftEndDatePreservingSpan('2026-06-05', '2026-06-01', '2026-06-10')).toBe(
         '2026-06-10'
       );
-    });
-  });
-
-  describe('shiftEndForStartTimeChange', () => {
-    it('preserves existing positive duration and rolls endDate forward across midnight', () => {
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '09:00',
-          newStartTime: '23:58',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '10:00',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-02',
-        endTime: '00:58'
-      });
-
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '09:00',
-          newStartTime: '23:00',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '11:30',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-02',
-        endTime: '01:30'
-      });
-    });
-
-    it('brings endDate back to start date when an overnight event moves back to daytime', () => {
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '23:30',
-          newStartTime: '14:00',
-          oldEndDate: '2026-06-02',
-          oldEndTime: '00:30',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-01',
-        endTime: '15:00'
-      });
-    });
-
-    it('defaults to 60 minutes when oldEndTime is blank', () => {
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '10:00',
-          newStartTime: '23:30',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-02',
-        endTime: '00:30'
-      });
-    });
-
-    it('clears endTime instead of overflowing to next day when multi-day is disallowed', () => {
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '09:00',
-          newStartTime: '23:30',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '10:00',
-          allowMultiDayOverflow: false
-        })
-      ).toEqual({
-        endDate: '2026-06-01',
-        endTime: ''
-      });
-    });
-
-    it('preserves zero-duration events and >=24h multi-day durations', () => {
-      // Sub-minute negative diff must not produce -0 duration
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '09:00:30',
-          newStartTime: '11:00',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '09:00:00',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-01',
-        endTime: '12:00'
-      });
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '10:00',
-          newStartTime: '11:00',
-          oldEndDate: '2026-06-01',
-          oldEndTime: '10:00',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-01',
-        endTime: '11:00'
-      });
-
-      expect(
-        shiftEndForStartTimeChange({
-          date: '2026-06-01',
-          oldStartTime: '09:00',
-          newStartTime: '10:00',
-          oldEndDate: '2026-06-03',
-          oldEndTime: '17:00',
-          allowMultiDayOverflow: true
-        })
-      ).toEqual({
-        endDate: '2026-06-03',
-        endTime: '18:00'
-      });
     });
   });
 

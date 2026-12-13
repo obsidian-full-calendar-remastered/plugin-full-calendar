@@ -144,5 +144,32 @@ describe('BasesProvider', () => {
       const events = await provider.getEventsInFile(mockFile);
       expect(events).toHaveLength(0);
     });
+
+    it('infers allDay: false when startTime is present without an explicit allDay key (#29)', async () => {
+      (mockPlugin.app.vault.read as jest.Mock).mockResolvedValue('filters: []\n');
+      mockCache.frontmatter = {
+        title: 'FCR Timed Note',
+        date: '2026-09-08',
+        startTime: '09:00',
+        endTime: '10:30'
+      };
+
+      const events = await provider.getEventsInFile(mockFile);
+      expect(events).toHaveLength(1);
+      expect(events[0][0].allDay).toBe(false);
+      if (!events[0][0].allDay) {
+        expect(events[0][0].startTime).toBe('09:00');
+        expect(events[0][0].endTime).toBe('10:30');
+      }
+
+      // Date-valued startTime property stays allDay: true instead of failing parseTime (#M2)
+      mockCache.frontmatter = {
+        title: 'Date In StartTime Key',
+        startTime: '2026-09-08'
+      };
+      const dateOnlyEvents = await provider.getEventsInFile(mockFile);
+      expect(dateOnlyEvents).toHaveLength(1);
+      expect(dateOnlyEvents[0][0].allDay).toBe(true);
+    });
   });
 });

@@ -26,6 +26,9 @@ export interface CalendarProviderCapabilities {
   hasCustomEditUI?: boolean; // This is the new capability
   supportsAlarms?: boolean;
   supportsMultiDay?: boolean;
+  supportsTimedEvents?: boolean;
+  supportsRecurrence?: boolean;
+  supportsRecurringTasks?: boolean;
   /**
    * Optional override for providers where plain events support multi-day spans
    * (`supportsMultiDay: true`) but tasks do not (e.g., CalDAV VTODOs).
@@ -78,6 +81,36 @@ export function resolveProviderSupportsMultiDay(
   }
   if (capabilities.supportsMultiDay !== undefined) {
     return capabilities.supportsMultiDay;
+  }
+  return resolveProviderTaskSupport(capabilities) !== 'task-only';
+}
+
+/**
+ * Resolves whether a provider can persist start/end times (`allDay: false`),
+ * defaulting to `true` when omitted.
+ */
+export function resolveProviderSupportsTimedEvents(
+  capabilities?: CalendarProviderCapabilities | null
+): boolean {
+  return capabilities?.supportsTimedEvents ?? true;
+}
+
+/**
+ * Resolves whether a provider supports recurring series (with an optional override
+ * for task items, e.g. CalDAV VEVENTs vs VTODOs).
+ */
+export function resolveProviderSupportsRecurrence(
+  capabilities?: CalendarProviderCapabilities | null,
+  isTaskItem = false
+): boolean {
+  if (!capabilities) {
+    return true;
+  }
+  if (isTaskItem && capabilities.supportsRecurringTasks !== undefined) {
+    return capabilities.supportsRecurringTasks;
+  }
+  if (capabilities.supportsRecurrence !== undefined) {
+    return capabilities.supportsRecurrence;
   }
   return resolveProviderTaskSupport(capabilities) !== 'task-only';
 }

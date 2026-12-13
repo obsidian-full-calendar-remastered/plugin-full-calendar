@@ -1347,4 +1347,61 @@ describe('recurring multi-day and >=24h timed durations', () => {
       expect(converted.endDate).toBe('2026-06-02');
     }
   });
+
+  it('preserves multi-day span on timed events with endTime: null (#6) and does not lose 24h on midnight-ended multi-day drags (#10a)', () => {
+    const multiDayOpenEndSingle = toEventInput(
+      'md-open-1',
+      {
+        type: 'single',
+        title: 'Multi-day Open End',
+        date: '2026-05-10',
+        endDate: '2026-05-12',
+        allDay: false,
+        startTime: '09:00',
+        endTime: null,
+        timezone: 'UTC'
+      },
+      testSettings
+    );
+    expect(multiDayOpenEndSingle?.start).toBe('2026-05-10T09:00:00.000Z');
+    expect(multiDayOpenEndSingle?.end).toBe('2026-05-12T09:00:00.000Z');
+
+    const multiDayOpenEndRrule = toEventInput(
+      'md-open-rrule',
+      {
+        type: 'rrule',
+        title: 'Multi-day Recurring Open End',
+        startDate: '2026-05-10',
+        endDate: '2026-05-12',
+        allDay: false,
+        startTime: '09:00',
+        endTime: null,
+        rrule: 'FREQ=WEEKLY;BYDAY=SU',
+        skipDates: [],
+        timezone: 'UTC'
+      },
+      testSettings
+    );
+    expect(multiDayOpenEndRrule?.duration).toBe('48:00');
+
+    // 26-hour timed event ending at exact midnight (2026-05-10 22:00 -> 2026-05-12 00:00)
+    const midnightEndApi = {
+      title: '26h Event',
+      allDay: false,
+      start: new Date('2026-05-10T22:00:00.000Z'),
+      end: new Date('2026-05-12T00:00:00.000Z'),
+      extendedProps: { sourceTimezone: 'UTC' }
+    } as unknown as EventApi;
+    const convertedMidnight = fromEventApi(midnightEndApi, {
+      ...testSettings,
+      displayTimezone: 'UTC'
+    });
+    expect(convertedMidnight.type).toBe('single');
+    if (convertedMidnight.type === 'single' && !convertedMidnight.allDay) {
+      expect(convertedMidnight.date).toBe('2026-05-10');
+      expect(convertedMidnight.endDate).toBe('2026-05-12');
+      expect(convertedMidnight.startTime).toBe('22:00');
+      expect(convertedMidnight.endTime).toBe('00:00');
+    }
+  });
 });

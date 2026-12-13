@@ -1482,6 +1482,8 @@ END:VCALENDAR
       supportsAlarms: true,
       supportsMultiDay: true,
       supportsTaskMultiDay: false,
+      supportsRecurrence: true,
+      supportsRecurringTasks: false,
       ownsRecurringInstanceOverrides: true,
       taskSupport: 'optional'
     });

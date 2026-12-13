@@ -21,6 +21,7 @@ import { injectMeetingUrl } from '../../utils/meetingUrl';
 import { ICAL_DISPLAY_PROPERTY, isDisplayValue } from '../utils/displayProperty';
 
 import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
+import { recurrenceIdToMasterDate } from '../../utils/eventTimeUtils';
 import { yieldToMainThread, yieldIfFrameBudgetExceeded } from '../../utils/async';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
 
@@ -146,32 +147,141 @@ function extractDisplayMode(component: ical.Component): OFCEvent['display'] | un
   return isDisplayValue(stored) ? stored : undefined;
 }
 
-function recurrenceIdToString(recurrenceId: ical.Time | null): string | undefined {
+function recurrenceIdToString(
+  recurrenceId: ical.Time | null,
+  recurrenceProp?: ical.Property | null
+): string | undefined {
   if (!recurrenceId) return undefined;
 
   const dt = parseTimezoneAwareString(recurrenceId);
   if (!dt.isValid) return undefined;
 
-  return recurrenceId.isDate ? dt.toISODate() || undefined : dt.toISO() || undefined;
-}
+  if (recurrenceId.isDate) {
+    return dt.toISODate() || undefined;
+  }
 
-function recurrenceIdToDate(recurrenceId: string | undefined): string | undefined {
-  if (!recurrenceId) return undefined;
-  return DateTime.fromISO(recurrenceId, { setZone: true }).toISODate() || undefined;
+  const paramTzid =
+    (
+      recurrenceProp as unknown as { getParameter?: (name: string) => string | undefined } | null
+    )?.getParameter?.('tzid') ||
+    (
+      recurrenceProp as unknown as { getParameter?: (name: string) => string | undefined } | null
+    )?.getParameter?.('TZID');
+  if (paramTzid) {
+    const zoned = DateTime.fromObject(
+      {
+        year: recurrenceId.year,
+        month: recurrenceId.month,
+        day: recurrenceId.day,
+        hour: recurrenceId.hour,
+        minute: recurrenceId.minute,
+        second: recurrenceId.second || 0
+      },
+      { zone: paramTzid }
+    );
+    if (zoned.isValid) {
+      return zoned.toISO({ suppressMilliseconds: true }) || undefined;
+    }
+  }
+
+  const isExplicitUtc = recurrenceId.zone === ical.Timezone.utcTimezone;
+  return isExplicitUtc
+    ? dt.toISO({ suppressMilliseconds: true }) || undefined
+    : dt.toISO({ includeOffset: false, suppressMilliseconds: true }) || undefined;
 }
 
 function isCancelled(component: ical.Component): boolean {
   return String(component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED';
 }
 
-function getCancelledRecurrence(component: ical.Component): { uid: string; date: string } | null {
+function getCancelledRecurrenceRaw(
+  component: ical.Component
+): { uid: string; recurrenceId: string } | null {
   if (!isCancelled(component)) return null;
   const recurrenceIdProp = component.getFirstProperty('recurrence-id');
   if (!recurrenceIdProp) return null;
-  const recurrenceId = recurrenceIdToString(recurrenceIdProp.getFirstValue());
-  const date = recurrenceIdToDate(recurrenceId);
+  const recurrenceId = recurrenceIdToString(recurrenceIdProp.getFirstValue(), recurrenceIdProp);
   const uid = String(component.getFirstPropertyValue('uid') || '');
-  return uid && date ? { uid, date } : null;
+  return uid && recurrenceId ? { uid, recurrenceId } : null;
+}
+
+function reconcileParsedIcsComponents(params: {
+  baseEvents: Record<string, OFCEvent>;
+  recurrenceExceptions: [string, OFCEvent][];
+  cancelledRecurrences: { uid: string; recurrenceId: string }[];
+  baseTodos: Record<string, OFCEvent>;
+  recurrenceExceptionsTodos: OFCEvent[];
+  cancelledTodoRecurrences: { uid: string; recurrenceId: string }[];
+}): OFCEvent[] {
+  const {
+    baseEvents,
+    recurrenceExceptions,
+    cancelledRecurrences,
+    baseTodos,
+    recurrenceExceptionsTodos,
+    cancelledTodoRecurrences
+  } = params;
+
+  for (const [uid, event] of recurrenceExceptions) {
+    const baseEvent = baseEvents[uid];
+    if (!baseEvent) {
+      continue;
+    }
+    if (baseEvent.type !== 'rrule' || event.type !== 'single') {
+      console.warn('Recurrence exception was recurring or base event was not recurring', {
+        baseEvent,
+        recurrenceException: event
+      });
+      continue;
+    }
+    const originalDate =
+      recurrenceIdToMasterDate(event.recurrenceId, baseEvent.timezone) || event.date;
+    if (originalDate && !baseEvent.skipDates.includes(originalDate)) {
+      baseEvent.skipDates.push(originalDate);
+    }
+  }
+
+  for (const { uid, recurrenceId } of cancelledRecurrences) {
+    const baseEvent = baseEvents[uid];
+    if (baseEvent?.type !== 'rrule') {
+      continue;
+    }
+    const date = recurrenceIdToMasterDate(recurrenceId, baseEvent.timezone);
+    if (date && !baseEvent.skipDates.includes(date)) {
+      baseEvent.skipDates.push(date);
+    }
+  }
+
+  for (const todoExc of recurrenceExceptionsTodos) {
+    const uid = todoExc.uid || '';
+    const baseTodo = baseTodos[uid];
+    if (!baseTodo || baseTodo.type !== 'rrule' || todoExc.type !== 'single') {
+      continue;
+    }
+    const originalDate =
+      recurrenceIdToMasterDate(todoExc.recurrenceId, baseTodo.timezone) || todoExc.date;
+    if (originalDate && !baseTodo.skipDates.includes(originalDate)) {
+      baseTodo.skipDates.push(originalDate);
+    }
+  }
+
+  for (const { uid, recurrenceId } of cancelledTodoRecurrences) {
+    const baseTodo = baseTodos[uid];
+    if (baseTodo?.type !== 'rrule') {
+      continue;
+    }
+    const date = recurrenceIdToMasterDate(recurrenceId, baseTodo.timezone);
+    if (date && !baseTodo.skipDates.includes(date)) {
+      baseTodo.skipDates.push(date);
+    }
+  }
+
+  const allEvents = Object.values(baseEvents).concat(recurrenceExceptions.map(e => e[1]));
+  const allTodos = Object.values(baseTodos).concat(recurrenceExceptionsTodos);
+  return allEvents
+    .concat(allTodos)
+    .map(validateEvent)
+    .flatMap(e => (e ? [e] : []));
 }
 
 // MODIFICATION: Remove settings parameter from icsToOFC
@@ -181,7 +291,10 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
   const rruleProp = input.component.getFirstProperty('rrule');
   const rruleVal = rruleProp ? String(rruleProp.getFirstValue()) : null;
   const rruleStr = rruleVal ? String(rruleVal) : '';
-  const recurrenceId = recurrenceIdToString(input.recurrenceId);
+  const recurrenceId = recurrenceIdToString(
+    input.recurrenceId,
+    input.component.getFirstProperty('recurrence-id')
+  );
 
   // Simplified: just use the title directly
   const eventData = { title: summary };
@@ -672,24 +785,17 @@ export function getEventsFromICS(text: string): OFCEvent[] {
   const component = new ical.Component(jCalData);
   const vevents = component.getAllSubcomponents('vevent');
   const cancelledRecurrences = vevents
-    .map(getCancelledRecurrence)
-    .filter((entry): entry is { uid: string; date: string } => entry !== null);
+    .map(getCancelledRecurrenceRaw)
+    .filter((entry): entry is { uid: string; recurrenceId: string } => entry !== null);
 
   const events: ical.Event[] = vevents
     .map(vevent => new ical.Event(vevent))
     .filter(evt => {
       try {
-        // Ensure start and end dates are valid before processing.
         evt.startDate.toJSDate();
         evt.endDate.toJSDate();
         return true;
       } catch {
-        try {
-          evt.startDate?.toJSDate();
-        } catch {
-          // start date failed parsing
-        }
-        // skipping events with invalid time
         return false;
       }
     });
@@ -706,39 +812,14 @@ export function getEventsFromICS(text: string): OFCEvent[] {
     .map((e): [string, OFCEvent | null] => [e.uid, icsToOFC(e)])
     .filter(([_uid, event]) => event !== null) as [string, OFCEvent][];
 
-  for (const [uid, event] of recurrenceExceptions) {
-    const baseEvent = baseEvents[uid];
-    if (!baseEvent) {
-      continue;
-    }
-
-    if (baseEvent.type !== 'rrule' || event.type !== 'single') {
-      console.warn('Recurrence exception was recurring or base event was not recurring', {
-        baseEvent,
-        recurrenceException: event
-      });
-      continue;
-    }
-    const originalDate = recurrenceIdToDate(event.recurrenceId) || event.date;
-    if (originalDate) {
-      baseEvent.skipDates.push(originalDate);
-    }
-  }
-
-  for (const { uid, date } of cancelledRecurrences) {
-    const baseEvent = baseEvents[uid];
-    if (baseEvent?.type === 'rrule' && !baseEvent.skipDates.includes(date)) {
-      baseEvent.skipDates.push(date);
-    }
-  }
-
-  const allEvents = Object.values(baseEvents).concat(recurrenceExceptions.map(e => e[1]));
-
   const vtodos = component.getAllSubcomponents('vtodo');
+  const cancelledTodoRecurrences = vtodos
+    .map(getCancelledRecurrenceRaw)
+    .filter((entry): entry is { uid: string; recurrenceId: string } => entry !== null);
 
   const baseTodos = Object.fromEntries(
     vtodos
-      .filter(todo => !todo.getFirstProperty('recurrence-id'))
+      .filter(todo => !todo.getFirstProperty('recurrence-id') && !isCancelled(todo))
       .map(todo => {
         try {
           const parsed = todoToOFC(todo);
@@ -751,7 +832,7 @@ export function getEventsFromICS(text: string): OFCEvent[] {
   );
 
   const recurrenceExceptionsTodos = vtodos
-    .filter(todo => !!todo.getFirstProperty('recurrence-id'))
+    .filter(todo => !!todo.getFirstProperty('recurrence-id') && !isCancelled(todo))
     .map(todo => {
       try {
         return todoToOFC(todo);
@@ -761,26 +842,14 @@ export function getEventsFromICS(text: string): OFCEvent[] {
     })
     .filter((e): e is OFCEvent => e !== null);
 
-  for (const todoExc of recurrenceExceptionsTodos) {
-    const uid = todoExc.uid || '';
-    const baseTodo = baseTodos[uid];
-    if (!baseTodo) {
-      continue;
-    }
-    if (baseTodo.type !== 'rrule' || todoExc.type !== 'single') {
-      continue;
-    }
-    const originalDate = recurrenceIdToDate(todoExc.recurrenceId) || todoExc.date;
-    if (originalDate) {
-      baseTodo.skipDates.push(originalDate);
-    }
-  }
-
-  const allTodos = Object.values(baseTodos).concat(recurrenceExceptionsTodos);
-
-  const allEventsAndTodos = allEvents.concat(allTodos);
-
-  return allEventsAndTodos.map(validateEvent).flatMap(e => (e ? [e] : []));
+  return reconcileParsedIcsComponents({
+    baseEvents,
+    recurrenceExceptions,
+    cancelledRecurrences,
+    baseTodos,
+    recurrenceExceptionsTodos,
+    cancelledTodoRecurrences
+  });
 }
 
 /**
@@ -806,6 +875,9 @@ export async function getEventsFromICSAsync(text: string): Promise<OFCEvent[]> {
 
     const component = new ical.Component(jCalData);
     const vevents = component.getAllSubcomponents('vevent');
+    const cancelledRecurrences = vevents
+      .map(getCancelledRecurrenceRaw)
+      .filter((entry): entry is { uid: string; recurrenceId: string } => entry !== null);
     const validEvents: ical.Event[] = [];
     let frameStart = performance.now();
 
@@ -827,48 +899,53 @@ export async function getEventsFromICSAsync(text: string): Promise<OFCEvent[]> {
 
     for (let i = 0; i < validEvents.length; i++) {
       const e = validEvents[i];
-      if (e.recurrenceId === null) {
+      if (!isCancelled(e.component)) {
         const parsed = icsToOFC(e);
         if (parsed) {
-          baseEvents[e.uid] = parsed;
-        }
-      } else {
-        const parsed = icsToOFC(e);
-        if (parsed) {
-          recurrenceExceptions.push([e.uid, parsed]);
+          if (e.recurrenceId === null) {
+            baseEvents[e.uid] = parsed;
+          } else {
+            recurrenceExceptions.push([e.uid, parsed]);
+          }
         }
       }
       frameStart = await yieldIfFrameBudgetExceeded(frameStart, 6);
     }
 
-    for (const [uid, event] of recurrenceExceptions) {
-      const baseEvent = baseEvents[uid];
-      if (baseEvent && baseEvent.type === 'rrule' && event.type === 'single') {
-        const originalDate = recurrenceIdToDate(event.recurrenceId) || event.date;
-        if (originalDate) {
-          baseEvent.skipDates.push(originalDate);
-        }
-      }
-    }
-
-    const allEvents = Object.values(baseEvents).concat(recurrenceExceptions.map(e => e[1]));
     const vtodos = component.getAllSubcomponents('vtodo');
-    const validTodos: OFCEvent[] = [];
+    const cancelledTodoRecurrences = vtodos
+      .map(getCancelledRecurrenceRaw)
+      .filter((entry): entry is { uid: string; recurrenceId: string } => entry !== null);
+    const baseTodos: Record<string, OFCEvent> = {};
+    const recurrenceExceptionsTodos: OFCEvent[] = [];
 
     for (let i = 0; i < vtodos.length; i++) {
-      try {
-        const parsed = todoToOFC(vtodos[i]);
-        if (parsed) {
-          validTodos.push(parsed);
+      const todo = vtodos[i];
+      if (!isCancelled(todo)) {
+        try {
+          const parsed = todoToOFC(todo);
+          if (parsed) {
+            if (todo.getFirstProperty('recurrence-id')) {
+              recurrenceExceptionsTodos.push(parsed);
+            } else {
+              baseTodos[parsed.uid || ''] = parsed;
+            }
+          }
+        } catch {
+          // Skip invalid todo
         }
-      } catch {
-        // Skip invalid todo
       }
       frameStart = await yieldIfFrameBudgetExceeded(frameStart, 6);
     }
 
-    const allEventsAndTodos = allEvents.concat(validTodos);
-    const result = allEventsAndTodos.map(validateEvent).flatMap(e => (e ? [e] : []));
+    const result = reconcileParsedIcsComponents({
+      baseEvents,
+      recurrenceExceptions,
+      cancelledRecurrences,
+      baseTodos,
+      recurrenceExceptionsTodos,
+      cancelledTodoRecurrences
+    });
 
     const durationMs = performance.now() - startTime;
     if (durationMs >= 50) {

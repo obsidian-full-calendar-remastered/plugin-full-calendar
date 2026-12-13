@@ -7,6 +7,7 @@ import {
   CalendarProviderCapabilities,
   EventContextAction,
   ProviderEventContext,
+  resolveProviderSupportsRecurrence,
   resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { t } from '../../features/i18n/i18n';
@@ -118,18 +119,30 @@ export async function openEventContextMenu(
       plugin
     };
 
-    if (PluginState.getCache().isEventEditable(eventApi.id)) {
+    const isEditable = PluginState.getCache().isEventEditable(eventApi.id);
+    if (isEditable) {
       const menuCapabilities = getContextMenuCapabilities(capabilities);
 
       addActionGroup(menu, buildDisplayActions(plugin, eventApi, menuCapabilities), hasPriorItems);
       addActionGroup(
         menu,
-        await buildGenericTaskActions(plugin, context, menuCapabilities),
+        await buildGenericTaskActions(plugin, capabilities, context, menuCapabilities),
         hasPriorItems
       );
       addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
-      addActionGroup(menu, await buildNavigationActions(plugin, context), hasPriorItems);
+      addActionGroup(
+        menu,
+        await buildNavigationActions(plugin, provider, context, true),
+        hasPriorItems
+      );
       addActionGroup(menu, buildDeleteActions(plugin, context), hasPriorItems);
+    } else {
+      addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
+      addActionGroup(
+        menu,
+        await buildNavigationActions(plugin, provider, context, false),
+        hasPriorItems
+      );
     }
   }
 
@@ -170,10 +183,19 @@ function buildDisplayActions(
 
 async function buildGenericTaskActions(
   _plugin: FullCalendarPlugin,
+  capabilities: CalendarProviderCapabilities,
   context: ProviderEventContext,
   menuCapabilities: { allowGenericTaskActions: boolean }
 ): Promise<ActionGroup> {
   if (!menuCapabilities.allowGenericTaskActions) {
+    return [];
+  }
+  // Suppress task conversion on recurring series or server-owned recurrence overrides when
+  // the provider does not support recurring tasks (e.g., CalDAV VEVENT -> VTODO).
+  if (
+    (isRecurringEvent(context.event) || Boolean(context.event.recurrenceId)) &&
+    !resolveProviderSupportsRecurrence(capabilities, true)
+  ) {
     return [];
   }
 
@@ -223,18 +245,19 @@ function getContextInstanceDate(context: ProviderEventContext): string | undefin
 
 async function buildNavigationActions(
   plugin: FullCalendarPlugin,
-  context: ProviderEventContext
+  provider: CalendarProvider<unknown>,
+  context: ProviderEventContext,
+  isEditable: boolean
 ): Promise<ActionGroup> {
   const actions: ActionGroup = [];
 
   // For providers that support linked notes (Google, CalDAV, Outlook, ICS, Holidays),
   // offer a single "Open linked note" action that creates the note when none exists yet.
-  const provider = PluginState.getProviderRegistry().getInstance(context.calendarId);
   const linkedNoteProvider = provider as unknown as {
     linkedNoteIndex?: LinkedNoteIndex;
     createLinkedNote?: (event: OFCEvent, instanceDate?: string) => Promise<unknown>;
   };
-  if (provider && typeof linkedNoteProvider.createLinkedNote === 'function') {
+  if (typeof linkedNoteProvider.createLinkedNote === 'function') {
     // Derive the instanceDate for recurring events the same way buildDeleteActions does.
     const instanceDate = isRecurringEvent(context.event)
       ? getContextInstanceDate(context)
@@ -248,8 +271,8 @@ async function buildNavigationActions(
         await openOrCreateLinkedNote(plugin, context.calendarId, context.event, true, instanceDate);
       }
     });
-  } else {
-    // Local-note providers: navigate directly to the note file.
+  } else if (isEditable || Boolean(context.location?.path)) {
+    // Local-note / vault-backed providers (including read-only Bases): navigate directly to the note file.
     actions.push({
       id: 'navigation:go-to-note',
       title: t('ui.view.contextMenu.goToNote'),

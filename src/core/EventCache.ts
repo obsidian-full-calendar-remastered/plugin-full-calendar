@@ -291,9 +291,17 @@ export default class EventCache {
   addEvent(
     calendarId: string,
     event: OFCEvent,
-    options?: MilestoneRecordOptions
+    options?: import('./cache/CacheMutationHandler').AddEventOptions
   ): Promise<boolean> {
     return this.mutationHandler.addEvent(calendarId, event, options);
+  }
+
+  addEventWithId(
+    calendarId: string,
+    event: OFCEvent,
+    options?: import('./cache/CacheMutationHandler').AddEventOptions
+  ): Promise<string | null> {
+    return this.mutationHandler.addEventWithId(calendarId, event, options);
   }
 
   deleteEvent(

@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { RRule, Weekday, rrulestr } from 'rrule';
 import { OFCEvent, AlarmSchema } from '../../../types';
 import { constructTitle } from '../../../features/category/categoryParser';
 import { injectMeetingUrl } from '../../../utils/meetingUrl';
@@ -177,7 +178,7 @@ function buildRecurringFromOutlookMaster(
     }
     case 'daily':
     default:
-      recurringBase.daysOfWeek = ['U', 'M', 'T', 'W', 'R', 'F', 'S'];
+      recurringBase.fcrDaily = true;
       break;
   }
 
@@ -344,11 +345,12 @@ export function toOutlookEvent(event: OFCEvent): object {
   }
 
   if (event.allDay) {
-    if (event.type !== 'single' && event.type !== 'recurring') {
-      throw new Error('All-day Outlook events are supported for single or recurring event types.');
-    }
-
-    const allDayStartDate = event.type === 'single' ? event.date : event.startRecur;
+    const allDayStartDate =
+      event.type === 'single'
+        ? event.date
+        : event.type === 'recurring'
+          ? event.startRecur
+          : event.startDate;
     if (!allDayStartDate) {
       throw new Error('All-day Outlook event is missing a valid start date.');
     }
@@ -371,6 +373,8 @@ export function toOutlookEvent(event: OFCEvent): object {
 
     if (event.type === 'recurring') {
       payload.recurrence = buildOutlookRecurrence(event);
+    } else if (event.type === 'rrule') {
+      payload.recurrence = buildOutlookRecurrenceFromRRule(event, allDayStartDate);
     }
 
     return payload;
@@ -445,9 +449,225 @@ export function toOutlookEvent(event: OFCEvent): object {
 
   if (event.type === 'recurring') {
     payload.recurrence = buildOutlookRecurrence(event);
+  } else if (event.type === 'rrule') {
+    payload.recurrence = buildOutlookRecurrenceFromRRule(event, startDate);
   }
 
   return payload;
+}
+
+const RRULE_WEEKDAY_TO_OUTLOOK = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday'
+] as const;
+
+function buildOutlookRecurrenceFromRRule(
+  event: Extract<OFCEvent, { type: 'rrule' }>,
+  startDate: string
+): object {
+  if (!event.rrule || !event.rrule.trim()) {
+    throw new Error('Recurring RRULE Outlook event requires a non-empty rrule.');
+  }
+
+  const parsed = rrulestr(event.rrule);
+  if (!('origOptions' in parsed)) {
+    throw new Error('Outlook does not support multi-rule recurrence sets.');
+  }
+
+  const opts = parsed.origOptions;
+  if (
+    opts.byhour !== undefined ||
+    opts.byminute !== undefined ||
+    opts.bysecond !== undefined ||
+    opts.byyearday !== undefined ||
+    opts.byweekno !== undefined
+  ) {
+    throw new Error('Outlook does not support sub-daily or ordinal year-day/week RRULE options.');
+  }
+
+  const toArray = <T>(val: T | T[] | null | undefined): T[] =>
+    val === undefined || val === null ? [] : Array.isArray(val) ? val : [val];
+
+  const bysetpos = toArray(opts.bysetpos);
+  const bymonthday = toArray(opts.bymonthday);
+  const bymonth = toArray(opts.bymonth);
+  if (
+    bysetpos.length > 1 ||
+    (bysetpos.length === 1 && ![-1, 1, 2, 3, 4].includes(bysetpos[0])) ||
+    bymonthday.length > 1 ||
+    (bymonthday.length === 1 && bymonthday[0] < 1) ||
+    bymonth.length > 1
+  ) {
+    throw new Error('Outlook does not support multi-position or negative month-day RRULEs.');
+  }
+
+  const parsedWeekdays = toArray(opts.byweekday).map(entry => {
+    if (typeof entry === 'number') {
+      return { weekday: entry, n: undefined as number | undefined };
+    }
+    const wd = entry as Weekday;
+    return { weekday: wd.weekday, n: wd.n };
+  });
+
+  const interval = opts.interval || 1;
+  const startDt = DateTime.fromISO(startDate, { zone: 'utc' });
+  const defaultOutlookDay = startDt.isValid
+    ? RRULE_WEEKDAY_TO_OUTLOOK[startDt.weekday - 1]
+    : 'monday';
+
+  const resolvePositionalIndex = (): string => {
+    const explicitNValues = parsedWeekdays
+      .map(d => d.n)
+      .filter((n): n is number => n !== undefined);
+    if (explicitNValues.length > 0 && explicitNValues.length !== parsedWeekdays.length) {
+      throw new Error('Outlook does not support mixing ordinal and non-ordinal BYDAY entries.');
+    }
+    const uniqueN = Array.from(new Set(explicitNValues));
+    if (
+      uniqueN.length > 1 ||
+      (uniqueN.length === 1 && bysetpos.length === 1 && uniqueN[0] !== bysetpos[0])
+    ) {
+      throw new Error('Outlook requires a single consistent weekday ordinal in RRULE.');
+    }
+    const pos = uniqueN[0] ?? bysetpos[0];
+    if (pos === undefined || ![-1, 1, 2, 3, 4].includes(pos)) {
+      throw new Error(
+        'Outlook requires an ordinal week index (1..4 or -1) for weekday monthly/yearly RRULEs.'
+      );
+    }
+    return WEEK_TO_OUTLOOK_INDEX[pos as -1 | 1 | 2 | 3 | 4];
+  };
+
+  const firstDayOfWeek =
+    typeof opts.wkst === 'number'
+      ? RRULE_WEEKDAY_TO_OUTLOOK[opts.wkst]
+      : opts.wkst && typeof opts.wkst.weekday === 'number'
+        ? RRULE_WEEKDAY_TO_OUTLOOK[opts.wkst.weekday]
+        : 'sunday';
+
+  let pattern: Record<string, unknown>;
+  switch (opts.freq) {
+    case RRule.DAILY: {
+      if (bymonth.length > 0 || bymonthday.length > 0 || bysetpos.length > 0) {
+        throw new Error('Outlook daily recurrence does not support BYMONTH/BYMONTHDAY/BYSETPOS.');
+      }
+      if (parsedWeekdays.length > 0) {
+        if (interval !== 1 || parsedWeekdays.some(d => d.n !== undefined)) {
+          throw new Error('Outlook daily recurrence with BYDAY is only supported for interval 1.');
+        }
+        pattern = {
+          type: 'weekly',
+          interval: 1,
+          daysOfWeek: parsedWeekdays.map(d => RRULE_WEEKDAY_TO_OUTLOOK[d.weekday]),
+          firstDayOfWeek
+        };
+      } else {
+        pattern = { type: 'daily', interval };
+      }
+      break;
+    }
+    case RRule.WEEKLY: {
+      if (
+        parsedWeekdays.some(d => d.n !== undefined) ||
+        bysetpos.length > 0 ||
+        bymonth.length > 0 ||
+        bymonthday.length > 0
+      ) {
+        throw new Error(
+          'Outlook weekly recurrence does not support BYMONTH, BYMONTHDAY, or ordinal weekday positions.'
+        );
+      }
+      const daysOfWeek =
+        parsedWeekdays.length > 0
+          ? parsedWeekdays.map(d => RRULE_WEEKDAY_TO_OUTLOOK[d.weekday])
+          : [defaultOutlookDay];
+      pattern = {
+        type: 'weekly',
+        interval,
+        daysOfWeek,
+        firstDayOfWeek
+      };
+      break;
+    }
+    case RRule.MONTHLY: {
+      if (bymonth.length > 0) {
+        throw new Error('Outlook monthly recurrence does not support BYMONTH constraints.');
+      }
+      if (parsedWeekdays.length > 0) {
+        if (bymonthday.length > 0) {
+          throw new Error('Outlook monthly recurrence cannot combine BYDAY and BYMONTHDAY.');
+        }
+        pattern = {
+          type: 'relativeMonthly',
+          interval,
+          index: resolvePositionalIndex(),
+          daysOfWeek: parsedWeekdays.map(d => RRULE_WEEKDAY_TO_OUTLOOK[d.weekday])
+        };
+      } else {
+        pattern = {
+          type: 'absoluteMonthly',
+          interval,
+          dayOfMonth: bymonthday[0] ?? (startDt.isValid ? startDt.day : 1)
+        };
+      }
+      break;
+    }
+    case RRule.YEARLY: {
+      const month = bymonth[0] ?? (startDt.isValid ? startDt.month : 1);
+      if (parsedWeekdays.length > 0) {
+        if (bymonthday.length > 0) {
+          throw new Error('Outlook yearly recurrence cannot combine BYDAY and BYMONTHDAY.');
+        }
+        pattern = {
+          type: 'relativeYearly',
+          interval,
+          month,
+          index: resolvePositionalIndex(),
+          daysOfWeek: parsedWeekdays.map(d => RRULE_WEEKDAY_TO_OUTLOOK[d.weekday])
+        };
+      } else {
+        pattern = {
+          type: 'absoluteYearly',
+          interval,
+          month,
+          dayOfMonth: bymonthday[0] ?? (startDt.isValid ? startDt.day : 1)
+        };
+      }
+      break;
+    }
+    default:
+      throw new Error(
+        'Outlook supports only daily, weekly, monthly, or yearly recurrence frequencies.'
+      );
+  }
+
+  const range: Record<string, unknown> = { startDate };
+  if (opts.until) {
+    const hasExplicitUtcUntil = /(?:^|;)UNTIL=\d{8}T\d{6}Z/i.test(event.rrule);
+    const untilDt = DateTime.fromJSDate(opts.until, { zone: 'utc' });
+    const endDate = (
+      !event.allDay && hasExplicitUtcUntil
+        ? untilDt.setZone(resolveEffectiveTimezone(event.timezone))
+        : untilDt
+    ).toISODate();
+    if (!endDate) {
+      throw new Error('Invalid UNTIL date in RRULE for Outlook recurrence.');
+    }
+    range.type = 'endDate';
+    range.endDate = endDate;
+  } else if (typeof opts.count === 'number' && opts.count > 0) {
+    range.type = 'numbered';
+    range.numberOfOccurrences = opts.count;
+  } else {
+    range.type = 'noEnd';
+  }
+
+  return { pattern, range };
 }
 
 function buildOutlookRecurrence(event: Extract<OFCEvent, { type: 'recurring' }>): object {

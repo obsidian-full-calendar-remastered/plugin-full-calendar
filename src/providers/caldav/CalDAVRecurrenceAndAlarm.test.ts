@@ -499,5 +499,74 @@ END:VCALENDAR
       '2026-06-15'
     ]);
     expect(exceptionEvents.map(event => event.date)).toEqual(['2026-06-09', '2026-06-20']);
+
+    // Updating the master VEVENT preserves both RECURRENCE-ID overrides on the server (#3)
+    // and omits active override dates from master EXDATEs while keeping genuine skipped dates
+    const existingServerIcs = `BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Test//EN
+BEGIN:VEVENT
+UID:series-with-exceptions
+SUMMARY:Weekly Meeting
+DTSTART;TZID=Europe/Amsterdam:20260601T100000
+DTEND;TZID=Europe/Amsterdam:20260601T110000
+RRULE:FREQ=WEEKLY
+END:VEVENT
+BEGIN:VEVENT
+UID:series-with-exceptions
+RECURRENCE-ID;TZID=Europe/Amsterdam:20260608T100000
+SUMMARY:Weekly Meeting moved once
+DTSTART;TZID=Europe/Amsterdam:20260609T120000
+DTEND;TZID=Europe/Amsterdam:20260609T130000
+END:VEVENT
+BEGIN:VEVENT
+UID:series-with-exceptions
+RECURRENCE-ID;TZID=Europe/Amsterdam:20260615T100000
+SUMMARY:Weekly Meeting moved twice
+DTSTART;TZID=Europe/Amsterdam:20260620T120000
+DTEND;TZID=Europe/Amsterdam:20260620T130000
+END:VEVENT
+END:VCALENDAR`;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        text: () => Promise.resolve(existingServerIcs)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 204,
+        statusText: 'No Content'
+      } as Response);
+
+    const masterHandle = provider.getEventHandle(recurringEvent!);
+    await provider.updateEvent(masterHandle!, recurringEvent!, {
+      ...recurringEvent!,
+      title: 'Weekly Meeting Renamed',
+      ...(recurringEvent!.type === 'rrule'
+        ? { skipDates: ['2026-06-08', '2026-06-15', '2026-06-22'] }
+        : {})
+    });
+
+    const putCall = mockObsidianFetch.mock.calls[mockObsidianFetch.mock.calls.length - 1];
+    const putBody = typeof putCall[1]?.body === 'string' ? putCall[1].body : '';
+    expect(putBody).toContain('SUMMARY:Weekly Meeting Renamed');
+    expect(putBody).toContain('SUMMARY:Weekly Meeting moved once');
+    expect(putBody).toContain('SUMMARY:Weekly Meeting moved twice');
+    expect(putBody).toContain('20260622');
+    expect(putBody).not.toMatch(/EXDATE[^:]*:20260608/);
+    expect(putBody).not.toMatch(/EXDATE[^:]*:20260615/);
+
+    // Rejects converting a recurring CalDAV master into a task even if downgraded to type 'single' (Gatekeeper #2)
+    await expect(
+      provider.updateEvent(masterHandle!, recurringEvent!, {
+        type: 'single',
+        title: 'Converted Task',
+        date: '2026-06-01',
+        endDate: null,
+        allDay: true,
+        completed: false,
+        uid: 'series-with-exceptions'
+      })
+    ).rejects.toThrow('Converting a recurring CalDAV event into a task is not supported.');
   });
 });

@@ -140,7 +140,7 @@ function getLiteralFullTitle(event: OFCEvent): string {
 /**
  * Helper to generate the VEVENT component structure.
  */
-function createVEventComponent(event: OFCEvent, isOverride = false): ical.Component {
+export function createVEventComponent(event: OFCEvent, isOverride = false): ical.Component {
   const vevent = new ical.Component('vevent');
 
   // UID

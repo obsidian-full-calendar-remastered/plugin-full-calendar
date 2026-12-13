@@ -22,6 +22,8 @@ import { setIcon } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
 import {
   resolveProviderSupportsMultiDay,
+  resolveProviderSupportsRecurrence,
+  resolveProviderSupportsTimedEvents,
   resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { showNotice } from '../../utils/showNotice';
@@ -29,11 +31,10 @@ import {
   DEFAULT_TIMED_END_TIME,
   DEFAULT_TIMED_START_TIME,
   computeDefaultTimedEnd,
-  getTimedDurationMinutes,
   isEndBeforeStart,
   normalizeTimeString,
   shiftEndDatePreservingSpan,
-  shiftEndForStartTimeChange
+  toHtmlTimeInputValue
 } from '../../utils/eventTimeUtils';
 import { normalizeRRuleUntil } from '../../providers/utils/recurrenceRule';
 
@@ -89,14 +90,29 @@ const DaySelect = ({
           code={code}
           label={label}
           isSelected={days.includes(code)}
-          onClick={() =>
-            days.includes(code) ? onChange(days.filter(c => c !== code)) : onChange([code, ...days])
-          }
+          onClick={() => {
+            if (days.includes(code)) {
+              if (days.length > 1) {
+                onChange(days.filter(c => c !== code));
+              }
+            } else {
+              onChange([code, ...days]);
+            }
+          }}
         />
       ))}
     </div>
   );
 };
+
+const WEEKDAY_CODES = ['U', 'M', 'T', 'W', 'R', 'F', 'S'] as const;
+type WeekdayCode = (typeof WEEKDAY_CODES)[number];
+
+function getDefaultWeekdayCode(isoDate: string): WeekdayCode {
+  const dt = isoDate ? DateTime.fromISO(isoDate, { zone: 'utc' }) : DateTime.now();
+  const validDt = dt.isValid ? dt : DateTime.now();
+  return WEEKDAY_CODES[validDt.weekday % 7];
+}
 
 type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'rrule';
 
@@ -190,7 +206,7 @@ export const EditEvent = ({
   onAttemptEditInherited,
   mode
 }: EditEventProps) => {
-  const isChildOverride = !!initialEvent?.recurringEventId;
+  const isChildOverride = Boolean(initialEvent?.recurringEventId || initialEvent?.recurrenceId);
 
   const disabledTooltip = t('modals.editEvent.tooltips.inheritedProperty'); // Update tooltip
 
@@ -203,8 +219,10 @@ export const EditEvent = ({
           ? initialEvent.startDate
           : ''
     : '';
-  const initialStartTime = initialEvent?.allDay === false ? initialEvent.startTime || '' : '';
-  const initialEndTime = initialEvent?.allDay === false ? initialEvent.endTime || '' : '';
+  const initialStartTime =
+    initialEvent?.allDay === false ? toHtmlTimeInputValue(initialEvent.startTime) : '';
+  const initialEndTime =
+    initialEvent?.allDay === false ? toHtmlTimeInputValue(initialEvent.endTime) : '';
   const rawInitialEndDate =
     (initialEvent && 'endDate' in initialEvent && initialEvent.endDate) || initialStartDate || '';
   // Normalize legacy overnight/midnight-ended events (e.g., dragged 22:00 -> 00:00 with endDate: null)
@@ -296,14 +314,10 @@ export const EditEvent = ({
   const endDateRef = useRef<HTMLInputElement>(null);
   const startTimeRef = useRef<HTMLInputElement>(null);
   const endTimeRef = useRef<HTMLInputElement>(null);
-  // Preserves multi-day / zero-duration spans if the user transiently clears startTime while typing.
-  const lastValidDurationMinutesRef = useRef<number | null>(
-    getTimedDurationMinutes(
-      initialStartDate || '',
-      initialStartTime,
-      initialEndDate,
-      initialEndTime
-    )
+  // Tracks whether the user intentionally cleared endTime (or opened an existing open-ended timed event)
+  // so we never fight them by fabricating an endTime on tab/blur.
+  const endTimeManuallyClearedRef = useRef<boolean>(
+    Boolean(mode === 'edit' && initialEvent?.allDay === false && !initialEndTime)
   );
   // Tracks an endDate that was auto-rolled across midnight so toggling All day ON -> OFF
   // cleanly reverts to the pre-roll date and restores the rolled date without invalid state.
@@ -316,17 +330,12 @@ export const EditEvent = ({
   }, [titleRef]);
 
   const selectedCalendar = calendars[calendarIndex];
+  const isSameCalendarEdit =
+    mode === 'edit' && selectedCalendar.id === calendars[defaultCalendarIndex]?.id;
   const isDailyNoteCalendar =
     selectedCalendar.type === 'dailynote' || selectedCalendar.type === 'journals';
   const isCalDAVTaskCalendar = selectedCalendar.type === 'caldavtasks';
   const isGoogleTasksCalendar = selectedCalendar.type === 'googletasks';
-  const calendarSupportsRecurrence =
-    !isDailyNoteCalendar && !isGoogleTasksCalendar && !(isCalDAVTaskCalendar && mode === 'create');
-  const effectiveRecurrenceType: RecurrenceType = calendarSupportsRecurrence
-    ? recurrenceType
-    : 'none';
-  const isRecurringSeries = effectiveRecurrenceType !== 'none';
-  const isRecurring = isRecurringSeries && effectiveRecurrenceType !== 'rrule';
   const provider = PluginState.getProviderRegistry().getInstance(selectedCalendar.id);
   const providerCapabilities = provider?.getCapabilities();
   const taskSupport = resolveProviderTaskSupport(providerCapabilities);
@@ -334,10 +343,47 @@ export const EditEvent = ({
   const isTaskOnlyCalendar = taskSupport === 'task-only';
   const effectiveIsTask =
     taskSupport === 'none' ? false : taskSupport === 'task-only' ? true : isTask;
+  const isCalDAVEventTask = selectedCalendar.type === 'caldav' && effectiveIsTask;
+  const providerSupportsRecurrence = resolveProviderSupportsRecurrence(
+    providerCapabilities,
+    effectiveIsTask
+  );
+  // Preserve an existing imported RRULE VTODO when editing on the same CalDAV Tasks calendar,
+  // while keeping interactive recurrence selection disabled on non-recurring task providers.
+  const canPreserveImportedCalDAVTaskRRule =
+    isCalDAVTaskCalendar && isSameCalendarEdit && recurrenceType === 'rrule';
+  const calendarSupportsRecurrence =
+    (providerSupportsRecurrence &&
+      !isDailyNoteCalendar &&
+      !isGoogleTasksCalendar &&
+      !isCalDAVTaskCalendar &&
+      !isCalDAVEventTask &&
+      selectedCalendar.type !== 'tasknotes' &&
+      selectedCalendar.type !== 'tasks') ||
+    canPreserveImportedCalDAVTaskRRule;
+  const repeatsSelectDisabled =
+    isChildOverride || isCalDAVTaskCalendar || !calendarSupportsRecurrence;
+  const effectiveRecurrenceType: RecurrenceType = calendarSupportsRecurrence
+    ? recurrenceType
+    : 'none';
+  const isRecurringSeries = effectiveRecurrenceType !== 'none';
+  const isRecurring = isRecurringSeries && effectiveRecurrenceType !== 'rrule';
+  const supportsRecurringTasksOnCalendar = resolveProviderSupportsRecurrence(
+    providerCapabilities,
+    true
+  );
+  const isRecurringOrOverrideContext =
+    isRecurringSeries ||
+    isChildOverride ||
+    (isSameCalendarEdit && (initialEvent?.type === 'recurring' || initialEvent?.type === 'rrule'));
+  const taskToggleDisabledByRecurrence =
+    isRecurringOrOverrideContext && !supportsRecurringTasksOnCalendar;
   const effectiveSupportsMultiDay = resolveProviderSupportsMultiDay(
     providerCapabilities,
     effectiveIsTask
   );
+  const effectiveSupportsTimedEvents = resolveProviderSupportsTimedEvents(providerCapabilities);
+  const effectiveAllDay = !effectiveSupportsTimedEvents ? true : allDay;
   const useBooleanTaskCompletion = Boolean(
     provider &&
     'taskCompletionStyle' in provider &&
@@ -350,8 +396,36 @@ export const EditEvent = ({
       ? t('modals.editEvent.tooltips.googleTaskRecurrence')
       : '';
 
+  const revertAutoRolledEndDateIfSameDay = (nextStart: string, nextEnd: string) => {
+    if (
+      endDateBeforeAutoRollRef.current !== null &&
+      nextStart.trim() &&
+      nextEnd.trim() &&
+      normalizeTimeString(nextEnd) >= normalizeTimeString(nextStart)
+    ) {
+      setEndDate(endDateBeforeAutoRollRef.current);
+      endDateBeforeAutoRollRef.current = null;
+    }
+  };
+
+  const applyDefaultEndTimeIfEmpty = (currentStartTime: string) => {
+    if (!currentStartTime.trim() || endTime.trim() || endTimeManuallyClearedRef.current) {
+      return;
+    }
+    const computed = computeDefaultTimedEnd(date, currentStartTime);
+    if (!computed || (computed.crossedMidnight && !effectiveSupportsMultiDay)) {
+      return;
+    }
+    setEndTime(computed.endTime);
+    if (effectiveSupportsMultiDay && computed.endDate && (!endDate || endDate === date)) {
+      endDateBeforeAutoRollRef.current = endDate || date;
+      setEndDate(computed.endDate);
+    }
+  };
+
   const handleStartDateChange = (nextDate: string) => {
-    if (endDateBeforeAutoRollRef.current !== null) {
+    const hadAutoRolledEndDate = endDateBeforeAutoRollRef.current !== null;
+    if (hadAutoRolledEndDate && endDateBeforeAutoRollRef.current !== null) {
       endDateBeforeAutoRollRef.current = shiftEndDatePreservingSpan(
         date,
         endDateBeforeAutoRollRef.current,
@@ -370,8 +444,9 @@ export const EditEvent = ({
     // advance endDate to nextDate + 1 day once the user picks a start date.
     if (
       !date &&
+      !endDate &&
       nextDate &&
-      !allDay &&
+      !effectiveAllDay &&
       effectiveSupportsMultiDay &&
       startTime.trim() &&
       endTime.trim() &&
@@ -386,7 +461,16 @@ export const EditEvent = ({
       }
     }
 
-    setEndDate(prevEndDate => shiftEndDatePreservingSpan(date, prevEndDate, nextDate));
+    setEndDate(prevEndDate => {
+      if (hadAutoRolledEndDate) {
+        return shiftEndDatePreservingSpan(date, prevEndDate, nextDate);
+      }
+      if (!prevEndDate || prevEndDate === date) {
+        return nextDate;
+      }
+      // Preserve an existing, explicit multi-day end date rather than overwriting it.
+      return prevEndDate;
+    });
     setDate(nextDate);
   };
 
@@ -394,71 +478,39 @@ export const EditEvent = ({
     endDateBeforeAutoRollRef.current = null;
     rolledEndDateBeforeAllDayRef.current = null;
     setEndDate(nextEndDate);
-    if (!allDay) {
-      const updatedDuration = getTimedDurationMinutes(date, startTime, nextEndDate, endTime);
-      if (updatedDuration !== null) {
-        lastValidDurationMinutesRef.current = updatedDuration;
-      }
-    }
   };
 
   const handleStartTimeChange = (nextStartTime: string) => {
     rolledEndDateBeforeAllDayRef.current = null;
-    const currentEndDate = effectiveSupportsMultiDay ? endDate || date : date;
-    const currentDuration = getTimedDurationMinutes(date, startTime, currentEndDate, endTime);
-    if (currentDuration !== null) {
-      lastValidDurationMinutesRef.current = currentDuration;
-    }
-
-    const shifted = shiftEndForStartTimeChange({
-      date,
-      oldStartTime: startTime,
-      newStartTime: nextStartTime,
-      oldEndDate: currentEndDate,
-      oldEndTime: endTime,
-      allowMultiDayOverflow: effectiveSupportsMultiDay,
-      fallbackDurationMinutes: lastValidDurationMinutesRef.current
-    });
+    // Never overwrite an existing endTime or endDate when the user edits startTime.
     setStartTime(nextStartTime);
-    if (shifted) {
-      setEndTime(shifted.endTime);
-      if (effectiveSupportsMultiDay && shifted.endDate) {
-        if (shifted.endDate !== currentEndDate) {
-          if (shifted.endDate > date && endDateBeforeAutoRollRef.current === null) {
-            endDateBeforeAutoRollRef.current = currentEndDate || date;
-          } else if (shifted.endDate === endDateBeforeAutoRollRef.current) {
-            endDateBeforeAutoRollRef.current = null;
-          }
-        }
-        setEndDate(shifted.endDate);
-      }
-      const nextDuration = getTimedDurationMinutes(
-        date,
-        nextStartTime,
-        effectiveSupportsMultiDay && shifted.endDate ? shifted.endDate : currentEndDate,
-        shifted.endTime
-      );
-      if (nextDuration !== null) {
-        lastValidDurationMinutesRef.current = nextDuration;
-      }
+  };
+
+  const handleStartTimeBlur = () => {
+    if (effectiveAllDay) {
+      return;
     }
+    revertAutoRolledEndDateIfSameDay(startTime, endTime);
+    applyDefaultEndTimeIfEmpty(startTime);
   };
 
   const handleEndTimeChange = (nextEndTime: string) => {
     rolledEndDateBeforeAllDayRef.current = null;
+    endTimeManuallyClearedRef.current = nextEndTime.trim() === '';
     setEndTime(nextEndTime);
-    const updatedDuration = getTimedDurationMinutes(
-      date,
-      startTime,
-      effectiveSupportsMultiDay ? endDate || date : date,
-      nextEndTime
-    );
-    if (updatedDuration !== null) {
-      lastValidDurationMinutesRef.current = updatedDuration;
+  };
+
+  const handleEndTimeBlur = () => {
+    if (effectiveAllDay) {
+      return;
     }
+    revertAutoRolledEndDateIfSameDay(startTime, endTime);
   };
 
   const handleAllDayChange = (checked: boolean) => {
+    if (!effectiveSupportsTimedEvents) {
+      return;
+    }
     setAllDay(checked);
     if (checked) {
       if (endDateBeforeAutoRollRef.current !== null) {
@@ -472,73 +524,59 @@ export const EditEvent = ({
     if (!startTime.trim()) {
       rolledEndDateBeforeAllDayRef.current = null;
       setStartTime(DEFAULT_TIMED_START_TIME);
-      setEndTime(DEFAULT_TIMED_END_TIME);
-      lastValidDurationMinutesRef.current = 60;
+      if (!endTime.trim() && !endTimeManuallyClearedRef.current) {
+        setEndTime(DEFAULT_TIMED_END_TIME);
+      }
     } else if (!endTime.trim()) {
       rolledEndDateBeforeAllDayRef.current = null;
-      const computed = computeDefaultTimedEnd(date, startTime);
-      if (computed && (effectiveSupportsMultiDay || !computed.endDate)) {
-        setEndTime(computed.endTime);
-        lastValidDurationMinutesRef.current = 60;
-        if (effectiveSupportsMultiDay && computed.endDate && (!endDate || endDate === date)) {
-          endDateBeforeAutoRollRef.current = endDate || date;
-          setEndDate(computed.endDate);
-        }
-      }
-    } else if (effectiveSupportsMultiDay) {
-      if (rolledEndDateBeforeAllDayRef.current !== null) {
-        endDateBeforeAutoRollRef.current = endDate || date;
-        setEndDate(rolledEndDateBeforeAllDayRef.current);
-        rolledEndDateBeforeAllDayRef.current = null;
-      } else if (
-        date &&
-        isEndBeforeStart({
-          startDate: date,
-          endDate: endDate || date,
-          allDay: false,
-          startTime,
-          endTime
-        })
-      ) {
-        const nextDay = DateTime.fromISO(date, { zone: 'utc' }).plus({ days: 1 }).toISODate();
-        if (nextDay) {
-          endDateBeforeAutoRollRef.current = endDate || date;
-          setEndDate(nextDay);
-        }
-      }
+      applyDefaultEndTimeIfEmpty(startTime);
+    } else if (effectiveSupportsMultiDay && rolledEndDateBeforeAllDayRef.current !== null) {
+      endDateBeforeAutoRollRef.current = endDate || date;
+      setEndDate(rolledEndDateBeforeAllDayRef.current);
+      rolledEndDateBeforeAllDayRef.current = null;
     }
   };
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    const effectiveEndDate = effectiveSupportsMultiDay ? endDate || date : date;
-    if (!allDay && !startTime.trim()) {
+    if (!effectiveAllDay && !startTime.trim()) {
       showNotice(t('modals.editEvent.errors.startTimeRequired'));
       startTimeRef.current?.focus();
       return;
     }
 
+    // Ensure pressing Enter without blurring behaves identically to clicking Save (which blurs first).
+    let resolvedEndTime = endTime;
+    let resolvedEndDate = endDate;
     if (
-      isEndBeforeStart({
-        startDate: date,
-        endDate: effectiveEndDate,
-        allDay,
-        startTime: allDay ? undefined : startTime,
-        endTime: allDay ? undefined : endTime
-      })
+      !effectiveAllDay &&
+      endDateBeforeAutoRollRef.current !== null &&
+      startTime.trim() &&
+      resolvedEndTime.trim() &&
+      normalizeTimeString(resolvedEndTime) >= normalizeTimeString(startTime)
     ) {
-      showNotice(t('modals.editEvent.errors.endBeforeStart'));
-      if (effectiveSupportsMultiDay && date && effectiveEndDate && effectiveEndDate < date) {
-        endDateRef.current?.focus();
-      } else {
-        endTimeRef.current?.focus();
+      resolvedEndDate = endDateBeforeAutoRollRef.current;
+    }
+    if (
+      !effectiveAllDay &&
+      startTime.trim() &&
+      !resolvedEndTime.trim() &&
+      !endTimeManuallyClearedRef.current
+    ) {
+      const computed = computeDefaultTimedEnd(date, startTime);
+      if (computed && (!computed.crossedMidnight || effectiveSupportsMultiDay)) {
+        resolvedEndTime = computed.endTime;
+        if (
+          effectiveSupportsMultiDay &&
+          computed.endDate &&
+          (!resolvedEndDate || resolvedEndDate === date)
+        ) {
+          resolvedEndDate = computed.endDate;
+        }
       }
-      return;
     }
 
-    const isSameCalendarEdit =
-      mode === 'edit' && selectedCalendar.id === calendars[defaultCalendarIndex]?.id;
     const preservedUnsupportedEndDate =
       !effectiveSupportsMultiDay &&
       isSameCalendarEdit &&
@@ -555,6 +593,29 @@ export const EditEvent = ({
             return shifted && date && shifted > date ? shifted : null;
           })()
         : null;
+
+    const effectiveEndDate = effectiveSupportsMultiDay
+      ? resolvedEndDate || date
+      : preservedUnsupportedEndDate || date;
+
+    if (
+      isEndBeforeStart({
+        startDate: date,
+        endDate: effectiveEndDate,
+        allDay: effectiveAllDay,
+        startTime: effectiveAllDay ? undefined : startTime,
+        endTime: effectiveAllDay ? undefined : resolvedEndTime
+      })
+    ) {
+      showNotice(t('modals.editEvent.errors.endBeforeStart'));
+      if (effectiveSupportsMultiDay && date && effectiveEndDate && effectiveEndDate < date) {
+        endDateRef.current?.focus();
+      } else {
+        endTimeRef.current?.focus();
+      }
+      return;
+    }
+
     const normalizedEndDate = effectiveSupportsMultiDay
       ? effectiveEndDate && effectiveEndDate !== date
         ? effectiveEndDate
@@ -566,9 +627,9 @@ export const EditEvent = ({
         ? null
         : undefined;
 
-    const timeInfo = allDay
+    const timeInfo = effectiveAllDay
       ? { allDay: true as const }
-      : { allDay: false as const, startTime: startTime || '', endTime: endTime || null };
+      : { allDay: false as const, startTime: startTime || '', endTime: resolvedEndTime || null };
 
     const effectiveTimezone =
       initialEvent?.timezone ||
@@ -583,7 +644,7 @@ export const EditEvent = ({
         startDate: date || initialEvent.startDate || '',
         endDate: normalizedEndDate,
         rrule: initialEvent.rrule
-          ? normalizeRRuleUntil(initialEvent.rrule, allDay, effectiveTimezone)
+          ? normalizeRRuleUntil(initialEvent.rrule, effectiveAllDay, effectiveTimezone)
           : '',
         skipDates: initialEvent.skipDates || [],
         isTask: effectiveIsTask
@@ -609,7 +670,8 @@ export const EditEvent = ({
       if (effectiveRecurrenceType === 'daily') {
         recurringData.fcrDaily = true;
       } else if (effectiveRecurrenceType === 'weekly') {
-        recurringData.daysOfWeek = daysOfWeek as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
+        const resolvedDays = daysOfWeek.length > 0 ? daysOfWeek : [getDefaultWeekdayCode(date)];
+        recurringData.daysOfWeek = resolvedDays as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
       } else if (effectiveRecurrenceType === 'monthly' && date) {
         // START MODIFICATION
         if (monthlyMode === 'onThe') {
@@ -660,13 +722,8 @@ export const EditEvent = ({
       ),
       ...timeInfo,
       ...eventData,
-      ...(!allDay && (initialEvent?.timezone || PluginState.getSettings().displayTimezone)
-        ? {
-            timezone:
-              initialEvent?.timezone ||
-              PluginState.getSettings().displayTimezone ||
-              Intl.DateTimeFormat().resolvedOptions().timeZone
-          }
+      ...(!effectiveAllDay && (initialEvent?.timezone || PluginState.getSettings().displayTimezone)
+        ? { timezone: effectiveTimezone }
         : {})
     } as OFCEvent;
 
@@ -811,7 +868,7 @@ export const EditEvent = ({
           </div>
         </div>
 
-        <div className={`setting-item time-setting-item ${allDay ? 'is-disabled' : ''}`}>
+        <div className={`setting-item time-setting-item ${effectiveAllDay ? 'is-disabled' : ''}`}>
           <div className="setting-item-info">
             <div className="setting-item-name">{t('modals.editEvent.fields.time.label')}</div>
           </div>
@@ -820,29 +877,31 @@ export const EditEvent = ({
               <input
                 ref={startTimeRef}
                 type="time"
-                value={startTime}
-                required={!allDay}
-                disabled={allDay}
+                value={effectiveAllDay ? '' : startTime}
+                required={!effectiveAllDay}
+                disabled={effectiveAllDay || !effectiveSupportsTimedEvents}
                 onChange={e => handleStartTimeChange(e.target.value)}
+                onBlur={handleStartTimeBlur}
               />
               <span>➔</span>
               <input
                 ref={endTimeRef}
                 type="time"
-                value={endTime}
-                disabled={allDay}
+                value={effectiveAllDay ? '' : endTime}
+                disabled={effectiveAllDay || !effectiveSupportsTimedEvents}
                 onChange={e => handleEndTimeChange(e.target.value)}
+                onBlur={handleEndTimeBlur}
               />
             </div>
             <label
-              className={`all-day-toggle-label ${allDay ? 'is-checked' : ''}`}
+              className={`all-day-toggle-label ${effectiveAllDay ? 'is-checked' : ''}`}
               title={isChildOverride ? disabledTooltip : ''}
             >
               <input
                 type="checkbox"
-                checked={allDay}
+                checked={effectiveAllDay}
                 onChange={e => handleAllDayChange(e.target.checked)}
-                disabled={isChildOverride}
+                disabled={isChildOverride || !effectiveSupportsTimedEvents}
               />
               <span>{t('modals.editEvent.fields.options.allDay')}</span>
             </label>
@@ -859,14 +918,16 @@ export const EditEvent = ({
                 title={
                   isTaskOnlyCalendar
                     ? t('modals.editEvent.tooltips.taskOnlyCalendar')
-                    : t('modals.editEvent.tooltips.task')
+                    : taskToggleDisabledByRecurrence
+                      ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
+                      : t('modals.editEvent.tooltips.task')
                 }
               >
                 <input
                   type="checkbox"
                   checked={effectiveIsTask}
                   onChange={e => setIsTask(e.target.checked)}
-                  disabled={isTaskOnlyCalendar}
+                  disabled={isTaskOnlyCalendar || taskToggleDisabledByRecurrence}
                 />
                 <span> {t('modals.editEvent.fields.options.isTask')}</span>
               </label>
@@ -1027,12 +1088,20 @@ export const EditEvent = ({
               <div className="setting-item-control">
                 <select
                   value={effectiveRecurrenceType}
-                  onChange={e => setRecurrenceType(e.target.value as RecurrenceType)}
-                  disabled={isDailyNoteCalendar || isCalDAVTaskCalendar || isGoogleTasksCalendar}
+                  onChange={e => {
+                    const nextRecurrence = e.target.value as RecurrenceType;
+                    setRecurrenceType(nextRecurrence);
+                    if (nextRecurrence === 'weekly' && daysOfWeek.length === 0) {
+                      setDaysOfWeek([getDefaultWeekdayCode(date)]);
+                    }
+                  }}
+                  disabled={repeatsSelectDisabled}
                   title={
-                    isCalDAVTaskCalendar
-                      ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
-                      : recurringTooltip
+                    isChildOverride
+                      ? disabledTooltip
+                      : isCalDAVTaskCalendar || isCalDAVEventTask
+                        ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
+                        : recurringTooltip
                   }
                 >
                   <option value="none">{t('modals.editEvent.fields.repeats.options.none')}</option>

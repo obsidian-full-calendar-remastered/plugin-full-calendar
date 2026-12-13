@@ -1,8 +1,9 @@
 import ical from 'ical.js';
 import { DateTime } from 'luxon';
 import { OFCEvent } from '../../../types';
-import { createOverrideVEvent } from '../../ics/formatter';
+import { createOverrideVEvent, createVEventComponent, eventToIcs } from '../../ics/formatter';
 import { parseTimezoneAwareString } from '../../../features/timezone/Timezone';
+import { recurrenceIdToMasterDate } from '../../../utils/eventTimeUtils';
 import { getTextProperty } from './taskParser';
 
 export function getComponentUid(component: ical.Component): string {
@@ -13,6 +14,13 @@ export function normalizeRecurrenceIdString(value: string): string | null {
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+
+  const hasExplicitZone = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/.test(trimmed);
+  if (!hasExplicitZone) {
+    const floatingDt = DateTime.fromISO(trimmed, { zone: 'utc' });
+    if (!floatingDt.isValid) return trimmed;
+    return floatingDt.toISO({ includeOffset: false, suppressMilliseconds: true });
+  }
 
   const dt = DateTime.fromISO(trimmed, { setZone: true });
   if (!dt.isValid) return trimmed;
@@ -55,7 +63,10 @@ export function getComponentRecurrenceId(component: ical.Component): string | nu
   }
 
   const dt = parseTimezoneAwareString(value);
-  return dt.toISO({ suppressMilliseconds: true });
+  const isExplicitUtc = value.zone === ical.Timezone.utcTimezone;
+  return isExplicitUtc
+    ? dt.toISO({ suppressMilliseconds: true })
+    : dt.toISO({ includeOffset: false, suppressMilliseconds: true });
 }
 
 export function findVEventOverride(
@@ -145,4 +156,74 @@ export function deleteRecurrenceOverrideInVCalendar(
   }
 
   removeSubcomponent(vcalendar, existingOverride);
+}
+
+/**
+ * Updates the master VEVENT inside an existing CalDAV VCALENDAR resource while
+ * preserving any sibling `RECURRENCE-ID` instance override VEVENTs (and VTIMEZONEs),
+ * and omitting active override dates from master `EXDATE` properties per RFC 5545 §3.8.5.1.
+ */
+export function updateRecurringMasterInVCalendar(
+  originalIcs: string,
+  oldEvent: OFCEvent,
+  newEvent: OFCEvent
+): string {
+  if (!originalIcs || !originalIcs.includes('BEGIN:VCALENDAR')) {
+    return eventToIcs(newEvent);
+  }
+
+  const vcalendar = new ical.Component(ical.parse(originalIcs));
+  const targetUid = (newEvent.uid || oldEvent.uid || '').trim();
+  const vevents = vcalendar.getAllSubcomponents('vevent');
+
+  const masterTimezone = newEvent.timezone || oldEvent.timezone;
+  const overrideComponents: ical.Component[] = [];
+  const activeOverrideDates = new Set<string>();
+  const masterComponentsToRemove: ical.Component[] = [];
+
+  for (const vevent of vevents) {
+    const componentUid = getComponentUid(vevent);
+    if (targetUid && componentUid && componentUid !== targetUid) {
+      continue;
+    }
+    const recId = getComponentRecurrenceId(vevent);
+    if (recId !== null) {
+      overrideComponents.push(vevent);
+      const status = getTextProperty(vevent, 'status').trim().toUpperCase();
+      if (status !== 'CANCELLED') {
+        const masterDate = recurrenceIdToMasterDate(recId, masterTimezone);
+        if (masterDate) {
+          activeOverrideDates.add(masterDate);
+        }
+      }
+    } else {
+      masterComponentsToRemove.push(vevent);
+    }
+  }
+
+  const masterForIcs: OFCEvent =
+    (newEvent.type === 'rrule' || newEvent.type === 'recurring') && activeOverrideDates.size > 0
+      ? {
+          ...newEvent,
+          uid: targetUid || newEvent.uid,
+          skipDates: (newEvent.skipDates || []).filter(d => !activeOverrideDates.has(d))
+        }
+      : {
+          ...newEvent,
+          uid: targetUid || newEvent.uid
+        };
+
+  for (const masterComp of masterComponentsToRemove) {
+    removeSubcomponent(vcalendar, masterComp);
+  }
+  for (const overrideComp of overrideComponents) {
+    removeSubcomponent(vcalendar, overrideComp);
+  }
+
+  vcalendar.addSubcomponent(createVEventComponent(masterForIcs));
+  for (const overrideComp of overrideComponents) {
+    vcalendar.addSubcomponent(overrideComp);
+  }
+
+  return (vcalendar as unknown as { toString(): string }).toString();
 }

@@ -5,16 +5,20 @@ import { isTask } from '../../types/tasks';
 
 import { t } from '../../features/i18n/i18n';
 import { CacheEntry } from './types';
+import { areEventsEqual } from './areEventsEqual';
 import {
   CalendarProvider,
+  CalendarProviderCapabilities,
   TaskBacklogProvider,
   resolveProviderSupportsMultiDay,
+  resolveProviderSupportsTimedEvents,
   resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { CacheContext } from './CacheSyncHandler';
 import { EventPathLocation } from '../EventStore';
-import { computeDefaultTimedEnd, isEndBeforeStart } from '../../utils/eventTimeUtils';
+import { computeDefaultTimedEnd } from '../../utils/eventTimeUtils';
 import { DelegatedProviderActionError } from '../../providers/Provider';
+import { stripCrossCalendarIdentity } from '../../features/recur_events/recurringMasterLookup';
 import {
   recordMilestoneAction,
   type MilestoneRecordOptions
@@ -32,8 +36,47 @@ export interface MutationContext extends CacheContext {
   };
 }
 
+export type AddEventOptions = MilestoneRecordOptions & {
+  /**
+   * When `true`, delegated non-atomic UI handoffs (e.g., TaskNotes creation modal)
+   * return `null` / `false` instead of reporting persistence success, preventing
+   * cross-calendar moves from deleting the source event prematurely.
+   */
+  rejectDelegated?: boolean;
+};
+
+type AddEventOutcome =
+  { status: 'created'; id: string } | { status: 'delegated' } | { status: 'failed' };
+
 export class CacheMutationHandler {
   constructor(private ctx: MutationContext) {}
+
+  private normalizeEventForCapabilities(
+    event: OFCEvent,
+    capabilities: CalendarProviderCapabilities,
+    oldEvent?: OFCEvent
+  ): OFCEvent {
+    let normalized = event;
+    if (!resolveProviderSupportsTimedEvents(capabilities) && !normalized.allDay) {
+      const stripped = { ...normalized, allDay: true } as Record<string, unknown>;
+      delete stripped.startTime;
+      delete stripped.endTime;
+      delete stripped.timezone;
+      normalized = stripped as OFCEvent;
+    }
+    const supportsMultiDay = resolveProviderSupportsMultiDay(capabilities, isTask(normalized));
+    const hadExistingMultiDaySpan = Boolean(oldEvent && 'endDate' in oldEvent && oldEvent.endDate);
+    if (
+      !supportsMultiDay &&
+      !hadExistingMultiDaySpan &&
+      'endDate' in normalized &&
+      normalized.endDate !== null &&
+      normalized.endDate !== undefined
+    ) {
+      normalized = { ...normalized, endDate: null };
+    }
+    return normalized;
+  }
 
   private ensureDefaultTimedDurationOnAllDayTransition(
     oldEvent: OFCEvent,
@@ -61,18 +104,8 @@ export class CacheMutationHandler {
       return newEvent;
     }
 
-    const crossedMidnight =
-      computed.endDate !== null ||
-      isEndBeforeStart({
-        startDate: '',
-        endDate: '',
-        allDay: false,
-        startTime: newEvent.startTime,
-        endTime: computed.endTime
-      });
-
     // Never fabricate a multi-day rollover or wrapped endTime on single-day-only providers.
-    if (crossedMidnight && !supportsMultiDay) {
+    if (computed.crossedMidnight && !supportsMultiDay) {
       return newEvent;
     }
 
@@ -88,40 +121,58 @@ export class CacheMutationHandler {
     };
   }
 
-  async addEvent(
+  async addEvent(calendarId: string, event: OFCEvent, options?: AddEventOptions): Promise<boolean> {
+    const outcome = await this.addEventInternal(calendarId, event, options);
+    return (
+      outcome.status === 'created' || (outcome.status === 'delegated' && !options?.rejectDelegated)
+    );
+  }
+
+  async addEventWithId(
     calendarId: string,
     event: OFCEvent,
-    options?: MilestoneRecordOptions
-  ): Promise<boolean> {
-    if (!event.allDay && !event.timezone) {
-      const displayTimezone =
-        PluginState.getSettings().displayTimezone ||
-        Intl.DateTimeFormat().resolvedOptions().timeZone;
-      event.timezone = displayTimezone;
-    }
+    options?: AddEventOptions
+  ): Promise<string | null> {
+    const outcome = await this.addEventInternal(calendarId, event, options);
+    return outcome.status === 'created' ? outcome.id : null;
+  }
+
+  private async addEventInternal(
+    calendarId: string,
+    event: OFCEvent,
+    options?: AddEventOptions
+  ): Promise<AddEventOutcome> {
     const calendarInfo = PluginState.getProviderRegistry().getSource(calendarId);
     if (!calendarInfo) {
       showNotice(t('eventCache.calendarNotFound', { calendarId }));
-      return false;
+      return { status: 'failed' };
     }
     const capabilities = PluginState.getProviderRegistry().getCapabilities(calendarId);
     if (!capabilities) {
       showNotice(t('eventCache.providerNotFound', { type: calendarInfo.type }));
-      return false;
+      return { status: 'failed' };
     }
 
     if (!capabilities.canCreate) {
       showNotice(t('eventCache.readOnly'));
-      return false;
+      return { status: 'failed' };
     }
 
     if (resolveProviderTaskSupport(capabilities) === 'none' && isTask(event)) {
       showNotice(t('eventCache.tasksUnsupported'));
-      return false;
+      return { status: 'failed' };
+    }
+
+    const normalizedInputEvent = this.normalizeEventForCapabilities(event, capabilities);
+    if (!normalizedInputEvent.allDay && !normalizedInputEvent.timezone) {
+      const displayTimezone =
+        PluginState.getSettings().displayTimezone ||
+        Intl.DateTimeFormat().resolvedOptions().timeZone;
+      normalizedInputEvent.timezone = displayTimezone;
     }
 
     const optimisticId = this.ctx.generateId();
-    const optimisticEvent = event;
+    const optimisticEvent = normalizedInputEvent;
 
     this.ctx.store.add({
       calendarId: calendarId,
@@ -144,7 +195,7 @@ export class CacheMutationHandler {
     }
 
     try {
-      const eventForStorage = this.ctx.enhancer.prepareForStorage(event);
+      const eventForStorage = this.ctx.enhancer.prepareForStorage(normalizedInputEvent);
       const [finalEvent, newLocation] =
         await PluginState.getProviderRegistry().createEventInProvider(calendarId, eventForStorage);
 
@@ -161,6 +212,20 @@ export class CacheMutationHandler {
       PluginState.getProviderRegistry().removeMapping(optimisticId);
       PluginState.getProviderRegistry().addMapping(authoritativeEvent, calendarId, optimisticId);
 
+      const authoritativeCacheEntry: CacheEntry = {
+        event: authoritativeEvent,
+        id: optimisticId,
+        calendarId: calendarId
+      };
+      if (options?.silent) {
+        this.ctx.updateQueue.toAdd.set(optimisticId, authoritativeCacheEntry);
+      } else if (
+        !areEventsEqual(optimisticEvent, authoritativeEvent) ||
+        optimisticEvent.display !== authoritativeEvent.display
+      ) {
+        this.ctx.flushUpdateQueue([optimisticId], [authoritativeCacheEntry], [calendarId]);
+      }
+
       this.ctx.timeEngine.scheduleCacheRebuild();
       await recordMilestoneAction('created', calendarId, {
         ...options,
@@ -169,7 +234,7 @@ export class CacheMutationHandler {
           event: authoritativeEvent
         }
       });
-      return true;
+      return { status: 'created', id: optimisticId };
     } catch (e) {
       if (e instanceof DelegatedProviderActionError) {
         PluginState.getProviderRegistry().removeMapping(optimisticId);
@@ -181,7 +246,7 @@ export class CacheMutationHandler {
           this.ctx.flushUpdateQueue([optimisticId], [], [calendarId]);
         }
 
-        return true;
+        return { status: 'delegated' };
       }
 
       console.error(`Failed to create event with provider. Rolling back cache state.`, {
@@ -198,7 +263,7 @@ export class CacheMutationHandler {
       }
 
       showNotice(t('eventCache.createFailed'));
-      return false;
+      return { status: 'failed' };
     }
   }
 
@@ -310,25 +375,42 @@ export class CacheMutationHandler {
 
     const { provider, event: oldEvent } = this.ctx.getProviderForEvent(eventId);
     const capabilities = provider.getCapabilities();
+    newEvent = this.normalizeEventForCapabilities(newEvent, capabilities, oldEvent);
     const supportsMultiDay = resolveProviderSupportsMultiDay(capabilities, isTask(newEvent));
     newEvent = this.ensureDefaultTimedDurationOnAllDayTransition(
       oldEvent,
       newEvent,
       supportsMultiDay
     );
-    if (oldEvent.uid && !newEvent.uid) {
+    if (oldEvent.uid && !('uid' in newEvent && newEvent.uid === undefined) && !newEvent.uid) {
       newEvent = { ...newEvent, uid: oldEvent.uid };
     }
+    if (oldEvent.caldavHref && !('caldavHref' in newEvent)) {
+      newEvent = { ...newEvent, caldavHref: oldEvent.caldavHref };
+    }
+    if (oldEvent.etag && !('etag' in newEvent)) {
+      newEvent = { ...newEvent, etag: oldEvent.etag };
+    }
     if (oldEvent.type === 'single' && newEvent.type === 'single') {
+      const explicitRecurringClear =
+        'recurringEventId' in newEvent && newEvent.recurringEventId === undefined;
+      const explicitRecurrenceClear =
+        'recurrenceId' in newEvent && newEvent.recurrenceId === undefined;
       newEvent = {
         ...newEvent,
-        ...(oldEvent.recurringEventId && !newEvent.recurringEventId
+        ...(oldEvent.recurringEventId && !newEvent.recurringEventId && !explicitRecurringClear
           ? { recurringEventId: oldEvent.recurringEventId }
           : {}),
-        ...(oldEvent.recurrenceId && !newEvent.recurrenceId
+        ...(oldEvent.recurrenceId && !newEvent.recurrenceId && !explicitRecurrenceClear
           ? { recurrenceId: oldEvent.recurrenceId }
           : {})
       };
+      if (explicitRecurringClear) {
+        delete newEvent.recurringEventId;
+      }
+      if (explicitRecurrenceClear) {
+        delete newEvent.recurrenceId;
+      }
     }
     const calendarId = originalDetails.calendarId;
 
@@ -490,8 +572,11 @@ export class CacheMutationHandler {
       return;
     }
 
-    const eventToCreate = newEventData || originalDetails.event;
-    const success = await this.addEvent(newCalendarId, eventToCreate, { trackMilestone: false });
+    const eventToCreate = stripCrossCalendarIdentity(newEventData || originalDetails.event);
+    const success = await this.addEvent(newCalendarId, eventToCreate, {
+      trackMilestone: false,
+      rejectDelegated: true
+    });
 
     if (!success) {
       throw new Error(`Failed to move event: Could not create event in destination calendar.`);

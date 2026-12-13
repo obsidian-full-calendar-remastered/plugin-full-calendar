@@ -355,6 +355,7 @@ export class TaskNotesProvider
       canDelete: false,
       hasCustomEditUI: true,
       supportsMultiDay: false,
+      supportsRecurrence: false,
       taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,

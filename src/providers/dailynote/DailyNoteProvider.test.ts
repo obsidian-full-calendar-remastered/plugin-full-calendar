@@ -206,5 +206,16 @@ describe('DailyNoteCalendar', () => {
       // \r\n should be normalised to \n after the round-trip.
       expect(parsed?.description).toBe('Notes:\nLine 1\nLine 2');
     });
+
+    it('does not misclassify unpadded 9:00 -> 10:00 as a 25-hour overnight event (#14)', () => {
+      const parsed = getInlineEventFromLine(
+        '- Standup [startTime:: 9:00] [endTime:: 10:00]',
+        MOCK_GLOBALS
+      );
+      expect(parsed).not.toBeNull();
+      if (parsed && parsed.type === 'single') {
+        expect(parsed.endDate).toBeNull();
+      }
+    });
   });
 });

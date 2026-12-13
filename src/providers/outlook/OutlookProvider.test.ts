@@ -384,5 +384,125 @@ describe('OutlookProvider timezone handling', () => {
       end: { dateTime: '2026-06-01T00:00:00', timeZone: 'UTC' }
     });
     expect(zeroLenAllDay?.endDate).toBeNull();
+
+    // Daily Outlook series parses as fcrDaily: true rather than 7-day weekly (#13)
+    const dailySeries = fromOutlookEvent({
+      id: 'daily-every-2',
+      subject: 'Every 2 Days',
+      type: 'seriesMaster',
+      isAllDay: false,
+      start: { dateTime: '2026-06-01T09:00:00', timeZone: 'UTC' },
+      end: { dateTime: '2026-06-01T10:00:00', timeZone: 'UTC' },
+      recurrence: {
+        pattern: { type: 'daily', interval: 2 },
+        range: { type: 'noEnd', startDate: '2026-06-01' }
+      }
+    });
+    expect(dailySeries?.type).toBe('recurring');
+    if (dailySeries?.type === 'recurring') {
+      expect(dailySeries.fcrDaily).toBe(true);
+      expect(dailySeries.repeatInterval).toBe(2);
+      expect(dailySeries.daysOfWeek).toBeUndefined();
+    }
+
+    // All-day and timed RRULE events serialize recurrence to Outlook instead of crashing or dropping recurrence (#5)
+    const rruleTimedPayload = toOutlookEvent({
+      type: 'rrule',
+      title: 'Google Weekly',
+      startDate: '2026-06-01',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:00',
+      timezone: 'UTC',
+      rrule: 'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;COUNT=6',
+      skipDates: []
+    }) as {
+      recurrence?: {
+        pattern: { type: string; interval: number; daysOfWeek: string[] };
+        range: { type: string; numberOfOccurrences: number };
+      };
+    };
+    expect(rruleTimedPayload.recurrence?.pattern).toEqual({
+      type: 'weekly',
+      interval: 2,
+      daysOfWeek: ['monday', 'friday'],
+      firstDayOfWeek: 'sunday'
+    });
+    expect(rruleTimedPayload.recurrence?.range).toEqual({
+      type: 'numbered',
+      startDate: '2026-06-01',
+      numberOfOccurrences: 6
+    });
+
+    const rruleAllDayPayload = toOutlookEvent({
+      type: 'rrule',
+      title: 'CalDAV Monthly',
+      startDate: '2026-06-01',
+      endDate: null,
+      allDay: true,
+      rrule: 'FREQ=MONTHLY;BYDAY=2TU;UNTIL=20261231',
+      skipDates: []
+    }) as {
+      recurrence?: {
+        pattern: { type: string; index: string; daysOfWeek: string[] };
+        range: { type: string; endDate: string };
+      };
+    };
+    expect(rruleAllDayPayload.recurrence?.pattern).toEqual({
+      type: 'relativeMonthly',
+      interval: 1,
+      index: 'second',
+      daysOfWeek: ['tuesday']
+    });
+    expect(rruleAllDayPayload.recurrence?.range).toEqual({
+      type: 'endDate',
+      startDate: '2026-06-01',
+      endDate: '2026-12-31'
+    });
+
+    // Timed event with date-only UNTIL in negative UTC zone does NOT shift -1 day (#H4),
+    // and FREQ=DAILY;BYDAY=MO..FR maps to weekday weekly pattern
+    const weekdayDailyTimed = toOutlookEvent({
+      type: 'rrule',
+      title: 'Weekday Standup',
+      startDate: '2026-06-01',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'America/New_York',
+      rrule: 'FREQ=DAILY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20261231',
+      skipDates: []
+    }) as {
+      recurrence?: {
+        pattern: { type: string; daysOfWeek: string[] };
+        range: { type: string; endDate: string };
+      };
+    };
+    expect(weekdayDailyTimed.recurrence?.pattern.type).toBe('weekly');
+    expect(weekdayDailyTimed.recurrence?.pattern.daysOfWeek).toEqual([
+      'monday',
+      'tuesday',
+      'wednesday',
+      'thursday',
+      'friday'
+    ]);
+    expect(weekdayDailyTimed.recurrence?.range.endDate).toBe('2026-12-31');
+
+    expect(() =>
+      toOutlookEvent({
+        type: 'rrule',
+        title: 'Exotic Hourly',
+        startDate: '2026-06-01',
+        endDate: null,
+        allDay: false,
+        startTime: '09:00',
+        endTime: '10:00',
+        timezone: 'UTC',
+        rrule: 'FREQ=HOURLY;INTERVAL=3',
+        skipDates: []
+      })
+    ).toThrow('Outlook supports only daily, weekly, monthly, or yearly recurrence frequencies.');
   });
 });

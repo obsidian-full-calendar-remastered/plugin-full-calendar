@@ -5,13 +5,93 @@ export const DEFAULT_TIMED_END_TIME = '10:00';
 export const DEFAULT_TIMED_DURATION_MINUTES = 60;
 
 const NEUTRAL_DATE = '2000-01-01';
+const FLEXIBLE_TIME_FORMATS = [
+  'HH:mm',
+  'H:mm',
+  'HH:mm:ss',
+  'H:mm:ss',
+  'h:mm a',
+  'h:mm:ss a'
+] as const;
 
 /**
- * Normalizes `H:mm` / `H:mm:ss` into zero-padded `HH:mm` / `HH:mm:ss` for ISO parsing.
+ * Parses flexible 24-hour or 12-hour time strings (`09:00`, `9:00`, `09:00:30`, `9:00 AM`)
+ * on a neutral UTC reference day so callers can format or compare times reliably.
+ */
+export function parseFlexibleTime(time: string | null | undefined): DateTime | null {
+  if (!time || !time.trim()) {
+    return null;
+  }
+  const normalized = time.trim().replace(/\s*([ap]m)$/i, ' $1');
+  for (const fmt of FLEXIBLE_TIME_FORMATS) {
+    const dt = DateTime.fromFormat(normalized, fmt, { zone: 'utc' });
+    if (dt.isValid) {
+      return dt;
+    }
+  }
+  return null;
+}
+
+/**
+ * Extracts the master series' local occurrence date (`YYYY-MM-DD`) from an ISO
+ * `RECURRENCE-ID` string, converting zoned/UTC timestamps into `masterTimezone`
+ * when provided so evening occurrences that cross UTC midnight map to the right day.
+ */
+export function recurrenceIdToMasterDate(
+  recurrenceId: string | undefined,
+  masterTimezone?: string
+): string | undefined {
+  if (!recurrenceId) {
+    return undefined;
+  }
+  const trimmed = recurrenceId.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const hasExplicitZone = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/.test(trimmed);
+  if (!hasExplicitZone) {
+    // Floating wall-clock datetime: extract its local calendar date directly without timezone shifting.
+    const floatingDt = DateTime.fromISO(trimmed, { zone: 'utc' });
+    return floatingDt.isValid ? floatingDt.toISODate() || undefined : undefined;
+  }
+  const dt = DateTime.fromISO(trimmed, { setZone: true });
+  if (!dt.isValid) {
+    return undefined;
+  }
+  const zoned = masterTimezone ? dt.setZone(masterTimezone) : dt;
+  return (zoned.isValid ? zoned : dt).toISODate() || undefined;
+}
+
+/**
+ * Normalizes flexible time formats (`9:00`, `9:00 AM`, `14:30:00`) into
+ * HTML `<input type="time">` compatible 24-hour `HH:mm` (or `HH:mm:ss` when seconds are non-zero).
+ */
+export function toHtmlTimeInputValue(time: string | null | undefined): string {
+  if (!time || !time.trim()) {
+    return '';
+  }
+  const dt = parseFlexibleTime(time);
+  if (!dt) {
+    return normalizeTimeString(time);
+  }
+  return dt.second > 0 ? dt.toFormat('HH:mm:ss') : dt.toFormat('HH:mm');
+}
+
+/**
+ * Normalizes `H:mm` / `H:mm:ss` / `h:mm a` into zero-padded 24-hour `HH:mm` / `HH:mm:ss` for ISO parsing.
  */
 export function normalizeTimeString(time: string): string {
   const trimmed = time.trim();
-  return /^\d:\d{2}(:\d{2})?$/.test(trimmed) ? `0${trimmed}` : trimmed;
+  if (/^\d:\d{2}(:\d{2})?$/.test(trimmed)) {
+    return `0${trimmed}`;
+  }
+  if (/[ap]m$/i.test(trimmed)) {
+    const dt = parseFlexibleTime(trimmed);
+    if (dt) {
+      return dt.second > 0 ? dt.toFormat('HH:mm:ss') : dt.toFormat('HH:mm');
+    }
+  }
+  return trimmed;
 }
 
 function parseUtcDate(date: string): DateTime | null {
@@ -32,45 +112,18 @@ function parseUtcDateTime(date: string, time: string): DateTime | null {
 }
 
 /**
- * Computes the non-negative duration in minutes between a start date/time and end date/time.
- * Returns `null` when either endpoint is missing, invalid, or end precedes start.
- */
-export function getTimedDurationMinutes(
-  startDate: string,
-  startTime: string,
-  endDate: string,
-  endTime: string
-): number | null {
-  if (!startTime.trim() || !endTime.trim()) {
-    return null;
-  }
-  const hasRealStartDate = Boolean(parseUtcDate(startDate));
-  const effectiveStartDate = hasRealStartDate ? startDate.trim() : NEUTRAL_DATE;
-  const effectiveEndDate =
-    hasRealStartDate && parseUtcDate(endDate) ? endDate.trim() : effectiveStartDate;
-
-  const startDt = parseUtcDateTime(effectiveStartDate, startTime);
-  const endDt = parseUtcDateTime(effectiveEndDate, endTime);
-  if (!startDt || !endDt || endDt < startDt) {
-    return null;
-  }
-
-  const diffMinutes = Math.round(endDt.diff(startDt, 'minutes').minutes);
-  return Number.isFinite(diffMinutes) && diffMinutes >= 0 ? diffMinutes : null;
-}
-
-/**
  * Computes an end time (and overflowed end date if the interval crosses midnight)
  * by adding `durationMinutes` to `startDate` + `startTime`.
  *
  * Returns `endDate: null` when the end falls on the same calendar date as `startDate`
- * (or when `startDate` is omitted).
+ * (or when `startDate` is omitted), while `crossedMidnight` always reports whether
+ * adding `durationMinutes` rolled past 24:00.
  */
 export function computeDefaultTimedEnd(
   startDate: string,
   startTime: string,
   durationMinutes = DEFAULT_TIMED_DURATION_MINUTES
-): { endDate: string | null; endTime: string } | null {
+): { endDate: string | null; endTime: string; crossedMidnight: boolean } | null {
   const parsedInputDay = parseUtcDate(startDate);
   const hasRealDate = Boolean(parsedInputDay);
   const inputIsoDate = parsedInputDay?.toISODate() || NEUTRAL_DATE;
@@ -86,13 +139,14 @@ export function computeDefaultTimedEnd(
 
   const endTime = endDt.toFormat('HH:mm');
   const endIsoDate = endDt.toISODate();
-  const endDate = hasRealDate && endIsoDate && endIsoDate !== inputIsoDate ? endIsoDate : null;
+  const crossedMidnight = Boolean(endIsoDate && endIsoDate !== inputIsoDate);
+  const endDate = hasRealDate && crossedMidnight ? endIsoDate : null;
 
-  return { endDate, endTime };
+  return { endDate, endTime, crossedMidnight };
 }
 
 /**
- * Shifts `oldEndDate` when the user updates `oldStartDate` -> `newStartDate`,
+ * Shifts `oldEndDate` when `oldStartDate` moves to `newStartDate`,
  * preserving any multi-day span (or keeping single-day events aligned to `newStartDate`).
  */
 export function shiftEndDatePreservingSpan(
@@ -117,74 +171,6 @@ export function shiftEndDatePreservingSpan(
   }
 
   return newStartDate;
-}
-
-/**
- * Adjusts `endDate` and `endTime` when `startTime` changes in the edit modal,
- * preserving the current non-negative duration (including zero-duration and multi-day spans,
- * or falling back to `fallbackDurationMinutes` / `defaultDurationMinutes`)
- * and advancing `endDate` when the resulting end crosses midnight.
- */
-export function shiftEndForStartTimeChange(params: {
-  date: string;
-  oldStartTime: string;
-  newStartTime: string;
-  oldEndDate: string;
-  oldEndTime: string;
-  allowMultiDayOverflow: boolean;
-  fallbackDurationMinutes?: number | null;
-  defaultDurationMinutes?: number;
-}): { endDate: string; endTime: string } | null {
-  const {
-    date,
-    oldStartTime,
-    newStartTime,
-    oldEndDate,
-    oldEndTime,
-    allowMultiDayOverflow,
-    fallbackDurationMinutes,
-    defaultDurationMinutes = DEFAULT_TIMED_DURATION_MINUTES
-  } = params;
-
-  const hasRealDate = Boolean(parseUtcDate(date));
-  const effectiveDate = hasRealDate ? date.trim() : NEUTRAL_DATE;
-  const newStartDt = parseUtcDateTime(effectiveDate, newStartTime);
-  if (!newStartDt) {
-    return null;
-  }
-
-  const existingDuration = getTimedDurationMinutes(
-    effectiveDate,
-    oldStartTime,
-    oldEndDate,
-    oldEndTime
-  );
-  const durationMinutes =
-    existingDuration !== null
-      ? existingDuration
-      : typeof fallbackDurationMinutes === 'number' && fallbackDurationMinutes >= 0
-        ? fallbackDurationMinutes
-        : defaultDurationMinutes;
-
-  const newEndDt = newStartDt.plus({ minutes: durationMinutes });
-  if (!newEndDt.isValid) {
-    return null;
-  }
-
-  const newEndIsoDate = newEndDt.toISODate() || effectiveDate;
-  const newEndTime = newEndDt.toFormat('HH:mm');
-
-  if (!allowMultiDayOverflow && newEndIsoDate !== effectiveDate) {
-    return {
-      endDate: hasRealDate ? effectiveDate : '',
-      endTime: ''
-    };
-  }
-
-  return {
-    endDate: hasRealDate ? newEndIsoDate : '',
-    endTime: newEndTime
-  };
 }
 
 /**

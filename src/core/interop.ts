@@ -140,12 +140,14 @@ function computeRecurringEventDuration(params: {
     return undefined;
   }
 
-  if (!startTime || !endTime) {
+  const hasMultiDaySpan = Boolean(hasExplicitStartDate && endDate && endDate !== anchorStartDate);
+  const effectiveEndTime = endTime || (hasMultiDaySpan ? startTime : undefined);
+  if (!startTime || !effectiveEndTime) {
     return undefined;
   }
 
   const parsedStart = parseTime(startTime);
-  const parsedEnd = parseTime(endTime);
+  const parsedEnd = parseTime(effectiveEndTime);
   if (!parsedStart || !parsedEnd) {
     return undefined;
   }
@@ -502,8 +504,10 @@ export function toEventInput(
       baseEvent.start = startDt.toISO() ?? undefined; // Full absolute ISO timestamp
 
       let end: string | null | undefined = undefined;
-      if (event.endTime) {
-        const endLocalStr = combineDateTimeStrings(event.endDate || event.date, event.endTime);
+      const hasMultiDaySpan = Boolean(event.endDate && event.endDate !== event.date);
+      const effectiveEndTime = event.endTime || (hasMultiDaySpan ? event.startTime : null);
+      if (effectiveEndTime) {
+        const endLocalStr = combineDateTimeStrings(event.endDate || event.date, effectiveEndTime);
         if (!endLocalStr) {
           return null;
         }
@@ -606,8 +610,11 @@ export function fromEventApi(
       DateTime.fromJSDate(event.start as Date).toISODate() ||
       ''
     : getDate(event.start as Date, sourceZone);
+  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
+  const timedStart = event.start as Date;
+  const timedEnd = event.end ?? new Date(timedStart.getTime() + 60 * 60 * 1000);
   // Correctly calculate endDate for multi-day events.
-  // FullCalendar's end date is exclusive, so we might need to subtract a day.
+  // FullCalendar's all-day end date is exclusive (subtract 1 day), whereas timed end is an exact instant.
   const endDate = event.allDay
     ? (() => {
         const exclusiveEnd = event.endStr
@@ -620,13 +627,7 @@ export function fromEventApi(
         const inclusiveEnd = exclusiveEnd.minus({ days: 1 }).toISODate();
         return inclusiveEnd ?? startDate;
       })()
-    : event.end
-      ? getDate(new Date(event.end.getTime() - 1), sourceZone)
-      : startDate;
-
-  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
-  const timedStart = event.start as Date;
-  const timedEnd = event.end ?? new Date(timedStart.getTime() + 60 * 60 * 1000);
+    : getDate(timedEnd, sourceZone);
 
   const {
     isShadow: _isShadow,

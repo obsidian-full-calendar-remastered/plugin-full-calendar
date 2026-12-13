@@ -134,6 +134,8 @@ export class GoogleTasksProvider
       canEdit: true,
       canDelete: true,
       supportsMultiDay: false,
+      supportsTimedEvents: false,
+      supportsRecurrence: false,
       taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,

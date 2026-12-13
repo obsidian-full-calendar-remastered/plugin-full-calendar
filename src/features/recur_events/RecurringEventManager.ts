@@ -23,7 +23,11 @@ import { resolveProviderTaskSupport } from '../../providers/Provider';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
 import { recordMilestoneAction } from '../milestones/milestones';
-import { shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
+import { recurrenceIdToMasterDate, shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
+import {
+  findRecurringMasterSessionIdInEntries,
+  stripCrossCalendarIdentity
+} from './recurringMasterLookup';
 
 /**
  * Manages all complex business logic related to recurring events.
@@ -162,35 +166,12 @@ export class RecurringEventManager {
       return eventId;
     }
 
-    if (event.type !== 'single' || (!event.recurringEventId && !event.recurrenceId)) {
-      return null;
-    }
-
-    const expectedParentIdentifier = event.recurringEventId || event.uid;
-    if (!expectedParentIdentifier) {
-      return null;
-    }
-
-    const expectedParentFilename = expectedParentIdentifier.split('/').pop();
-    const master = this.cache.store.getAllEvents().find(candidate => {
-      if (candidate.calendarId !== calendarId) {
-        return false;
-      }
-      if (candidate.event.type !== 'recurring' && candidate.event.type !== 'rrule') {
-        return false;
-      }
-      if (candidate.event.uid && candidate.event.uid === expectedParentIdentifier) {
-        return true;
-      }
-      if (candidate.event.id && candidate.event.id === expectedParentIdentifier) {
-        return true;
-      }
-
-      const candidateFilename = candidate.location?.path.split('/').pop();
-      return Boolean(candidateFilename && candidateFilename === expectedParentFilename);
-    });
-
-    return master?.id ?? null;
+    return findRecurringMasterSessionIdInEntries(
+      this.cache.store.getAllEvents(),
+      calendarId,
+      event,
+      eventId
+    );
   }
 
   private async deleteSingleRecurringInstance(
@@ -435,6 +416,9 @@ export class RecurringEventManager {
         ? masterEvent.skipDates
         : [...masterEvent.skipDates, instanceDate]
     };
+    // Server-owned override writes (e.g., CalDAV PUT) rotate the shared .ics ETag on the server;
+    // clear the cached master ETag so subsequent master edits do not send a stale If-Match.
+    delete updatedMasterEvent.etag;
 
     this.cache.store.delete(masterEventId);
     this.cache.store.add({
@@ -541,9 +525,8 @@ export class RecurringEventManager {
           { silent: true }
         );
       }
-    } catch (e) {
+    } finally {
       this.cache.isBulkUpdating = false;
-      throw e;
     }
   }
 
@@ -919,13 +902,16 @@ export class RecurringEventManager {
     const eventToCreate = newEventData || originalEvent;
 
     // === CASE 1: Moving a Child Instance (Override) ===
-    if (originalEvent.type === 'single' && originalEvent.recurringEventId) {
-      // 1. Create event in new calendar as a standalone event (remove recurring linkage)
-      const standaloneEvent = { ...eventToCreate };
-      delete standaloneEvent.recurringEventId;
+    if (
+      originalEvent.type === 'single' &&
+      (originalEvent.recurringEventId || originalEvent.recurrenceId)
+    ) {
+      // 1. Create event in new calendar as a standalone event (remove recurring & source-specific linkage)
+      const standaloneEvent = stripCrossCalendarIdentity(eventToCreate);
 
       const created = await this.cache.addEvent(newCalendarId, standaloneEvent, {
-        trackMilestone: false
+        trackMilestone: false,
+        rejectDelegated: true
       });
       if (!created) {
         throw new Error(
@@ -942,80 +928,192 @@ export class RecurringEventManager {
 
     // === CASE 2: Moving a Master Event ===
     if (originalEvent.type === 'recurring' || originalEvent.type === 'rrule') {
-      const children = this.findRecurringChildren(eventId);
+      const existingChildren = this.findRecurringChildren(eventId);
 
-      // 1. Create New Master in Destination
-      // We use addEvent which handles ID generation and storage.
-      const successful = await this.cache.addEvent(newCalendarId, eventToCreate, {
-        trackMilestone: false
-      });
-      if (!successful) throw new Error('Failed to create new master event in destination.');
+      // Subcase 2A: Master was downgraded to a single non-recurring event on move (e.g. DailyNote / GoogleTasks / Repeats=None).
+      // Never delete existing child overrides when moving a downgraded master.
+      if (eventToCreate.type === 'single') {
+        const cleanSingle = stripCrossCalendarIdentity(eventToCreate);
+        const created = await this.cache.addEvent(newCalendarId, cleanSingle, {
+          trackMilestone: false,
+          rejectDelegated: true
+        });
+        if (!created) {
+          throw new Error('Failed to create downgraded event in destination.');
+        }
 
-      // We need to find the NEW master event to get its linking ID (e.g. filename).
-      // Strategy: Since I can't easily get the return value from `cache.addEvent`,
-      // I will replicate its core steps here for the Master so I have the Location.
-      const [newMasterEvent, newMasterLocation] =
-        await PluginState.getProviderRegistry().createEventInProvider(newCalendarId, eventToCreate);
-
-      // Add New Master to Cache
-      const newMasterId = this.cache.generateId();
-      const enhancedNewMaster = this.cache.enhancer.enhance(newMasterEvent);
-      this.cache.store.add({
-        calendarId: newCalendarId,
-        location: newMasterLocation,
-        id: newMasterId,
-        event: enhancedNewMaster
-      });
-      // Notify UI
-      this.cache.flushUpdateQueue(
-        [],
-        [
-          {
-            id: newMasterId,
-            event: enhancedNewMaster,
-            calendarId: newCalendarId
+        const sourceCapabilities = PluginState.getProviderRegistry().getCapabilities?.(
+          originalDetails.calendarId
+        );
+        if (sourceCapabilities?.ownsRecurringInstanceOverrides && existingChildren.length > 0) {
+          // Remote master deletion cascades to server-owned exceptions; re-persist children as standalone events first.
+          for (const child of existingChildren) {
+            const preserved = await this.cache.addEvent(
+              originalDetails.calendarId,
+              stripCrossCalendarIdentity(child.event),
+              { trackMilestone: false, rejectDelegated: true }
+            );
+            if (!preserved) {
+              throw new Error(
+                'Failed to preserve recurring override before deleting downgraded series.'
+              );
+            }
           }
-        ]
-      );
+          await this.deleteAllRecurring(eventId);
+        } else {
+          await this.promoteRecurringChildren(eventId);
+        }
 
-      // 2. Identify Link ID (Filename for Local)
-      // New Master Location has the path.
-      let newLinkId: string | undefined;
-      const config = PluginState.getProviderRegistry().getSource(newCalendarId);
-      if (config && config.type === 'local' && newMasterLocation && newMasterLocation.file) {
-        // Local Calendar: Link ID is the filename
-        newLinkId = newMasterLocation.file.path.split('/').pop();
-      } else {
-        // Remote Calendar: Link ID might be UID or not supported for manual linking.
-        newLinkId = newMasterEvent.id;
+        await recordMilestoneAction('moved', newCalendarId);
+        return true;
       }
 
-      if (children.length > 0 && newLinkId) {
-        showNotice(t('recurEvents.movingChildren', { count: children.length }));
-        const destCapabilities = PluginState.getProviderRegistry().getCapabilities?.(newCalendarId);
-        const destSupportsTasks = resolveProviderTaskSupport(destCapabilities) !== 'none';
+      const destCapabilities = PluginState.getProviderRegistry().getCapabilities?.(newCalendarId);
+      const destOwnsOverrides = Boolean(destCapabilities?.ownsRecurringInstanceOverrides);
+      const destSupportsTasks = resolveProviderTaskSupport(destCapabilities) !== 'none';
+      const sourceSkipSet = new Set(originalEvent.skipDates || []);
 
-        for (const child of children) {
-          const childEvent =
-            !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
-          const newChildEvent = {
-            ...childEvent,
-            recurringEventId: newLinkId
-          };
-          // Add Child to New Calendar
-          const childCreated = await this.cache.addEvent(newCalendarId, newChildEvent, {
-            trackMilestone: false
-          });
-          if (!childCreated) {
-            throw new Error(
-              'Failed to move recurring child event into destination calendar. Aborting deletion of source series.'
+      const childEntries = existingChildren.map(child => {
+        const explicitRecurrenceDate = recurrenceIdToMasterDate(
+          child.event.recurrenceId,
+          originalEvent.timezone
+        );
+        // Without an explicit RECURRENCE-ID (Local/Google/Outlook), child.event.date is only the
+        // original occurrence date if it matches a skipped occurrence on the source master; otherwise
+        // the override was rescheduled to a different date and must move as a standalone event while
+        // keeping its original skipped occurrence date excluded on the destination master.
+        const sameDaySkippedDate =
+          !explicitRecurrenceDate &&
+          child.event.type === 'single' &&
+          sourceSkipSet.has(child.event.date)
+            ? child.event.date
+            : undefined;
+        return {
+          child,
+          origDate: explicitRecurrenceDate || sameDaySkippedDate
+        };
+      });
+      const activeChildDates = new Set(
+        childEntries.map(e => e.origDate).filter((d): d is string => Boolean(d))
+      );
+
+      let cleanMasterToCreate = stripCrossCalendarIdentity(eventToCreate);
+      const originalSkipDates = cleanMasterToCreate.skipDates || [];
+      const genuineSkippedDates = originalSkipDates.filter(d => !activeChildDates.has(d));
+      if (destOwnsOverrides && activeChildDates.size > 0) {
+        // Remote providers need overridden occurrences present on the newly created series so createInstanceOverride can patch them.
+        cleanMasterToCreate = {
+          ...cleanMasterToCreate,
+          skipDates: genuineSkippedDates
+        };
+      }
+
+      // 1. Create New Master in Destination (single atomic write via cache)
+      let newMasterId: string | null = null;
+      if (typeof this.cache.addEventWithId === 'function') {
+        newMasterId = await this.cache.addEventWithId(newCalendarId, cleanMasterToCreate, {
+          trackMilestone: false,
+          rejectDelegated: true
+        });
+        if (!newMasterId) {
+          throw new Error('Failed to create new master event in destination.');
+        }
+      } else {
+        const successful = await this.cache.addEvent(newCalendarId, cleanMasterToCreate, {
+          trackMilestone: false,
+          rejectDelegated: true
+        });
+        if (!successful) {
+          throw new Error('Failed to create new master event in destination.');
+        }
+      }
+
+      const newMasterDetails = newMasterId ? this.cache.store.getEventDetails(newMasterId) : null;
+
+      // 2. Apply any genuine skipped dates that the destination provider did not serialize during createEvent (e.g. Google/Outlook)
+      if (
+        destOwnsOverrides &&
+        newMasterId &&
+        newMasterDetails &&
+        (newMasterDetails.event.type === 'recurring' || newMasterDetails.event.type === 'rrule')
+      ) {
+        const persistedSkips = new Set(newMasterDetails.event.skipDates || []);
+        for (const skippedDate of genuineSkippedDates) {
+          if (!persistedSkips.has(skippedDate)) {
+            await this.cache.processEvent(
+              newMasterId,
+              current =>
+                current.type === 'recurring' || current.type === 'rrule'
+                  ? { ...current, skipDates: [...current.skipDates, skippedDate] }
+                  : current,
+              { silent: true }
             );
+            persistedSkips.add(skippedDate);
           }
         }
       }
 
-      // 3. Delete Old Series (Master + Children)
-      await this.deleteAllRecurring(eventId); // This deletes Master + Children from Old Calendar
+      // 3. Move Child Overrides (via cache.modifyRecurringInstance on server-owned providers, or linked addEvent on local notes)
+      if (childEntries.length > 0) {
+        showNotice(t('recurEvents.movingChildren', { count: childEntries.length }));
+        if (destOwnsOverrides && newMasterId) {
+          for (const { child, origDate } of childEntries) {
+            const sanitizedChild =
+              !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
+            const cleanChild = stripCrossCalendarIdentity(sanitizedChild);
+            if (origDate && cleanChild.type === 'single') {
+              if (typeof this.cache.modifyRecurringInstance === 'function') {
+                await this.cache.modifyRecurringInstance(newMasterId, origDate, cleanChild);
+              } else {
+                const preparedChild = this.cache.enhancer.prepareForStorage(cleanChild);
+                await this.modifyRecurringInstance(newMasterId, origDate, preparedChild);
+                this.cache.flushUpdateQueue([], [], [newCalendarId]);
+              }
+            } else {
+              const childCreated = await this.cache.addEvent(newCalendarId, cleanChild, {
+                trackMilestone: false,
+                rejectDelegated: true
+              });
+              if (!childCreated) {
+                throw new Error(
+                  'Failed to move recurring child event into destination calendar. Aborting deletion of source series.'
+                );
+              }
+            }
+          }
+        } else {
+          const config = PluginState.getProviderRegistry().getSource(newCalendarId);
+          const newLinkId =
+            config && config.type === 'local' && newMasterDetails?.location?.path
+              ? newMasterDetails.location.path.split('/').pop()
+              : newMasterDetails?.event.uid || newMasterDetails?.event.id;
+          if (!newLinkId) {
+            throw new Error(
+              'Could not determine destination master identifier for recurring child overrides.'
+            );
+          }
+          for (const { child } of childEntries) {
+            const sanitizedChild =
+              !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
+            const newChildEvent = {
+              ...stripCrossCalendarIdentity(sanitizedChild),
+              recurringEventId: newLinkId
+            };
+            const childCreated = await this.cache.addEvent(newCalendarId, newChildEvent, {
+              trackMilestone: false,
+              rejectDelegated: true
+            });
+            if (!childCreated) {
+              throw new Error(
+                'Failed to move recurring child event into destination calendar. Aborting deletion of source series.'
+              );
+            }
+          }
+        }
+      }
+
+      // 4. Delete Old Series (Master + Children)
+      await this.deleteAllRecurring(eventId);
 
       await recordMilestoneAction('moved', newCalendarId);
       return true;

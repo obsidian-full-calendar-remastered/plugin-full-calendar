@@ -9,190 +9,136 @@ Corresponds to
 
 ## v0.13.8
 
+<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.8.mp4">
+    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.8.mp4">Open the v0.13.8 release video</a>
+</video>
+
 ### Notice
 
 -   **[Google & Outlook OAuth Server Migrated from Vercel to Cloudflare Workers](user/reference/network_requests.md)** ([Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
-    _Due to increasing load, the built-in OAuth handshake proxy for Google Calendar, Google Tasks, and Microsoft Outlook has been migrated from Vercel to Cloudflare Workers (`gcal-proxy-server.plugin-fcr.workers.dev`). Authorization code exchanges remain strictly stateless, processed in memory only, and never logged or stored._
-    - [Outbound Network Requests](user/reference/network_requests.md)
-    - [Privacy Policy — Intermediary Server Usage](user/legal/privacy-policy.md#intermediary-server-usage)
+    _Migrated the stateless OAuth handshake proxy for Google Calendar, Google Tasks, and Microsoft Outlook to Cloudflare Workers (`gcal-proxy-server.plugin-fcr.workers.dev`); authorization code exchanges remain in-memory only and are never logged or stored (see [Privacy Policy](user/legal/privacy-policy.md#intermediary-server-usage))._
 
 ### New Features
 
 -   **[Managed AI Calendar Agent & Real-Time Dual-Panel Streaming](user/features/agent.md)** ([#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449))
     _Introduced an optional 1-click Managed AI mode alongside the 100% free BYOK No-Paywall Pledge. Start immediately with a signup-free 1,000,000-credit lifetime trial (or optional Pro $7/mo and Power $11/mo Paddle plans) backed by a stateless, GDPR-compliant, Zero Data Retention (ZDR) EU Cloudflare gateway with Web Crypto ECDSA P-256 request signing. Added live SSE streaming, collapsible step traces, a docked `AgentLiveActivityBar`, follow-up chips, bulk approve/reject controls, 2-card onboarding, and real-time synchronization across the Left Cockpit HUD, Right Sidebar Leaf, and Command Modal._
-    - [Calendar Agent Guide](user/features/agent.md)
-    - [Calendar Agent Architecture](architecture/system/features/agent-architecture.md)
-    - [Privacy Policy & GDPR ZDR](user/legal/privacy-policy.md#managed-ai-service-strictly-gdpr-compliant-zero-data-retention)
 
 -   **[Visual Ghost Cards & On-Grid AI Proposal Review](user/features/agent.md#visual-ghost-cards-on-grid-reviews)** ([#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
     _Projected pending AI create, batch-create, reschedule, metadata-edit, and delete proposals directly onto the active FullCalendar grid as interactive ghost cards and in-place diff decorations. Includes linked origin/destination cross-hover highlights for moves, hover micro-actions, detailed `GhostActionPopover` diffs with `Show in Chat` navigation, and a floating bottom-center `GhostReviewHudBar` with Prev/Next auto-navigation, visibility toggle, and bulk Approve/Reject All._
-    - [Visual Ghost Cards Guide](user/features/agent.md#visual-ghost-cards-on-grid-reviews)
-    - [Visual Ghost Cards Architecture](architecture/system/features/agent-architecture.md#7-visual-ghost-cards-on-grid-reviews-srcfeaturesagent-ghosts)
 
 -   **[Inline Chrono Analytics, Weather & Offline Plugin Docs Tools](user/features/agent.md#inline-chrono-analytics-weather-plugin-help-tools)** ([#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449))
     _Wired headless Chrono Analyzer tools (`get_chrono_overview`, `analyze_time`, `get_chrono_insights`) directly into the Calendar Agent, rendering interactive `ChatAnalyticsCard` charts inline with Hours/Count toggles, chart switching, drill-down modals, `fc-calendar` export, and Chrono tab deep links. Added `get_weather_forecast` (3-day hourly / 4+ day daily with 30-minute caching) and CDN-cached offline plugin documentation search (`lookup_plugin_docs`)._
-    - [Calendar Agent Guide](user/features/agent.md#inline-chrono-analytics-weather-plugin-help-tools)
 
 -   **[Workspaces Relative Date Anchors & Native Picker](user/views/workspaces.md#workspace-default-open-date)** ([#432](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/432), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
     _Upgraded workspace default open dates with relative keywords (`today`, `tomorrow`, `yesterday`, `thisWeek`, `thisMonth`), sliding offsets (`+1d`, `-1w`, `+1m`, `-1y`), and absolute ISO dates (`YYYY-MM-DD`), backed by a reusable `DateAnchorSetting` component with native `<datalist>` presets and calendar picker popover._
-    - [Workspaces Guide](user/views/workspaces.md#workspace-default-open-date)
 
 -   **[Russian (ru) Translation](user/features/i18n.md)** ([#435](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/435))
     _Added complete Russian (`ru`) localization across all UI modals, settings tabs, agent surfaces, notifications, and NLP command payloads._
-    - [Internationalization Guide](user/features/i18n.md)
 
 -   **[`fc-calendar` `slotMinTime` & `slotMaxTime` Parameters](user/embeds/deep_dive.md#layout-view-config)** ([#437](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/437))
     _Added `slotMinTime` and `slotMaxTime` configuration options to `fc-calendar` embedded code blocks to constrain visible daily time grid ranges._
-    - [Embedded Calendar Parameter Reference](user/embeds/deep_dive.md#layout-view-config)
-
 ### Improvements & Fixes
-
--   **Mobile & Narrow Calendar Layout Overhaul** ([#442](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/442), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
+-   **[Mobile & Narrow Calendar Layout Overhaul](user/features/interactions.md#mobile-navigation)** ([#442](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/442), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
     _Mounted FullCalendar and the mobile agenda inside a self-contained vertical `.ofc-calendar-render-host` to prevent 0px month grid collapse in flex-row hosts and embedded blocks. Added dynamic `ResizeObserver` narrow detection, up to 4 colored per-day month dots (`+` overflow), DST/timezone-safe day-by-day agenda browsing with a `+` create-event action, two-row top header toolbar (disabling the footer toolbar), mobile safe-area bottom clearance, and auto-collapsed dismissible Calendar Cockpit overlays on narrow panes._
-    - [Interactions & Mobile Navigation](user/features/interactions.md#mobile-navigation)
-    - [Calendar Cockpit Responsive Strategy](user/views/calendar-cockpit.md#responsive-device-tier-strategy)
 
 -   **Agent Mutation Safety, Chat UX & Optional Temperature Auto-Healing** ([#440](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/440), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446), [#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
     _Hardened proposal mutations with canonical SHA-256 approval hashes, 5-minute TTL expiry, duplicate idempotency, optimistic source-event snapshot checks, expanded SSRF blocks, and deterministic filtering of prohibited proposal-action follow-up chips. Made BYOK `temperature` optional with automatic HTTP 400 retry fallback for Claude and OpenAI reasoning models (o1/o3). Added prompt copy/retry actions with draft preservation, switched starter cards and follow-up chips to pre-fill the composer, gated device deactivation to active Pro/Power plans, and fixed composer status-bar clearance._
-    - [Calendar Agent Guide](user/features/agent.md)
 
--   **Cloudflare Workers OAuth Migration & Safe Reconnection** ([Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
-    _Migrated OAuth proxy infrastructure to Cloudflare Workers and added client-driven reconnect buttons for Google Calendar, Google Tasks, and Microsoft Outlook with `login_hint` pre-fill, a 15-minute local `OAuthSessionStore` TTL, and `AccountMismatchError` protection against accidental profile switching._
-    - [Google Calendar Guide](user/calendars/gcal.md#reconnecting-an-existing-account)
-    - [Outlook Calendar Guide](user/calendars/outlook.md#reconnecting-an-existing-account)
+-   **Safe OAuth Reconnection** ([Issue #367](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/367), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
+    _Added client-driven reconnect buttons for [Google Calendar](user/calendars/gcal.md#reconnecting-an-existing-account), Google Tasks, and [Microsoft Outlook](user/calendars/outlook.md#reconnecting-an-existing-account) with `login_hint` pre-fill, a 15-minute local `OAuthSessionStore` TTL, and `AccountMismatchError` protection against accidental profile switching._
 
--   **Live Linked-Note Indexing & Synchronization** ([#447](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/447), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
+-   **[Live Linked-Note Indexing & Synchronization](user/features/event-linked-notes.md)** ([#447](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/447), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
     _Subscribed `ProviderRegistry` to settings updates so changing `linkedNotesDirectory` re-indexes immediately without restarting Obsidian. Added optimistic post-creation registration, deterministic canonical duplicate ranking, vault-root `/` normalization, null `metadataCache` race guards, and stale provider reload protection._
-    - [Event Linked Notes Guide](user/features/event-linked-notes.md)
 
--   **CalDAV Unbounded Lead-Time Alarms & Invalid VALARM Isolation** ([#438](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/438), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
+-   **[CalDAV Unbounded Lead-Time Alarms & Invalid VALARM Isolation](user/features/reminders.md#calendar-provider-reminders)** ([#438](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/438), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446))
     _Removed the arbitrary 7-day alarm validation cap so CalDAV events with multi-week reminders (e.g., `-P2W`) sync cleanly, isolated malformed `VALARM` entries without discarding parent events, clamped Google Calendar reminder write-backs to Google's 40,320-minute API maximum, and redacted sensitive titles/notes from validation error logs._
-    - [Reminders Guide](user/features/reminders.md#calendar-provider-reminders)
 
--   **Tasks Backlog Timed Scheduling & Time-Block Placement Fixes** ([#441](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/441), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446), [#453](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/453))
+-   **[Tasks Backlog Timed Scheduling & Time-Block Placement Fixes](user/calendars/tasks-plugin-integration.md)** ([#441](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/441), [#446](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/446), [#453](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/453))
     _Honored timed vs. all-day drop targets when dragging Obsidian Tasks from the backlog onto the grid (preserving existing durations or defaulting to 30 minutes, stripping orphan time blocks on all-day drops, and rolling back on I/O errors), and fixed time-block insertion to stay immediately after the checkbox for any task status character or list marker._
-    - [Tasks Plugin Integration](user/calendars/tasks-plugin-integration.md)
 
--   **Embedded Markdown Calendar Height & Dual-Channel Docs CI** ([#439](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/439), [#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
+-   **[Embedded Markdown Calendar Height & Dual-Channel Docs CI](user/embeds/index.md)** ([#439](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/439), [#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449), [#457](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/457))
     _Restored timegrid schedule height in embedded markdown calendars, added dual-channel stable/beta documentation builds with a header tabs version switcher, and added custom SVG/PNG branding favicons._
-    - [Embedded Calendars Guide](user/embeds/index.md)
+
+---
 
 ## v0.13.7
 
-### New Features
+<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.7.mp4">
+    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.7.mp4">Open the v0.13.7 release video</a>
+</video>
 
 -   **[Calendar Cockpit (Left Panel)](user/views/calendar-cockpit.md)** ([#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Introduced a modular, collapsible command panel for desktop and tablet displays featuring a persistent mini-month navigator with heatmap indicators, chronological up-next stream with real-time countdown pills and hourly weather forecasts, drag-to-grid task backlog timeblocking, and a persistent resizer with double-click collapse toggle._
-    - [Calendar Cockpit Guide](user/views/calendar-cockpit.md)
-    - [Calendar Cockpit Architecture](architecture/views/calendar-sidebar-architecture.md)
 
 -   **[Bring-Your-Own-Key (BYOK) Calendar Agent](user/features/agent.md)** ([#419](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/419), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Added a private calendar AI agent supporting cloud (OpenAI, OpenRouter, Groq, DeepSeek) and local offline models (Ollama, LM Studio). Features strict write-approval proposal cards, web schedule scraping, OS keychain security, multi-session history, and a unified chat interface docked both in the Cockpit sidebar HUD and the full Right Sidebar Agent Leaf._
-    - [Calendar Agent Guide](user/features/agent.md)
-    - [Calendar Agent Architecture](architecture/system/features/agent-architecture.md)
-    - [Agent Tool Specification](architecture/api/agent-spec.md)
 
 -   **[CalDAV Auto-Discovery](user/calendars/caldav.md)** ([#419](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/419))
     _Implemented standard RFC 5397 / RFC 4791 CalDAV auto-discovery. Automatically queries principal endpoints and calendar-home-sets for standard CalDAV servers like Fastmail and Nextcloud, presenting event calendars and task lists for one-click selection._
-    - [CalDAV Guide](user/calendars/caldav.md)
-    - [CalDAV Tasks Guide](user/calendars/caldav-tasks.md)
 
 -   **[Daily Note Date Header Previews](user/features/interactions.md#date-links-and-daily-notes)** ([#401](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/401))
     _Added direct date link interactions across month day numbers and view column headers. Clicking opens or creates the corresponding daily note, while hovering renders Obsidian's native Page Preview popover without creating missing files._
-    - [Interactions and Gestures](user/features/interactions.md#date-links-and-daily-notes)
-    - [Daily Note Guide](user/calendars/dailynote.md#navigation-to-daily-notes)
-    - [Daily-Note Date Navigation Architecture](architecture/system/features/daily-note-date-navigation.md)
 
 -   **[Brazilian Portuguese (pt-BR) Translation](user/features/i18n.md)** ([#427](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/427))
     _Added complete Brazilian Portuguese (pt-BR) localization across all UI modals, settings tabs, notifications, and NLP command payloads._
-    - [Internationalization Guide](user/features/i18n.md)
 
 -   **[Workspace Default Date Picker](user/views/workspaces.md)** ([#342](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/342), [#419](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/419))
     _Replaced freeform text inputs with a dedicated date picker and a one-click Reset-to-Today button in the workspace configuration modal._
-    - [Workspaces Guide](user/views/workspaces.md)
 
-### Improvements & Fixes
-
--   **Startup & Render Performance Optimizations** ([#413](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/413), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[Startup & Render Performance Optimizations](architecture/system/performance.md)** ([#413](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/413), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Eliminated an O(N x V) daily notes identity lookup bottleneck in `IdentifierMapManager` by prioritizing `computeSyncKey()`, removing a 12.4s main-thread freeze. Suppressed intermediate per-provider emissions during Stage 1 startup to perform a single atomic render pass, added `supportsSecondStage` provider contracts to skip redundant second-stage scans for range-independent sources (Google, Outlook, ICS), moved HolidayProvider to priority Stage 3, and coalesced rapid event updates via `requestAnimationFrame`._
-    - [Performance & Staged Loading Architecture](architecture/system/performance.md)
 
 -   **Display Mode Round-Tripping & Non-Destructive Reminder Synchronization** ([#402](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/402))
     _Persisted FullCalendar `display` modes (`background`, `inverse-background`, `list-item`, `block`) across sync cycles via Google Calendar private extended properties (`ofc-display`) and ICS/CalDAV `X-OFC-DISPLAY` properties. Switched Google updates to HTTP `PATCH` instead of destructive `PUT` to prevent accidental overwrites of attendees, conference data, and custom metadata. Enhanced reminder synchronization to preserve Google's calendar defaults and multiple existing alarms (email & popup) unless explicitly modified._
-    - [Google Calendar Guide](user/calendars/gcal.md)
-    - [CalDAV Guide](user/calendars/caldav.md)
-    - [Reminders Architecture](architecture/system/features/reminders-architecture.md)
 
--   **RFC 5545 Recurrence Rule Generator & Provider Expansion** ([#418](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/418), [#426](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/426), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[RFC 5545 Recurrence Rule Generator & Provider Expansion](user/events/recurring.md)** ([#418](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/418), [#426](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/426), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Extracted a modular RFC 5545 recurrence rule generator in `recurrenceRule.ts`, adding full support for Google all-day recurring events, daily intervals, weekly, monthly, and yearly recurrences. Flattened comma-separated `EXDATE` values to preserve multi-date cancellations from Outlook and WebCal feeds._
-    - [Recurring Events Guide](user/events/recurring.md)
-    - [ICS Guide](user/calendars/ics.md)
 
--   **Floating Event Time Preservation & CLDR Windows Timezones** ([#417](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/417), [#428](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/428))
+-   **[Floating Event Time Preservation & CLDR Windows Timezones](architecture/system/features/timezone-architecture.md)** ([#417](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/417), [#428](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/428))
     _Preserved floating event times in ICS feeds by treating dates without a `TZID` parameter and without a UTC `Z` designator as floating time, preventing unwanted timezone conversion shifts. Mapped every Windows timezone ID from Unicode CLDR `windowsZones.xml` and added quote-sanitizing parser helpers._
-    - [Timezone Architecture](architecture/system/features/timezone-architecture.md)
 
--   **Outlook User Timezone Integration & Consolidated Settings** ([#423](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/423), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[Outlook User Timezone Integration & Consolidated Settings](user/calendars/outlook.md)** ([#423](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/423), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Requested mailbox timezones via `Prefer: outlook.timezone`, mapped UTC start/end timestamps to local display timezones, and retained timezone metadata in note frontmatter and the EditEvent modal. Consolidated account settings into a reusable settings modal._
-    - [Outlook Calendar Guide](user/calendars/outlook.md)
 
--   **Touch & Mobile Gesture Protections** ([#409](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/409), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[Touch & Mobile Gesture Protections](user/features/interactions.md#mobile-navigation)** ([#409](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/409), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Added a 30px edge safe margin on `touchstart` to avoid conflicts with Obsidian mobile drawer gestures, added a `touchcancel` listener for interrupted touch states, and invalidated swipe navigation during event dragging, resizing, or date range selection._
-    - [Interactions and Gestures](user/features/interactions.md#mobile-navigation)
 
--   **Frontmatter Serialization & Blank-Line Preservation** ([#424](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/424), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[Frontmatter Serialization & Blank-Line Preservation](user/calendars/local.md)** ([#424](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/424), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Serialized multiline frontmatter as YAML block literals (`|-`) with 2-space indentation and CRLF normalization. Implemented lookahead scanning in `modifyFrontmatterString` to preserve empty lines inside note bodies and prevent accidental text truncation._
-    - [Full Note Calendar Guide](user/calendars/local.md)
 
--   **Embedded Calendar Table CSS Isolation** ([#415](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/415), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
+-   **[Embedded Calendar Table CSS Isolation](architecture/system/styling.md)** ([#415](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/415), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Reset `table`, `tr`, `th`, and `td` styles inside `.ofc-calendar-shell` and `.ofc-embedded-calendar-container` to block leaking Obsidian `.markdown-rendered` padding and heights, fixing downward event shifts and restoring `PositionCache` alignment._
-    - [Styling Architecture](architecture/system/styling.md)
 
 -   **Tasks Pre-Update State & Watcher Race Condition Guard** ([#338](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/338), [#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
     _Pre-updated in-memory task states prior to disk writes in `scheduleTask` and `unscheduleTask`, preventing file watcher race conditions from creating duplicate event instances._
 
--   **CalDAV Identity & Override Retention** ([#404](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/404))
+-   **[CalDAV Identity & Override Retention](user/calendars/caldav.md)** ([#404](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/404))
     _Routed updates by previous and requested component semantics between `VEVENT` and `VTODO`, retaining shared server `href` and `RECURRENCE-ID` TZID parameters across repeated moves._
-    - [CalDAV Guide](user/calendars/caldav.md)
 
 -   **Dynamic Bulk Update State** ([#400](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/400))
     _Passed dynamic getter to `isBulkUpdating` in `CacheContext` ensuring cache synchronization correctly observes live update states._
 
-## v0.13.6
+---
 
-### New Features
+## v0.13.6
 
 -   **[Journals Calendar Provider](user/calendars/journals.md)** ([#362](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/362), [#387](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/387))
     _Introduced first-class Journals calendar provider support with multi-journal coexistence, official Journals 3.2+ API integration, asynchronous note resolution, dynamic heading discovery, and legacy 2.x fallback._
-    - [Journals Calendar Guide](user/calendars/journals.md)
-    - [Provider Implementations & Architecture](architecture/calendars/provider-implementations.md#daily-note-provider)
 
 -   **[Dedicated CalDAV Tasks (VTODO) Provider](user/calendars/caldav-tasks.md)** ([#369](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/369))
     _Added dedicated CalDAV Tasks calendar source supporting RFC 5545 VTODO semantics, vendor-extension preservation, undated task backlog caching, and ETag conditional conflict protection._
-    - [CalDAV Tasks Guide](user/calendars/caldav-tasks.md)
-    - [CalDAV Tasks Architecture](architecture/calendars/provider-implementations.md#caldav-tasks-provider)
 
 -   **[Workspace Default Calendar](user/views/workspaces.md#workspace-default-calendar)** ([#380](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/380))
     _Configured default calendar for new events per workspace that automatically falls back when sources are excluded by workspace visible calendar filters._
-    - [Calendar Workspaces Guide](user/views/workspaces.md)
-    - [Workspace Settings](user/settings/workspaces.md)
 
 -   **[Location URLs & Context Menu Actions](user/events/hover_context.md#right-click-context-menu)** ([#373](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/373), [#396](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/396))
     _Added context menu action to launch valid event location URLs directly in the default browser, alongside one-click linked-note creation and navigation._
-    - [Hover Preview & Context Menu Guide](user/events/hover_context.md)
-    - [Event Management](user/events/manage.md)
 
 -   **[Linked Note Page Preview Hover](user/events/hover_context.md#hover-for-event-details)** ([#373](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/373))
     _Integrated core Page Preview hover for local and linked notes with sanitized name-based resolution and clean event boundary resets._
-    - [Hover Preview Guide](user/events/hover_context.md)
-    - [Event Linked Notes](user/features/event-linked-notes.md)
 
 -   **[Startup Benchmarking & Diagnostics](user/settings/fc_config.md#interaction-ui)** ([#364](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/364))
-    _Implemented zero-overhead LoadDebugProfiler with an on-demand reporting modal and integrated Blank View Diagnostic self-healing._
-    - [Performance & Staged Loading Architecture](architecture/system/performance.md#load-debug-profiler-loaddebugprofiler)
-    - [Troubleshooting Guide](user/guides/troubleshooting.md#blank-calendar-view)
-
-### Improvements & Fixes
+    _Implemented zero-overhead `LoadDebugProfiler` with an on-demand reporting modal and integrated Blank View Diagnostic self-healing._
 
 -   **Lossless Drag & Resize Operations** ([#384](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/384), [#396](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/396))
     _Preserved multiline descriptions, locations, categories, and custom note frontmatter across drag and resize operations._
@@ -210,7 +156,7 @@ Corresponds to
     _Fixed recurring task checkbox toggles failing on the calendar view to reliably mark targeted date instances as completed._
 
 -   **Instant UI Mounting & Non-Blocking Startup Sync** ([#364](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/364))
-    _Mounted calendar UI frame instantly (<50ms) with shimmer progress bar, spinning status indicator, and DailyNoteParseCache acceleration._
+    _Mounted calendar UI frame instantly (<50ms) with shimmer progress bar, spinning status indicator, and `DailyNoteParseCache` acceleration._
 
 -   **Provider Sync & Backlog Hardening** ([#341](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/341), [#353](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/353), [#372](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/372), [#382](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/382))
     _Added Outlook calendar list pagination via `@odata.nextLink`, Google Tasks backlog caching, modular CalDAV architecture refactoring, and backlog date target scheduling._
@@ -218,6 +164,7 @@ Corresponds to
 -   **Data Integrity, Rename & UI Fixes** ([#321](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/321), [#343](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/343), [#347](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/347), [#355](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/355), [#390](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/390), [#393](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/393))
     _Escaped YAML frontmatter strings with colon parsing fallback, prioritized frontmatter for event titles on file rename, revealed/focused leaves when reopening calendar views, normalized Outlook GTB timezones, and honored recurring event deletions._
 
+---
 
 ## v0.13.5
 
@@ -227,38 +174,27 @@ Corresponds to
 
 -   **[Availability Sharing](user/features/availability.md)** ([#330](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/330), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Added a local markdown export flow and a client-side GitHub Gist viewer for publishing secure free/busy schedules._
-    - [Availability Sharing Guide](user/features/availability.md)
-    - [Availability Sharing Architecture](architecture/system/features/availability-architecture.md)
 
 -   **[Break Timer](user/features/break-timer.md)** ([#330](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/330))
     _Introduced a system-wide idle timer and fullscreen wellness overlay for healthier long-session workflows._
-    - [Break Timer Guide](user/features/break-timer.md)
-    - [Break Timer Architecture](architecture/system/features/break-timer-architecture.md)
 
 -   **[ICS Export](user/features/ics-export.md)** ([#330](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/330), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Expanded ICS export with date-range selection, daily time filtering, weekend/all-day controls, and dynamic category filtering._
-    - [ICS Export Guide](user/features/ics-export.md)
-    - [ICS Export Architecture](architecture/system/features/ics-export-architecture.md)
 
 -   **[Event Linked Notes](user/features/event-linked-notes.md)** ([#333](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/333), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Template presets now preserve custom frontmatter, linked notes reuse open tabs, and create-or-open actions are available from the popup, click, and context menu._
-    - [Event Linked Notes Guide](user/features/event-linked-notes.md)
-    - [Event Linked Notes Architecture](architecture/system/features/event-linked-notes.md)
 
 -   **[Mobile UX Refresh](user/features/interactions.md)** ([#326](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/326), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Month view is more compact, supported time-grid views pinch-to-zoom, and mobile layout switching moved into the More menu._
-    - [Interactions and Gestures](user/features/interactions.md)
 
--   **[Google Scope Preservation](user/calendars/gcal.md), [Google Tasks](user/calendars/gtasks.md)** ([#332](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/332), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
+-   **[Google Scope Preservation](user/calendars/gcal.md) & [Google Tasks](user/calendars/gtasks.md)** ([#332](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/332), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Google Calendar and Google Tasks now preserve merged OAuth scopes when accounts are reauthorized, so the two providers continue to coexist on the same account._
-    - [Google Calendar Guide](user/calendars/gcal.md)
-    - [Google Tasks Guide](user/calendars/gtasks.md)
 
 -   **Linked Notes Stability Improvements** ([#333](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/333), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Kept preset frontmatter intact while still merging managed identity fields, and preserved the open-or-create tab reuse flow across popup, click, and context-menu entry points._
 
 -   **Instant Calendar UI & Non-Blocking Startup Sync**
-    _Refactored CalendarView initialization to mount the calendar UI frame and FullCalendar immediately (<50ms) without waiting for background event caching. Added a top loading shimmer bar and a floating spinning status indicator ("Syncing calendar events...") that fades out automatically when events finish loading, along with in-flight promise deduplication in EventCache.populate()._
+    _Refactored `CalendarView` initialization to mount the calendar UI frame and FullCalendar immediately (<50ms) without waiting for background event caching. Added a top loading shimmer bar and a floating spinning status indicator ("Syncing calendar events...") that fades out automatically when events finish loading, along with in-flight promise deduplication in `EventCache.populate()`._
 
 -   **Availability / Export UI Refinements** ([#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
     _Refined availability share modal guidance and improved the export UI around the new range and filter controls._
@@ -271,176 +207,125 @@ Corresponds to
     <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.4.mp4">Open the v0.13.4 release video</a>
 </video>
 
--   **[Unified Task Backlog Across Providers](user/features/tasks-backlog.md)** ([#275](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/275), [#290](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/290))  
-    _Rebuilt backlog as a provider-agnostic system that aggregates unscheduled tasks and supports direct scheduling workflows._  
-    - Shared backlog manager and UI for multiple providers  
-    - Drag-to-unschedule and drag-to-schedule interactions for faster task planning  
-    - Backlog date synchronization improvements when task dates are edited
+-   **[Unified Task Backlog Across Providers](user/features/tasks-backlog.md)** ([#275](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/275), [#290](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/290))
+    _Rebuilt backlog as a provider-agnostic system with a shared manager/UI that aggregates unscheduled tasks across providers, supports drag-to-schedule and drag-to-unschedule workflows, and improves backlog date synchronization when task dates are edited._
 
--   **[Google Tasks Provider (Two-Way Sync)](user/calendars/gtasks.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288))  
-    _Added dedicated Google Tasks provider support with bi-directional scheduling and completion updates._  
-    - First-class provider configuration and auth-aware wiring  
-    - Backlog integration for undated Google Tasks  
-    - Improved consistency with local Tasks and CalDAV task flows
+-   **[Google Tasks Provider (Two-Way Sync)](user/calendars/gtasks.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288))
+    _Added dedicated Google Tasks provider support with auth-aware configuration, bi-directional scheduling and completion updates, undated task backlog integration, and closer parity with local Tasks and CalDAV task flows._
 
--   **[Holidays Calendar Provider](user/calendars/holidays.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281))  
+-   **[Holidays Calendar Provider](user/calendars/holidays.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281))
     _Introduced a configurable Holidays source for region-based holiday visibility in calendar views._
 
--   **[Embedded Widgets and Codeblock Pipeline](user/embeds/index.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281), [#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))  
-    _Added a unified embedded-widget architecture for calendar-driven blocks inside notes and dashboards._  
-    - Shared widget registration and query helper system  
-    - Embedded weather/backlog/analysis-oriented render paths  
-    - Improved embedded showcase and blueprint documentation
+-   **[Embedded Widgets and Codeblock Pipeline](user/embeds/index.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281), [#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))
+    _Added a unified embedded-widget architecture with shared registration/query helpers and weather, backlog, and analysis render paths for calendar-driven blocks inside notes and dashboards._
 
--   **[Weather Forecast Expansion](user/features/weather.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288), [#294](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/294))  
+-   **[Weather Forecast Expansion](user/features/weather.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288), [#294](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/294))
     _Expanded weather forecasting UX with richer presentation and stronger caching/offline behavior._
 
--   **[Event Recurrence Overrides for External Calendars](user/events/recurring.md)** ([#298](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/298))  
-    _Implemented deeper recurring-instance override behavior across remote providers (CalDAV, Google, Outlook, ICS)._  
-    - Better instance-level edit/delete semantics  
-    - Reminder synchronization consistency for overridden occurrences
+-   **[Event Recurrence Overrides for External Calendars](user/events/recurring.md)** ([#298](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/298))
+    _Implemented deeper recurring-instance override behavior across remote providers (CalDAV, Google, Outlook, ICS) with improved instance-level edit/delete semantics and consistent reminder synchronization._
 
--   **[Live Preview Decorators](user/features/live-preview.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281))  
+-   **[Live Preview Decorators](user/features/live-preview.md)** ([#281](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/281))
     _Introduced CodeMirror-based live decorators for event/task-related note workflows._
 
--   **[Template-Driven Note Generation Improvements](user/features/templates.md)** ([#307](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/307))  
+-   **[Template-Driven Note Generation Improvements](user/features/templates.md)** ([#307](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/307))
     _Expanded template workflows for local notes and linked notes with cleaner rendering boundaries._
 
--   **[Developer API & Local Server Enhancements](user/features/api.md)** ([#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))  
+-   **[Developer API & Local Server Enhancements](user/features/api.md)** ([#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))
     _Extended the API surface with stronger local-server and credential handling foundations for automation flows._
 
--   **[Event Filtering & Sorting Engine](architecture/system/event-filtering-sorting.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288))  
+-   **[Event Filtering & Sorting Engine](architecture/system/event-filtering-sorting.md)** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288))
     _Added centralized filtering/sorting orchestration to improve query consistency for views, embeds, and data consumers._
 
--   **Task and Backlog Reliability Hardening** ([#313](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/313), [#314](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/314))  
+-   **Task and Backlog Reliability Hardening** ([#313](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/313), [#314](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/314))
     _Preserved recurrence metadata during updates and improved cross-provider backlog date synchronization._
 
--   **CalDAV Task Fetch + Sync Optimizations** ([#314](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/314))  
+-   **CalDAV Task Fetch + Sync Optimizations** ([#314](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/314))
     _Optimized VTODO retrieval and improved companion reminder-date synchronization on reschedule operations._
 
--   **Linked Notes Stability Improvements** ([#289](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/289), [#304](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/304))  
+-   **Linked Notes Stability Improvements** ([#289](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/289), [#304](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/304))
     _Fixed startup hydration races, duplicate-note edge cases, recurrence-linked note handling, and frontmatter serialization details._
 
--   **Recurring Event Mutation Safety** ([#298](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/298), [#313](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/313))  
+-   **Recurring Event Mutation Safety** ([#298](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/298), [#313](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/313))
     _Improved override mutation semantics and reduced metadata loss during edit flows._
 
--   **Status Bar and Task Placement Fixes**  
+-   **Status Bar and Task Placement Fixes**
     _Resolved task placement and all-day/timezone status-bar handling regressions for improved daily reliability._
 
--   **Settings Lifecycle and UI Consistency** ([#307](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/307))  
+-   **Settings Lifecycle and UI Consistency** ([#307](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/307))
     _Stabilized settings rendering lifecycle and reduced provider configuration edge-case inconsistencies._
 
--   **Documentation and Architecture Expansion** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288), [#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))  
+-   **Documentation and Architecture Expansion** ([#288](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/288), [#315](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/315))
     _Expanded user and architecture documentation for backlog architecture, embeds, API integration, filtering/sorting, and weather internals._
-
 
 ---
 
-
 ## v0.13.2
 
--   **[Weather Forecast Integration](user/features/weather.md)**  
-    _Introduced an Open-Meteo weather integration for daily, weekly, and monthly views._  
-    - Debounced geocoding and coordinates resolution in Settings  
-    - In-memory cached daily weather forecasting mapped to WMO emojis and text descriptions  
-    - Column-header horizontal weather panel in Day/Week views  
-    - Minimal weather emoji indicators in Month view day cells  
+-   **[Weather Forecast Integration](user/features/weather.md)**
+    _Introduced an Open-Meteo weather integration with debounced geocoding in Settings, in-memory cached daily forecasts mapped to WMO emojis/descriptions, a horizontal weather panel in Day/Week column headers, and minimal weather emoji indicators in Month view day cells._
 
--   **[ChronoAnalyser Demo](user/chrono_analyser/introduction.md)**  
+-   **[ChronoAnalyser Demo](user/chrono_analyser/introduction.md)**
     _Introduced the ChronoAnalyser demo to improve accessibility and provide a preview of analytical capabilities._
 
--   **[Dynamic Asset System (i18n + NLP)](user/features/nlp.md)**  
+-   **[Dynamic Asset System (i18n + NLP)](user/features/nlp.md)**
     _Implemented dynamic loading of i18n and NLP payloads with remote asset synchronization and GitHub Actions deployment pipeline support._
 
--   **Versioned Remote Asset Refresh**  
+-   **Versioned Remote Asset Refresh**
     _Added automatic remote asset refresh for ChronoAnalyser, i18n, and NLP components to ensure consistency across updates._
 
--   **[Google Calendar Integration](user/calendars/gcal.md)**  
-    _Implemented Google calendar provider support with full event lifecycle handling._
+-   **[Google Calendar Integration](user/calendars/gcal.md)**
+    _Implemented Google Calendar provider support with full event lifecycle handling._
 
--   **[Outlook Integration Improvements](user/calendars/outlook.md)**  
+-   **[Outlook Integration Improvements](user/calendars/outlook.md)**
     _Enhanced Outlook provider implementation and refined integration handling._
 
--   **[Reactive Event Linked Notes](user/features/event-linked-notes.md)**  
-    _Introduced a fully reactive linked-notes system for calendar events with template-driven note creation and metadata linking._  
-    - TemplateEngine for isolated body templating  
-    - LinkedNoteIndex for in-memory metadata mapping (`fc-event-uid`, `fc-calendar-id`)  
-    - Decoupled utilities (`noteUtils.ts`) for note operations  
-    - Provider-wide integration (Google, CalDAV, ICS, Outlook)  
-    - UI integration (event modal + settings)  
-    - Full unit test coverage  
+-   **[Reactive Event Linked Notes](user/features/event-linked-notes.md)**
+    _Introduced a reactive linked-notes system with `TemplateEngine` body templating, `LinkedNoteIndex` metadata mapping (`fc-event-uid`, `fc-calendar-id`), provider-wide integration (Google, CalDAV, ICS, Outlook), and event modal/settings UI._
 
--   **[Tasks Global Query Support](user/calendars/tasks-plugin-integration.md#supported-global-query-syntax)** ([#263](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/263), [#264](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/264))  
-    _Added support for Obsidian Tasks global query filtering in the backlog sidebar._  
-    - `includeGlobalQueryInBacklog` setting + translations  
-    - SOLID-compliant `TasksQueryFilter` parser  
-    - Supports path, folder, tag, priority, and regex (+/- rules)  
-    - Real-time filtering in `getUndatedTasks()`  
-    - Comprehensive Jest test coverage  
+-   **[Tasks Global Query Support](user/calendars/tasks-plugin-integration.md#supported-global-query-syntax)** ([#263](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/263), [#264](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/264))
+    _Added Obsidian Tasks global query filtering in the backlog sidebar via `includeGlobalQueryInBacklog` and `TasksQueryFilter` (supporting path, folder, tag, priority, and regex `+/-` rules) with real-time filtering in `getUndatedTasks()`._
 
--   **[CalDAV VTODO Support](user/calendars/caldav.md)** ([#258](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/258))  
+-   **[CalDAV VTODO Support](user/calendars/caldav.md)** ([#258](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/258))
     _Extended CalDAV provider to support VTODO tasks and improved fetching logic._
 
--   **[FCR Reminder Companion Integration](user/features/fcr-reminder.md)**  
-    _Implemented full integration with the FCR Reminder Companion daemon._  
-    - Settings UI + synchronization pipeline  
-    - 24-hour upcoming reminder payload generation  
-    - Deep-link vault integration  
-    - Manual sync command and NLP intent (`SYNC_FCR_REMINDER`)  
-    - Startup liveness retries + high-visibility warning system  
+-   **[FCR Reminder Companion Integration](user/features/fcr-reminder.md)**
+    _Implemented FCR Reminder Companion daemon integration with settings UI, 24-hour upcoming reminder payload sync, deep-link vault integration, manual sync command and NLP intent (`SYNC_FCR_REMINDER`), and startup liveness retries with warning notifications._
 
--   **[Unified Reminder System](user/features/reminders.md)**  
-    _Centralized notification logic via `NotificationManager`._  
-    - Single source of truth for trigger calculation  
-    - Support for custom `notify` frontmatter overrides  
-    - Companion mutex to suppress duplicate notifications  
-    - Public API exposure for reusable payload generation  
-    - Full Jest test suite  
+-   **[Unified Reminder System](user/features/reminders.md)**
+    _Centralized notification logic via `NotificationManager` with unified trigger calculation, custom `notify` frontmatter overrides, companion mutex duplicate suppression, and public API payload generation._
 
--   **[Daily Note Enhancements](user/calendars/dailynote.md)** ([#208](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/208))  
+-   **[Daily Note Enhancements](user/calendars/dailynote.md)** ([#208](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/208))
     _Added support for Day Planner format integration in daily notes._
 
+-   **CalDAV Timezone Handling** ([#265](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/265))
+    _Improved ICS timezone serialization across local and UTC contexts using an `addTimeProperty` helper for TZID consistency and proper UTC construction via `ical.Time`._
 
--   **CalDAV Timezone Handling** ([#265](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/265))  
-    _Improved ICS timezone serialization to ensure correctness across local and UTC contexts._  
-    - Added `addTimeProperty` helper to enforce TZID consistency  
-    - Correct UTC construction using `ical.Time` options  
-    - Expanded formatter test coverage  
-    - Updated timezone architecture documentation  
+-   **Event Cache Stability & UI Refresh** ([#262](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/262))
+    _Passed affected calendar IDs through the sync pipeline to enforce partial UI refreshes and prevent unnecessary FullCalendar reloads._
 
--   **Event Cache Stability & UI Refresh** ([#262](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/262))  
-    _Improved update propagation and UI refresh behavior._  
-    - Pass affected calendar IDs through sync pipeline  
-    - Prevent unnecessary FullCalendar reloads  
-    - Enforce partial refresh (UI Refresh Invariant)  
-    - Added comprehensive type-safe Jest tests  
-
--   **Google & Outlook Fixes** ([#268](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/268))  
+-   **Google & Outlook Fixes** ([#268](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/268))
     _Fixed CalendarSettings state management inconsistencies._
 
--   **Instance Initialization Fixes**  
+-   **Instance Initialization Fixes**
     _Added listener for instance initialization and ensured proper source updates in CalendarSettings._
 
--   **Linked Notes Stability Improvements**  
+-   **Linked Notes Stability Improvements**
     _Fixed note creation, templating, and frontmatter serialization issues across providers._
 
--   **Daily Note Serialization Fix**  
+-   **Daily Note Serialization Fix**
     _Resolved incorrect object stringification in `notify` attributes._
 
--   **ICS / VTODO Compliance Fixes** ([#258](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/258), [#257](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/257))  
-    _Aligned VTODO handling with RFC 5545 inclusive DUE semantics._  
-    - Removed incorrect +/-1 day adjustments  
-    - Fixed negative duration issues  
-    - Unified behavior across single and recurring tasks  
-    - Expanded parser and formatter test coverage  
+-   **ICS / VTODO Compliance Fixes** ([#258](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/258), [#257](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/issues/257))
+    _Aligned VTODO handling with RFC 5545 inclusive `DUE` semantics by removing +/-1 day adjustments, fixing negative duration issues, and unifying single and recurring task behavior._
 
--   **ICS Serialization Improvements**  
+-   **ICS Serialization Improvements**
     _Enhanced VTODO serialization and timezone handling consistency._
 
--   **Reminder System Refactor**  
+-   **Reminder System Refactor**
     _Simplified FCR Reminder integration by delegating payload generation to `NotificationManager`._
 
--   **Code Cleanup**  
+-   **Code Cleanup**
     _Removed outdated Outlook provider exports and improved internal structure._
 
 

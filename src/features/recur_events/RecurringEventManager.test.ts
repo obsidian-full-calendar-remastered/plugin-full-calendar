@@ -392,7 +392,7 @@ describe('RecurringEventManager', () => {
         deleteEvent: jest.Mock;
         updateEventWithId: jest.Mock;
       };
-      expect(safeMockCache.deleteEvent).toHaveBeenCalledWith('child-event-id');
+      expect(safeMockCache.deleteEvent).toHaveBeenCalledWith('child-event-id', { force: true });
       expect(safeMockCache.updateEventWithId).not.toHaveBeenCalled();
     });
 
@@ -495,6 +495,189 @@ describe('RecurringEventManager', () => {
           completed: false
         })
       );
+    });
+  });
+
+  describe('toggleRecurringInstance - remote providers owning overrides (e.g. Google Calendar)', () => {
+    const googleMasterTask: OFCEvent = {
+      uid: 'gcal_master_1',
+      type: 'rrule',
+      title: 'Weekly Checklist',
+      description: 'Review metrics and notes',
+      location: 'https://meet.google.com/abc-def',
+      display: 'block',
+      url: 'https://example.com/checklist',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'America/New_York',
+      rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+      skipDates: [],
+      isTask: true
+    };
+
+    const googleCompletedOverride: OFCEvent = {
+      uid: 'gcal_override_1',
+      type: 'single',
+      title: 'Weekly Checklist',
+      date: '2026-06-22',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'America/New_York',
+      completed: '2026-06-22T09:15:00.000Z',
+      recurringEventId: 'gcal_master_1'
+    };
+
+    let createInstanceOverrideInProviderMock: jest.Mock;
+    let addMappingMock: jest.Mock;
+
+    beforeEach(() => {
+      createInstanceOverrideInProviderMock = jest.fn();
+      addMappingMock = jest.fn();
+      const googleProvider = {
+        type: 'google',
+        displayName: 'Google Calendar',
+        getCapabilities: jest.fn(() => ({
+          canCreate: true,
+          canEdit: true,
+          canDelete: true,
+          ownsRecurringInstanceOverrides: true,
+          taskSupport: 'optional'
+        })),
+        getEventHandle: jest.fn((event: OFCEvent) => ({ persistentId: event.uid || event.title }))
+      } as unknown as CalendarProvider<unknown>;
+
+      const registry = PluginState.getProviderRegistry() as unknown as {
+        getSource: jest.Mock;
+        getInstance: jest.Mock;
+        createInstanceOverrideInProvider: jest.Mock;
+        addMapping: jest.Mock;
+      };
+      registry.getSource.mockReturnValue({ id: 'google_1', type: 'google', name: 'Google' });
+      registry.getInstance.mockReturnValue(googleProvider);
+      registry.createInstanceOverrideInProvider = createInstanceOverrideInProviderMock;
+      registry.addMapping = addMappingMock;
+
+      mockCache.enhancer = {
+        enhance: jest.fn((event: OFCEvent) => event),
+        prepareForStorage: jest.fn((event: OFCEvent) => event)
+      } as unknown as EventCache['enhancer'];
+    });
+
+    it('creates an override via createInstanceOverrideInProvider and updates skipDates in cache only (never cancelling the instance)', async () => {
+      createInstanceOverrideInProviderMock.mockResolvedValue([googleCompletedOverride, null]);
+      (mockCache.store.getEventDetails as jest.Mock).mockReturnValue({
+        event: googleMasterTask,
+        calendarId: 'google_1',
+        location: null
+      });
+
+      await manager.toggleRecurringInstance('master-session-id', '2026-06-22', true);
+
+      expect(createInstanceOverrideInProviderMock).toHaveBeenCalledWith(
+        'google_1',
+        googleMasterTask,
+        '2026-06-22',
+        expect.objectContaining({
+          type: 'single',
+          date: '2026-06-22',
+          description: 'Review metrics and notes',
+          location: 'https://meet.google.com/abc-def',
+          display: 'block',
+          url: 'https://example.com/checklist',
+          completed: expect.any(String) as string
+        })
+      );
+      expect(mockCache.processEvent.mock.calls).toHaveLength(0);
+      expect(mockCache.addEvent.mock.calls).toHaveLength(0);
+      expect(addMappingMock).toHaveBeenCalledWith(
+        googleCompletedOverride,
+        'google_1',
+        'override-session-id'
+      );
+      const updatedMasterEntry = mockCache.updateQueue.toAdd.get('master-session-id');
+      expect(updatedMasterEntry?.event.type).toBe('rrule');
+      if (updatedMasterEntry?.event.type === 'rrule') {
+        expect(updatedMasterEntry.event.skipDates).toContain('2026-06-22');
+      }
+    });
+
+    it('unchecks a completed recurring Google override via updateEventWithId instead of deleting/cancelling it', async () => {
+      (mockCache.store.getEventDetails as jest.Mock).mockReturnValue({
+        event: googleCompletedOverride,
+        calendarId: 'google_1',
+        location: null
+      });
+
+      await manager.toggleRecurringInstance('override-session-id', '2026-06-22', false);
+
+      expect(mockCache.deleteEvent.mock.calls).toHaveLength(0);
+      expect(mockCache.updateEventWithId.mock.calls).toHaveLength(1);
+      expect(mockCache.updateEventWithId.mock.calls[0]).toEqual([
+        'override-session-id',
+        expect.objectContaining({
+          uid: 'gcal_override_1',
+          completed: false
+        })
+      ]);
+    });
+  });
+
+  describe('moveRecurringEvent safety against taskSupport "none" destinations', () => {
+    it('does not delete a child override if addEvent fails on the destination calendar', async () => {
+      const childOverride: OFCEvent = {
+        type: 'single',
+        title: 'Child Task',
+        date: '2026-06-22',
+        endDate: null,
+        allDay: true,
+        completed: '2026-06-22T10:00:00Z',
+        recurringEventId: 'Master.md'
+      };
+      (mockCache.store.getEventDetails as jest.Mock).mockReturnValue({
+        event: childOverride,
+        calendarId: 'local_1',
+        location: { path: 'Events/Child.md', lineNumber: undefined }
+      });
+      mockCache.addEvent.mockResolvedValue(false);
+
+      await expect(manager.moveRecurringEvent('child-id', 'outlook_1')).rejects.toThrow(
+        'Failed to move recurring instance'
+      );
+      expect(mockCache.deleteEvent.mock.calls).toHaveLength(0);
+    });
+
+    it('does not skip the master occurrence in _createRecurringOverride if addEvent returns false', async () => {
+      const localMaster: OFCEvent = {
+        type: 'recurring',
+        title: 'Local Weekly',
+        daysOfWeek: ['M'],
+        allDay: true,
+        endDate: null,
+        skipDates: [],
+        isTask: true
+      };
+      (PluginState.getProviderRegistry().getSource as jest.Mock).mockReturnValue({
+        id: 'local_1',
+        type: 'local',
+        directory: 'Events'
+      });
+      (PluginState.getProviderRegistry().getInstance as jest.Mock).mockReturnValue(mockProvider);
+      (mockCache.store.getEventDetails as jest.Mock).mockReturnValue({
+        event: localMaster,
+        calendarId: 'local_1',
+        location: { path: 'Events/Local Weekly.md', lineNumber: undefined }
+      });
+      mockCache.addEvent.mockResolvedValue(false);
+
+      await expect(
+        manager.toggleRecurringInstance('master-id', '2026-06-22', true)
+      ).rejects.toThrow('Failed to create recurring instance override.');
+      expect(mockCache.processEvent.mock.calls).toHaveLength(0);
     });
   });
 });

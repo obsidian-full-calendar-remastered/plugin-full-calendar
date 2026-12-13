@@ -271,7 +271,8 @@
     "createFailed": "创建事件失败。更改已撤销。",
     "deleteFailed": "删除事件失败。更改已撤销。",
     "updateFailed": "更新事件失败。更改已撤销。",
-    "movePartialSuccess": "事件移动成功，但部分子事件可能未移动。"
+    "movePartialSuccess": "事件移动成功，但部分子事件可能未移动。",
+    "tasksUnsupported": "此日历不支持任务。"
   },
   "recurEvents": {
     "promotingChildren": "正在提升 {{count}} 个子事件。",
@@ -1369,7 +1370,7 @@
         "options": {
           "label": "选项",
           "allDay": "全天",
-          "isTask": "是任务",
+          "isTask": "任务",
           "completed": "已完成"
         },
         "notification": {
@@ -1389,7 +1390,8 @@
             "daily": "每日",
             "weekly": "每周",
             "monthly": "每月",
-            "yearly": "每年"
+            "yearly": "每年",
+            "custom": "自定义 (RRULE)"
           },
           "repeatEvery": "每",
           "day": "天",
@@ -1421,6 +1423,10 @@
         }
       },
       "tooltips": {
+        "task": "为此事件添加复选框，以便作为任务跟踪和标记完成。",
+        "taskOnlyCalendar": "此日历中的条目始终为任务并带有完成复选框。",
+        "tasksUnsupportedOnCalendar": "此日历不支持任务。将此项目移至此处将移除其任务复选框和完成状态。",
+        "googleTaskRecurrence": "Google Tasks 仅支持单次（非重复）任务。",
         "recurringTaskCompletion": "重复任务的完成状态可以在日历视图中切换单个实例。",
         "dailyNoteRecurring": "日记不支持重复事件。请改用 \"Full Note\" 日历。",
         "inheritedProperty": "此属性是继承的。点击编辑父重复事件。",

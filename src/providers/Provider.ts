@@ -10,6 +10,15 @@ import { LivePreviewDecorator } from '../features/livepreview/LivePreviewDecorat
 import type { TFile } from 'obsidian';
 import type { LinkedNoteIndex } from './utils/LinkedNoteIndex';
 
+/**
+ * Declares how a calendar provider persists task state (`isTask` / `completed`).
+ *
+ * - `'none'`: Plain events only; task fields cannot be persisted.
+ * - `'optional'`: Events can be toggled between plain events and tasks.
+ * - `'task-only'`: Every item is natively a task and cannot have its checkbox removed.
+ */
+export type ProviderTaskSupport = 'none' | 'optional' | 'task-only';
+
 export interface CalendarProviderCapabilities {
   canCreate: boolean;
   canEdit: boolean;
@@ -17,11 +26,34 @@ export interface CalendarProviderCapabilities {
   hasCustomEditUI?: boolean; // This is the new capability
   supportsAlarms?: boolean;
   ownsRecurringInstanceOverrides?: boolean;
+  taskSupport?: ProviderTaskSupport;
   contextMenu?: {
     allowGenericTaskActions?: boolean;
     allowDisplayActions?: boolean;
     providesNativeTaskSemantics?: boolean;
   };
+}
+
+/**
+ * Resolves the effective task support mode from a provider's capabilities,
+ * preserving backwards-compatible defaults when `taskSupport` is omitted.
+ */
+export function resolveProviderTaskSupport(
+  capabilities?: CalendarProviderCapabilities | null
+): ProviderTaskSupport {
+  if (!capabilities) {
+    return 'none';
+  }
+  if (capabilities.taskSupport) {
+    return capabilities.taskSupport;
+  }
+  if (capabilities.contextMenu?.providesNativeTaskSemantics) {
+    return 'task-only';
+  }
+  if (!capabilities.canEdit && !capabilities.canCreate) {
+    return 'none';
+  }
+  return 'optional';
 }
 
 export interface TaskBacklogInfo {

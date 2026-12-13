@@ -535,10 +535,8 @@ describe('GoogleProvider display mapping', () => {
     });
   });
 
-  it('clears a stored display mode when the event no longer sets one', () => {
-    expect(toGoogleEvent(baseEvent as OFCEvent)).toMatchObject({
-      extendedProperties: { private: { ofcDisplay: '' } }
-    });
+  it('omits extendedProperties on create when no display mode is set', () => {
+    expect(toGoogleEvent(baseEvent as OFCEvent)).not.toHaveProperty('extendedProperties');
   });
 
   it('restores the display mode from private extended properties', () => {
@@ -802,6 +800,28 @@ describe('GoogleProvider updateEvent', () => {
       }
     });
   });
+  it('deletes ofcDisplay via null on PATCH when clearing a stored display mode', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: {
+        private: { someOtherIntegrationsKey: 'do-not-touch-me', ofcDisplay: 'background' }
+      }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseEvent, display: 'background' },
+      { ...baseEvent, display: undefined }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[1][3]).toMatchObject({
+      extendedProperties: {
+        private: { someOtherIntegrationsKey: 'do-not-touch-me', ofcDisplay: null }
+      }
+    });
+  });
 });
 
 describe('GoogleProvider recurring events serialization and creation', () => {
@@ -992,17 +1012,30 @@ describe('GoogleProvider recurring events serialization and creation', () => {
     });
   });
 
-  it('creates an instance override for an all-day recurring event', async () => {
+  it('creates an instance override for an all-day recurring event via instances GET + PATCH', async () => {
     const provider = makeProvider();
-    requestMock.mockResolvedValueOnce({
-      id: 'gcal_override_1',
-      summary: 'Single Instance Modified',
-      start: { date: '2026-10-28' },
-      end: { date: '2026-10-29' },
-      recurringEventId: 'master_1',
-      originalStartTime: { date: '2026-10-28' },
-      status: 'confirmed'
-    });
+    requestMock
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'master_1_20261028',
+            summary: 'Daily All-Day Event',
+            start: { date: '2026-10-28' },
+            end: { date: '2026-10-29' },
+            recurringEventId: 'master_1',
+            originalStartTime: { date: '2026-10-28' }
+          }
+        ]
+      })
+      .mockResolvedValueOnce({
+        id: 'master_1_20261028',
+        summary: 'Single Instance Modified',
+        start: { date: '2026-10-28' },
+        end: { date: '2026-10-29' },
+        recurringEventId: 'master_1',
+        originalStartTime: { date: '2026-10-28' },
+        status: 'confirmed'
+      });
 
     const masterEvent: OFCEvent = {
       uid: 'master_1',
@@ -1029,18 +1062,582 @@ describe('GoogleProvider recurring events serialization and creation', () => {
       overrideEvent
     );
 
-    expect(createdOverride.uid).toBe('gcal_override_1');
+    expect(createdOverride.uid).toBe('master_1_20261028');
     expect(createdOverride.title).toBe('Single Instance Modified');
     expect(createdOverride.allDay).toBe(true);
 
-    expect(requestMock).toHaveBeenCalledTimes(1);
-    const [, , method, body] = requestMock.mock.calls[0];
-    expect(method).toBe('POST');
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[0][1]).toContain('/events/master_1/instances');
+    expect(requestMock.mock.calls[0][2]).toBe('GET');
+
+    const [, patchUrl, method, body] = requestMock.mock.calls[1];
+    expect(patchUrl).toContain('/events/master_1_20261028');
+    expect(method).toBe('PATCH');
     expect(body).toMatchObject({
-      recurringEventId: 'master_1',
-      originalStartTime: { date: '2026-10-28' },
+      summary: 'Single Instance Modified',
       start: { date: '2026-10-28' },
       end: { date: '2026-10-29' }
     });
+    expect(body).not.toHaveProperty('recurringEventId');
+    expect(body).not.toHaveProperty('originalStartTime');
+  });
+});
+
+describe('GoogleProvider task persistence via extendedProperties.private', () => {
+  function makeProvider() {
+    const plugin = {
+      app: {
+        vault: { getAbstractFileByPath: jest.fn() },
+        metadataCache: { getFileCache: jest.fn(), on: jest.fn(), offref: jest.fn() }
+      }
+    } as unknown as FullCalendarPlugin;
+    const provider = new GoogleProvider(
+      { id: 'google_1', name: 'Google Calendar', calendarId: 'primary' },
+      plugin
+    );
+    jest.spyOn(provider['authManager'], 'getTokenForSource').mockResolvedValue('token');
+    return provider;
+  }
+
+  const baseTimedEvent: OFCEvent = {
+    title: 'Design Review',
+    type: 'single',
+    date: '2026-06-15',
+    endDate: null,
+    allDay: false,
+    startTime: '10:00',
+    endTime: '11:00',
+    timezone: 'Europe/Amsterdam'
+  };
+
+  const requestMock = jest.mocked(makeAuthenticatedRequest);
+
+  beforeEach(() => {
+    requestMock.mockReset();
+  });
+
+  it('declares taskSupport as optional', () => {
+    const provider = makeProvider();
+    expect(provider.getCapabilities().taskSupport).toBe('optional');
+  });
+
+  it('omits extendedProperties on create for plain non-task events', () => {
+    const gEvent = toGoogleEvent(baseTimedEvent) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+    expect(gEvent.extendedProperties).toBeUndefined();
+  });
+
+  it('round-trips an incomplete single timed task through extendedProperties.private', () => {
+    const incompleteTask: OFCEvent = { ...baseTimedEvent, completed: false };
+    const gEvent = toGoogleEvent(incompleteTask) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+
+    expect(gEvent.extendedProperties?.private).toEqual({
+      ofcIsTask: 'true'
+    });
+
+    const parsed = fromGoogleEvent({
+      id: 'google-task-1',
+      summary: 'Design Review',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: gEvent.extendedProperties
+    });
+
+    expect(parsed?.type).toBe('single');
+    if (parsed?.type === 'single') {
+      expect(parsed.completed).toBe(false);
+    }
+  });
+
+  it('round-trips a completed single task with an ISO timestamp, boolean, and non-ISO completion string', () => {
+    const completedAt = '2026-06-15T10:45:00.000+02:00';
+    const completedTask: OFCEvent = { ...baseTimedEvent, completed: completedAt };
+    const gEvent = toGoogleEvent(completedTask) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+
+    expect(gEvent.extendedProperties?.private).toEqual({
+      ofcIsTask: 'true',
+      ofcCompleted: completedAt
+    });
+
+    const parsed = fromGoogleEvent({
+      id: 'google-task-2',
+      summary: 'Design Review',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: gEvent.extendedProperties
+    });
+
+    expect(parsed?.type).toBe('single');
+    if (parsed?.type === 'single') {
+      expect(parsed.completed).toBe(completedAt);
+    }
+
+    const booleanParsed = fromGoogleEvent({
+      id: 'google-task-3',
+      summary: 'Boolean Task',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: { private: { ofcIsTask: 'true', ofcCompleted: 'true' } }
+    });
+    expect(booleanParsed?.type).toBe('single');
+    if (booleanParsed?.type === 'single') {
+      expect(booleanParsed.completed).toBe(true);
+    }
+
+    // Non-ISO completion strings (e.g. moved from local notes) normalize to 'true' instead of reverting to false.
+    const nonIsoTask = toGoogleEvent({ ...baseTimedEvent, completed: 'done' }) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+    expect(nonIsoTask.extendedProperties?.private).toEqual({
+      ofcIsTask: 'true',
+      ofcCompleted: 'true'
+    });
+    const nonIsoParsed = fromGoogleEvent({
+      id: 'google-task-4',
+      summary: 'Non-ISO Completed Task',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: nonIsoTask.extendedProperties
+    });
+    expect(nonIsoParsed?.type === 'single' && nonIsoParsed.completed).toBe(true);
+
+    // Literal "false" string normalizes to incomplete (no ofcCompleted key).
+    const literalFalseTask = toGoogleEvent({ ...baseTimedEvent, completed: 'false' }) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+    expect(literalFalseTask.extendedProperties?.private).toEqual({
+      ofcIsTask: 'true'
+    });
+  });
+
+  it('ignores malformed or stray private task properties defensively', () => {
+    const strayCompleted = fromGoogleEvent({
+      id: 'google-stray-1',
+      summary: 'Plain Event',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: { private: { ofcCompleted: '2026-06-15T10:45:00Z' } }
+    });
+    expect(strayCompleted?.type === 'single' && strayCompleted.completed).toBeUndefined();
+
+    const invalidCompleted = fromGoogleEvent({
+      id: 'google-invalid-1',
+      summary: 'Task With Bad Timestamp',
+      start: { dateTime: '2026-06-15T10:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T11:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      extendedProperties: { private: { ofcIsTask: 'true', ofcCompleted: 'not-a-timestamp' } }
+    });
+    expect(invalidCompleted?.type === 'single' && invalidCompleted.completed).toBe(false);
+  });
+
+  it('round-trips a recurring Google event marked as a task', () => {
+    const recurringTask: OFCEvent = {
+      title: 'Weekly Standup Checklist',
+      type: 'rrule',
+      allDay: false,
+      startDate: '2026-06-15',
+      startTime: '09:00',
+      endTime: '09:30',
+      rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+      skipDates: [],
+      endDate: null,
+      isTask: true
+    };
+    const gEvent = toGoogleEvent(recurringTask) as {
+      extendedProperties?: { private?: Record<string, string> };
+    };
+
+    expect(gEvent.extendedProperties?.private).toEqual({
+      ofcIsTask: 'true'
+    });
+
+    const parsed = fromGoogleEvent({
+      id: 'google-rrule-task',
+      summary: 'Weekly Standup Checklist',
+      start: { dateTime: '2026-06-15T09:00:00+02:00', timeZone: 'Europe/Amsterdam' },
+      end: { dateTime: '2026-06-15T09:30:00+02:00', timeZone: 'Europe/Amsterdam' },
+      recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO'],
+      extendedProperties: gEvent.extendedProperties
+    });
+
+    expect(parsed?.type).toBe('rrule');
+    if (parsed?.type === 'rrule') {
+      expect(parsed.isTask).toBe(true);
+    }
+  });
+
+  it('PATCHes extendedProperties.private when turning an event into a task and preserves third-party keys', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: {
+        private: { externalIntegrationKey: 'keep-me', ofcDisplay: 'background' }
+      }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseTimedEvent, display: 'background' },
+      { ...baseTimedEvent, display: 'background', completed: false }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[0][2]).toBe('GET');
+    expect(requestMock.mock.calls[1][2]).toBe('PATCH');
+    expect(requestMock.mock.calls[1][3]).toMatchObject({
+      extendedProperties: {
+        private: {
+          externalIntegrationKey: 'keep-me',
+          ofcDisplay: 'background',
+          ofcIsTask: 'true'
+        }
+      }
+    });
+    expect(
+      (
+        requestMock.mock.calls[1][3] as {
+          extendedProperties?: { private?: Record<string, unknown> };
+        }
+      ).extendedProperties?.private
+    ).not.toHaveProperty('ofcCompleted');
+  });
+
+  it('PATCHes ofcCompleted to null while keeping ofcIsTask when unchecking a completed single task', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: {
+        private: {
+          ofcIsTask: 'true',
+          ofcCompleted: '2026-06-15T10:45:00Z'
+        }
+      }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseTimedEvent, completed: '2026-06-15T10:45:00Z' },
+      { ...baseTimedEvent, completed: false }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[1][3]).toMatchObject({
+      extendedProperties: {
+        private: {
+          ofcIsTask: 'true',
+          ofcCompleted: null
+        }
+      }
+    });
+  });
+
+  it('preserves task keys when only display mode changes on a Google task', async () => {
+    const provider = makeProvider();
+    const completedAt = '2026-06-15T10:45:00Z';
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: {
+        private: {
+          ofcIsTask: 'true',
+          ofcCompleted: completedAt
+        }
+      }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseTimedEvent, completed: completedAt },
+      { ...baseTimedEvent, completed: completedAt, display: 'background' }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[1][3]).toMatchObject({
+      extendedProperties: {
+        private: {
+          ofcIsTask: 'true',
+          ofcCompleted: completedAt,
+          ofcDisplay: 'background'
+        }
+      }
+    });
+  });
+
+  it('deletes ofcIsTask and ofcCompleted via null PATCH values when removing checkbox', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: {
+        private: {
+          externalIntegrationKey: 'keep-me',
+          ofcIsTask: 'true',
+          ofcCompleted: '2026-06-15T10:45:00Z'
+        }
+      }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseTimedEvent, completed: '2026-06-15T10:45:00Z' },
+      { ...baseTimedEvent, completed: null }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    expect(requestMock.mock.calls[1][3]).toMatchObject({
+      extendedProperties: {
+        private: {
+          externalIntegrationKey: 'keep-me',
+          ofcIsTask: null,
+          ofcCompleted: null
+        }
+      }
+    });
+  });
+
+  it('strips recurringEventId and originalStartTime when PATCHing an existing rescheduled override', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce({
+      extendedProperties: { private: { ofcIsTask: 'true' } }
+    });
+    requestMock.mockResolvedValueOnce(true);
+
+    const existingOverride: OFCEvent = {
+      ...baseTimedEvent,
+      uid: 'override_1',
+      recurringEventId: 'master_1',
+      date: '2026-06-16',
+      startTime: '14:00',
+      endTime: '15:00',
+      completed: false
+    };
+
+    await provider.updateEvent({ persistentId: 'override_1' }, existingOverride, {
+      ...existingOverride,
+      completed: '2026-06-16T15:00:00Z'
+    });
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    const patchBody = requestMock.mock.calls[1][3] as Record<string, unknown>;
+    expect(patchBody).not.toHaveProperty('recurringEventId');
+    expect(patchBody).not.toHaveProperty('originalStartTime');
+    expect(patchBody).toMatchObject({
+      extendedProperties: {
+        private: { ofcIsTask: 'true', ofcCompleted: '2026-06-16T15:00:00Z' }
+      }
+    });
+  });
+
+  it('skips GET and omits extendedProperties when editing a task without changing task or display state', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValueOnce(true);
+
+    await provider.updateEvent(
+      { persistentId: 'event-1' },
+      { ...baseTimedEvent, completed: false },
+      { ...baseTimedEvent, completed: false, title: 'Renamed Task' }
+    );
+
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    expect(requestMock.mock.calls[0][2]).toBe('PATCH');
+    expect(requestMock.mock.calls[0][3]).not.toHaveProperty('extendedProperties');
+  });
+
+  it('uses the event timezone and official instances GET + PATCH when creating a timed recurring task override', async () => {
+    const provider = makeProvider();
+    const completedAt = '2026-06-22T09:15:00.000Z';
+    requestMock
+      .mockResolvedValueOnce({
+        items: [
+          {
+            id: 'master_task_ny_20260622T130000Z',
+            summary: 'NY Standup',
+            start: { dateTime: '2026-06-22T09:00:00-04:00', timeZone: 'America/New_York' },
+            end: { dateTime: '2026-06-22T09:30:00-04:00', timeZone: 'America/New_York' },
+            recurringEventId: 'master_task_ny',
+            originalStartTime: {
+              dateTime: '2026-06-22T09:00:00-04:00',
+              timeZone: 'America/New_York'
+            },
+            extendedProperties: {
+              private: { externalIntegrationKey: 'keep-me', ofcIsTask: 'true' }
+            }
+          }
+        ]
+      })
+      .mockResolvedValueOnce({
+        id: 'master_task_ny_20260622T130000Z',
+        summary: 'NY Standup',
+        start: { dateTime: '2026-06-22T09:00:00-04:00', timeZone: 'America/New_York' },
+        end: { dateTime: '2026-06-22T09:30:00-04:00', timeZone: 'America/New_York' },
+        recurringEventId: 'master_task_ny',
+        originalStartTime: {
+          dateTime: '2026-06-22T09:00:00-04:00',
+          timeZone: 'America/New_York'
+        },
+        status: 'confirmed',
+        extendedProperties: {
+          private: {
+            externalIntegrationKey: 'keep-me',
+            ofcIsTask: 'true',
+            ofcCompleted: completedAt
+          }
+        }
+      });
+
+    const masterEvent: OFCEvent = {
+      uid: 'master_task_ny',
+      title: 'NY Standup',
+      type: 'rrule',
+      allDay: false,
+      startDate: '2026-06-15',
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'America/New_York',
+      rrule: 'RRULE:FREQ=WEEKLY',
+      endDate: null,
+      skipDates: [],
+      isTask: true
+    };
+
+    const [createdOverride] = await provider.createInstanceOverride(masterEvent, '2026-06-22', {
+      title: 'NY Standup',
+      type: 'single',
+      allDay: false,
+      date: '2026-06-22',
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'America/New_York',
+      endDate: null,
+      completed: completedAt
+    });
+
+    expect(requestMock).toHaveBeenCalledTimes(2);
+    const instancesUrl = new URL(requestMock.mock.calls[0][1]);
+    expect(instancesUrl.pathname).toContain('/events/master_task_ny/instances');
+    expect(instancesUrl.searchParams.get('originalStart')).toBe('2026-06-22T09:00:00.000-04:00');
+    expect(requestMock.mock.calls[0][2]).toBe('GET');
+
+    const [, patchUrl, patchMethod, patchBody] = requestMock.mock.calls[1] as [
+      string,
+      string,
+      string,
+      {
+        start: { dateTime: string; timeZone: string };
+        end: { dateTime: string; timeZone: string };
+        extendedProperties?: { private?: Record<string, string | null> };
+      }
+    ];
+    expect(patchUrl).toContain('/events/master_task_ny_20260622T130000Z');
+    expect(patchMethod).toBe('PATCH');
+    expect(patchBody.start.dateTime).toBe('2026-06-22T09:00:00.000-04:00');
+    expect(patchBody.end.dateTime).toBe('2026-06-22T09:30:00.000-04:00');
+    expect(patchBody.extendedProperties?.private).toEqual({
+      externalIntegrationKey: 'keep-me',
+      ofcIsTask: 'true',
+      ofcCompleted: completedAt
+    });
+    expect(createdOverride.type === 'single' && createdOverride.completed).toBe(completedAt);
+  });
+
+  it('preserves timezone on timed Google events lacking start.timeZone so toggling task does not shift time', () => {
+    const parsed = fromGoogleEvent({
+      id: 'utc-no-tz',
+      summary: 'UTC Call',
+      start: { dateTime: '2026-06-15T14:00:00Z' },
+      end: { dateTime: '2026-06-15T15:00:00Z' }
+    });
+    expect(parsed).not.toBeNull();
+    expect(parsed?.timezone).toBe('UTC');
+    if (parsed && parsed.type === 'single' && !parsed.allDay) {
+      expect(parsed.startTime).toBe('14:00');
+      const serialized = toGoogleEvent({ ...parsed, completed: false }) as {
+        start: { dateTime: string; timeZone: string };
+      };
+      expect(serialized.start.dateTime).toBe('2026-06-15T14:00:00.000Z');
+      expect(serialized.start.timeZone).toBe('UTC');
+    }
+  });
+
+  it('computes skipDates in the override offset/master timezone for evening overrides without shifting to next UTC day', async () => {
+    const provider = makeProvider();
+    PluginState.getSettings = jest.fn().mockReturnValue({ displayTimezone: 'America/New_York' });
+    requestMock.mockResolvedValueOnce({
+      items: [
+        {
+          id: 'evening_master',
+          summary: 'Evening Wind-down',
+          start: { dateTime: '2026-06-15T21:00:00-04:00', timeZone: 'America/New_York' },
+          end: { dateTime: '2026-06-15T22:00:00-04:00', timeZone: 'America/New_York' },
+          recurrence: ['RRULE:FREQ=WEEKLY'],
+          extendedProperties: { private: { ofcIsTask: 'true' } }
+        },
+        {
+          id: 'evening_override',
+          summary: 'Evening Wind-down',
+          recurringEventId: 'evening_master',
+          // Omitted originalStartTime.timeZone, explicit -04:00 offset -> must stay 2026-06-22, NOT 2026-06-23!
+          originalStartTime: { dateTime: '2026-06-22T21:00:00-04:00' },
+          start: { dateTime: '2026-06-22T21:00:00-04:00', timeZone: 'America/New_York' },
+          end: { dateTime: '2026-06-22T22:00:00-04:00', timeZone: 'America/New_York' },
+          extendedProperties: {
+            private: { ofcIsTask: 'true', ofcCompleted: '2026-06-22T21:30:00-04:00' }
+          }
+        }
+      ]
+    });
+
+    const events = await provider.getEvents();
+    const master = events.find(([e]) => e.uid === 'evening_master')?.[0];
+    expect(master?.type).toBe('rrule');
+    if (master?.type === 'rrule') {
+      expect(master.skipDates).toContain('2026-06-22');
+      expect(master.skipDates).not.toContain('2026-06-23');
+    }
+  });
+
+  it('restores both recurring task master and completed override together via getEvents()', async () => {
+    const provider = makeProvider();
+    PluginState.getSettings = jest.fn().mockReturnValue({ displayTimezone: 'UTC' });
+    const completedAt = '2026-06-22T10:00:00.000Z';
+    requestMock.mockResolvedValueOnce({
+      items: [
+        {
+          id: 'master_task_1',
+          summary: 'Weekly Checklist',
+          start: { date: '2026-06-15' },
+          end: { date: '2026-06-16' },
+          recurrence: ['RRULE:FREQ=WEEKLY'],
+          extendedProperties: { private: { ofcIsTask: 'true' } }
+        },
+        {
+          id: 'override_task_1',
+          summary: 'Weekly Checklist',
+          recurringEventId: 'master_task_1',
+          originalStartTime: { date: '2026-06-22' },
+          start: { date: '2026-06-22' },
+          end: { date: '2026-06-23' },
+          extendedProperties: { private: { ofcIsTask: 'true', ofcCompleted: completedAt } }
+        }
+      ]
+    });
+
+    const events = await provider.getEvents();
+    expect(events).toHaveLength(2);
+    const master = events.find(([e]) => e.uid === 'master_task_1')?.[0];
+    const override = events.find(([e]) => e.uid === 'override_task_1')?.[0];
+
+    expect(master?.type).toBe('rrule');
+    if (master?.type === 'rrule') {
+      expect(master.isTask).toBe(true);
+      expect(master.skipDates).toContain('2026-06-22');
+    }
+    expect(override?.type).toBe('single');
+    if (override?.type === 'single') {
+      expect(override.completed).toBe(completedAt);
+    }
   });
 });

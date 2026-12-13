@@ -271,7 +271,8 @@
     "createFailed": "Ereignis konnte nicht erstellt werden. Die Änderung wurde rückgängig gemacht.",
     "deleteFailed": "Ereignis konnte nicht gelöscht werden. Die Änderung wurde rückgängig gemacht.",
     "updateFailed": "Ereignis konnte nicht aktualisiert werden. Die Änderung wurde rückgängig gemacht.",
-    "movePartialSuccess": "Ereignis erfolgreich verschoben, aber einige untergeordnete Elemente wurden möglicherweise nicht verschoben."
+    "movePartialSuccess": "Ereignis erfolgreich verschoben, aber einige untergeordnete Elemente wurden möglicherweise nicht verschoben.",
+    "tasksUnsupported": "Dieser Kalender unterstützt keine Aufgaben."
   },
   "recurEvents": {
     "promotingChildren": "Förderung von {{count}} untergeordneten Ereignis(sen).",
@@ -1369,7 +1370,7 @@
         "options": {
           "label": "Optionen",
           "allDay": "Ganztägig",
-          "isTask": "Ist eine Aufgabe",
+          "isTask": "Aufgabe",
           "completed": "Abgeschlossen"
         },
         "notification": {
@@ -1389,7 +1390,8 @@
             "daily": "Täglich",
             "weekly": "Wöchentlich",
             "monthly": "Monatlich",
-            "yearly": "Jährlich"
+            "yearly": "Jährlich",
+            "custom": "Benutzerdefiniert (RRULE)"
           },
           "repeatEvery": "Wiederhole alle",
           "day": "Tag",
@@ -1421,6 +1423,10 @@
         }
       },
       "tooltips": {
+        "task": "Fügt diesem Ereignis ein Kontrollkästchen hinzu, damit Sie es als Aufgabe verfolgen und abhaken können.",
+        "taskOnlyCalendar": "Einträge in diesem Kalender sind immer Aufgaben mit einem Kontrollkästchen.",
+        "tasksUnsupportedOnCalendar": "Dieser Kalender unterstützt keine Aufgaben. Wenn Sie diesen Eintrag hierher verschieben, werden Kontrollkästchen und Abschlussstatus entfernt.",
+        "googleTaskRecurrence": "Google Tasks unterstützt nur einzelne (nicht wiederkehrende) Aufgaben.",
         "recurringTaskCompletion": "Die Fertigstellung für wiederkehrende Aufgaben kann für einzelne Instanzen in der Kalenderansicht umgeschaltet werden.",
         "dailyNoteRecurring": "Wiederkehrende Ereignisse werden in Tagesnotizen nicht unterstützt. Bitte verwenden Sie stattdessen einen 'Vollständige Notiz'-Kalender.",
         "inheritedProperty": "Diese Eigenschaft wird vererbt. Klicken Sie, um das übergeordnete wiederkehrende Ereignis zu bearbeiten.",

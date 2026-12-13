@@ -129,7 +129,16 @@ export class GoogleTasksProvider
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true };
+    return {
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      taskSupport: 'task-only',
+      contextMenu: {
+        allowGenericTaskActions: false,
+        providesNativeTaskSemantics: true
+      }
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {

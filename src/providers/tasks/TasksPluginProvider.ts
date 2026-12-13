@@ -1224,6 +1224,7 @@ export class TasksPluginProvider
       canEdit: true,
       canDelete: true,
       hasCustomEditUI: true,
+      taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,
         providesNativeTaskSemantics: true

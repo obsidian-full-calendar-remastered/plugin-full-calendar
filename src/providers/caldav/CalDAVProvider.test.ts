@@ -1391,6 +1391,70 @@ END:VCALENDAR
     await expect(provider.getEvents()).rejects.toThrow('empty ICS payload');
   });
 
+  it('sets taskSupport to none when PROPFIND reports a VEVENT-only CalDAV collection', async () => {
+    const veventOnlyPropfind = `
+      <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+        <d:response>
+          <d:propstat>
+            <d:prop>
+              <d:resourcetype>
+                <d:collection/>
+                <c:calendar/>
+              </d:resourcetype>
+              <c:supported-calendar-component-set>
+                <c:comp name="VEVENT"/>
+              </c:supported-calendar-component-set>
+            </d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>
+    `;
+
+    const emptyReport = `<d:multistatus xmlns:d="DAV:"></d:multistatus>`;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(veventOnlyPropfind)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(emptyReport)
+      } as Response);
+
+    expect(provider.getCapabilities().taskSupport).toBe('optional');
+    await provider.getEvents();
+    expect(provider.getCapabilities().taskSupport).toBe('none');
+  });
+
+  it('rejects creating a VEVENT override for a recurring CalDAV task instead of mixing components', async () => {
+    const recurringVTodo: OFCEvent = {
+      uid: 'vtodo-recurring-1',
+      title: 'Weekly Chore',
+      type: 'rrule',
+      allDay: true,
+      startDate: '2026-06-15',
+      endDate: null,
+      rrule: 'RRULE:FREQ=WEEKLY',
+      skipDates: [],
+      isTask: true
+    };
+    const override: OFCEvent = {
+      title: 'Weekly Chore',
+      type: 'single',
+      allDay: true,
+      date: '2026-06-22',
+      endDate: null,
+      completed: '2026-06-22T10:00:00Z'
+    };
+
+    await expect(
+      provider.createInstanceOverride(recurringVTodo, '2026-06-22', override)
+    ).rejects.toThrow('Single-instance overrides for recurring CalDAV tasks are not supported.');
+    expect(mockObsidianFetch).not.toHaveBeenCalled();
+  });
+
   it('supports create, rename/update, and delete workflow for editable events', async () => {
     const baseEvent: OFCEvent = {
       uid: 'evt-workflow-1',
@@ -1416,7 +1480,8 @@ END:VCALENDAR
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
-      ownsRecurringInstanceOverrides: true
+      ownsRecurringInstanceOverrides: true,
+      taskSupport: 'optional'
     });
 
     const [createdEvent] = await provider.createEvent({ ...baseEvent });

@@ -18,7 +18,8 @@ import { PluginState } from '../../core/PluginState';
 import { OFCEvent } from '../../types';
 import EventCache from '../../core/EventCache';
 import { StoredEvent } from '../../core/EventStore';
-import { toggleTask } from '../../types/tasks';
+import { isTask, toggleTask, unmakeTask } from '../../types/tasks';
+import { resolveProviderTaskSupport } from '../../providers/Provider';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
 import { recordMilestoneAction } from '../milestones/milestones';
@@ -378,7 +379,12 @@ export class RecurringEventManager {
     };
 
     // CORRECTED: The calendar ID for addEvent comes from the source info.
-    await this.cache.addEvent(calendarInfo.id, finalOverrideEvent, { silent: true });
+    const created = await this.cache.addEvent(calendarInfo.id, finalOverrideEvent, {
+      silent: true
+    });
+    if (!created) {
+      throw new Error('Failed to create recurring instance override.');
+    }
 
     await this.cache.processEvent(
       masterEventId,
@@ -494,27 +500,32 @@ export class RecurringEventManager {
       id: overrideId,
       event: enhancedEvent
     });
+    PluginState.getProviderRegistry().addMapping?.(enhancedEvent, calendarId, overrideId);
     this.cache.updateQueue.toAdd.set(overrideId, {
       id: overrideId,
       calendarId: calendarId,
       event: enhancedEvent
     });
     this.cache.isBulkUpdating = true;
-
-    if (this.providerOwnsRecurringInstanceOverrides(providerResult)) {
-      this.updateMasterSkipDateInCache(masterEventId, instanceDate);
-    } else {
-      await this.cache.processEvent(
-        masterEventId,
-        e => {
-          if (e.type !== 'recurring' && e.type !== 'rrule') return e;
-          const skipDates = e.skipDates.includes(instanceDate)
-            ? e.skipDates
-            : [...e.skipDates, instanceDate];
-          return { ...e, skipDates };
-        },
-        { silent: true }
-      );
+    try {
+      if (this.providerOwnsRecurringInstanceOverrides(providerResult)) {
+        this.updateMasterSkipDateInCache(masterEventId, instanceDate);
+      } else {
+        await this.cache.processEvent(
+          masterEventId,
+          e => {
+            if (e.type !== 'recurring' && e.type !== 'rrule') return e;
+            const skipDates = e.skipDates.includes(instanceDate)
+              ? e.skipDates
+              : [...e.skipDates, instanceDate];
+            return { ...e, skipDates };
+          },
+          { silent: true }
+        );
+      }
+    } catch (e) {
+      this.cache.isBulkUpdating = false;
+      throw e;
     }
   }
 
@@ -540,20 +551,30 @@ export class RecurringEventManager {
       if (clickedEvent.type === 'single') {
         // The user clicked the checkbox on an existing, incomplete override.
         // We just need to update its status to complete.
-        await this.cache.updateEventWithId(eventId, toggleTask(clickedEvent, true));
+        const updated = await this.cache.updateEventWithId(eventId, toggleTask(clickedEvent, true));
+        if (updated === false) {
+          throw new Error(t('eventCache.updateFailed'));
+        }
       } else {
         // The user clicked the checkbox on a master recurring instance.
         // We need to create a new, completed override by explicitly picking properties.
+
+        const commonOverrideFields = {
+          title: clickedEvent.title,
+          category: clickedEvent.category,
+          subCategory: clickedEvent.subCategory,
+          description: clickedEvent.description,
+          location: clickedEvent.location,
+          display: clickedEvent.display,
+          url: clickedEvent.url
+        };
 
         let overrideEvent: OFCEvent;
 
         if (clickedEvent.allDay === false) {
           // This is a TIMED recurring event.
           overrideEvent = {
-            // Inherit common properties
-            title: clickedEvent.title,
-            category: clickedEvent.category,
-            subCategory: clickedEvent.subCategory,
+            ...commonOverrideFields,
             timezone: clickedEvent.timezone,
 
             // Inherit timed properties
@@ -570,11 +591,7 @@ export class RecurringEventManager {
         } else {
           // This is an ALL-DAY recurring event.
           overrideEvent = {
-            // Inherit common properties
-            title: clickedEvent.title,
-            category: clickedEvent.category,
-            subCategory: clickedEvent.subCategory,
-            timezone: clickedEvent.timezone,
+            ...commonOverrideFields,
 
             // Inherit all-day property
             allDay: true,
@@ -588,18 +605,44 @@ export class RecurringEventManager {
         }
 
         const completedOverrideEvent = toggleTask(overrideEvent, true);
-        await this._createRecurringOverride(eventId, instanceDate, completedOverrideEvent);
+        const providerResult = this.getProviderAndConfig(calendarId);
+        if (this.providerOwnsRecurringInstanceOverrides(providerResult)) {
+          const overrideForStorage =
+            this.cache.enhancer.prepareForStorage?.(completedOverrideEvent) ??
+            completedOverrideEvent;
+          await this.modifyRecurringInstance(eventId, instanceDate, overrideForStorage);
+        } else {
+          await this._createRecurringOverride(eventId, instanceDate, completedOverrideEvent);
+        }
       }
     } else {
       // === USE CASE: UN-COMPLETING A TASK ===
+      const providerResult = this.getProviderAndConfig(calendarId);
+
+      // Remote providers that own instance overrides (Google, CalDAV, Outlook) treat
+      // DELETE on an exception as permanently cancelling that occurrence rather than
+      // reverting to the master series. Patch completion state on the override instead.
+      if (
+        clickedEvent.type === 'single' &&
+        this.providerOwnsRecurringInstanceOverrides(providerResult)
+      ) {
+        const updated = await this.cache.updateEventWithId(
+          eventId,
+          toggleTask(clickedEvent, false)
+        );
+        if (updated === false) {
+          throw new Error(t('eventCache.updateFailed'));
+        }
+        return;
+      }
+
       if (clickedEvent.type === 'single' && clickedEvent.recurringEventId) {
         const masterFilename = clickedEvent.recurringEventId;
-        const providerResult = this.getProviderAndConfig(calendarId);
         if (!providerResult) {
           console.warn(
             `Could not find provider for calendar ID ${calendarId}. Deleting orphan override.`
           );
-          await this.cache.deleteEvent(eventId);
+          await this.cache.deleteEvent(eventId, { force: true });
           return;
         }
 
@@ -628,9 +671,10 @@ export class RecurringEventManager {
         }
       }
 
-      // Original logic: delete the override to revert to main recurring sequence
+      // Original logic: delete the override to revert to main recurring sequence.
+      // Pass `force: true` so handleDelete does not hijack a checkbox toggle with a delete modal.
       showNotice(t('recurEvents.revertingControl'));
-      await this.cache.deleteEvent(eventId);
+      await this.cache.deleteEvent(eventId, { force: true });
     }
   }
 
@@ -844,10 +888,17 @@ export class RecurringEventManager {
       const standaloneEvent = { ...eventToCreate };
       delete standaloneEvent.recurringEventId;
 
-      await this.cache.addEvent(newCalendarId, standaloneEvent, { trackMilestone: false });
+      const created = await this.cache.addEvent(newCalendarId, standaloneEvent, {
+        trackMilestone: false
+      });
+      if (!created) {
+        throw new Error(
+          'Failed to move recurring instance: Could not create event in destination calendar.'
+        );
+      }
 
-      // 2. Detach from Old Master (add skip date)
-      await this.cache.deleteEvent(eventId, { silent: true });
+      // 2. Detach from Old Master (delete override without opening confirmation modal, and flush UI)
+      await this.cache.deleteEvent(eventId, { force: true });
 
       await recordMilestoneAction('moved', newCalendarId);
       return true;
@@ -905,15 +956,25 @@ export class RecurringEventManager {
 
       if (children.length > 0 && newLinkId) {
         showNotice(t('recurEvents.movingChildren', { count: children.length }));
+        const destCapabilities = PluginState.getProviderRegistry().getCapabilities?.(newCalendarId);
+        const destSupportsTasks = resolveProviderTaskSupport(destCapabilities) !== 'none';
 
         for (const child of children) {
-          const childEvent = child.event;
+          const childEvent =
+            !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
           const newChildEvent = {
             ...childEvent,
             recurringEventId: newLinkId
           };
           // Add Child to New Calendar
-          await this.cache.addEvent(newCalendarId, newChildEvent, { trackMilestone: false });
+          const childCreated = await this.cache.addEvent(newCalendarId, newChildEvent, {
+            trackMilestone: false
+          });
+          if (!childCreated) {
+            throw new Error(
+              'Failed to move recurring child event into destination calendar. Aborting deletion of source series.'
+            );
+          }
         }
       }
 

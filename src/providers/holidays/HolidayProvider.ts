@@ -135,7 +135,7 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
   // ─── Capabilities ────────────────────────────────────────────────────────────
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: false, canEdit: false, canDelete: false };
+    return { canCreate: false, canEdit: false, canDelete: false, taskSupport: 'none' };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {

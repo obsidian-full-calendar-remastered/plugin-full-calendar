@@ -178,7 +178,7 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true };
+    return { canCreate: true, canEdit: true, canDelete: true, taskSupport: 'optional' };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {
@@ -272,7 +272,7 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     const isTaskInferred =
       Boolean(frontmatter.isTask) ||
       Boolean(frontmatter.task) ||
-      frontmatter.completed !== undefined ||
+      (frontmatter.completed !== undefined && frontmatter.completed !== null) ||
       frontmatter.due !== undefined ||
       frontmatter.scheduled !== undefined;
 

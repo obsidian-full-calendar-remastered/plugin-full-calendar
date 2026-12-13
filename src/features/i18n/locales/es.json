@@ -271,7 +271,8 @@
     "createFailed": "No se pudo crear el evento. Se ha revertido el cambio.",
     "deleteFailed": "No se pudo eliminar el evento. Se ha revertido el cambio.",
     "updateFailed": "No se pudo actualizar el evento. Se ha revertido el cambio.",
-    "movePartialSuccess": "Evento movido correctamente, pero es posible que algunos hijos no se hayan movido."
+    "movePartialSuccess": "Evento movido correctamente, pero es posible que algunos hijos no se hayan movido.",
+    "tasksUnsupported": "Este calendario no admite tareas."
   },
   "recurEvents": {
     "promotingChildren": "Promoviendo {{count}} evento(s) hijo(s).",
@@ -1369,7 +1370,7 @@
         "options": {
           "label": "Opciones",
           "allDay": "Todo el día",
-          "isTask": "Es una tarea",
+          "isTask": "Tarea",
           "completed": "Completado"
         },
         "notification": {
@@ -1389,7 +1390,8 @@
             "daily": "Diario",
             "weekly": "Semanal",
             "monthly": "Mensual",
-            "yearly": "Anual"
+            "yearly": "Anual",
+            "custom": "Personalizada (RRULE)"
           },
           "repeatEvery": "Repetir cada",
           "day": "día",
@@ -1421,6 +1423,10 @@
         }
       },
       "tooltips": {
+        "task": "Agrega una casilla de verificación a este evento para que puedas marcarlo como tarea.",
+        "taskOnlyCalendar": "Los elementos de este calendario son siempre tareas e incluyen una casilla de verificación.",
+        "tasksUnsupportedOnCalendar": "Este calendario no admite tareas. Mover este elemento aquí eliminará su casilla de tarea y su estado de finalización.",
+        "googleTaskRecurrence": "Google Tasks solo admite tareas individuales (no recurrentes).",
         "recurringTaskCompletion": "La finalización de tareas recurrentes puede alternarse en instancias individuales en la vista de calendario.",
         "dailyNoteRecurring": "Los eventos recurrentes no son compatibles en Notas Diarias. Por favor usa un calendario de 'Nota completa'.",
         "inheritedProperty": "Esta propiedad se hereda. Haz clic para editar el evento recurrente padre.",

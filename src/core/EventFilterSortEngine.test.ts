@@ -87,6 +87,23 @@ describe('EventFilterSortEngine', () => {
       expect(res).toHaveLength(2);
       expect(res.map(e => e.id)).toEqual(['1', '3']);
     });
+
+    it('classifies single events with completed: null as non-tasks in fromStoredEvent', () => {
+      const queryable = EventFilterSortEngine.fromStoredEvent({
+        id: 'plain-null-completed',
+        calendarId: 'outlook_1',
+        location: null,
+        event: {
+          title: 'Outlook Meeting',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          completed: null
+        }
+      });
+      expect(queryable.isTask).toBe(false);
+    });
   });
 
   describe('Text Search Modes', () => {

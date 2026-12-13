@@ -275,4 +275,23 @@ describe('OutlookProvider timezone handling', () => {
     expect(payload.start.dateTime).toBe('2026-10-16T14:00:00');
     expect(payload.end.dateTime).toBe('2026-10-16T15:00:00');
   });
+
+  it('declares taskSupport as none because Outlook events do not persist task state', () => {
+    const provider = new OutlookProvider(
+      {
+        id: 'outlook_cap',
+        name: 'Outlook',
+        calendarId: 'primary',
+        microsoftAccountId: 'ms-acc-123'
+      },
+      {
+        app: {
+          vault: { getAbstractFileByPath: jest.fn(), create: jest.fn() },
+          metadataCache: { getFileCache: jest.fn(), on: jest.fn(), offref: jest.fn() }
+        }
+      } as unknown as FullCalendarPlugin
+    );
+
+    expect(provider.getCapabilities().taskSupport).toBe('none');
+  });
 });

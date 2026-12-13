@@ -2,9 +2,17 @@ import { PluginState } from '../../core/PluginState';
 import { DateTime } from 'luxon';
 import { OFCEvent, EventLocation, validateEvent } from '../../types';
 import FullCalendarPlugin from '../../main';
-import { fromGoogleEvent, toGoogleEvent, GoogleEventLike } from './parser/parser_gcal';
+import {
+  fromGoogleEvent,
+  toGoogleEvent,
+  formatGoogleDateTime,
+  GoogleEventLike
+} from './parser/parser_gcal';
 import { makeAuthenticatedRequest, GoogleApiError } from './auth/request';
-import { GOOGLE_DISPLAY_PROPERTY } from '../utils/displayProperty';
+import {
+  hasGoogleExtendedPropertiesChanged,
+  mergeGooglePrivatePropertiesForPatch
+} from './parser/googleExtendedProperties';
 
 import { CalendarProvider, CalendarProviderCapabilities, SyncKeyProvider } from '../Provider';
 import { EventHandle, FCReactComponent, ProviderConfigContext } from '../typesProvider';
@@ -115,7 +123,8 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
-      ownsRecurringInstanceOverrides: true
+      ownsRecurringInstanceOverrides: true,
+      taskSupport: 'optional'
     };
   }
 
@@ -206,6 +215,13 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       }
     }
 
+    const masterTimeZoneMap = new Map<string, string>();
+    for (const gEvent of allItems) {
+      if (gEvent.id && Array.isArray(gEvent.recurrence) && gEvent.start?.timeZone) {
+        masterTimeZoneMap.set(gEvent.id, gEvent.start.timeZone);
+      }
+    }
+
     const skipDatesMap = new Map<string, Set<string>>();
     for (const gEvent of allItems) {
       if (
@@ -219,9 +235,20 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
         }
         let skipDate: string | null = null;
         if (gEvent.originalStartTime.dateTime) {
-          skipDate = DateTime.fromISO(gEvent.originalStartTime.dateTime, {
-            zone: gEvent.originalStartTime.timeZone || 'utc'
-          }).toISODate();
+          const explicitZone = gEvent.originalStartTime.timeZone;
+          const parsedOriginal = DateTime.fromISO(gEvent.originalStartTime.dateTime, {
+            setZone: true
+          });
+          if (explicitZone) {
+            skipDate = parsedOriginal.setZone(explicitZone).toISODate();
+          } else {
+            const masterZone = masterTimeZoneMap.get(parentId);
+            const isUtcLiteral = /(?:Z|[+-]00:?00)$/i.test(gEvent.originalStartTime.dateTime);
+            skipDate =
+              isUtcLiteral && masterZone
+                ? parsedOriginal.setZone(masterZone).toISODate()
+                : parsedOriginal.toISODate();
+          }
         } else if (gEvent.originalStartTime.date) {
           skipDate = gEvent.originalStartTime.date;
         }
@@ -332,20 +359,30 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       )}/events/${encodeURIComponent(eventId)}`;
       const body = toGoogleEvent(newEventData) as Record<string, unknown>;
 
+      // Never resend recurrence linkage fields on PATCH of an existing event/exception:
+      // `originalStartTime` is immutable once an exception exists, and `toGoogleEvent`
+      // derives it from the current date/time (which would be wrong for rescheduled overrides).
+      delete body.recurringEventId;
+      delete body.originalStartTime;
+
       // PUT replaces the whole event resource (attendees, conferencing, colorId, other
       // integrations' extended properties). Use PATCH and only send fields we mean to change.
-      if (oldEventData.display === newEventData.display) {
+      if (!hasGoogleExtendedPropertiesChanged(oldEventData, newEventData)) {
         delete body.extendedProperties;
       } else {
-        // Key-level merge semantics for a patched map field are undocumented, so don't assume
-        // other keys survive - read the current map and send the full merged result.
+        // Read the current private map and merge only our changed keys so other
+        // integrations' private properties survive intact.
         const current = await makeAuthenticatedRequest<GoogleEventLike>(token, url, 'GET');
-        body.extendedProperties = {
-          private: {
-            ...current.extendedProperties?.private,
-            [GOOGLE_DISPLAY_PROPERTY]: newEventData.display ?? ''
-          }
-        };
+        const mergedPrivate = mergeGooglePrivatePropertiesForPatch(
+          current.extendedProperties?.private,
+          oldEventData,
+          newEventData
+        );
+        if (mergedPrivate) {
+          body.extendedProperties = { private: mergedPrivate };
+        } else {
+          delete body.extendedProperties;
+        }
       }
 
       await makeAuthenticatedRequest(token, url, 'PATCH', body);
@@ -430,27 +467,105 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     });
     if (!token) throw new GoogleApiError('Cannot create instance override: not authenticated.');
 
-    const originalStartTime = masterEvent.allDay
-      ? { date: instanceDate }
-      : {
-          dateTime: DateTime.fromISO(`${instanceDate}T${masterEvent.startTime}`).toISO(),
-          timeZone: masterEvent.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone
-        };
+    if (!masterEvent.uid) {
+      throw new Error('Cannot create instance override: Master event has no UID.');
+    }
 
-    const body = {
-      ...toGoogleEvent(newEventData),
-      recurringEventId: masterEvent.uid,
-      originalStartTime: originalStartTime
-    };
+    // Per Google Calendar API v3, `recurringEventId` is read-only on `events.insert`.
+    // The official protocol to modify a single occurrence is:
+    //   1. GET /events/{masterId}/instances to resolve the concrete instance ID and existing properties
+    //   2. PATCH /events/{instanceId} so attendees, conferenceData, colorId, and third-party
+    //      extendedProperties are preserved intact.
+    const instancesUrl = new URL(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}/events/${encodeURIComponent(masterEvent.uid)}/instances`
+    );
 
-    const newGEvent = await makeAuthenticatedRequest<GoogleEventLike>(
+    let expectedTimedOriginalIso: string | null = null;
+    if (masterEvent.allDay) {
+      const windowStart = DateTime.fromISO(instanceDate, { zone: 'utc' })
+        .minus({ days: 1 })
+        .toISO();
+      const windowEnd = DateTime.fromISO(instanceDate, { zone: 'utc' }).plus({ days: 2 }).toISO();
+      if (windowStart) instancesUrl.searchParams.set('timeMin', windowStart);
+      if (windowEnd) instancesUrl.searchParams.set('timeMax', windowEnd);
+    } else {
+      const formattedOriginal = formatGoogleDateTime(
+        instanceDate,
+        masterEvent.startTime,
+        masterEvent.timezone
+      );
+      expectedTimedOriginalIso = formattedOriginal.dateTime;
+      instancesUrl.searchParams.set('originalStart', formattedOriginal.dateTime);
+    }
+
+    const instancesResponse = await makeAuthenticatedRequest<{ items?: GoogleEventLike[] }>(
       token,
-      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}/events?conferenceDataVersion=1`,
-      'POST',
+      instancesUrl.toString(),
+      'GET'
+    );
+    const items = Array.isArray(instancesResponse?.items) ? instancesResponse.items : [];
+    const targetInstance = masterEvent.allDay
+      ? items.find(
+          item => item.originalStartTime?.date === instanceDate || item.start?.date === instanceDate
+        )
+      : (items.find(item => {
+          if (!item.originalStartTime?.dateTime || !expectedTimedOriginalIso) return false;
+          const itemMillis = DateTime.fromISO(item.originalStartTime.dateTime).toMillis();
+          const expectedMillis = DateTime.fromISO(expectedTimedOriginalIso).toMillis();
+          return Number.isFinite(itemMillis) && itemMillis === expectedMillis;
+        }) ?? items[0]);
+
+    if (!targetInstance?.id) {
+      throw new Error(
+        `Could not locate Google Calendar recurring instance for "${masterEvent.title}" on ${instanceDate}.`
+      );
+    }
+
+    const body = toGoogleEvent(newEventData) as Record<string, unknown>;
+    delete body.recurringEventId;
+    delete body.originalStartTime;
+    delete body.recurrence;
+
+    // When transitioning an instance between all-day and timed, Google Calendar API v3 requires
+    // explicitly nullifying the previous `date` or `dateTime`/`timeZone` keys on PATCH.
+    const instanceWasAllDay = Boolean(targetInstance.start?.date);
+    if (instanceWasAllDay && !newEventData.allDay) {
+      if (body.start && typeof body.start === 'object') {
+        (body.start as Record<string, unknown>).date = null;
+      }
+      if (body.end && typeof body.end === 'object') {
+        (body.end as Record<string, unknown>).date = null;
+      }
+    } else if (!instanceWasAllDay && newEventData.allDay) {
+      if (body.start && typeof body.start === 'object') {
+        (body.start as Record<string, unknown>).dateTime = null;
+        (body.start as Record<string, unknown>).timeZone = null;
+      }
+      if (body.end && typeof body.end === 'object') {
+        (body.end as Record<string, unknown>).dateTime = null;
+        (body.end as Record<string, unknown>).timeZone = null;
+      }
+    }
+
+    const mergedPrivate = mergeGooglePrivatePropertiesForPatch(
+      targetInstance.extendedProperties?.private,
+      masterEvent,
+      newEventData
+    );
+    if (mergedPrivate) {
+      body.extendedProperties = { private: mergedPrivate };
+    } else {
+      delete body.extendedProperties;
+    }
+
+    const updatedGEvent = await makeAuthenticatedRequest<GoogleEventLike>(
+      token,
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}/events/${encodeURIComponent(targetInstance.id)}?conferenceDataVersion=1`,
+      'PATCH',
       body
     );
 
-    const rawEvent = fromGoogleEvent(newGEvent);
+    const rawEvent = fromGoogleEvent(updatedGEvent);
     if (!rawEvent) {
       throw new Error('Could not parse Google API response after creating instance override.');
     }

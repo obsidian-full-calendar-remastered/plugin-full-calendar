@@ -6,7 +6,8 @@ import {
   CalendarProvider,
   CalendarProviderCapabilities,
   EventContextAction,
-  ProviderEventContext
+  ProviderEventContext,
+  resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
@@ -53,10 +54,13 @@ export function getContextMenuCapabilities(capabilities: CalendarProviderCapabil
   allowGenericTaskActions: boolean;
   allowDisplayActions: boolean;
 } {
+  const taskSupport = resolveProviderTaskSupport(capabilities);
   return {
     allowGenericTaskActions:
-      capabilities.contextMenu?.allowGenericTaskActions ??
-      !capabilities.contextMenu?.providesNativeTaskSemantics,
+      taskSupport === 'none' || capabilities.taskSupport === 'task-only'
+        ? false
+        : (capabilities.contextMenu?.allowGenericTaskActions ??
+          (taskSupport === 'optional' && !capabilities.contextMenu?.providesNativeTaskSemantics)),
     allowDisplayActions: capabilities.contextMenu?.allowDisplayActions ?? true
   };
 }

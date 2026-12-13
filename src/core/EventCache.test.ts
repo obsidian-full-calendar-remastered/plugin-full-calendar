@@ -1605,5 +1605,90 @@ describe('editable calendars', () => {
         // 3. Master Skip Dates updated (hard to test with mocks unless we inspect calls to updateEvent)
       });
     });
+
+    describe('provider taskSupport enforcement', () => {
+      it('rejects creating or converting events into tasks on providers with taskSupport "none"', async () => {
+        const e1 = mockEventResponse();
+        const [cache, calendar] = makeEditableCache([e1]);
+        const registry = PluginState.getProviderRegistry();
+        jest.spyOn(registry, 'getCapabilities').mockReturnValue({
+          canCreate: true,
+          canEdit: true,
+          canDelete: true,
+          taskSupport: 'none'
+        });
+        calendar.getCapabilities.mockReturnValue({
+          canCreate: true,
+          canEdit: true,
+          canDelete: true,
+          taskSupport: 'none'
+        });
+
+        await cache.populate();
+
+        const added = await cache.addEvent('test', {
+          title: 'Task Attempt',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          completed: false
+        });
+        expect(added).toBe(false);
+        expect(calendar.createEvent.mock.calls).toHaveLength(0);
+
+        const eventId = cache.getAllEvents()[0].events[0].id;
+        const singleUpdate: OFCEvent =
+          e1[0].type === 'single' ? { ...e1[0], completed: false } : { ...e1[0], isTask: true };
+        const updated = await cache.updateEventWithId(eventId, singleUpdate);
+        expect(updated).toBe(false);
+        expect(calendar.updateEvent.mock.calls).toHaveLength(0);
+
+        await expect(cache.toggleRecurringInstance(eventId, '2026-06-15', true)).rejects.toThrow();
+        expect(calendar.createEvent.mock.calls).toHaveLength(0);
+        expect(calendar.updateEvent.mock.calls).toHaveLength(0);
+
+        await cache.modifyRecurringInstance(eventId, '2026-06-15', {
+          title: 'Task Override',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          completed: false
+        });
+        expect(calendar.createInstanceOverride.mock.calls).toHaveLength(0);
+      });
+
+      it('preserves uid when updating an rrule event without uid in the new payload', async () => {
+        const rruleMaster: OFCEvent = {
+          uid: 'gcal_rrule_uid',
+          title: 'Weekly Google Task',
+          type: 'rrule',
+          startDate: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          rrule: 'RRULE:FREQ=WEEKLY',
+          skipDates: [],
+          isTask: false
+        };
+        const [cache, calendar] = makeEditableCache([[rruleMaster, mockLocation()]]);
+        await cache.populate();
+
+        const eventId = cache.getAllEvents()[0].events[0].id;
+        const updated = await cache.updateEventWithId(eventId, {
+          title: 'Weekly Google Task',
+          type: 'rrule',
+          startDate: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          rrule: 'RRULE:FREQ=WEEKLY',
+          skipDates: [],
+          isTask: true
+        });
+        expect(updated).toBe(true);
+        expect(calendar.updateEvent.mock.calls).toHaveLength(1);
+        expect(calendar.updateEvent.mock.calls[0][2].uid).toBe('gcal_rrule_uid');
+      });
+    });
   });
 });

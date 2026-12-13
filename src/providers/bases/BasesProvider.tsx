@@ -56,7 +56,8 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
     return {
       canCreate: false, // Read-only for now
       canEdit: false,
-      canDelete: false
+      canDelete: false,
+      taskSupport: 'none'
     };
   }
 

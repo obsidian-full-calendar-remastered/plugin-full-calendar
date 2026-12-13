@@ -398,8 +398,11 @@ export class ViewEventInteractionHandler {
     }
 
     const { toggleTask } = await import('../../types/tasks');
-    await PluginState.getCache().updateEventWithId(eventId, toggleTask(event, isDone));
-    return true;
+    const updated = await PluginState.getCache().updateEventWithId(
+      eventId,
+      toggleTask(event, isDone)
+    );
+    return updated !== false;
   }
 
   public async handleDrop(taskId: string, date: Date, allDay: boolean): Promise<void> {

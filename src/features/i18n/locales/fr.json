@@ -271,7 +271,8 @@
     "createFailed": "Échec de la création de l'événement. La modification a été annulée.",
     "deleteFailed": "Échec de la suppression de l'événement. La modification a été annulée.",
     "updateFailed": "Échec de la mise à jour de l'événement. La modification a été annulée.",
-    "movePartialSuccess": "Événement déplacé avec succès, mais certains enfants n'ont peut-être pas été déplacés."
+    "movePartialSuccess": "Événement déplacé avec succès, mais certains enfants n'ont peut-être pas été déplacés.",
+    "tasksUnsupported": "Ce calendrier ne prend pas en charge les tâches."
   },
   "recurEvents": {
     "promotingChildren": "Promotion de {{count}} événement(s) enfant(s).",
@@ -1369,7 +1370,7 @@
         "options": {
           "label": "Options",
           "allDay": "Toute la journée",
-          "isTask": "Est une tâche",
+          "isTask": "Tâche",
           "completed": "Terminée"
         },
         "notification": {
@@ -1389,7 +1390,8 @@
             "daily": "Tous les jours",
             "weekly": "Hebdomadaire",
             "monthly": "Mensuelle",
-            "yearly": "Annuelle"
+            "yearly": "Annuelle",
+            "custom": "Personnalisée (RRULE)"
           },
           "repeatEvery": "Répéter chaque",
           "day": "jour",
@@ -1421,6 +1423,10 @@
         }
       },
       "tooltips": {
+        "task": "Ajoute une case à cocher à cet événement pour le suivre et le marquer comme tâche.",
+        "taskOnlyCalendar": "Les éléments de ce calendrier sont toujours des tâches avec une case à cocher.",
+        "tasksUnsupportedOnCalendar": "Ce calendrier ne prend pas en charge les tâches. Déplacer cet élément ici supprimera sa case à cocher et son état de complétion.",
+        "googleTaskRecurrence": "Google Tasks ne prend en charge que les tâches uniques (non récurrentes).",
         "recurringTaskCompletion": "La complétion des tâches récurrentes peut être activée sur chaque instance dans la vue calendrier.",
         "dailyNoteRecurring": "Les événements récurrents ne sont pas pris en charge dans les notes quotidiennes. Veuillez utiliser un calendrier 'Note complète' à la place.",
         "inheritedProperty": "Cette propriété est héritée. Cliquez pour modifier l'événement récurrent parent.",

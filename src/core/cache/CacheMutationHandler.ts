@@ -1,10 +1,15 @@
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../PluginState';
 import { OFCEvent } from '../../types';
+import { isTask } from '../../types/tasks';
 
 import { t } from '../../features/i18n/i18n';
 import { CacheEntry } from './types';
-import { CalendarProvider, TaskBacklogProvider } from '../../providers/Provider';
+import {
+  CalendarProvider,
+  TaskBacklogProvider,
+  resolveProviderTaskSupport
+} from '../../providers/Provider';
 import { CacheContext } from './CacheSyncHandler';
 import { EventPathLocation } from '../EventStore';
 import { DateTime } from 'luxon';
@@ -77,6 +82,11 @@ export class CacheMutationHandler {
 
     if (!capabilities.canCreate) {
       showNotice(t('eventCache.readOnly'));
+      return false;
+    }
+
+    if (resolveProviderTaskSupport(capabilities) === 'none' && isTask(event)) {
+      showNotice(t('eventCache.tasksUnsupported'));
       return false;
     }
 
@@ -270,10 +280,12 @@ export class CacheMutationHandler {
 
     const { provider, event: oldEvent } = this.ctx.getProviderForEvent(eventId);
     newEvent = this.ensureDefaultTimedDurationOnAllDayTransition(oldEvent, newEvent);
+    if (oldEvent.uid && !newEvent.uid) {
+      newEvent = { ...newEvent, uid: oldEvent.uid };
+    }
     if (oldEvent.type === 'single' && newEvent.type === 'single') {
       newEvent = {
         ...newEvent,
-        ...(oldEvent.uid && !newEvent.uid ? { uid: oldEvent.uid } : {}),
         ...(oldEvent.recurringEventId && !newEvent.recurringEventId
           ? { recurringEventId: oldEvent.recurringEventId }
           : {}),
@@ -284,8 +296,14 @@ export class CacheMutationHandler {
     }
     const calendarId = originalDetails.calendarId;
 
-    if (!provider.getCapabilities().canEdit) {
+    const capabilities = provider.getCapabilities();
+    if (!capabilities.canEdit) {
       throw new Error(`Calendar of type "${provider.type}" does not support editing events.`);
+    }
+
+    if (resolveProviderTaskSupport(capabilities) === 'none' && isTask(newEvent)) {
+      showNotice(t('eventCache.tasksUnsupported'));
+      return false;
     }
 
     const recurringManager = await this.ctx.getRecurringEventManager();
@@ -461,9 +479,16 @@ export class CacheMutationHandler {
   ): Promise<void> {
     const originalDetails = this.ctx.store.getEventDetails(eventId);
     const calendarId = originalDetails?.calendarId;
+    if (calendarId) {
+      const capabilities = PluginState.getProviderRegistry().getCapabilities(calendarId);
+      if (resolveProviderTaskSupport(capabilities) === 'none') {
+        throw new Error(t('eventCache.tasksUnsupported'));
+      }
+    }
     const recurringManager = await this.ctx.getRecurringEventManager();
     await recurringManager.toggleRecurringInstance(eventId, instanceDate, isDone);
     this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+    this.ctx.timeEngine.scheduleCacheRebuild();
     if (calendarId) {
       await recordMilestoneAction('updated', calendarId);
     }
@@ -476,10 +501,18 @@ export class CacheMutationHandler {
   ): Promise<void> {
     const originalDetails = this.ctx.store.getEventDetails(masterEventId);
     const calendarId = originalDetails?.calendarId;
+    if (calendarId && isTask(newEventData)) {
+      const capabilities = PluginState.getProviderRegistry().getCapabilities(calendarId);
+      if (resolveProviderTaskSupport(capabilities) === 'none') {
+        showNotice(t('eventCache.tasksUnsupported'));
+        return;
+      }
+    }
     const eventForStorage = this.ctx.enhancer.prepareForStorage(newEventData);
     const recurringManager = await this.ctx.getRecurringEventManager();
     await recurringManager.modifyRecurringInstance(masterEventId, instanceDate, eventForStorage);
     this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+    this.ctx.timeEngine.scheduleCacheRebuild();
     if (calendarId) {
       await recordMilestoneAction('updated', calendarId);
     }

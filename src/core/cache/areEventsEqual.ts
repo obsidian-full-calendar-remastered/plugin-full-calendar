@@ -71,7 +71,7 @@ export function areEventsEqual(a: OFCEvent, b: OFCEvent): boolean {
     if (a.date !== b.date || a.endDate !== b.endDate) {
       return false;
     }
-    if (a.completed !== b.completed) {
+    if ((a.completed ?? undefined) !== (b.completed ?? undefined)) {
       return false;
     }
     return true;

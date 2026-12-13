@@ -310,7 +310,8 @@
     "createFailed": "Failed to create event. Change has been reverted.",
     "deleteFailed": "Failed to delete event. Change has been reverted.",
     "updateFailed": "Failed to update event. Change has been reverted.",
-    "movePartialSuccess": "Event moved successfully, but some children may not have been moved."
+    "movePartialSuccess": "Event moved successfully, but some children may not have been moved.",
+    "tasksUnsupported": "This calendar does not support tasks."
   },
   "recurEvents": {
     "promotingChildren": "Promoting {{count}} child event(s).",
@@ -1419,7 +1420,7 @@
         "options": {
           "label": "Options",
           "allDay": "All day",
-          "isTask": "Is a Task",
+          "isTask": "Task",
           "completed": "Completed"
         },
         "notification": {
@@ -1439,7 +1440,8 @@
             "daily": "Daily",
             "weekly": "Weekly",
             "monthly": "Monthly",
-            "yearly": "Yearly"
+            "yearly": "Yearly",
+            "custom": "Custom (RRULE)"
           },
           "repeatEvery": "Repeat every",
           "day": "day",
@@ -1465,6 +1467,10 @@
         }
       },
       "tooltips": {
+        "task": "Adds a checkbox to this event so you can track and complete it as a task.",
+        "taskOnlyCalendar": "Items in this calendar are always tasks and include a completion checkbox.",
+        "tasksUnsupportedOnCalendar": "This calendar does not support tasks. Moving this item here will remove its task checkbox and completion status.",
+        "googleTaskRecurrence": "Google Tasks only supports single (non-recurring) tasks.",
         "recurringTaskCompletion": "Completion for recurring tasks can be toggled on individual instances in the calendar view.",
         "dailyNoteRecurring": "Recurring events are not supported in Daily Notes. Please use a 'Full Note' calendar instead.",
         "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",

@@ -15,6 +15,7 @@
 import { DateTime } from 'luxon';
 import { RRule, rrulestr } from 'rrule';
 import { OFCEvent, EventLocation } from '../types';
+import { isTask } from '../types/tasks';
 import EventCache from './EventCache';
 import { EventFilterSortEngine } from './EventFilterSortEngine';
 import { resolveEffectiveTimezone } from '../features/timezone/Timezone';
@@ -60,15 +61,8 @@ const parseRecurringStart = (event: Extract<OFCEvent, { type: 'rrule' }>): DateT
   );
 };
 
-const isTaskEvent = (event: OFCEvent): boolean => {
-  return (
-    ('completed' in event && event.completed !== undefined) ||
-    ('isTask' in event && Boolean(event.isTask))
-  );
-};
-
 const shouldExcludeFromTimeState = (event: OFCEvent): boolean => {
-  return event.allDay && isTaskEvent(event);
+  return event.allDay && isTask(event);
 };
 
 const compareCurrentEventPriority = (

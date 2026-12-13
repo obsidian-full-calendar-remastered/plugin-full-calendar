@@ -271,7 +271,8 @@
     "createFailed": "Creazione dell'evento non riuscita. La modifica è stata annullata.",
     "deleteFailed": "Eliminazione dell'evento non riuscita. La modifica è stata annullata.",
     "updateFailed": "Aggiornamento dell'evento non riuscito. La modifica è stata annullata.",
-    "movePartialSuccess": "Evento spostato con successo, ma alcuni elementi secondari potrebbero non essere stati spostati."
+    "movePartialSuccess": "Evento spostato con successo, ma alcuni elementi secondari potrebbero non essere stati spostati.",
+    "tasksUnsupported": "Questo calendario non supporta i task."
   },
   "recurEvents": {
     "promotingChildren": "Promozione di {{count}} evento/i figlio/i.",
@@ -1369,7 +1370,7 @@
         "options": {
           "label": "Opzioni",
           "allDay": "Tutto il giorno",
-          "isTask": "È un Task",
+          "isTask": "Task",
           "completed": "Completato"
         },
         "notification": {
@@ -1389,7 +1390,8 @@
             "daily": "Giornaliero",
             "weekly": "Settimanale",
             "monthly": "Mensile",
-            "yearly": "Annuale"
+            "yearly": "Annuale",
+            "custom": "Personalizzata (RRULE)"
           },
           "repeatEvery": "Ripeti ogni",
           "day": "giorno",
@@ -1421,6 +1423,10 @@
         }
       },
       "tooltips": {
+        "task": "Aggiunge una casella di controllo a questo evento per monitorarlo e completarlo come task.",
+        "taskOnlyCalendar": "Gli elementi in questo calendario sono sempre task con una casella di controllo.",
+        "tasksUnsupportedOnCalendar": "Questo calendario non supporta i task. Spostare questo elemento qui rimuoverà la casella di controllo e lo stato di completamento.",
+        "googleTaskRecurrence": "Google Tasks supporta solo task singoli (non ricorrenti).",
         "recurringTaskCompletion": "Il completamento dei task ricorrenti può essere attivato sulle singole istanze nella vista calendario.",
         "dailyNoteRecurring": "Gli eventi ricorrenti non sono supportati nelle Note Giornaliere. Usa invece un calendario 'Nota completa'.",
         "inheritedProperty": "Questa proprietà è ereditata. Clicca per modificare l'evento ricorrente genitore.",

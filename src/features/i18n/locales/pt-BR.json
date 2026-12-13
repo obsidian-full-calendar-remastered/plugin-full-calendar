@@ -310,7 +310,8 @@
     "createFailed": "Falha ao criar o evento. A alteração foi revertida.",
     "deleteFailed": "Falha ao excluir o evento. A alteração foi revertida.",
     "updateFailed": "Falha ao atualizar o evento. A alteração foi revertida.",
-    "movePartialSuccess": "Evento movido com sucesso, mas alguns eventos filhos podem não ter sido movidos."
+    "movePartialSuccess": "Evento movido com sucesso, mas alguns eventos filhos podem não ter sido movidos.",
+    "tasksUnsupported": "Este calendário não oferece suporte a tarefas."
   },
   "recurEvents": {
     "promotingChildren": "Promovendo {{count}} evento(s) filho(s).",
@@ -1419,7 +1420,7 @@
         "options": {
           "label": "Opções",
           "allDay": "Dia inteiro",
-          "isTask": "É uma tarefa",
+          "isTask": "Tarefa",
           "completed": "Concluída"
         },
         "notification": {
@@ -1439,7 +1440,8 @@
             "daily": "Diariamente",
             "weekly": "Semanalmente",
             "monthly": "Mensalmente",
-            "yearly": "Anualmente"
+            "yearly": "Anualmente",
+            "custom": "Personalizada (RRULE)"
           },
           "repeatEvery": "Repetir a cada",
           "day": "dia",
@@ -1465,6 +1467,10 @@
         }
       },
       "tooltips": {
+        "task": "Adiciona uma caixa de seleção a este evento para que você possa acompanhá-lo e concluí-lo como tarefa.",
+        "taskOnlyCalendar": "Os itens deste calendário são sempre tarefas e incluem uma caixa de seleção.",
+        "tasksUnsupportedOnCalendar": "Este calendário não oferece suporte a tarefas. Mover este item para cá removerá a caixa de seleção e o status de conclusão.",
+        "googleTaskRecurrence": "O Google Tasks oferece suporte apenas a tarefas únicas (não recorrentes).",
         "recurringTaskCompletion": "A conclusão de tarefas recorrentes pode ser marcada ou desmarcada em cada instância na visualização do calendário.",
         "dailyNoteRecurring": "Eventos recorrentes não são compatíveis com notas diárias. Use um calendário de 'Nota completa'.",
         "caldavTaskRecurrence": "A recorrência VTODO existente é preservada, mas ainda não é possível criar ou alterar tarefas CalDAV recorrentes.",

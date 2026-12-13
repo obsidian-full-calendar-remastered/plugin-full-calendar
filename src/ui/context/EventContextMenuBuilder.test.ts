@@ -88,6 +88,67 @@ describe('EventContextMenuBuilder capabilities', () => {
       }).allowGenericTaskActions
     ).toBe(true);
   });
+
+  it('omits generic task actions when taskSupport is none', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'none'
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('omits generic task actions when taskSupport is task-only', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'task-only'
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('never allows generic task actions when taskSupport is none even if explicitly overridden', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'none',
+        contextMenu: {
+          allowGenericTaskActions: true
+        }
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('never allows generic task actions when taskSupport is task-only even if explicitly overridden', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'task-only',
+        contextMenu: {
+          allowGenericTaskActions: true
+        }
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('enables generic task actions when taskSupport is optional', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'optional'
+      }).allowGenericTaskActions
+    ).toBe(true);
+  });
 });
 
 describe('EventContextMenuBuilder timezone instanceDate handling', () => {

@@ -354,6 +354,7 @@ export class TaskNotesProvider
       canEdit: true,
       canDelete: false,
       hasCustomEditUI: true,
+      taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,
         providesNativeTaskSemantics: true

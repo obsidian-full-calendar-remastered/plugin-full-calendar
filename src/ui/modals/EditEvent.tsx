@@ -20,6 +20,7 @@ import { parseSubcategoryTitle } from '../../features/category/categoryParser';
 import { t } from '../../features/i18n/i18n';
 import { setIcon } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
+import { resolveProviderTaskSupport } from '../../providers/Provider';
 
 const Icon = ({ name }: { name: string }) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -82,7 +83,7 @@ const DaySelect = ({
   );
 };
 
-type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'rrule';
 
 interface EditEventProps {
   submit: (frontmatter: OFCEvent, calendarIndex: number) => Promise<void>;
@@ -139,6 +140,9 @@ export function computeSubmittedAlarms(
 }
 
 function getInitialRecurrenceType(event?: Partial<OFCEvent>): RecurrenceType {
+  if (event?.type === 'rrule') {
+    return 'rrule';
+  }
   if (event?.type !== 'recurring') {
     return 'none';
   }
@@ -199,22 +203,21 @@ export const EditEvent = ({
   const [category, setCategory] = useState(initialEvent?.category || '');
   const [location, setLocation] = useState(initialEvent?.location || '');
   const [description, setDescription] = useState(initialEvent?.description || '');
-  // const [isRecurring, setIsRecurring] = useState(initialEvent?.type === 'recurring' || false);
+  const isRruleEvent = initialEvent?.type === 'rrule';
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
     getInitialRecurrenceType(initialEvent)
   );
-  const isRecurring = recurrenceType !== 'none';
   const [allDay, setAllDay] = useState(initialEvent?.allDay || false);
   const [calendarIndex, setCalendarIndex] = useState(defaultCalendarIndex);
   const calendarOptions = getEventCalendarOptions(calendars);
-  const [isTask, setIsTask] = useState(
+  const initialWasTask = Boolean(
     (initialEvent?.type === 'single' &&
       initialEvent.completed !== undefined &&
       initialEvent.completed !== null) ||
-      (initialEvent?.type === 'recurring' && initialEvent.isTask) ||
-      (initialEvent?.type === 'rrule' && initialEvent.isTask) ||
-      false
+    (initialEvent?.type === 'recurring' && initialEvent.isTask) ||
+    (initialEvent?.type === 'rrule' && initialEvent.isTask)
   );
+  const [isTask, setIsTask] = useState(initialWasTask);
   const [complete, setComplete] = useState(
     initialEvent?.type === 'single' && initialEvent.completed
   );
@@ -270,41 +273,43 @@ export const EditEvent = ({
   const isDailyNoteCalendar =
     selectedCalendar.type === 'dailynote' || selectedCalendar.type === 'journals';
   const isCalDAVTaskCalendar = selectedCalendar.type === 'caldavtasks';
+  const isGoogleTasksCalendar = selectedCalendar.type === 'googletasks';
+  const calendarSupportsRecurrence =
+    !isDailyNoteCalendar && !isGoogleTasksCalendar && !(isCalDAVTaskCalendar && mode === 'create');
+  const effectiveRecurrenceType: RecurrenceType = calendarSupportsRecurrence
+    ? recurrenceType
+    : 'none';
+  const isRecurringSeries = effectiveRecurrenceType !== 'none';
+  const isRecurring = isRecurringSeries && effectiveRecurrenceType !== 'rrule';
   const provider = PluginState.getProviderRegistry().getInstance(selectedCalendar.id);
+  const providerCapabilities = provider?.getCapabilities();
+  const taskSupport = resolveProviderTaskSupport(providerCapabilities);
+  const supportsTasks = taskSupport !== 'none';
+  const isTaskOnlyCalendar = taskSupport === 'task-only';
+  const effectiveIsTask =
+    taskSupport === 'none' ? false : taskSupport === 'task-only' ? true : isTask;
   const useBooleanTaskCompletion = Boolean(
     provider &&
     'taskCompletionStyle' in provider &&
     (provider as { taskCompletionStyle: string }).taskCompletionStyle === 'boolean'
   );
-  const supportsProviderNotifications = Boolean(
-    PluginState.getProviderRegistry().getInstance(selectedCalendar.id)?.getCapabilities()
-      .supportsAlarms
-  );
+  const supportsProviderNotifications = Boolean(providerCapabilities?.supportsAlarms);
   const recurringTooltip = isDailyNoteCalendar
     ? t('modals.editEvent.tooltips.dailyNoteRecurring')
-    : '';
-
-  useEffect(() => {
-    // If user switches to a daily note calendar, force recurrence off.
-    if (isDailyNoteCalendar) {
-      setRecurrenceType('none');
-    }
-  }, [isDailyNoteCalendar]);
-
-  useEffect(() => {
-    if (isCalDAVTaskCalendar) {
-      setIsTask(true);
-      if (mode === 'create') setRecurrenceType('none');
-    }
-  }, [isCalDAVTaskCalendar, mode]);
+    : isGoogleTasksCalendar
+      ? t('modals.editEvent.tooltips.googleTaskRecurrence')
+      : '';
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    let completedValue: string | boolean | null = null;
-    if (isTask) {
-      completedValue = complete || false;
-    }
+    const isSameCalendarEdit =
+      mode === 'edit' && selectedCalendar.id === calendars[defaultCalendarIndex]?.id;
+    const completedValue: string | boolean | null | undefined = effectiveIsTask
+      ? complete || false
+      : initialWasTask && isSameCalendarEdit
+        ? null
+        : undefined;
 
     const timeInfo = allDay
       ? { allDay: true as const }
@@ -312,28 +317,37 @@ export const EditEvent = ({
 
     let eventData: Partial<OFCEvent>;
 
-    if (recurrenceType === 'none') {
+    if (effectiveRecurrenceType === 'rrule' && initialEvent?.type === 'rrule') {
+      eventData = {
+        type: 'rrule',
+        startDate: date || initialEvent.startDate || '',
+        endDate: initialEvent.endDate ?? null,
+        rrule: initialEvent.rrule || '',
+        skipDates: initialEvent.skipDates || [],
+        isTask: effectiveIsTask
+      };
+    } else if (effectiveRecurrenceType === 'none') {
       eventData = {
         type: 'single',
         date: date || '',
         endDate: endDate || null,
-        completed: completedValue
+        ...(completedValue !== undefined ? { completed: completedValue } : {})
       };
     } else {
       const recurringData: Partial<OFCEvent> & { type: 'recurring' } = {
         type: 'recurring',
         startRecur: date || undefined,
         endRecur: endRecur,
-        isTask: isTask,
+        isTask: effectiveIsTask,
         skipDates: initialEvent?.type === 'recurring' ? initialEvent.skipDates : [],
         repeatInterval: repeatInterval > 1 ? repeatInterval : undefined
       };
 
-      if (recurrenceType === 'daily') {
+      if (effectiveRecurrenceType === 'daily') {
         recurringData.fcrDaily = true;
-      } else if (recurrenceType === 'weekly') {
+      } else if (effectiveRecurrenceType === 'weekly') {
         recurringData.daysOfWeek = daysOfWeek as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
-      } else if (recurrenceType === 'monthly' && date) {
+      } else if (effectiveRecurrenceType === 'monthly' && date) {
         // START MODIFICATION
         if (monthlyMode === 'onThe') {
           recurringData.repeatOn = { week: repeatOnWeek, weekday: repeatOnWeekday };
@@ -343,7 +357,7 @@ export const EditEvent = ({
           recurringData.repeatOn = undefined; // Ensure mutual exclusivity
         }
         // END MODIFICATION
-      } else if (recurrenceType === 'yearly' && date) {
+      } else if (effectiveRecurrenceType === 'yearly' && date) {
         const dt = DateTime.fromISO(date);
         recurringData.month = dt.month;
         recurringData.dayOfMonth = dt.day;
@@ -545,44 +559,69 @@ export const EditEvent = ({
           </div>
         </div>
 
-        <div className="setting-item">
-          <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
-          </div>
-          <div className="setting-item-control options-group">
-            <label>
-              <input
-                type="checkbox"
-                checked={isTask}
-                onChange={e => setIsTask(e.target.checked)}
-                disabled={isCalDAVTaskCalendar}
-              />
-              <span> {t('modals.editEvent.fields.options.isTask')}</span>
-            </label>
-            {isTask && (
+        {supportsTasks ? (
+          <div className="setting-item">
+            <div className="setting-item-info">
+              <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
+            </div>
+            <div className="setting-item-control options-group">
               <label
-                title={isRecurring ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''}
+                title={
+                  isTaskOnlyCalendar
+                    ? t('modals.editEvent.tooltips.taskOnlyCalendar')
+                    : t('modals.editEvent.tooltips.task')
+                }
               >
                 <input
                   type="checkbox"
-                  checked={isRecurring ? false : !!complete}
-                  onChange={e =>
-                    !isRecurring &&
-                    setComplete(
-                      e.target.checked
-                        ? useBooleanTaskCompletion
-                          ? true
-                          : DateTime.now().toISO()
-                        : false
-                    )
-                  }
-                  disabled={isRecurring}
+                  checked={effectiveIsTask}
+                  onChange={e => setIsTask(e.target.checked)}
+                  disabled={isTaskOnlyCalendar}
                 />
-                <span> {t('modals.editEvent.fields.options.completed')}</span>
+                <span> {t('modals.editEvent.fields.options.isTask')}</span>
               </label>
-            )}
+              {effectiveIsTask && (
+                <label
+                  title={
+                    isRecurringSeries ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={isRecurringSeries ? false : !!complete}
+                    onChange={e =>
+                      !isRecurringSeries &&
+                      setComplete(
+                        e.target.checked
+                          ? useBooleanTaskCompletion
+                            ? true
+                            : DateTime.now().toISO()
+                          : false
+                      )
+                    }
+                    disabled={isRecurringSeries}
+                  />
+                  <span> {t('modals.editEvent.fields.options.completed')}</span>
+                </label>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          mode === 'edit' &&
+          initialWasTask &&
+          isTask && (
+            <div className="setting-item">
+              <div className="setting-item-info">
+                <div className="setting-item-name">
+                  {t('modals.editEvent.fields.options.label')}
+                </div>
+                <div className="setting-item-description">
+                  {t('modals.editEvent.tooltips.tasksUnsupportedOnCalendar')}
+                </div>
+              </div>
+            </div>
+          )
+        )}
 
         {enableReminders && (
           <div className="setting-item">
@@ -697,9 +736,9 @@ export const EditEvent = ({
               </div>
               <div className="setting-item-control">
                 <select
-                  value={recurrenceType}
+                  value={effectiveRecurrenceType}
                   onChange={e => setRecurrenceType(e.target.value as RecurrenceType)}
-                  disabled={isDailyNoteCalendar || isCalDAVTaskCalendar}
+                  disabled={isDailyNoteCalendar || isCalDAVTaskCalendar || isGoogleTasksCalendar}
                   title={
                     isCalDAVTaskCalendar
                       ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
@@ -707,6 +746,11 @@ export const EditEvent = ({
                   }
                 >
                   <option value="none">{t('modals.editEvent.fields.repeats.options.none')}</option>
+                  {isRruleEvent && (
+                    <option value="rrule">
+                      {t('modals.editEvent.fields.repeats.options.custom')}
+                    </option>
+                  )}
                   <option value="daily">
                     {t('modals.editEvent.fields.repeats.options.daily')}
                   </option>

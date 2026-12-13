@@ -32,6 +32,7 @@ import { initializeI18n, t } from './features/i18n/i18n';
 import './styles.css';
 import { livePreviewCoordinator } from './features/livepreview/LivePreviewCoordinator';
 import { LoadDebugProfiler } from './utils/LoadDebugProfiler';
+import { resetOAuthProxyNoticeState } from './providers/utils/oauthProxyNotice';
 
 import { AppWithSettings } from './types/obsidian-ext';
 import { FullCalendarSettings, DEFAULT_SETTINGS } from './types/settings';
@@ -579,6 +580,7 @@ export default class FullCalendarPlugin extends Plugin {
     }
     PluginState.getProviderRegistry().stopListening();
     PluginState.getCache().stopListening();
+    resetOAuthProxyNoticeState();
     PluginState.clear();
     // NOTE: Per Obsidian plugin guidelines, do NOT detach leaves of custom views here.
     // Obsidian will handle stale views; detaching in onunload is considered an anti-pattern.

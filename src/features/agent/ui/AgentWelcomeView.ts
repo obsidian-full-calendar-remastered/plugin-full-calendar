@@ -6,9 +6,14 @@
  */
 
 import { setIcon } from 'obsidian';
+import { openExternalUrl } from '../../../utils/openExternalUrl';
 import { showNotice } from '../../../utils/showNotice';
 import { t } from '../../i18n/i18n';
-import { MANAGED_PLAN_CATALOG } from '../infrastructure/managed/protocol/managedTypes';
+import { isNormalizedAgentError } from '../domain/AgentError';
+import {
+  MANAGED_PLAN_CATALOG,
+  getPricingPlanUrl
+} from '../infrastructure/managed/protocol/managedTypes';
 
 interface StarterItem {
   label: string;
@@ -18,6 +23,7 @@ interface StarterItem {
 
 export interface AgentWelcomeOnboardingOptions {
   shouldShow: () => boolean;
+  isTrialClaimedOnAnotherDevice?: () => boolean;
   onStartTrial: () => Promise<boolean>;
   onActivateLicense: (key: string) => Promise<void>;
   onSwitchToByok: () => Promise<void>;
@@ -118,43 +124,61 @@ export class AgentWelcomeView {
     const grid = this.rootEl.createDiv({ cls: 'ofc-agent-onboarding-grid' });
     const trialCredits = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
 
-    // Card 1: Start Instantly (Recommended)
+    const trialClaimedElsewhere = Boolean(onboarding.isTrialClaimedOnAnotherDevice?.());
+
+    // Card 1: Start Instantly (or License Activation when trial was already claimed on another device)
     const instantCard = grid.createDiv({
       cls: 'ofc-agent-onboarding-card ofc-agent-onboarding-card-featured'
     });
     const instantTop = instantCard.createDiv({ cls: 'ofc-agent-onboarding-card-top' });
     instantTop.createSpan({
       cls: 'ofc-agent-onboarding-badge',
-      text: t('agent.welcome.recommended')
+      text: trialClaimedElsewhere
+        ? t('agent.managed.licenseActivationName')
+        : t('agent.welcome.recommended')
     });
     instantCard.createEl('h4', {
       cls: 'ofc-agent-onboarding-card-title',
-      text: t('agent.welcome.startInstantly')
+      text: trialClaimedElsewhere
+        ? t('agent.managed.activateKey')
+        : t('agent.welcome.startInstantly')
     });
     instantCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-desc',
-      text: t('agent.welcome.trialCardDesc', {
-        credits: trialCredits,
-        estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
-      })
+      text: trialClaimedElsewhere
+        ? t('agent.managed.trialClaimedOtherDeviceDesc')
+        : t('agent.welcome.trialCardDesc', {
+            credits: trialCredits,
+            estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+          })
     });
-    instantCard.createEl('p', {
-      cls: 'ofc-agent-onboarding-card-meta',
-      text: t('agent.welcome.trialCardMeta')
-    });
+    if (!trialClaimedElsewhere) {
+      instantCard.createEl('p', {
+        cls: 'ofc-agent-onboarding-card-meta',
+        text: t('agent.welcome.trialCardMeta')
+      });
+    }
 
-    const startBtn = instantCard.createEl('button', {
-      cls: 'mod-cta ofc-agent-onboarding-btn',
-      text: t('agent.welcome.startFreeTrial'),
-      attr: { type: 'button' }
-    });
+    const startBtn = trialClaimedElsewhere
+      ? null
+      : instantCard.createEl('button', {
+          cls: 'mod-cta ofc-agent-onboarding-btn',
+          text: t('agent.welcome.startFreeTrial'),
+          attr: { type: 'button' }
+        });
 
-    const licenseToggle = instantCard.createEl('button', {
-      cls: 'ofc-agent-onboarding-link',
-      text: t('agent.welcome.alreadyHaveLicense'),
-      attr: { type: 'button' }
+    const licenseToggle = trialClaimedElsewhere
+      ? null
+      : instantCard.createEl('button', {
+          cls: 'ofc-agent-onboarding-link',
+          text: t('agent.welcome.alreadyHaveLicense'),
+          attr: { type: 'button' }
+        });
+    const licenseRow = instantCard.createDiv({
+      cls: trialClaimedElsewhere
+        ? 'ofc-agent-onboarding-license'
+        : 'ofc-agent-onboarding-license is-hidden'
     });
-    const licenseRow = instantCard.createDiv({ cls: 'ofc-agent-onboarding-license is-hidden' });
     const licenseInput = licenseRow.createEl('input', {
       attr: {
         type: 'password',
@@ -162,9 +186,21 @@ export class AgentWelcomeView {
       }
     });
     const activateKeyBtn = licenseRow.createEl('button', {
-      cls: 'ofc-agent-btn ofc-agent-btn-secondary',
+      cls: trialClaimedElsewhere
+        ? 'mod-cta ofc-agent-btn'
+        : 'ofc-agent-btn ofc-agent-btn-secondary',
       text: t('agent.welcome.activate'),
       attr: { type: 'button' }
+    });
+    const upgradePlanLink = trialClaimedElsewhere
+      ? instantCard.createEl('button', {
+          cls: 'ofc-agent-onboarding-link',
+          text: t('agent.managed.upgradeTo', { plan: MANAGED_PLAN_CATALOG.pro.title }),
+          attr: { type: 'button' }
+        })
+      : null;
+    upgradePlanLink?.addEventListener('click', () => {
+      openExternalUrl(getPricingPlanUrl('pro'));
     });
 
     // Card 2: Bring Your Own Key (Free Forever)
@@ -194,12 +230,12 @@ export class AgentWelcomeView {
     });
 
     const setBusy = (busy: boolean) => {
-      startBtn.disabled = busy;
+      if (startBtn) startBtn.disabled = busy;
       activateKeyBtn.disabled = busy;
       byokBtn.disabled = busy;
     };
 
-    startBtn.addEventListener('click', () => {
+    startBtn?.addEventListener('click', () => {
       void (async () => {
         setBusy(true);
         startBtn.setText(t('agent.welcome.activatingTrial'));
@@ -212,14 +248,20 @@ export class AgentWelcomeView {
           setBusy(false);
           startBtn.setText(t('agent.welcome.startFreeTrial'));
         } catch (err) {
-          showNotice(err instanceof Error ? err.message : t('agent.welcome.unableToStartTrial'));
+          const msg =
+            isNormalizedAgentError(err) && err.code === 'trial_registration_blocked'
+              ? t('agent.managed.trialClaimedOtherDeviceDesc')
+              : err instanceof Error
+                ? err.message
+                : t('agent.welcome.unableToStartTrial');
+          showNotice(msg);
           setBusy(false);
           startBtn.setText(t('agent.welcome.startFreeTrial'));
         }
       })();
     });
 
-    licenseToggle.addEventListener('click', () => {
+    licenseToggle?.addEventListener('click', () => {
       licenseRow.classList.toggle('is-hidden');
       if (!licenseRow.classList.contains('is-hidden')) {
         licenseInput.focus();

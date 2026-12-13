@@ -234,10 +234,23 @@ export interface IManagedUsageService {
   subscribe(listener: (snapshot: AccountUsageSnapshot | null) => void): () => void;
 }
 
+export interface VaultTrialClaim {
+  principalId: string;
+  keyId?: string;
+}
+
+export interface ManagedSessionHint {
+  planTier?: ManagedPlanTier;
+  principalId?: string;
+}
+
+export type LocalSessionKind = 'trial' | 'paid' | null;
+
 export interface IManagedActivationService {
   activateLicense(rawLicenseKey: string, deviceLabel?: string): Promise<ManagedSessionMetadata>;
   deactivateDevice(): Promise<void>;
   hasActiveSession(): boolean;
+  getLocalSessionKind(): LocalSessionKind;
 }
 
 export type TrialRegistrationOutcome =
@@ -251,4 +264,6 @@ export interface IManagedAccountService {
     signal?: AbortSignal
   ): Promise<{ session: ManagedSessionMetadata; usage: AccountUsageSnapshot }>;
   refreshSession(): Promise<void>;
+  isTrialClaimedOnAnotherDevice(): boolean;
+  canReconnectTrialOnThisDevice(): boolean;
 }

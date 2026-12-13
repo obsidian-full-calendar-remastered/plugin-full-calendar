@@ -2477,7 +2477,10 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
-      }
+      },
+      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
     }
   }
 }

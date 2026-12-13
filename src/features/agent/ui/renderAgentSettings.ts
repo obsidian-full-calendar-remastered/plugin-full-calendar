@@ -15,9 +15,9 @@ import {
   AGENT_DOCS_LINKS,
   buildByokClientOptions,
   ensureAgentSettings,
-  ensureManagedAgentSettings,
-  persistManagedSession
+  ensureManagedAgentSettings
 } from '../core/agentSettings';
+import { createPluginManagedSubsystem } from '../core/createPluginManagedSubsystem';
 import { SpecLoader } from '../core/SpecLoader';
 import { AgentAuditModal } from './AgentAuditModal';
 import { bindAsyncButtonAction } from './uiButtonUtils';
@@ -25,10 +25,7 @@ import { showNotice } from '../../../utils/showNotice';
 import type { AgentStorage } from '../core/AgentStorage';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
-import {
-  createManagedAgentSubsystem,
-  renderManagedSettingsSection
-} from '../infrastructure/managed';
+import { renderManagedSettingsSection } from '../infrastructure/managed';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
@@ -199,12 +196,7 @@ function renderByokSettingsSection(
 
 function renderManagedModeSection(targetEl: HTMLElement, plugin: FullCalendarPlugin): void {
   const subsystem =
-    plugin.agentManager?.getManagedSubsystem?.() ??
-    createManagedAgentSubsystem({
-      app: plugin.app,
-      getGatewayUrl: () => ensureManagedAgentSettings().gatewayUrl,
-      onSessionUpdated: persistManagedSession
-    });
+    plugin.agentManager?.getManagedSubsystem?.() ?? createPluginManagedSubsystem(plugin.app);
 
   renderManagedSettingsSection(targetEl, {
     app: plugin.app,

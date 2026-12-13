@@ -22,6 +22,7 @@ import {
   getBuildEnvironment,
   getPricingPlanUrl
 } from '../protocol/managedTypes';
+import { resolveEffectiveManagedTier } from '../identity/ManagedSessionStore';
 import { startTrialWithVerification } from './ExternalVerificationModal';
 
 export interface ManagedSettingsSectionDeps {
@@ -59,11 +60,19 @@ export function renderManagedSettingsSection(
 
   // 1. Visual Plan & Free Trial Comparison Grid
   const plansGrid = containerEl.createDiv({ cls: 'ofc-managed-plans-grid' });
-  const activeTier =
-    deps.usageService.getUsageSnapshot()?.planTier ?? deps.getManagedSettings().planTier;
+  const hasSession = deps.activationService.hasActiveSession();
+  const localKind = deps.activationService.getLocalSessionKind();
+  const cachedSnapshot = deps.usageService.getUsageSnapshot();
+  const syncedTier = deps.getManagedSettings().planTier;
+  const activeTier = resolveEffectiveManagedTier({
+    hasActiveSession: hasSession,
+    localKind,
+    snapshotTier: cachedSnapshot?.planTier,
+    syncedTier
+  });
 
   for (const plan of PLAN_CARDS) {
-    const isActivePlan = activeTier === plan.id && deps.activationService.hasActiveSession();
+    const isActivePlan = activeTier === plan.id && hasSession;
     const card = plansGrid.createDiv({
       cls: isActivePlan
         ? 'ofc-managed-plan-card ofc-managed-plan-card-active'
@@ -101,18 +110,23 @@ export function renderManagedSettingsSection(
   }
 
   // 2. Live Account & Credit Balance Banner
+  const trialClaimedElsewhere = deps.accountService.isTrialClaimedOnAnotherDevice();
+  const canReconnectLocalTrial = deps.accountService.canReconnectTrialOnThisDevice();
   const statusContainer = containerEl.createDiv({ cls: 'ofc-managed-status-panel' });
   const renderSummary = (snapshot: AccountUsageSnapshot | null) => {
     statusContainer.empty();
-    const meta = deps.getManagedSettings();
+    const currentlyActive = deps.activationService.hasActiveSession();
 
-    if (!deps.activationService.hasActiveSession() || !snapshot) {
+    if (!currentlyActive || !snapshot) {
       const trialCreditsStr = formatNumber(MANAGED_PLAN_CATALOG.trial.grantWtc);
+      const displayPlan = activeTier ?? (canReconnectLocalTrial ? 'trial' : undefined);
       statusContainer.createEl('p', {
         cls: 'ofc-managed-status-line',
-        text: meta.planTier
-          ? t('agent.managed.configuredPlanStatus', { plan: meta.planTier })
-          : t('agent.managed.noActiveSessionStatus', { credits: trialCreditsStr })
+        text: trialClaimedElsewhere
+          ? t('agent.managed.trialClaimedOtherDeviceStatus')
+          : displayPlan
+            ? t('agent.managed.configuredPlanStatus', { plan: displayPlan })
+            : t('agent.managed.noActiveSessionStatus', { credits: trialCreditsStr })
       });
       statusContainer.createEl('p', {
         cls: 'ofc-managed-status-sub',
@@ -147,8 +161,8 @@ export function renderManagedSettingsSection(
 
   renderSummary(deps.usageService.getUsageSnapshot());
 
-  // 3. Free trial registration (hidden when a trial or paid license session is already active)
-  if (!deps.activationService.hasActiveSession()) {
+  // 3. Free trial registration (hidden when a session is active or the vault's trial is already claimed on another device)
+  if (!deps.activationService.hasActiveSession() && !trialClaimedElsewhere) {
     new Setting(containerEl)
       .setName(t('agent.managed.freeTrialName'))
       .setDesc(
@@ -182,7 +196,11 @@ export function renderManagedSettingsSection(
 
   // 4. License key activation (Pro $7 / Power $11)
   let rawLicenseInput = '';
-  const currentMasked = deps.getManagedSettings().licenseKeyMasked;
+  const currentMasked =
+    hasSession &&
+    (localKind === 'paid' || (!localKind && (activeTier === 'pro' || activeTier === 'power')))
+      ? deps.getManagedSettings().licenseKeyMasked
+      : undefined;
   new Setting(containerEl)
     .setName(t('agent.managed.licenseActivationName'))
     .setDesc(
@@ -218,48 +236,65 @@ export function renderManagedSettingsSection(
       );
     });
 
-  // 5. Usage sync & deactivation (deactivation only applies to multi-device paid plans)
-  const canDeactivateDevice =
-    deps.activationService.hasActiveSession() && (activeTier === 'pro' || activeTier === 'power');
-  const syncSetting = new Setting(containerEl)
-    .setName(t('agent.managed.accountSyncName'))
-    .setDesc(
-      canDeactivateDevice
-        ? t('agent.managed.accountSyncDescDeactivate')
-        : t('agent.managed.accountSyncDescRefresh')
-    )
-    .addButton(btn => {
-      bindAsyncButtonAction(
-        btn,
-        {
-          idleText: t('agent.managed.refreshBalance'),
-          fallbackError: t('agent.managed.unableToRefreshBalance')
-        },
-        async () => {
-          const fresh = await deps.usageService.refreshUsage();
-          renderSummary(fresh);
-          showNotice(t('agent.managed.balanceRefreshedNotice'));
-        }
-      );
-    });
+  // 5. Usage sync & deactivation (only shown when this device has a session or can reconnect its own trial)
+  if (hasSession || canReconnectLocalTrial) {
+    const canDeactivateDevice =
+      hasSession &&
+      (localKind === 'paid' || (!localKind && (activeTier === 'pro' || activeTier === 'power')));
+    const syncSetting = new Setting(containerEl)
+      .setName(t('agent.managed.accountSyncName'))
+      .setDesc(
+        canDeactivateDevice
+          ? t('agent.managed.accountSyncDescDeactivate')
+          : t('agent.managed.accountSyncDescRefresh')
+      )
+      .addButton(btn => {
+        bindAsyncButtonAction(
+          btn,
+          {
+            idleText: t('agent.managed.refreshBalance'),
+            fallbackError: t('agent.managed.unableToRefreshBalance')
+          },
+          async () => {
+            const wasActive = deps.activationService.hasActiveSession();
+            try {
+              const fresh = await deps.usageService.refreshUsage();
+              showNotice(t('agent.managed.balanceRefreshedNotice'));
+              if (!wasActive || fresh.planTier !== activeTier) {
+                deps.onStateChanged?.();
+                renderManagedSettingsSection(containerEl, deps);
+              } else {
+                renderSummary(fresh);
+              }
+            } catch (err) {
+              if (wasActive && !deps.activationService.hasActiveSession()) {
+                deps.onStateChanged?.();
+                renderManagedSettingsSection(containerEl, deps);
+              }
+              throw err;
+            }
+          }
+        );
+      });
 
-  if (canDeactivateDevice) {
-    syncSetting.addButton(btn => {
-      btn.setClass('mod-warning');
-      bindAsyncButtonAction(
-        btn,
-        {
-          idleText: t('agent.managed.deactivateDevice'),
-          fallbackError: t('agent.managed.deactivationFailed')
-        },
-        async () => {
-          await deps.activationService.deactivateDevice();
-          showNotice(t('agent.managed.deviceDeactivatedNotice'));
-          deps.onStateChanged?.();
-          renderManagedSettingsSection(containerEl, deps);
-        }
-      );
-    });
+    if (canDeactivateDevice) {
+      syncSetting.addButton(btn => {
+        btn.setClass('mod-warning');
+        bindAsyncButtonAction(
+          btn,
+          {
+            idleText: t('agent.managed.deactivateDevice'),
+            fallbackError: t('agent.managed.deactivationFailed')
+          },
+          async () => {
+            await deps.activationService.deactivateDevice();
+            showNotice(t('agent.managed.deviceDeactivatedNotice'));
+            deps.onStateChanged?.();
+            renderManagedSettingsSection(containerEl, deps);
+          }
+        );
+      });
+    }
   }
 
   // 6. Non-production gateway override (hidden in production builds)

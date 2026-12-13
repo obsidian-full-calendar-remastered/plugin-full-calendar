@@ -13,16 +13,13 @@ import { AgentCalendarBridge } from './tools/AgentCalendarBridge';
 import { SpecLoader } from './core/SpecLoader';
 import { AgentClient } from './core/AgentClient';
 import { AgentEngine } from './core/AgentEngine';
-import {
-  buildByokClientOptions,
-  ensureAgentSettings,
-  persistManagedSession
-} from './core/agentSettings';
+import { buildByokClientOptions, ensureAgentSettings } from './core/agentSettings';
+import { createPluginManagedSubsystem } from './core/createPluginManagedSubsystem';
 import type { IAgentClient } from './domain/contracts/IAgentClient';
 import {
   type ManagedAgentSubsystem,
-  createManagedAgentSubsystem,
-  promptManagedOnboarding
+  promptManagedOnboarding,
+  resolveEffectiveManagedTier
 } from './infrastructure/managed';
 import {
   MANAGED_PLAN_CATALOG,
@@ -68,11 +65,7 @@ export class AgentManager {
 
   public getManagedSubsystem(): ManagedAgentSubsystem {
     if (!this.managedSubsystem) {
-      this.managedSubsystem = createManagedAgentSubsystem({
-        app: this.plugin.app,
-        getGatewayUrl: () => PluginState.getSettings().agent?.managed?.gatewayUrl,
-        onSessionUpdated: persistManagedSession
-      });
+      this.managedSubsystem = createPluginManagedSubsystem(this.plugin.app);
     }
     return this.managedSubsystem;
   }
@@ -134,11 +127,14 @@ export class AgentManager {
     if (mode !== 'managed') {
       return null;
     }
-    const snapshot = this.managedSubsystem?.usageService.getUsageSnapshot();
-    if (snapshot) {
-      return snapshot.planTier;
-    }
-    return PluginState.getSettings().agent?.managed?.planTier ?? 'trial';
+    const subsystem = this.getManagedSubsystem();
+    const effective = resolveEffectiveManagedTier({
+      hasActiveSession: subsystem.activationService.hasActiveSession(),
+      localKind: subsystem.activationService.getLocalSessionKind(),
+      snapshotTier: subsystem.usageService.getUsageSnapshot()?.planTier,
+      syncedTier: PluginState.getSettings().agent?.managed?.planTier
+    });
+    return effective ?? 'trial';
   }
 
   private getManagedOnboardingOptions() {
@@ -148,6 +144,8 @@ export class AgentManager {
         if (mode !== 'managed') return false;
         return !this.getManagedSubsystem().activationService.hasActiveSession();
       },
+      isTrialClaimedOnAnotherDevice: () =>
+        this.getManagedSubsystem().accountService.isTrialClaimedOnAnotherDevice(),
       onStartTrial: async () => {
         const subsystem = this.getManagedSubsystem();
         const activated = await startTrialWithVerification(
@@ -184,6 +182,13 @@ export class AgentManager {
 
     const subsystem = this.getManagedSubsystem();
     if (!subsystem.activationService.hasActiveSession()) {
+      if (subsystem.accountService.isTrialClaimedOnAnotherDevice()) {
+        return {
+          label: t('agent.managed.trialOnOtherDeviceStrip'),
+          showUpgrade: true,
+          isWarning: true
+        };
+      }
       return {
         label: 'Free trial ready · GDPR EU',
         showUpgrade: false,
@@ -193,7 +198,12 @@ export class AgentManager {
 
     const snapshot = subsystem.usageService.getUsageSnapshot();
     if (!snapshot) {
-      const tier = ag?.managed?.planTier ?? 'trial';
+      const tier =
+        resolveEffectiveManagedTier({
+          hasActiveSession: true,
+          localKind: subsystem.activationService.getLocalSessionKind(),
+          syncedTier: ag?.managed?.planTier
+        }) ?? 'trial';
       const tierLabel = MANAGED_PLAN_CATALOG[tier].title;
       return {
         label: `${tierLabel} · GDPR EU`,

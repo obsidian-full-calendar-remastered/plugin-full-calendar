@@ -60,10 +60,9 @@ function rotr(value: number, bits: number): number {
 }
 
 /**
- * Computes lowercase hexadecimal SHA-256 digest of a UTF-8 string synchronously.
+ * Computes raw 32-byte SHA-256 digest of a byte array synchronously.
  */
-export function sha256HexSync(input: string): string {
-  const bytes = encodeUtf8Bytes(input);
+export function sha256BytesSync(bytes: Uint8Array): Uint8Array {
   const bitLen = bytes.length * 8;
   const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
   const padded = new Uint8Array(paddedLen);
@@ -134,7 +133,25 @@ export function sha256HexSync(input: string): string {
     h7 = (h7 + h) >>> 0;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7].map(word => word.toString(16).padStart(8, '0')).join('');
+  const out = new Uint8Array(32);
+  const outView = new DataView(out.buffer);
+  const words = [h0, h1, h2, h3, h4, h5, h6, h7];
+  for (let i = 0; i < 8; i++) {
+    outView.setUint32(i * 4, words[i], false);
+  }
+  return out;
+}
+
+/**
+ * Computes lowercase hexadecimal SHA-256 digest of a UTF-8 string synchronously.
+ */
+export function sha256HexSync(input: string): string {
+  const digest = sha256BytesSync(encodeUtf8Bytes(input));
+  let hex = '';
+  for (let i = 0; i < digest.length; i++) {
+    hex += digest[i].toString(16).padStart(2, '0');
+  }
+  return hex;
 }
 
 /**

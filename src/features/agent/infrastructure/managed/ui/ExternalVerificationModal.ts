@@ -9,11 +9,8 @@ import { type App, Modal } from 'obsidian';
 import { t } from '../../../../i18n/i18n';
 import { openExternalUrl } from '../../../../../utils/openExternalUrl';
 import { showNotice } from '../../../../../utils/showNotice';
-import {
-  type AccountUsageSnapshot,
-  type IManagedAccountService,
-  MANAGED_PLAN_CATALOG
-} from '../protocol/managedTypes';
+import { microcreditsToWtc } from '../../../domain/Usage';
+import { type AccountUsageSnapshot, type IManagedAccountService } from '../protocol/managedTypes';
 
 /**
  * Shared trial registration + Turnstile verification orchestration used by
@@ -27,7 +24,8 @@ export async function startTrialWithVerification(
 ): Promise<boolean> {
   const outcome = await accountService.startAnonymousTrial();
   if (outcome.status === 'active') {
-    const creditsFormatted = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
+    const remainingCredits = microcreditsToWtc(outcome.usage.remainingMicrocredits);
+    const creditsFormatted = remainingCredits.toLocaleString('en-US');
     showNotice(
       t('agent.managed.verification.trialActivatedWithCredits', { credits: creditsFormatted })
     );

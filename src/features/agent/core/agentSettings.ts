@@ -14,9 +14,11 @@ import {
   type ManagedAgentSettings
 } from '../../../types/settings';
 import { CredentialStore } from '../../credentials/CredentialStore';
+import type { VaultTrialClaim } from '../infrastructure/managed/protocol/managedTypes';
 import type { AgentClientOptions } from './AgentClient';
 
 export { DEFAULT_AGENT_SPEC_URL, REMOTE_AGENT_ASSET_BASE_URL };
+export type { VaultTrialClaim };
 
 export type ManagedSessionPersistencePayload = Pick<
   ManagedAgentSettings,
@@ -86,8 +88,29 @@ export function buildByokClientOptions(
 }
 
 /**
- * Persists non-sensitive managed session metadata while preserving `gatewayUrl`
- * and `onboardingAcknowledged` across activation/deactivation cycles.
+ * Returns the sticky trial claim recorded for this vault (if any), falling back to
+ * legacy v0.13.8 settings that only stored `principalId` + `keyId`.
+ */
+export function getVaultTrialClaim(managed?: ManagedAgentSettings): VaultTrialClaim | null {
+  if (!managed) return null;
+  if (managed.trialPrincipalId?.startsWith('trial_')) {
+    return {
+      principalId: managed.trialPrincipalId,
+      keyId: managed.trialKeyId
+    };
+  }
+  if (managed.principalId?.startsWith('trial_')) {
+    return {
+      principalId: managed.principalId,
+      keyId: managed.keyId
+    };
+  }
+  return null;
+}
+
+/**
+ * Persists non-sensitive managed session metadata while preserving `gatewayUrl`,
+ * `onboardingAcknowledged`, and sticky vault trial ownership across activation/deactivation cycles.
  */
 export async function persistManagedSession(
   session: ManagedSessionPersistencePayload | null
@@ -101,11 +124,30 @@ export async function persistManagedSession(
     preserved.onboardingAcknowledged = prev.onboardingAcknowledged;
   }
 
+  const existingTrialClaim = getVaultTrialClaim(prev);
+  if (existingTrialClaim) {
+    preserved.trialPrincipalId = existingTrialClaim.principalId;
+    if (existingTrialClaim.keyId) {
+      preserved.trialKeyId = existingTrialClaim.keyId;
+    }
+  }
+
   if (!session) {
     ag.managed = Object.keys(preserved).length > 0 ? preserved : undefined;
   } else {
+    const isTrialSession =
+      session.planTier === 'trial' || session.principalId?.startsWith('trial_');
+    const trialPrincipalId =
+      preserved.trialPrincipalId ?? (isTrialSession ? session.principalId : undefined);
+    const canRecordTrialKeyId =
+      !preserved.trialPrincipalId || session.principalId === preserved.trialPrincipalId;
+    const trialKeyId =
+      preserved.trialKeyId ?? (isTrialSession && canRecordTrialKeyId ? session.keyId : undefined);
+
     ag.managed = {
       ...preserved,
+      ...(trialPrincipalId ? { trialPrincipalId } : {}),
+      ...(trialKeyId ? { trialKeyId } : {}),
       principalId: session.principalId,
       activationId: session.activationId,
       keyId: session.keyId,

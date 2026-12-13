@@ -231,19 +231,25 @@ export async function exchangeCodeForToken(
   };
 
   try {
+    const headers = isCustom
+      ? { 'Content-Type': 'application/json' }
+      : getProxyRequestHeaders(plugin?.manifest?.version);
+
     const response = await requestUrl({
       method: 'POST',
       url: tokenUrl,
-      headers: getProxyRequestHeaders(plugin?.manifest?.version),
+      headers,
       body: JSON.stringify(body),
       throw: false
     });
 
-    handleProxyServerNotice(response);
-    if (handleUpgradeRequiredResponse('outlook', response, { interactive: true })) {
-      throw new UpgradeRequiredError(
-        `Outlook OAuth proxy requires plugin upgrade (${response.status})`
-      );
+    if (!isCustom) {
+      if (handleUpgradeRequiredResponse('outlook', response, { interactive: true })) {
+        throw new UpgradeRequiredError(
+          `Outlook OAuth proxy requires plugin upgrade (${response.status})`
+        );
+      }
+      handleProxyServerNotice(response);
     }
 
     if (response.status >= 400) {

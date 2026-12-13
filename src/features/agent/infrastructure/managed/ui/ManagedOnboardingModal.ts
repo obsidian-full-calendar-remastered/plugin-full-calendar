@@ -7,11 +7,14 @@
 
 import { type App, Modal } from 'obsidian';
 import { t } from '../../../../i18n/i18n';
+import { openExternalUrl } from '../../../../../utils/openExternalUrl';
 import { showNotice } from '../../../../../utils/showNotice';
+import { isNormalizedAgentError } from '../../../domain/AgentError';
 import {
   type IManagedAccountService,
   type IManagedActivationService,
-  MANAGED_PLAN_CATALOG
+  MANAGED_PLAN_CATALOG,
+  getPricingPlanUrl
 } from '../protocol/managedTypes';
 import { startTrialWithVerification } from './ExternalVerificationModal';
 
@@ -70,14 +73,24 @@ class ManagedOnboardingModal extends Modal {
       text: t('agent.managed.onboarding.gdprBody')
     });
 
+    const trialClaimedElsewhere = this.options.accountService.isTrialClaimedOnAnotherDevice();
+    if (trialClaimedElsewhere) {
+      intro.createEl('p', {
+        cls: 'ofc-managed-status-line',
+        text: t('agent.managed.trialClaimedOtherDeviceDesc')
+      });
+    }
+
     const trialCredits = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
     const detailsList = contentEl.createEl('ul', { cls: 'ofc-managed-onboarding-list' });
-    detailsList.createEl('li', {
-      text: t('agent.managed.onboarding.trialBullet', {
-        credits: trialCredits,
-        estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
-      })
-    });
+    if (!trialClaimedElsewhere) {
+      detailsList.createEl('li', {
+        text: t('agent.managed.onboarding.trialBullet', {
+          credits: trialCredits,
+          estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+        })
+      });
+    }
     detailsList.createEl('li', {
       text: t('agent.managed.onboarding.paidBullet')
     });
@@ -86,26 +99,62 @@ class ManagedOnboardingModal extends Modal {
     });
 
     const activationService = this.options.activationService;
+    let activateBtn: HTMLButtonElement | null = null;
+    let licenseInput: HTMLInputElement | null = null;
     if (activationService) {
       const licenseRow = contentEl.createDiv({ cls: 'ofc-managed-onboarding-license' });
-      const licenseInput = licenseRow.createEl('input', {
+      licenseInput = licenseRow.createEl('input', {
         attr: {
           type: 'password',
           placeholder: t('agent.managed.onboarding.licensePlaceholder')
         }
       });
-      const activateBtn = licenseRow.createEl('button', {
+      activateBtn = licenseRow.createEl('button', {
+        cls: trialClaimedElsewhere ? 'mod-cta' : '',
         text: t('agent.managed.onboarding.activateAndContinue')
       });
-      activateBtn.addEventListener('click', () => {
+    }
+
+    const btnRow = contentEl.createDiv({ cls: 'modal-button-container' });
+
+    const trialBtn = trialClaimedElsewhere
+      ? null
+      : btnRow.createEl('button', {
+          cls: 'mod-cta',
+          text: t('agent.managed.onboarding.startTrialAndContinue')
+        });
+
+    const upgradeBtn = trialClaimedElsewhere
+      ? btnRow.createEl('button', {
+          text: t('agent.managed.upgradeTo', { plan: MANAGED_PLAN_CATALOG.pro.title })
+        })
+      : null;
+    upgradeBtn?.addEventListener('click', () => {
+      openExternalUrl(getPricingPlanUrl('pro'));
+    });
+
+    const byokBtn = btnRow.createEl('button', {
+      text: t('agent.managed.onboarding.switchToByok')
+    });
+
+    const setBusy = (busy: boolean) => {
+      if (trialBtn) trialBtn.disabled = busy;
+      if (activateBtn) activateBtn.disabled = busy;
+      byokBtn.disabled = busy;
+    };
+
+    if (activationService && activateBtn && licenseInput) {
+      const activeButton = activateBtn;
+      const keyInput = licenseInput;
+      activeButton.addEventListener('click', () => {
         void (async () => {
-          const rawKey = licenseInput.value.trim();
+          const rawKey = keyInput.value.trim();
           if (!rawKey) {
             showNotice(t('agent.welcome.enterLicenseNotice'));
             return;
           }
-          activateBtn.disabled = true;
-          activateBtn.setText(t('agent.managed.onboarding.activatingKey'));
+          setBusy(true);
+          activeButton.setText(t('agent.managed.onboarding.activatingKey'));
           try {
             await activationService.activateLicense(rawKey);
             await this.options.onAcknowledgeTrial();
@@ -115,22 +164,16 @@ class ManagedOnboardingModal extends Modal {
             const msg =
               err instanceof Error ? err.message : t('agent.welcome.unableToActivateLicense');
             showNotice(msg);
-            activateBtn.disabled = false;
-            activateBtn.setText(t('agent.managed.onboarding.activateAndContinue'));
+            setBusy(false);
+            activeButton.setText(t('agent.managed.onboarding.activateAndContinue'));
           }
         })();
       });
     }
 
-    const btnRow = contentEl.createDiv({ cls: 'modal-button-container' });
-
-    const trialBtn = btnRow.createEl('button', {
-      cls: 'mod-cta',
-      text: t('agent.managed.onboarding.startTrialAndContinue')
-    });
-    trialBtn.addEventListener('click', () => {
+    trialBtn?.addEventListener('click', () => {
       void (async () => {
-        trialBtn.disabled = true;
+        setBusy(true);
         trialBtn.setText(t('agent.welcome.activatingTrial'));
         try {
           const activated = await startTrialWithVerification(
@@ -143,30 +186,30 @@ class ManagedOnboardingModal extends Modal {
             this.finish(true);
             return;
           }
-          trialBtn.disabled = false;
+          setBusy(false);
           trialBtn.setText(t('agent.managed.onboarding.startTrialAndContinue'));
         } catch (err) {
-          const msg = err instanceof Error ? err.message : t('agent.welcome.unableToStartTrial');
+          const msg =
+            isNormalizedAgentError(err) && err.code === 'trial_registration_blocked'
+              ? t('agent.managed.trialClaimedOtherDeviceDesc')
+              : err instanceof Error
+                ? err.message
+                : t('agent.welcome.unableToStartTrial');
           showNotice(msg);
-          trialBtn.disabled = false;
+          setBusy(false);
           trialBtn.setText(t('agent.managed.onboarding.startTrialAndContinue'));
         }
       })();
     });
 
-    const byokBtn = btnRow.createEl('button', {
-      text: t('agent.managed.onboarding.switchToByok')
-    });
     byokBtn.addEventListener('click', () => {
-      byokBtn.disabled = true;
-      trialBtn.disabled = true;
+      setBusy(true);
       void (async () => {
         try {
           await this.options.onSwitchToByok();
           this.finish(false);
         } finally {
-          byokBtn.disabled = false;
-          trialBtn.disabled = false;
+          setBusy(false);
         }
       })();
     });

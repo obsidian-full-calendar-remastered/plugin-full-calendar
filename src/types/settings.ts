@@ -266,6 +266,10 @@ export interface ManagedAgentSettings {
   principalId?: string;
   activationId?: string;
   keyId?: string;
+  /** Sticky record of the first trial principal activated in this vault (survives license changes/deactivations). */
+  trialPrincipalId?: string;
+  /** Device keyId owning trialPrincipalId; allows same-device reconnect while blocking duplicate cross-device trials. */
+  trialKeyId?: string;
   licenseKeyMasked?: string;
   planTier?: 'trial' | 'pro' | 'power';
   currentPeriodEnd?: string;

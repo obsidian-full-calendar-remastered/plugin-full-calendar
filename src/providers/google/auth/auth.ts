@@ -458,12 +458,12 @@ export async function exchangeCodeForToken(
     });
 
     if (!settings.useCustomGoogleClient) {
-      handleProxyServerNotice(response);
       if (handleUpgradeRequiredResponse('google', response, { interactive: true })) {
         throw new UpgradeRequiredError(
           `Google OAuth proxy requires plugin upgrade (${response.status})`
         );
       }
+      handleProxyServerNotice(response);
     }
 
     if (response.status >= 400) {

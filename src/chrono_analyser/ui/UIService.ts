@@ -610,8 +610,8 @@ export class UIService {
   public populateFilterDataSources(getHierarchies: () => string[], getProjects: () => string[]) {
     const hierarchyWrapper = this.rootEl
       .querySelector<HTMLInputElement>('#hierarchyFilterInput')
-      ?.closest('.autocomplete-wrapper');
-    if (hierarchyWrapper instanceof HTMLElement) {
+      ?.closest<HTMLElement>('.autocomplete-wrapper');
+    if (hierarchyWrapper) {
       UI.setupAutocomplete(
         hierarchyWrapper,
         value => {
@@ -624,8 +624,8 @@ export class UIService {
     }
     const projectWrapper = this.rootEl
       .querySelector<HTMLInputElement>('#projectFilterInput')
-      ?.closest('.autocomplete-wrapper');
-    if (projectWrapper instanceof HTMLElement) {
+      ?.closest<HTMLElement>('.autocomplete-wrapper');
+    if (projectWrapper) {
       UI.setupAutocomplete(
         projectWrapper,
         value => {

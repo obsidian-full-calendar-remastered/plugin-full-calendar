@@ -149,9 +149,7 @@ class AutocompleteComponent {
   };
 
   private onKeyDown = (e: KeyboardEvent) => {
-    const suggestions = Array.from(this.suggestionsEl.children).filter(
-      (child): child is HTMLElement => child instanceof HTMLElement
-    );
+    const suggestions = Array.from(this.suggestionsEl.children);
     if (suggestions.length === 0 && e.key !== 'Enter' && e.key !== 'Escape') return;
 
     switch (e.key) {
@@ -223,7 +221,7 @@ class AutocompleteComponent {
     }
   };
 
-  private updateActiveSuggestion(suggestions: HTMLElement[], index: number) {
+  private updateActiveSuggestion(suggestions: Element[], index: number) {
     suggestions.forEach((suggestion, idx) => {
       suggestion.classList.toggle('is-active', idx === index);
     });

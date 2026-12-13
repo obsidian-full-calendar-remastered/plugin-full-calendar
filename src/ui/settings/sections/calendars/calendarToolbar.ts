@@ -368,11 +368,7 @@ export function createToolbarSearchController(options: {
       containerEl.querySelectorAll<HTMLElement>('.ofc-toolbar-search-input-wrap')
     );
     const anchoredWrapEl = searchButtonEl.nextElementSibling;
-    const keepWrapEl =
-      anchoredWrapEl instanceof HTMLElement &&
-      anchoredWrapEl.classList.contains('ofc-toolbar-search-input-wrap')
-        ? anchoredWrapEl
-        : null;
+    const keepWrapEl = allWrapEls.find(wrapEl => wrapEl === anchoredWrapEl) ?? null;
 
     for (const wrapEl of allWrapEls) {
       if (keepWrapEl && wrapEl === keepWrapEl) {

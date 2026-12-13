@@ -5,6 +5,7 @@ import FullCalendarPlugin from '../../main';
 import {
   fromGoogleEvent,
   toGoogleEvent,
+  toGoogleEventPatch,
   formatGoogleDateTime,
   GoogleEventLike
 } from './parser/parser_gcal';
@@ -123,6 +124,7 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
+      supportsMultiDay: true,
       ownsRecurringInstanceOverrides: true,
       taskSupport: 'optional'
     };
@@ -357,13 +359,7 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
         this.source.calendarId
       )}/events/${encodeURIComponent(eventId)}`;
-      const body = toGoogleEvent(newEventData) as Record<string, unknown>;
-
-      // Never resend recurrence linkage fields on PATCH of an existing event/exception:
-      // `originalStartTime` is immutable once an exception exists, and `toGoogleEvent`
-      // derives it from the current date/time (which would be wrong for rescheduled overrides).
-      delete body.recurringEventId;
-      delete body.originalStartTime;
+      const body = toGoogleEventPatch(newEventData, oldEventData.timezone);
 
       // PUT replaces the whole event resource (attendees, conferencing, colorId, other
       // integrations' extended properties). Use PATCH and only send fields we mean to change.
@@ -521,31 +517,8 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       );
     }
 
-    const body = toGoogleEvent(newEventData) as Record<string, unknown>;
-    delete body.recurringEventId;
-    delete body.originalStartTime;
+    const body = toGoogleEventPatch(newEventData);
     delete body.recurrence;
-
-    // When transitioning an instance between all-day and timed, Google Calendar API v3 requires
-    // explicitly nullifying the previous `date` or `dateTime`/`timeZone` keys on PATCH.
-    const instanceWasAllDay = Boolean(targetInstance.start?.date);
-    if (instanceWasAllDay && !newEventData.allDay) {
-      if (body.start && typeof body.start === 'object') {
-        (body.start as Record<string, unknown>).date = null;
-      }
-      if (body.end && typeof body.end === 'object') {
-        (body.end as Record<string, unknown>).date = null;
-      }
-    } else if (!instanceWasAllDay && newEventData.allDay) {
-      if (body.start && typeof body.start === 'object') {
-        (body.start as Record<string, unknown>).dateTime = null;
-        (body.start as Record<string, unknown>).timeZone = null;
-      }
-      if (body.end && typeof body.end === 'object') {
-        (body.end as Record<string, unknown>).dateTime = null;
-        (body.end as Record<string, unknown>).timeZone = null;
-      }
-    }
 
     const mergedPrivate = mergeGooglePrivatePropertiesForPatch(
       targetInstance.extendedProperties?.private,

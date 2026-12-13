@@ -1480,6 +1480,8 @@ END:VCALENDAR
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
+      supportsMultiDay: true,
+      supportsTaskMultiDay: false,
       ownsRecurringInstanceOverrides: true,
       taskSupport: 'optional'
     });

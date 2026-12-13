@@ -221,7 +221,13 @@ export class DailyNoteProvider
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true, taskSupport: 'optional' };
+    return {
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      supportsMultiDay: true,
+      taskSupport: 'optional'
+    };
   }
 
   private _fullTitleForEvent(event: OFCEvent): string {

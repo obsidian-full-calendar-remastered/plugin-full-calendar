@@ -293,5 +293,96 @@ describe('OutlookProvider timezone handling', () => {
     );
 
     expect(provider.getCapabilities().taskSupport).toBe('none');
+    expect(provider.getCapabilities().supportsMultiDay).toBe(true);
+  });
+
+  it('round-trips multi-day timed and all-day recurring Outlook events without dropping endDate or recurrence', () => {
+    (PluginState.getSettings as jest.Mock).mockReturnValue({
+      displayTimezone: 'UTC'
+    });
+
+    const timedSeries = fromOutlookEvent({
+      id: 'series-timed-1',
+      subject: 'Overnight Watch',
+      type: 'seriesMaster',
+      isAllDay: false,
+      start: { dateTime: '2026-06-01T23:00:00', timeZone: 'UTC' },
+      end: { dateTime: '2026-06-02T01:00:00', timeZone: 'UTC' },
+      recurrence: {
+        pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday'] },
+        range: { type: 'noEnd', startDate: '2026-06-01' }
+      }
+    });
+    expect(timedSeries?.type).toBe('recurring');
+    if (timedSeries?.type === 'recurring' && !timedSeries.allDay) {
+      expect(timedSeries.startRecur).toBe('2026-06-01');
+      expect(timedSeries.endDate).toBe('2026-06-02');
+      expect(timedSeries.startTime).toBe('23:00');
+      expect(timedSeries.endTime).toBe('01:00');
+    }
+
+    const allDaySeries = fromOutlookEvent({
+      id: 'series-allday-1',
+      subject: 'Two-Day Offsite',
+      type: 'seriesMaster',
+      isAllDay: true,
+      start: { dateTime: '2026-06-01T00:00:00', timeZone: 'UTC' },
+      end: { dateTime: '2026-06-03T00:00:00', timeZone: 'UTC' },
+      recurrence: {
+        pattern: { type: 'weekly', interval: 1, daysOfWeek: ['monday'] },
+        range: { type: 'endDate', startDate: '2026-06-01', endDate: '2026-12-31' }
+      }
+    });
+    expect(allDaySeries?.type).toBe('recurring');
+    if (allDaySeries?.type === 'recurring') {
+      expect(allDaySeries.allDay).toBe(true);
+      expect(allDaySeries.startRecur).toBe('2026-06-01');
+      expect(allDaySeries.endDate).toBe('2026-06-02');
+      expect(allDaySeries.endRecur).toBe('2026-12-31');
+    }
+
+    // Also verifies toOutlookEvent handles omitted endTime cleanly (+1h with midnight rollover)
+    const serializedNoEnd = toOutlookEvent({
+      title: 'Late Check',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '23:30',
+      endTime: null,
+      timezone: 'UTC'
+    }) as { start: { dateTime: string }; end: { dateTime: string } };
+    expect(serializedNoEnd.start.dateTime).toBe('2026-06-15T23:30:00');
+    expect(serializedNoEnd.end.dateTime).toBe('2026-06-16T00:30:00');
+
+    // Re-anchors seriesMaster endDate onto range.startDate when range.startDate precedes start.dateTime
+    const shiftedSeries = fromOutlookEvent({
+      id: 'series-shifted-1',
+      subject: 'Shifted Two-Day',
+      type: 'seriesMaster',
+      isAllDay: true,
+      start: { dateTime: '2026-06-03T00:00:00', timeZone: 'UTC' },
+      end: { dateTime: '2026-06-05T00:00:00', timeZone: 'UTC' },
+      recurrence: {
+        pattern: { type: 'weekly', interval: 1, daysOfWeek: ['wednesday'] },
+        range: { type: 'noEnd', startDate: '2026-06-01' }
+      }
+    });
+    expect(shiftedSeries?.type).toBe('recurring');
+    if (shiftedSeries?.type === 'recurring') {
+      expect(shiftedSeries.startRecur).toBe('2026-06-01');
+      // 2-day span (June 3-4) anchored to June 1 -> June 2 (NOT June 4!)
+      expect(shiftedSeries.endDate).toBe('2026-06-02');
+    }
+
+    // Degenerate zero-length all-day event (end === start) does not produce backwards endDate
+    const zeroLenAllDay = fromOutlookEvent({
+      id: 'allday-zero-1',
+      subject: 'Zero-Len All-Day',
+      isAllDay: true,
+      start: { dateTime: '2026-06-01T00:00:00', timeZone: 'UTC' },
+      end: { dateTime: '2026-06-01T00:00:00', timeZone: 'UTC' }
+    });
+    expect(zeroLenAllDay?.endDate).toBeNull();
   });
 });

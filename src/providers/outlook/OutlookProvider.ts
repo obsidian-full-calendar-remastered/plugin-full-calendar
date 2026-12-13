@@ -134,6 +134,7 @@ export class OutlookProvider implements CalendarProvider<OutlookProviderConfig>,
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
+      supportsMultiDay: true,
       ownsRecurringInstanceOverrides: true,
       taskSupport: 'none'
     };

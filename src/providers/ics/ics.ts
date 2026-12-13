@@ -277,7 +277,15 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
       .filter((d): d is string => d !== null);
 
     const startDateISO = getLuxonDate(startDate);
-    const endDateISO = getLuxonDate(validEndDate);
+    let endDateISO: string | null = null;
+    if (specifiesEnd(input)) {
+      if (isAllDay) {
+        // For all-day events, RFC 5545 DTEND is exclusive. Make it inclusive by subtracting one day.
+        endDateISO = getLuxonDate(validEndDate.minus({ days: 1 }));
+      } else {
+        endDateISO = getLuxonDate(validEndDate);
+      }
+    }
 
     // Ensure we have valid ISO dates
     if (!startDateISO) {
@@ -311,7 +319,7 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
       rrule: rrule.toString(),
       skipDates: exdates,
       startDate: startDateISO,
-      endDate: endDateISO && startDateISO !== endDateISO ? endDateISO : null,
+      endDate: endDateISO && endDateISO > startDateISO ? endDateISO : null,
       timezone,
       ...recurringTiming,
       description,
@@ -368,7 +376,7 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
     ...(recurrenceId ? { recurrenceId } : {}),
     title: eventData.title,
     date: date,
-    endDate: date !== finalEndDate ? finalEndDate || null : null,
+    endDate: finalEndDate && finalEndDate > date ? finalEndDate : null,
     timezone,
     ...singleTiming,
     description,
@@ -528,7 +536,7 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
       rrule: rrule.toString(),
       skipDates: exdates,
       startDate: startDateISO,
-      endDate: endDateISO && startDateISO !== endDateISO ? endDateISO : null,
+      endDate: endDateISO && endDateISO > startDateISO ? endDateISO : null,
       timezone,
       ...recurringTiming,
       isTask: true,
@@ -592,7 +600,7 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
     ...(recurrenceId ? { recurrenceId } : {}),
     title: summary,
     date: date,
-    endDate: date !== finalEndDate ? finalEndDate || null : null,
+    endDate: finalEndDate && finalEndDate > date ? finalEndDate : null,
     timezone,
     ...singleTiming,
     completed: completedValue,

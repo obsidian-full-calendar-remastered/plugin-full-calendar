@@ -1258,3 +1258,93 @@ describe('dateEndpointsToFrontmatter', () => {
     });
   });
 });
+
+describe('recurring multi-day and >=24h timed durations', () => {
+  const testSettings = {
+    displayTimezone: 'UTC',
+    enableAdvancedCategorization: false
+  } as FullCalendarSettings;
+
+  it('sets { days } duration for multi-day all-day rrule and recurring events', () => {
+    const rruleEvent: OFCEvent = {
+      type: 'rrule',
+      title: 'Two-day Retreat',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      allDay: true,
+      rrule: 'RRULE:FREQ=MONTHLY',
+      skipDates: []
+    };
+    const rruleInput = toEventInput('r1', rruleEvent, testSettings);
+    expect(rruleInput?.duration).toEqual({ days: 3 });
+
+    const recurringEvent: OFCEvent = {
+      type: 'recurring',
+      title: 'Weekend Sprint',
+      startRecur: '2026-06-06',
+      endDate: '2026-06-07',
+      allDay: true,
+      daysOfWeek: ['S'],
+      skipDates: []
+    };
+    const recInput = toEventInput('r2', recurringEvent, testSettings);
+    expect(recInput?.duration).toEqual({ days: 2 });
+  });
+
+  it('computes non-null hh:mm duration for >=24h timed rrule events', () => {
+    const multiDayTimed: OFCEvent = {
+      type: 'rrule',
+      title: 'On-call Shift',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:30',
+      timezone: 'UTC',
+      rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+      skipDates: []
+    };
+    const result = toEventInput('oncall', multiDayTimed, testSettings);
+    expect(result?.duration).toBe('49:30');
+  });
+
+  it('ignores stray endDate when recurring event has no startRecur', () => {
+    const noStartRecur: OFCEvent = {
+      type: 'recurring',
+      title: 'Nightly Check',
+      daysOfWeek: ['M'],
+      endDate: '2026-12-14',
+      allDay: false,
+      startTime: '23:30',
+      endTime: '00:30',
+      timezone: 'UTC',
+      skipDates: []
+    };
+    const result = toEventInput('no-start', noStartRecur, testSettings);
+    expect(result?.duration).toBe('01:00');
+  });
+
+  it('preserves multi-day span in fromEventApi when dragging a recurring event', () => {
+    const mockEventApi = {
+      title: 'Multi-day Recurring',
+      allDay: true,
+      start: new Date('2026-06-08T00:00:00.000Z'),
+      end: new Date('2026-06-10T00:00:00.000Z'),
+      startStr: '2026-06-08',
+      endStr: '2026-06-10',
+      extendedProps: {
+        type: 'recurring',
+        daysOfWeek: ['M'],
+        startRecur: '2026-06-01',
+        skipDates: []
+      }
+    } as unknown as EventApi;
+
+    const converted = fromEventApi(mockEventApi, testSettings);
+    expect(converted.type).toBe('recurring');
+    if (converted.type === 'recurring') {
+      expect(converted.startRecur).toBe('2026-06-01');
+      expect(converted.endDate).toBe('2026-06-02');
+    }
+  });
+});

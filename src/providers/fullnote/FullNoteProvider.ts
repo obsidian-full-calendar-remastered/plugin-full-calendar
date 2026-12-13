@@ -178,7 +178,13 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true, taskSupport: 'optional' };
+    return {
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      supportsMultiDay: true,
+      taskSupport: 'optional'
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {

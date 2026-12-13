@@ -411,5 +411,95 @@ describe('ICS Formatter timezone serialization', () => {
       expect(uidMatches?.length).toBe(2);
       expect(uidMatches![0]).toBe(uidMatches![1]);
     });
+
+    it('round-trips single-day and multi-day all-day recurring VEVENTs without growing endDate', () => {
+      const singleDayRecurring: OFCEvent = {
+        type: 'rrule',
+        uid: 'rec-allday-1d',
+        title: 'Weekly Review',
+        startDate: '2026-06-01',
+        endDate: null,
+        allDay: true,
+        rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+        skipDates: []
+      };
+
+      const ics1 = eventToIcs(singleDayRecurring);
+      expect(ics1).toContain('DTSTART;VALUE=DATE:20260601');
+      expect(ics1).toContain('DTEND;VALUE=DATE:20260602');
+      const parsed1 = getEventsFromICS(ics1);
+      expect(parsed1).toHaveLength(1);
+      expect(parsed1[0].type).toBe('rrule');
+      expect(parsed1[0].endDate).toBeNull();
+
+      // Second round-trip must stay 1 day (never drift to 20260603)
+      const ics1Again = eventToIcs(parsed1[0]);
+      expect(ics1Again).toContain('DTEND;VALUE=DATE:20260602');
+
+      const multiDayRecurring: OFCEvent = {
+        type: 'rrule',
+        uid: 'rec-allday-2d',
+        title: 'Two-Day Sprint',
+        startDate: '2026-06-01',
+        endDate: '2026-06-02',
+        allDay: true,
+        rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+        skipDates: []
+      };
+
+      const ics2 = eventToIcs(multiDayRecurring);
+      expect(ics2).toContain('DTSTART;VALUE=DATE:20260601');
+      expect(ics2).toContain('DTEND;VALUE=DATE:20260603');
+      const parsed2 = getEventsFromICS(ics2);
+      expect(parsed2).toHaveLength(1);
+      expect(parsed2[0].endDate).toBe('2026-06-02');
+    });
+
+    it('defaults omitted endTime on timed VEVENTs to +1 hour instead of 00:00', () => {
+      const event: OFCEvent = {
+        type: 'single',
+        uid: 'timed-no-end',
+        title: 'Quick Sync',
+        date: '2026-06-10',
+        endDate: null,
+        allDay: false,
+        startTime: '14:00',
+        endTime: null,
+        timezone: 'UTC'
+      };
+
+      const ics = eventToIcs(event);
+      expect(ics).toContain('DTSTART:20260610T140000Z');
+      expect(ics).toContain('DTEND:20260610T150000Z');
+
+      // Multi-day timed event with omitted endTime preserves multi-day span
+      const multiDayNoEnd: OFCEvent = {
+        type: 'single',
+        uid: 'timed-multiday-no-end',
+        title: 'Multi-day Conf',
+        date: '2026-06-10',
+        endDate: '2026-06-12',
+        allDay: false,
+        startTime: '9:00',
+        endTime: null,
+        timezone: 'UTC'
+      };
+      const multiIcs = eventToIcs(multiDayNoEnd);
+      expect(multiIcs).toContain('DTSTART:20260610T090000Z');
+      expect(multiIcs).toContain('DTEND:20260612T090000Z');
+
+      // RFC 5545 §3.3.10: all-day rrule normalizes UNTIL to DATE format
+      const allDayRrule: OFCEvent = {
+        type: 'rrule',
+        uid: 'rrule-until-norm',
+        title: 'All-day Series',
+        startDate: '2026-06-01',
+        endDate: null,
+        allDay: true,
+        rrule: 'RRULE:FREQ=WEEKLY;UNTIL=20261231T235959Z',
+        skipDates: []
+      };
+      expect(eventToIcs(allDayRrule)).toContain('RRULE:FREQ=WEEKLY;UNTIL=20261231');
+    });
   });
 });

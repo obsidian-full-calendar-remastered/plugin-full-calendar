@@ -54,7 +54,12 @@ import { OFCEvent } from '../../types';
 import { showNotice } from '../../utils/showNotice';
 import { makeAuthenticatedRequest } from './auth/request';
 import { GoogleEventLike } from './parser/parser_gcal';
-import { fromGoogleEvent, toGoogleEvent } from './parser/parser_gcal';
+import {
+  fromGoogleEvent,
+  normalizeGoogleRRuleUntil,
+  toGoogleEvent,
+  toGoogleEventPatch
+} from './parser/parser_gcal';
 
 jest.mock('../../core/PluginState');
 jest.mock('../../utils/showNotice');
@@ -863,9 +868,7 @@ describe('GoogleProvider recurring events serialization and creation', () => {
     expect(gEvent.summary).toBe('Daily Meeting');
     expect(gEvent.start).toEqual({ date: '2026-10-26' });
     expect(gEvent.end).toEqual({ date: '2026-10-27' });
-    expect(gEvent.recurrence).toEqual([
-      expect.stringMatching(/^RRULE:FREQ=DAILY;UNTIL=\d{8}T\d{6}Z$/)
-    ]);
+    expect(gEvent.recurrence).toEqual(['RRULE:FREQ=DAILY;UNTIL=20261120']);
   });
 
   it('serializes an all-day daily recurring event with interval > 1', () => {
@@ -882,9 +885,7 @@ describe('GoogleProvider recurring events serialization and creation', () => {
     };
 
     const gEvent = toGoogleEvent(event) as Record<string, unknown>;
-    expect(gEvent.recurrence).toEqual([
-      expect.stringMatching(/^RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=\d{8}T\d{6}Z$/)
-    ]);
+    expect(gEvent.recurrence).toEqual(['RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=20261120']);
   });
 
   it('serializes a timed daily recurring event correctly without inflating duration to endRecur', () => {
@@ -1639,5 +1640,289 @@ describe('GoogleProvider task persistence via extendedProperties.private', () =>
     if (override?.type === 'single') {
       expect(override.completed).toBe(completedAt);
     }
+  });
+});
+
+describe('Google Calendar timed <-> all-day PATCH transitions and RRULE UNTIL normalization (#454)', () => {
+  function makeProvider() {
+    const plugin = {
+      app: {
+        vault: { getAbstractFileByPath: jest.fn() },
+        metadataCache: { getFileCache: jest.fn(), on: jest.fn(), offref: jest.fn() }
+      }
+    } as unknown as FullCalendarPlugin;
+    const provider = new GoogleProvider(
+      { id: 'google_1', name: 'Google Calendar', calendarId: 'primary' },
+      plugin
+    );
+    jest.spyOn(provider['authManager'], 'getTokenForSource').mockResolvedValue('token');
+    return provider;
+  }
+
+  const requestMock = jest.mocked(makeAuthenticatedRequest);
+
+  beforeEach(() => {
+    requestMock.mockReset();
+  });
+
+  it('keeps POST payloads (toGoogleEvent) free of null keys while PATCH payloads (toGoogleEventPatch) nullify opposing fields', () => {
+    const timedEvent: OFCEvent = {
+      title: 'Evening Call',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '23:00',
+      endTime: '23:30',
+      timezone: 'UTC'
+    };
+    const allDayEvent: OFCEvent = {
+      title: 'Evening Call',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: true
+    };
+
+    const postTimed = toGoogleEvent(timedEvent) as Record<string, Record<string, unknown>>;
+    expect(postTimed.start).not.toHaveProperty('date');
+    expect(postTimed.end).not.toHaveProperty('date');
+
+    const postAllDay = toGoogleEvent(allDayEvent) as Record<string, Record<string, unknown>>;
+    expect(postAllDay.start).not.toHaveProperty('dateTime');
+    expect(postAllDay.start).not.toHaveProperty('timeZone');
+
+    const patchTimed = toGoogleEventPatch(timedEvent) as Record<string, Record<string, unknown>>;
+    expect(patchTimed.start).toEqual({
+      date: null,
+      dateTime: '2026-06-15T23:00:00.000Z',
+      timeZone: 'UTC'
+    });
+    expect(patchTimed.end).toEqual({
+      date: null,
+      dateTime: '2026-06-15T23:30:00.000Z',
+      timeZone: 'UTC'
+    });
+
+    const patchAllDay = toGoogleEventPatch(allDayEvent) as Record<string, Record<string, unknown>>;
+    expect(patchAllDay.start).toEqual({
+      date: '2026-06-15',
+      dateTime: null,
+      timeZone: null
+    });
+    expect(patchAllDay.end).toEqual({
+      date: '2026-06-16',
+      dateTime: null,
+      timeZone: null
+    });
+  });
+
+  it('sends explicit dateTime: null and timeZone: null when switching a timed event to all-day via updateEvent', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValue(true);
+
+    const oldEvent: OFCEvent = {
+      uid: 'evt_timed_1',
+      title: 'Late Sync',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '23:00',
+      endTime: '23:30',
+      timezone: 'UTC'
+    };
+    const newEvent: OFCEvent = {
+      uid: 'evt_timed_1',
+      title: 'Late Sync',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: true
+    };
+
+    await provider.updateEvent({ persistentId: 'evt_timed_1' }, oldEvent, newEvent);
+
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    const [, , method, body] = requestMock.mock.calls[0];
+    expect(method).toBe('PATCH');
+    expect(body).toMatchObject({
+      start: { date: '2026-06-15', dateTime: null, timeZone: null },
+      end: { date: '2026-06-16', dateTime: null, timeZone: null }
+    });
+  });
+
+  it('sends explicit date: null when switching an all-day event to timed (including overnight endDate) via updateEvent', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValue(true);
+
+    const oldEvent: OFCEvent = {
+      uid: 'evt_allday_1',
+      title: 'Deploy Window',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: true
+    };
+    const newEvent: OFCEvent = {
+      uid: 'evt_allday_1',
+      title: 'Deploy Window',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: '2026-06-16',
+      allDay: false,
+      startTime: '23:58',
+      endTime: '00:58',
+      timezone: 'UTC'
+    };
+
+    await provider.updateEvent({ persistentId: 'evt_allday_1' }, oldEvent, newEvent);
+
+    expect(requestMock).toHaveBeenCalledTimes(1);
+    const [, , method, body] = requestMock.mock.calls[0];
+    expect(method).toBe('PATCH');
+    expect(body).toMatchObject({
+      start: { date: null, dateTime: '2026-06-15T23:58:00.000Z', timeZone: 'UTC' },
+      end: { date: null, dateTime: '2026-06-16T00:58:00.000Z', timeZone: 'UTC' }
+    });
+  });
+
+  it('normalizes RRULE UNTIL between DATE and UTC DATE-TIME when switching recurring Google events', async () => {
+    expect(normalizeGoogleRRuleUntil('RRULE:FREQ=WEEKLY;UNTIL=20261231T235959Z', true)).toBe(
+      'RRULE:FREQ=WEEKLY;UNTIL=20261231'
+    );
+    expect(normalizeGoogleRRuleUntil('RRULE:FREQ=WEEKLY;UNTIL=20261231', false)).toBe(
+      'RRULE:FREQ=WEEKLY;UNTIL=20261231T235959Z'
+    );
+
+    const provider = makeProvider();
+    requestMock.mockResolvedValue(true);
+
+    const oldMaster: OFCEvent = {
+      uid: 'rec_1',
+      title: 'Standup',
+      type: 'rrule',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '09:30',
+      timezone: 'UTC',
+      rrule: 'RRULE:FREQ=WEEKLY;UNTIL=20261231T235959Z',
+      skipDates: []
+    };
+    const newMaster: OFCEvent = {
+      uid: 'rec_1',
+      title: 'Standup',
+      type: 'rrule',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: true,
+      rrule: 'RRULE:FREQ=WEEKLY;UNTIL=20261231T235959Z',
+      skipDates: []
+    };
+
+    await provider.updateEvent({ persistentId: 'rec_1' }, oldMaster, newMaster);
+
+    const [, , , body] = requestMock.mock.calls[0];
+    expect(body).toMatchObject({
+      start: { date: '2026-06-15', dateTime: null, timeZone: null },
+      end: { date: '2026-06-16', dateTime: null, timeZone: null },
+      recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261231']
+    });
+  });
+
+  it('rolls end date forward defensively when a legacy overnight timed event has no explicit endDate', () => {
+    const legacyOvernight: OFCEvent = {
+      title: 'Night Shift',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '23:30',
+      endTime: '00:30',
+      timezone: 'UTC'
+    };
+
+    const gEvent = toGoogleEvent(legacyOvernight) as Record<string, Record<string, unknown>>;
+    expect(gEvent.start.dateTime).toBe('2026-06-15T23:30:00.000Z');
+    expect(gEvent.end.dateTime).toBe('2026-06-16T00:30:00.000Z');
+
+    // Also guards when endDate === startDate explicitly
+    const sameDayOvernight = toGoogleEvent({
+      ...legacyOvernight,
+      endDate: '2026-06-15'
+    }) as Record<string, Record<string, unknown>>;
+    expect(sameDayOvernight.end.dateTime).toBe('2026-06-16T00:30:00.000Z');
+  });
+
+  it('converts UTC UNTIL into event timezone for all-day conversion and handles floating/middle/lowercase UNTIL', () => {
+    // 2027-01-01T07:59:59Z is 2026-12-31 23:59:59 in America/Los_Angeles (UTC-8) -> must stay 20261231
+    expect(
+      normalizeGoogleRRuleUntil(
+        'RRULE:FREQ=WEEKLY;UNTIL=20270101T075959Z;BYDAY=MO',
+        true,
+        'America/Los_Angeles'
+      )
+    ).toBe('RRULE:FREQ=WEEKLY;UNTIL=20261231;BYDAY=MO');
+
+    // 2026-12-30T23:00:00Z is 2026-12-31 08:00:00 in Asia/Tokyo (UTC+9) -> must be 20261231
+    expect(
+      normalizeGoogleRRuleUntil('RRULE:FREQ=DAILY;until=20261230T230000Z', true, 'Asia/Tokyo')
+    ).toBe('RRULE:FREQ=DAILY;UNTIL=20261231');
+
+    // Floating DATE-TIME UNTIL on timed event -> converted to UTC with Z
+    expect(
+      normalizeGoogleRRuleUntil('RRULE:FREQ=DAILY;UNTIL=20261231T180000', false, 'America/New_York')
+    ).toBe('RRULE:FREQ=DAILY;UNTIL=20261231T230000Z');
+
+    // Multi-day timed event with omitted endTime preserves endDate instead of collapsing to startDate + 1h
+    const multiDayNoEndTime = toGoogleEvent({
+      title: 'Multi-day Seminar',
+      type: 'single',
+      date: '2026-06-15',
+      endDate: '2026-06-17',
+      allDay: false,
+      startTime: '09:00',
+      endTime: null,
+      timezone: 'UTC'
+    }) as Record<string, Record<string, unknown>>;
+    expect(multiDayNoEndTime.end.dateTime).toBe('2026-06-17T09:00:00.000Z');
+  });
+
+  it('uses oldEventData.timezone when converting a timed rrule event to all-day via updateEvent', async () => {
+    const provider = makeProvider();
+    requestMock.mockResolvedValue(true);
+
+    const oldMaster: OFCEvent = {
+      uid: 'rec_la',
+      title: 'LA Weekly',
+      type: 'rrule',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '21:00',
+      endTime: '22:00',
+      timezone: 'America/Los_Angeles',
+      rrule: 'rrule:FREQ=WEEKLY;UNTIL=20270101T075959Z',
+      skipDates: []
+    };
+    const newMaster: OFCEvent = {
+      uid: 'rec_la',
+      title: 'LA Weekly',
+      type: 'rrule',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: true,
+      rrule: 'rrule:FREQ=WEEKLY;UNTIL=20270101T075959Z',
+      skipDates: []
+    };
+
+    await provider.updateEvent({ persistentId: 'rec_la' }, oldMaster, newMaster);
+
+    const [, , , body] = requestMock.mock.calls[0];
+    expect(body).toMatchObject({
+      recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261231']
+    });
   });
 });

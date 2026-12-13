@@ -1333,7 +1333,9 @@
         "detailsNotFound": "Ereignisdetails nicht gefunden.",
         "parentNotFound": "Das übergeordnete wiederkehrende Ereignis konnte nicht gefunden werden.",
         "updateError": "Fehler beim Aktualisieren des Ereignisses: {{message}}",
-        "deleteError": "Fehler beim Löschen des Ereignisses: {{message}}"
+        "deleteError": "Fehler beim Löschen des Ereignisses: {{message}}",
+        "startTimeRequired": "Bitte gib eine Startzeit für zeitgebundene Termine an.",
+        "endBeforeStart": "Enddatum und -zeit dürfen nicht vor Startdatum und -zeit liegen."
       },
       "confirmations": {
         "editParentTitle": "Übergeordnetes Ereignis bearbeiten?",
@@ -1362,7 +1364,9 @@
           "label": "Im Kalender"
         },
         "date": {
-          "label": "Datum"
+          "label": "Datum",
+          "startLabel": "Startdatum",
+          "endLabel": "Enddatum"
         },
         "time": {
           "label": "Zeit"
@@ -1430,7 +1434,9 @@
         "recurringTaskCompletion": "Die Fertigstellung für wiederkehrende Aufgaben kann für einzelne Instanzen in der Kalenderansicht umgeschaltet werden.",
         "dailyNoteRecurring": "Wiederkehrende Ereignisse werden in Tagesnotizen nicht unterstützt. Bitte verwenden Sie stattdessen einen 'Vollständige Notiz'-Kalender.",
         "inheritedProperty": "Diese Eigenschaft wird vererbt. Klicken Sie, um das übergeordnete wiederkehrende Ereignis zu bearbeiten.",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported."
+        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "endDate": "Datum, an dem dieser Termin endet (entspricht bei eintägigen Terminen dem Startdatum).",
+        "recurringEndDate": "Datum, an dem jedes einzelne Vorkommen endet (verwende \"Wiederholung beenden\" unter Erweiterte Optionen, um die Serie zu beenden)."
       }
     },
     "deleteRecurring": {

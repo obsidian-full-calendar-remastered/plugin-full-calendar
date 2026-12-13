@@ -647,15 +647,19 @@
     width: 100%;
 }
 
+.full-calendar-edit-modal .ofc-date-inputs-wrap,
 .full-calendar-edit-modal .ofc-time-inputs-wrap {
     display: flex;
     align-items: center;
     gap: 8px;
     flex: 1;
+    width: 100%;
 }
 
+.full-calendar-edit-modal .ofc-date-inputs-wrap input[type="date"],
 .full-calendar-edit-modal .ofc-time-inputs-wrap input[type="time"] {
     flex: 1;
+    min-width: 0;
 }
 
 /* Premium Notification inputs group */
@@ -1737,6 +1741,22 @@
     width: 100%;
 }
 
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+}
+
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap > span {
+    text-align: center;
+    line-height: 1;
+    opacity: 0.7;
+    display: inline-block;
+    transform: rotate(90deg);
+}
+
 .is-phone .full-calendar-edit-modal .ofc-time-inputs-wrap {
     display: flex;
     flex-direction: row;
@@ -1745,8 +1765,10 @@
     width: 100%;
 }
 
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap input[type="date"],
 .is-phone .full-calendar-edit-modal .ofc-time-inputs-wrap input[type="time"] {
     flex: 1;
+    min-width: 0;
     width: 100%;
     min-height: 48px;
 }

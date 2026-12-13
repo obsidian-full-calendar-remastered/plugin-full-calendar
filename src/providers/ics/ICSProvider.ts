@@ -117,7 +117,13 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: false, canEdit: false, canDelete: false, taskSupport: 'none' };
+    return {
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+      supportsMultiDay: true,
+      taskSupport: 'none'
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {

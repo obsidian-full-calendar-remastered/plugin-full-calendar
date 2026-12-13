@@ -133,6 +133,7 @@ export class GoogleTasksProvider
       canCreate: true,
       canEdit: true,
       canDelete: true,
+      supportsMultiDay: false,
       taskSupport: 'task-only',
       contextMenu: {
         allowGenericTaskActions: false,

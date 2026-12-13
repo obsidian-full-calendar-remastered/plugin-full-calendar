@@ -8,11 +8,12 @@ import { CacheEntry } from './types';
 import {
   CalendarProvider,
   TaskBacklogProvider,
+  resolveProviderSupportsMultiDay,
   resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { CacheContext } from './CacheSyncHandler';
 import { EventPathLocation } from '../EventStore';
-import { DateTime } from 'luxon';
+import { computeDefaultTimedEnd, isEndBeforeStart } from '../../utils/eventTimeUtils';
 import { DelegatedProviderActionError } from '../../providers/Provider';
 import {
   recordMilestoneAction,
@@ -36,7 +37,8 @@ export class CacheMutationHandler {
 
   private ensureDefaultTimedDurationOnAllDayTransition(
     oldEvent: OFCEvent,
-    newEvent: OFCEvent
+    newEvent: OFCEvent,
+    supportsMultiDay: boolean
   ): OFCEvent {
     if (!oldEvent.allDay || newEvent.allDay) {
       return newEvent;
@@ -47,14 +49,42 @@ export class CacheMutationHandler {
       return newEvent;
     }
 
-    const parsedStart = DateTime.fromFormat(newEvent.startTime, 'H:mm');
-    if (!parsedStart.isValid) {
+    const baseStartDate =
+      newEvent.type === 'single'
+        ? newEvent.date
+        : newEvent.type === 'rrule'
+          ? newEvent.startDate
+          : newEvent.startRecur || '';
+
+    const computed = computeDefaultTimedEnd(baseStartDate, newEvent.startTime);
+    if (!computed) {
       return newEvent;
     }
 
+    const crossedMidnight =
+      computed.endDate !== null ||
+      isEndBeforeStart({
+        startDate: '',
+        endDate: '',
+        allDay: false,
+        startTime: newEvent.startTime,
+        endTime: computed.endTime
+      });
+
+    // Never fabricate a multi-day rollover or wrapped endTime on single-day-only providers.
+    if (crossedMidnight && !supportsMultiDay) {
+      return newEvent;
+    }
+
+    const shouldAdvanceEndDate =
+      supportsMultiDay &&
+      computed.endDate !== null &&
+      (!newEvent.endDate || newEvent.endDate === baseStartDate);
+
     return {
       ...newEvent,
-      endTime: parsedStart.plus({ hours: 1 }).toFormat('HH:mm')
+      endTime: computed.endTime,
+      ...(shouldAdvanceEndDate ? { endDate: computed.endDate } : {})
     };
   }
 
@@ -279,7 +309,13 @@ export class CacheMutationHandler {
     }
 
     const { provider, event: oldEvent } = this.ctx.getProviderForEvent(eventId);
-    newEvent = this.ensureDefaultTimedDurationOnAllDayTransition(oldEvent, newEvent);
+    const capabilities = provider.getCapabilities();
+    const supportsMultiDay = resolveProviderSupportsMultiDay(capabilities, isTask(newEvent));
+    newEvent = this.ensureDefaultTimedDurationOnAllDayTransition(
+      oldEvent,
+      newEvent,
+      supportsMultiDay
+    );
     if (oldEvent.uid && !newEvent.uid) {
       newEvent = { ...newEvent, uid: oldEvent.uid };
     }
@@ -296,7 +332,6 @@ export class CacheMutationHandler {
     }
     const calendarId = originalDetails.calendarId;
 
-    const capabilities = provider.getCapabilities();
     if (!capabilities.canEdit) {
       throw new Error(`Calendar of type "${provider.type}" does not support editing events.`);
     }

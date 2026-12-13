@@ -23,6 +23,7 @@ import { resolveProviderTaskSupport } from '../../providers/Provider';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
 import { recordMilestoneAction } from '../milestones/milestones';
+import { shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
 
 /**
  * Manages all complex business logic related to recurring events.
@@ -78,8 +79,25 @@ export class RecurringEventManager {
       return true;
     }
 
-    // Check endDate - if override has an endDate but it's not the same as the instance date, it's modified
-    if (overrideEvent.endDate && overrideEvent.endDate !== overrideEvent.date) {
+    // Check endDate against the master's expected shifted endDate (preserving multi-day recurring spans)
+    const masterStartDate =
+      masterEvent.type === 'rrule' ? masterEvent.startDate : masterEvent.startRecur;
+    const expectedOverrideEndDate =
+      masterStartDate && masterEvent.endDate
+        ? (() => {
+            const shifted = shiftEndDatePreservingSpan(
+              masterStartDate,
+              masterEvent.endDate,
+              overrideEvent.date
+            );
+            return shifted && shifted > overrideEvent.date ? shifted : null;
+          })()
+        : null;
+    const actualOverrideEndDate =
+      overrideEvent.endDate && overrideEvent.endDate !== overrideEvent.date
+        ? overrideEvent.endDate
+        : null;
+    if (actualOverrideEndDate !== expectedOverrideEndDate) {
       return true;
     }
 
@@ -569,6 +587,24 @@ export class RecurringEventManager {
           url: clickedEvent.url
         };
 
+        const masterStartDate =
+          clickedEvent.type === 'rrule'
+            ? clickedEvent.startDate
+            : clickedEvent.type === 'recurring'
+              ? clickedEvent.startRecur
+              : undefined;
+        const overrideEndDate =
+          masterStartDate && clickedEvent.endDate
+            ? (() => {
+                const shifted = shiftEndDatePreservingSpan(
+                  masterStartDate,
+                  clickedEvent.endDate,
+                  instanceDate
+                );
+                return shifted && shifted !== instanceDate ? shifted : null;
+              })()
+            : null;
+
         let overrideEvent: OFCEvent;
 
         if (clickedEvent.allDay === false) {
@@ -585,7 +621,7 @@ export class RecurringEventManager {
             // Set specific properties for a single event
             type: 'single',
             date: instanceDate,
-            endDate: null,
+            endDate: overrideEndDate,
             completed: null // Will be set by toggleTask
           };
         } else {
@@ -599,7 +635,7 @@ export class RecurringEventManager {
             // Set specific properties for a single event
             type: 'single',
             date: instanceDate,
-            endDate: null,
+            endDate: overrideEndDate,
             completed: null // Will be set by toggleTask
           };
         }

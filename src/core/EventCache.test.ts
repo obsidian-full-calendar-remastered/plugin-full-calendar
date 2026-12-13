@@ -1689,6 +1689,103 @@ describe('editable calendars', () => {
         expect(calendar.updateEvent.mock.calls).toHaveLength(1);
         expect(calendar.updateEvent.mock.calls[0][2].uid).toBe('gcal_rrule_uid');
       });
+
+      it('rolls endDate to the next day when converting all-day to timed after 23:00 without endTime', async () => {
+        const allDayEvent: OFCEvent = {
+          uid: 'evt_midnight_1',
+          title: 'Midnight Maintenance',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: true
+        };
+        const [cache, calendar] = makeEditableCache([[allDayEvent, mockLocation()]]);
+        await cache.populate();
+
+        const eventId = cache.getAllEvents()[0].events[0].id;
+        const updated = await cache.updateEventWithId(eventId, {
+          uid: 'evt_midnight_1',
+          title: 'Midnight Maintenance',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: false,
+          startTime: '23:58',
+          endTime: null
+        });
+
+        expect(updated).toBe(true);
+        expect(calendar.updateEvent.mock.calls).toHaveLength(1);
+        const passedEvent = calendar.updateEvent.mock.calls[0][2];
+        expect(passedEvent.allDay).toBe(false);
+        if (!passedEvent.allDay && passedEvent.type === 'single') {
+          expect(passedEvent.endTime).toBe('00:58');
+          expect(passedEvent.endDate).toBe('2026-06-16');
+        }
+      });
+
+      it('does not fabricate next-day endDate on single-day-only providers when transitioning after 23:00', async () => {
+        const allDayTask: OFCEvent = {
+          uid: 'task_single_day',
+          title: 'Single-Day Task',
+          type: 'single',
+          date: '2026-06-15',
+          endDate: null,
+          allDay: true,
+          completed: false
+        };
+        const [cache, calendar] = makeEditableCache([[allDayTask, mockLocation()]]);
+        calendar.getCapabilities.mockReturnValue({
+          canCreate: true,
+          canEdit: true,
+          canDelete: true,
+          supportsMultiDay: false,
+          taskSupport: 'task-only'
+        });
+        await cache.populate();
+
+        const eventId = cache.getAllEvents()[0].events[0].id;
+        await cache.updateEventWithId(eventId, {
+          ...allDayTask,
+          allDay: false,
+          startTime: '23:58',
+          endTime: null
+        });
+
+        const passedEvent = calendar.updateEvent.mock.calls[0][2];
+        expect(passedEvent.endDate).toBeNull();
+        if (!passedEvent.allDay) {
+          expect(passedEvent.endTime).toBeNull();
+        }
+      });
+
+      it('does not synthesize a today-anchored endDate for recurring events without startRecur', async () => {
+        const recurringNoStart: OFCEvent = {
+          uid: 'rec_no_start',
+          title: 'Daily Night Check',
+          type: 'recurring',
+          daysOfWeek: ['M'],
+          endDate: null,
+          allDay: true,
+          skipDates: []
+        };
+        const [cache, calendar] = makeEditableCache([[recurringNoStart, mockLocation()]]);
+        await cache.populate();
+
+        const eventId = cache.getAllEvents()[0].events[0].id;
+        await cache.updateEventWithId(eventId, {
+          ...recurringNoStart,
+          allDay: false,
+          startTime: '23:30',
+          endTime: null
+        });
+
+        const passedEvent = calendar.updateEvent.mock.calls[0][2];
+        expect(passedEvent.endDate).toBeNull();
+        if (!passedEvent.allDay) {
+          expect(passedEvent.endTime).toBe('00:30');
+        }
+      });
     });
   });
 });

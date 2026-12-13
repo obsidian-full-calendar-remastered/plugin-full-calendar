@@ -140,6 +140,8 @@ export class CalDAVProvider
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
+      supportsMultiDay: true,
+      supportsTaskMultiDay: false,
       ownsRecurringInstanceOverrides: true,
       taskSupport: this.supportsVTodo ? 'optional' : 'none'
     };

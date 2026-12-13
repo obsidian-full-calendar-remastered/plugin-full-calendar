@@ -1377,7 +1377,9 @@
         "detailsNotFound": "Detalhes do evento não encontrados.",
         "parentNotFound": "Não foi possível encontrar o evento recorrente pai.",
         "updateError": "Falha ao atualizar o evento: {{message}}",
-        "deleteError": "Falha ao excluir o evento: {{message}}"
+        "deleteError": "Falha ao excluir o evento: {{message}}",
+        "startTimeRequired": "Informe um horário de início para eventos com horário.",
+        "endBeforeStart": "A data e hora de término não podem ser anteriores às de início."
       },
       "confirmations": {
         "editParentTitle": "Editar evento pai?",
@@ -1412,7 +1414,9 @@
           "label": "No calendário"
         },
         "date": {
-          "label": "Data"
+          "label": "Data",
+          "startLabel": "Data de início",
+          "endLabel": "Data de término"
         },
         "time": {
           "label": "Hora"
@@ -1474,7 +1478,9 @@
         "recurringTaskCompletion": "A conclusão de tarefas recorrentes pode ser marcada ou desmarcada em cada instância na visualização do calendário.",
         "dailyNoteRecurring": "Eventos recorrentes não são compatíveis com notas diárias. Use um calendário de 'Nota completa'.",
         "caldavTaskRecurrence": "A recorrência VTODO existente é preservada, mas ainda não é possível criar ou alterar tarefas CalDAV recorrentes.",
-        "inheritedProperty": "Esta propriedade é herdada. Clique para editar o evento recorrente pai."
+        "inheritedProperty": "Esta propriedade é herdada. Clique para editar o evento recorrente pai.",
+        "endDate": "Data em que este evento termina (igual à data de início por padrão para eventos de um único dia).",
+        "recurringEndDate": "Data em que cada ocorrência termina (use \"Fim da repetição\" em Opções avançadas para encerrar a série)."
       }
     },
     "deleteRecurring": {

@@ -3,7 +3,8 @@ import ical from 'ical.js';
 import { DateTime } from 'luxon';
 import { constructTitle } from '../../features/category/categoryParser';
 import { ICAL_DISPLAY_PROPERTY } from '../utils/displayProperty';
-import { getRecurringEventRule } from '../utils/recurrenceRule';
+import { getRecurringEventRule, normalizeRRuleUntil } from '../utils/recurrenceRule';
+import { normalizeTimeString } from '../../utils/eventTimeUtils';
 
 /**
  * Formats a Luxon DateTime into an iCal DATE-TIME string (YYYYMMDDTHHMMSSZ or local).
@@ -172,28 +173,38 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
   let endDt: DateTime;
 
   if (event.allDay) {
-    startDt = DateTime.fromISO(datePart);
-    if (event.type === 'single' && event.endDate) {
-      endDt = DateTime.fromISO(event.endDate).plus({ days: 1 });
+    startDt = DateTime.fromISO(datePart, { zone: 'utc' });
+    if (event.endDate) {
+      endDt = DateTime.fromISO(event.endDate, { zone: 'utc' }).plus({ days: 1 });
     } else {
       // Default duration 1 day
       endDt = startDt.plus({ days: 1 });
     }
   } else {
     // Not all day
-    const startTime = (event as unknown as { startTime?: string }).startTime || '00:00';
-    const endTime = (event as unknown as { endTime?: string }).endTime || '00:00';
+    const rawStartTime = (event as unknown as { startTime?: string }).startTime;
+    const rawEndTime = (event as unknown as { endTime?: string | null }).endTime;
+    const startTime = normalizeTimeString(rawStartTime || '00:00');
     const opts = event.timezone ? { zone: event.timezone } : {};
 
     startDt = DateTime.fromISO(`${datePart}T${startTime}`, opts);
 
-    if (event.type === 'single' && event.endDate) {
-      endDt = DateTime.fromISO(`${event.endDate}T${endTime}`, opts);
-    } else {
-      endDt = DateTime.fromISO(`${datePart}T${endTime}`, opts);
-      if (endDt < startDt) {
-        endDt = endDt.plus({ days: 1 });
+    if (rawEndTime && rawEndTime.trim()) {
+      const endTime = normalizeTimeString(rawEndTime);
+      if (event.endDate && event.endDate !== datePart) {
+        endDt = DateTime.fromISO(`${event.endDate}T${endTime}`, opts);
+      } else {
+        endDt = DateTime.fromISO(`${datePart}T${endTime}`, opts);
+        if (endDt < startDt) {
+          endDt = endDt.plus({ days: 1 });
+        }
       }
+    } else if (event.endDate && event.endDate !== datePart) {
+      // Preserve multi-day span when endTime is omitted by anchoring DTEND at startTime on endDate.
+      endDt = DateTime.fromISO(`${event.endDate}T${startTime}`, opts);
+    } else {
+      // Default to 1 hour when endTime is omitted rather than collapsing to 00:00.
+      endDt = startDt.plus({ hours: 1 });
     }
   }
 
@@ -219,7 +230,10 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
 
   // Recurrence (RRULE) - Only for master events, not overrides usually
   if (!isOverride && event.type === 'rrule' && event.rrule) {
-    addRecurrenceRule(vevent, event.rrule);
+    addRecurrenceRule(
+      vevent,
+      normalizeRRuleUntil(event.rrule, Boolean(event.allDay), event.timezone)
+    );
   } else if (!isOverride && event.type === 'recurring') {
     addRecurrenceRule(vevent, getRecurringEventRule(event));
   }
@@ -234,9 +248,11 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
     for (const skipDate of event.skipDates) {
       let exDt: DateTime;
       if (event.allDay) {
-        exDt = DateTime.fromISO(skipDate);
+        exDt = DateTime.fromISO(skipDate, { zone: 'utc' });
       } else {
-        const startTime = (event as unknown as { startTime?: string }).startTime || '00:00';
+        const startTime = normalizeTimeString(
+          (event as unknown as { startTime?: string }).startTime || '00:00'
+        );
         const opts = event.timezone ? { zone: event.timezone } : {};
         exDt = DateTime.fromISO(`${skipDate}T${startTime}`, opts);
       }

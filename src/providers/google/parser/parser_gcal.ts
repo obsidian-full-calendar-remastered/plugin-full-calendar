@@ -19,7 +19,8 @@ import {
   parseGooglePrivateProperties,
   serializeGooglePrivatePropertiesForCreate
 } from './googleExtendedProperties';
-import { getRecurringEventRule } from '../../utils/recurrenceRule';
+import { getRecurringEventRule, normalizeRRuleUntil } from '../../utils/recurrenceRule';
+import { normalizeTimeString } from '../../../utils/eventTimeUtils';
 
 /**
  * Transforms a single event object from the Google Calendar API into the OFCEvent format.
@@ -88,7 +89,7 @@ export function formatGoogleDateTime(
   time: string,
   preferredTimeZone?: string
 ): { dateTime: string; timeZone: string } {
-  const paddedTime = /^\d:\d{2}(:\d{2})?$/.test(time.trim()) ? `0${time.trim()}` : time.trim();
+  const paddedTime = normalizeTimeString(time);
   const fallbackZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   const candidateZones = [preferredTimeZone, fallbackZone, 'UTC'].filter((z): z is string =>
     Boolean(z)
@@ -251,11 +252,15 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
         })
         .filter((d: string | null): d is string => !!d);
 
+      const parsedRRule = eventData.allDay
+        ? normalizeRRuleUntil(rrule.toString(), true, 'UTC')
+        : rrule.toString();
+
       const rruleEvent: Partial<OFCEvent> = {
         type: 'rrule',
         // Google doesn't have a separate startDate for rrules, so we use the event's start date.
         startDate: eventData.date as string,
-        rrule: rrule.toString(),
+        rrule: parsedRRule,
         skipDates: exdates,
         isTask: parsedPrivateProps.isTask
       };
@@ -278,12 +283,17 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
 }
 
 /**
- * Transforms an OFCEvent into a Google Calendar API-compatible JSON object.
+ * Re-exports the shared RFC 5545 `UNTIL=` normalizer for Google Calendar RRULEs.
+ */
+export const normalizeGoogleRRuleUntil = normalizeRRuleUntil;
+
+/**
+ * Transforms an OFCEvent into a Google Calendar API-compatible JSON object for `POST` (`events.insert`).
  *
  * @param event The internal OFCEvent to convert.
  * @returns A JSON object ready to be sent to the Google Calendar API.
  */
-export function toGoogleEvent(event: OFCEvent): object {
+export function toGoogleEvent(event: OFCEvent, rruleReferenceTimeZone?: string): object {
   // Use a plain object with inferred type; keep it loose but not `any`.
   const gEvent: Record<string, unknown> = {};
 
@@ -295,8 +305,16 @@ export function toGoogleEvent(event: OFCEvent): object {
   // 2. Recurrence
   const recurrence: string[] = [];
   if (event.type === 'rrule' && event.rrule) {
-    const rule = event.rrule.startsWith('RRULE:') ? event.rrule : `RRULE:${event.rrule}`;
-    recurrence.push(rule);
+    const rawRule = /^RRULE:/i.test(event.rrule)
+      ? event.rrule.replace(/^RRULE:/i, 'RRULE:')
+      : `RRULE:${event.rrule}`;
+    recurrence.push(
+      normalizeGoogleRRuleUntil(
+        rawRule,
+        Boolean(event.allDay),
+        event.timezone || rruleReferenceTimeZone
+      )
+    );
   } else if (event.type === 'recurring') {
     const rule = getRecurringEventRule(event);
     if (rule) {
@@ -367,11 +385,36 @@ export function toGoogleEvent(event: OFCEvent): object {
     gEvent.start = formattedStart;
 
     if (event.endTime) {
-      gEvent.end = formatGoogleDateTime(
-        endDate || startDate,
+      let resolvedEndDate = endDate || startDate;
+      let formattedEnd = formatGoogleDateTime(
+        resolvedEndDate,
         event.endTime,
         formattedStart.timeZone
       );
+
+      // Guard against legacy overnight events with no distinct `endDate` (e.g., 23:30 -> 00:30).
+      if (!endDate || endDate === startDate) {
+        const startDt = DateTime.fromISO(formattedStart.dateTime, { setZone: true });
+        const endDt = DateTime.fromISO(formattedEnd.dateTime, { setZone: true });
+        if (startDt.isValid && endDt.isValid && endDt < startDt) {
+          const nextDay = DateTime.fromISO(startDate, { zone: 'utc' })
+            .plus({ days: 1 })
+            .toISODate();
+          if (nextDay) {
+            resolvedEndDate = nextDay;
+            formattedEnd = formatGoogleDateTime(
+              resolvedEndDate,
+              event.endTime,
+              formattedStart.timeZone
+            );
+          }
+        }
+      }
+
+      gEvent.end = formattedEnd;
+    } else if (endDate && endDate !== startDate) {
+      // Preserve multi-day span when endTime is omitted by anchoring end at startTime on endDate.
+      gEvent.end = formatGoogleDateTime(endDate, event.startTime, formattedStart.timeZone);
     } else {
       // Google Calendar API strictly requires an end time for timed events.
       // Default to 1 hour after start if endTime is omitted.
@@ -407,11 +450,62 @@ export function toGoogleEvent(event: OFCEvent): object {
       date: startDate
     };
     const inclusiveEndDate = endDate || startDate;
-    const exclusiveEndDate = DateTime.fromISO(inclusiveEndDate).plus({ days: 1 }).toISODate();
+    const exclusiveEndDate = DateTime.fromISO(inclusiveEndDate, { zone: 'utc' })
+      .plus({ days: 1 })
+      .toISODate();
+    if (!exclusiveEndDate) {
+      throw new Error(`Invalid all-day Google event end date: "${inclusiveEndDate}"`);
+    }
     gEvent.end = {
       date: exclusiveEndDate
     };
   }
 
   return gEvent;
+}
+
+/**
+ * Builds a Google Calendar API v3 `PATCH` (`events.patch`) payload from an `OFCEvent`.
+ *
+ * Google's `PATCH` endpoint performs RFC 7396 JSON Merge Patch on nested `start` and `end`
+ * objects, so transitioning an event between timed (`dateTime`/`timeZone`) and all-day (`date`)
+ * requires explicitly setting the unused keys to `null` (which is a no-op when already absent
+ * and also protects against stale local cache state).
+ *
+ * Also strips immutable recurrence linkage fields (`recurringEventId`, `originalStartTime`).
+ */
+export function toGoogleEventPatch(
+  event: OFCEvent,
+  rruleReferenceTimeZone?: string
+): Record<string, unknown> {
+  const body = toGoogleEvent(event, rruleReferenceTimeZone) as Record<string, unknown>;
+
+  // Never resend recurrence linkage fields on PATCH of an existing event/exception:
+  // `originalStartTime` is immutable once an exception exists, and `toGoogleEvent`
+  // derives it from the current date/time (which would be wrong for rescheduled overrides).
+  delete body.recurringEventId;
+  delete body.originalStartTime;
+
+  const start = body.start as Record<string, unknown> | undefined;
+  const end = body.end as Record<string, unknown> | undefined;
+
+  if (event.allDay) {
+    if (start && typeof start === 'object') {
+      start.dateTime = null;
+      start.timeZone = null;
+    }
+    if (end && typeof end === 'object') {
+      end.dateTime = null;
+      end.timeZone = null;
+    }
+  } else {
+    if (start && typeof start === 'object') {
+      start.date = null;
+    }
+    if (end && typeof end === 'object') {
+      end.date = null;
+    }
+  }
+
+  return body;
 }

@@ -20,8 +20,22 @@ describe('getRecurringEventRule', () => {
       repeatInterval: 3,
       endRecur: '2026-11-20'
     } as Extract<OFCEvent, { type: 'recurring' }>;
-    expect(getRecurringEventRule(intervalEvent)).toMatch(
-      /^FREQ=DAILY;INTERVAL=3;UNTIL=\d{8}T\d{6}Z$/
+    expect(getRecurringEventRule(intervalEvent)).toBe('FREQ=DAILY;INTERVAL=3;UNTIL=20261120');
+
+    const timedIntervalEvent = {
+      type: 'recurring',
+      title: 'Timed every 3 days',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:00',
+      timezone: 'America/New_York',
+      fcrDaily: true,
+      repeatInterval: 3,
+      endRecur: '2026-11-20'
+    } as Extract<OFCEvent, { type: 'recurring' }>;
+    // 2026-11-20 23:59:59 EST (UTC-5) === 2026-11-21 04:59:59Z
+    expect(getRecurringEventRule(timedIntervalEvent)).toBe(
+      'FREQ=DAILY;INTERVAL=3;UNTIL=20261121T045959Z'
     );
   });
 

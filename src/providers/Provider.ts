@@ -25,6 +25,12 @@ export interface CalendarProviderCapabilities {
   canDelete: boolean;
   hasCustomEditUI?: boolean; // This is the new capability
   supportsAlarms?: boolean;
+  supportsMultiDay?: boolean;
+  /**
+   * Optional override for providers where plain events support multi-day spans
+   * (`supportsMultiDay: true`) but tasks do not (e.g., CalDAV VTODOs).
+   */
+  supportsTaskMultiDay?: boolean;
   ownsRecurringInstanceOverrides?: boolean;
   taskSupport?: ProviderTaskSupport;
   contextMenu?: {
@@ -54,6 +60,26 @@ export function resolveProviderTaskSupport(
     return 'none';
   }
   return 'optional';
+}
+
+/**
+ * Resolves whether a provider can persist multi-day event spans (`endDate` distinct from start date),
+ * preserving backwards-compatible defaults when `supportsMultiDay` is omitted.
+ */
+export function resolveProviderSupportsMultiDay(
+  capabilities?: CalendarProviderCapabilities | null,
+  isTaskItem = false
+): boolean {
+  if (!capabilities) {
+    return false;
+  }
+  if (isTaskItem && capabilities.supportsTaskMultiDay !== undefined) {
+    return capabilities.supportsTaskMultiDay;
+  }
+  if (capabilities.supportsMultiDay !== undefined) {
+    return capabilities.supportsMultiDay;
+  }
+  return resolveProviderTaskSupport(capabilities) !== 'task-only';
 }
 
 export interface TaskBacklogInfo {

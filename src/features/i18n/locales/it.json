@@ -1333,7 +1333,9 @@
         "detailsNotFound": "Dettagli dell'evento non trovati.",
         "parentNotFound": "Impossibile trovare l'evento ricorrente genitore.",
         "updateError": "Errore durante l'aggiornamento dell'evento: {{message}}",
-        "deleteError": "Errore durante l'eliminazione dell'evento: {{message}}"
+        "deleteError": "Errore durante l'eliminazione dell'evento: {{message}}",
+        "startTimeRequired": "Inserisci un orario di inizio per gli eventi con orario.",
+        "endBeforeStart": "La data e l’ora di fine non possono essere precedenti a quelle di inizio."
       },
       "confirmations": {
         "editParentTitle": "Modificare l'evento genitore?",
@@ -1362,7 +1364,9 @@
           "label": "Nel calendario"
         },
         "date": {
-          "label": "Data"
+          "label": "Data",
+          "startLabel": "Data di inizio",
+          "endLabel": "Data di fine"
         },
         "time": {
           "label": "Orario"
@@ -1430,7 +1434,9 @@
         "recurringTaskCompletion": "Il completamento dei task ricorrenti può essere attivato sulle singole istanze nella vista calendario.",
         "dailyNoteRecurring": "Gli eventi ricorrenti non sono supportati nelle Note Giornaliere. Usa invece un calendario 'Nota completa'.",
         "inheritedProperty": "Questa proprietà è ereditata. Clicca per modificare l'evento ricorrente genitore.",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported."
+        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "endDate": "Data di fine dell’evento (corrisponde alla data di inizio per gli eventi di un solo giorno).",
+        "recurringEndDate": "Data di fine di ciascuna occorrenza (usa \"Fine ripetizione\" in Opzioni avanzate per terminare la serie)."
       }
     },
     "deleteRecurring": {

@@ -1377,7 +1377,9 @@
         "detailsNotFound": "Event details not found.",
         "parentNotFound": "Could not find the parent recurring event.",
         "updateError": "Error when updating event: {{message}}",
-        "deleteError": "Error when deleting event: {{message}}"
+        "deleteError": "Error when deleting event: {{message}}",
+        "startTimeRequired": "Please enter a start time for timed events.",
+        "endBeforeStart": "End date and time cannot be earlier than start date and time."
       },
       "confirmations": {
         "editParentTitle": "Edit Parent Event?",
@@ -1412,7 +1414,9 @@
           "label": "In Calendar"
         },
         "date": {
-          "label": "Date"
+          "label": "Date",
+          "startLabel": "Start date",
+          "endLabel": "End date"
         },
         "time": {
           "label": "Time"
@@ -1474,7 +1478,9 @@
         "recurringTaskCompletion": "Completion for recurring tasks can be toggled on individual instances in the calendar view.",
         "dailyNoteRecurring": "Recurring events are not supported in Daily Notes. Please use a 'Full Note' calendar instead.",
         "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
-        "inheritedProperty": "This property is inherited. Click to edit the parent recurring event."
+        "inheritedProperty": "This property is inherited. Click to edit the parent recurring event.",
+        "endDate": "Date this event ends (defaults to the start date for single-day events).",
+        "recurringEndDate": "Date each occurrence ends (use \"End Repeat\" under Advanced Options to stop the recurring series)."
       }
     },
     "deleteRecurring": {

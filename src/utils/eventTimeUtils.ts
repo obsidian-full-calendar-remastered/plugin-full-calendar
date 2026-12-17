@@ -55,11 +55,65 @@ export function recurrenceIdToMasterDate(
     return floatingDt.isValid ? floatingDt.toISODate() || undefined : undefined;
   }
   const dt = DateTime.fromISO(trimmed, { setZone: true });
-  if (!dt.isValid) {
-    return undefined;
+  return toSeriesLocalDate(dt, masterTimezone) || undefined;
+}
+
+type ZoneKind = 'exact' | 'fixed' | 'invalid';
+
+// Bounded in practice by the handful of distinct zone names a vault's calendars use.
+const zoneKindCache = new Map<string, ZoneKind>();
+
+function zoneKindOf(dt: DateTime): ZoneKind {
+  if (!dt.isValid) return 'invalid';
+  return dt.zone.type === 'iana' || (dt.zone.isUniversal && dt.offset === 0) ? 'exact' : 'fixed';
+}
+
+/**
+ * Classifies a zone name: `exact` for IANA zones and UTC (DST-aware / offset-free), `fixed` for
+ * non-zero fixed offsets such as `UTC+1` (produced when a source TZID like Outlook's
+ * "Customized Time Zone" is unknown to Luxon and its VTIMEZONE offset is used instead), or
+ * `invalid`.
+ */
+function classifyZone(zone: string): ZoneKind {
+  let kind = zoneKindCache.get(zone);
+  if (kind === undefined) {
+    kind = zoneKindOf(DateTime.now().setZone(zone));
+    zoneKindCache.set(zone, kind);
   }
-  const zoned = masterTimezone ? dt.setZone(masterTimezone) : dt;
-  return (zoned.isValid ? zoned : dt).toISODate() || undefined;
+  return kind;
+}
+
+/**
+ * Returns the calendar date (`YYYY-MM-DD`) of an absolute instant as seen by a recurring
+ * series expanded in `seriesTimeZone`. This is the single conversion used for every
+ * "exclusion/override instant → series-local skip date" mapping (EXDATE, RECURRENCE-ID,
+ * Google `originalStartTime`), matching how `core/interop.ts` rebuilds EXDATEs.
+ *
+ * Projection rules:
+ * - IANA/UTC series zone: always project.
+ * - Lossy fixed-offset series zone: project only UTC instants (their UTC date is never better,
+ *   and the projection is exact for half the year). Zoned instants (IANA or VTIMEZONE fixed
+ *   offsets) keep their own wall-clock date, which is exact, whereas projecting through the
+ *   DST-less offset would shift summer/winter values onto the wrong day.
+ * - Missing/invalid series zone: the instant's own calendar date.
+ */
+export function toSeriesLocalDate(
+  instant: DateTime,
+  seriesTimeZone?: string | null
+): string | null {
+  if (!instant.isValid) {
+    return null;
+  }
+  const seriesKind = seriesTimeZone ? classifyZone(seriesTimeZone) : 'invalid';
+  const isUtcInstant = instant.zone.isUniversal && instant.offset === 0;
+  const shouldProject = seriesKind === 'exact' || (seriesKind === 'fixed' && isUtcInstant);
+  if (seriesTimeZone && shouldProject) {
+    const projected = instant.setZone(seriesTimeZone);
+    if (projected.isValid) {
+      return projected.toISODate();
+    }
+  }
+  return instant.toISODate();
 }
 
 /**

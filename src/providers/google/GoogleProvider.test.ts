@@ -50,9 +50,10 @@ describe('GoogleProvider Configuration Wrapper', () => {
 });
 
 import { PluginState } from '../../core/PluginState';
+import { DateTime } from 'luxon';
 import { OFCEvent } from '../../types';
 import { showNotice } from '../../utils/showNotice';
-import { makeAuthenticatedRequest } from './auth/request';
+import { makeAuthenticatedRequest, GoogleApiError } from './auth/request';
 import { GoogleEventLike } from './parser/parser_gcal';
 import {
   fromGoogleEvent,
@@ -63,7 +64,10 @@ import {
 
 jest.mock('../../core/PluginState');
 jest.mock('../../utils/showNotice');
-jest.mock('./auth/request');
+jest.mock('./auth/request', () => ({
+  ...jest.requireActual<typeof import('./auth/request')>('./auth/request'),
+  makeAuthenticatedRequest: jest.fn()
+}));
 
 interface MockVault {
   getAbstractFileByPath: jest.Mock;
@@ -346,6 +350,82 @@ describe('GoogleProvider getEvents', () => {
 
     const cancelledAllday = events.find(e => e[0].uid === 'master_allday_20260602');
     expect(cancelledAllday).toBeUndefined();
+  });
+
+  it('hides instances excluded via multi-valued EXDATE lines from PIM/CalDAV clients (#462)', async () => {
+    const mockItems: GoogleEventLike[] = [
+      {
+        id: 'pim_master',
+        summary: 'Thunderbird weekly',
+        start: { dateTime: '2026-12-04T00:30:00+01:00', timeZone: 'Europe/Prague' },
+        end: { dateTime: '2026-12-04T01:30:00+01:00', timeZone: 'Europe/Prague' },
+        recurrence: [
+          'EXDATE;TZID=Europe/Prague:20261211T003000,20261218T003000',
+          'EXDATE:20261224T233000Z',
+          'RRULE:FREQ=WEEKLY;BYDAY=FR'
+        ],
+        status: 'confirmed'
+      },
+      {
+        id: 'pim_master_20270101T003000',
+        recurringEventId: 'pim_master',
+        originalStartTime: { dateTime: '2027-01-01T00:30:00+01:00', timeZone: 'Europe/Prague' },
+        status: 'cancelled'
+      },
+      {
+        id: 'pim_allday',
+        summary: 'All-day PIM series',
+        start: { date: '2026-12-01' },
+        end: { date: '2026-12-02' },
+        recurrence: ['RRULE:FREQ=DAILY', 'EXDATE;VALUE=DATE:20261203,20261205'],
+        status: 'confirmed'
+      }
+    ];
+
+    (makeAuthenticatedRequest as jest.Mock).mockResolvedValue({ items: mockItems });
+
+    const events = await provider.getEvents();
+
+    const timed = events.find(e => e[0].uid === 'pim_master')?.[0];
+    if (!timed || timed.type !== 'rrule') throw new Error('Expected timed rrule master');
+    // Multi-valued TZID line, UTC line projected into Europe/Prague (12-25 00:30 local),
+    // and the cancelled-instance tombstone are all merged.
+    expect([...timed.skipDates].sort()).toEqual([
+      '2026-12-11',
+      '2026-12-18',
+      '2026-12-25',
+      '2027-01-01'
+    ]);
+
+    const allDay = events.find(e => e[0].uid === 'pim_allday')?.[0];
+    if (!allDay || allDay.type !== 'rrule') throw new Error('Expected all-day rrule master');
+    expect(allDay.skipDates).toEqual(['2026-12-03', '2026-12-05']);
+  });
+
+  it('dates cancelled tombstones in the master series zone, not the tombstone zone', async () => {
+    const mockItems: GoogleEventLike[] = [
+      {
+        id: 'la_master',
+        summary: 'LA evening',
+        start: { dateTime: '2026-12-03T16:30:00-08:00', timeZone: 'America/Los_Angeles' },
+        end: { dateTime: '2026-12-03T17:30:00-08:00', timeZone: 'America/Los_Angeles' },
+        recurrence: ['RRULE:FREQ=DAILY'],
+        status: 'confirmed'
+      },
+      {
+        // 2026-12-10 16:30 LA == 2026-12-11 01:30 Prague.
+        id: 'la_master_20261211T003000Z',
+        recurringEventId: 'la_master',
+        originalStartTime: { dateTime: '2026-12-11T01:30:00+01:00', timeZone: 'Europe/Prague' },
+        status: 'cancelled'
+      }
+    ];
+    (makeAuthenticatedRequest as jest.Mock).mockResolvedValue({ items: mockItems });
+
+    const events = await provider.getEvents();
+    const masterEvent = events.find(e => e[0].uid === 'la_master')?.[0];
+    if (!masterEvent || masterEvent.type !== 'rrule') throw new Error('Expected rrule master');
+    expect(masterEvent.skipDates).toEqual(['2026-12-10']);
   });
 });
 
@@ -825,6 +905,241 @@ describe('GoogleProvider updateEvent', () => {
       extendedProperties: {
         private: { someOtherIntegrationsKey: 'do-not-touch-me', ofcDisplay: null }
       }
+    });
+  });
+
+  describe('recurring series (#462)', () => {
+    const master = {
+      title: 'Weekly',
+      type: 'rrule',
+      uid: 'master_1',
+      startDate: '2026-12-04',
+      endDate: null,
+      rrule: 'FREQ=WEEKLY;BYDAY=FR',
+      skipDates: [],
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      timezone: 'Europe/Prague'
+    } as OFCEvent;
+
+    it('cancels an occurrence via instances lookup + DELETE instead of inserting with recurringEventId', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'master_1_20261211T090000Z',
+            recurringEventId: 'master_1',
+            originalStartTime: { dateTime: '2026-12-11T10:00:00+01:00', timeZone: 'Europe/Prague' }
+          }
+        ]
+      });
+      requestMock.mockResolvedValueOnce(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        skipDates: ['2026-12-11']
+      } as OFCEvent);
+
+      expect(requestMock).toHaveBeenCalledTimes(2);
+      const [, lookupUrl, lookupMethod] = requestMock.mock.calls[0];
+      expect(lookupMethod).toBe('GET');
+      const parsed = new URL(lookupUrl);
+      expect(parsed.pathname).toContain('/events/master_1/instances');
+      expect(DateTime.fromISO(parsed.searchParams.get('originalStart') || '').toMillis()).toBe(
+        DateTime.fromISO('2026-12-11T10:00:00+01:00').toMillis()
+      );
+      const [, deleteUrl, deleteMethod, deleteBody] = requestMock.mock.calls[1];
+      expect(deleteMethod).toBe('DELETE');
+      expect(deleteUrl).toMatch(/\/events\/master_1_20261211T090000Z$/);
+      expect(deleteBody).toBeUndefined();
+      expect(requestMock.mock.calls.some(([, , method]) => method === 'POST')).toBe(false);
+    });
+
+    it('treats an occurrence already excluded on the server (e.g. EXDATE from a PIM client) as cancelled', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({ items: [] });
+
+      await expect(
+        provider.updateEvent({ persistentId: 'master_1' }, master, {
+          ...master,
+          skipDates: ['2026-12-11']
+        } as OFCEvent)
+      ).resolves.toBeNull();
+
+      expect(requestMock).toHaveBeenCalledTimes(1);
+      expect(requestMock.mock.calls[0][2]).toBe('GET');
+    });
+
+    it('omits recurrence from the series PATCH when the rule is unchanged, preserving server EXDATEs', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValue(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        title: 'Renamed weekly'
+      });
+
+      expect(requestMock).toHaveBeenCalledTimes(1);
+      const [, , method, body] = requestMock.mock.calls[0];
+      expect(method).toBe('PATCH');
+      expect(body).not.toHaveProperty('recurrence');
+      expect(body).toMatchObject({ summary: 'Renamed weekly' });
+    });
+
+    it('carries existing EXDATE/RDATE lines over when the rule changes', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        recurrence: [
+          'EXDATE;TZID=Europe/Prague:20261211T100000,20261218T100000',
+          'RDATE;TZID=Europe/Prague:20261213T100000',
+          'RRULE:FREQ=WEEKLY;BYDAY=FR'
+        ]
+      });
+      requestMock.mockResolvedValueOnce(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        rrule: 'FREQ=WEEKLY;BYDAY=FR;COUNT=10'
+      } as OFCEvent);
+
+      expect(requestMock).toHaveBeenCalledTimes(2);
+      expect(requestMock.mock.calls[0][2]).toBe('GET');
+      const [, , method, body] = requestMock.mock.calls[1];
+      expect(method).toBe('PATCH');
+      expect((body as { recurrence: string[] }).recurrence).toEqual([
+        'RRULE:FREQ=WEEKLY;BYDAY=FR;COUNT=10',
+        'EXDATE;TZID=Europe/Prague:20261211T100000,20261218T100000',
+        'RDATE;TZID=Europe/Prague:20261213T100000'
+      ]);
+    });
+
+    it('re-anchors server EXDATEs to the new start time when the series is moved', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        recurrence: [
+          'RRULE:FREQ=WEEKLY;BYDAY=FR',
+          'EXDATE;TZID=Europe/Prague:20261211T100000,20261218T100000'
+        ]
+      });
+      requestMock.mockResolvedValueOnce(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        startTime: '14:00',
+        endTime: '15:00'
+      } as OFCEvent);
+
+      const [, , method, body] = requestMock.mock.calls[1];
+      expect(method).toBe('PATCH');
+      expect((body as { recurrence: string[] }).recurrence).toEqual([
+        'RRULE:FREQ=WEEKLY;BYDAY=FR',
+        'EXDATE;TZID=Europe/Prague:20261211T140000,20261218T140000'
+      ]);
+    });
+
+    it('re-emits EXDATEs as VALUE=DATE when a timed series becomes all-day', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        recurrence: [
+          'RRULE:FREQ=WEEKLY;BYDAY=FR',
+          'EXDATE;TZID=Europe/Prague:20261211T100000',
+          'RDATE;TZID=Europe/Prague:20261213T100000'
+        ]
+      });
+      requestMock.mockResolvedValueOnce(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        allDay: true
+      });
+
+      const patchCall = requestMock.mock.calls.find(([, , method]) => method === 'PATCH');
+      const recurrence = (patchCall?.[3] as { recurrence: string[] }).recurrence;
+      expect(recurrence[0]).toMatch(/^RRULE:FREQ=WEEKLY;BYDAY=FR/);
+      expect(recurrence.slice(1)).toEqual(['EXDATE;VALUE=DATE:20261211']);
+    });
+
+    it('never DELETEs a timed instance whose original slot is on another day', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'master_1_20261218T090000Z',
+            recurringEventId: 'master_1',
+            originalStartTime: { dateTime: '2026-12-18T10:00:00+01:00', timeZone: 'Europe/Prague' }
+          }
+        ]
+      });
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+      await provider.updateEvent({ persistentId: 'master_1' }, master, {
+        ...master,
+        skipDates: ['2026-12-11']
+      } as OFCEvent);
+
+      expect(requestMock).toHaveBeenCalledTimes(1);
+      expect(requestMock.mock.calls.some(([, , method]) => method === 'DELETE')).toBe(false);
+      expect(warn).toHaveBeenCalled();
+      warn.mockRestore();
+    });
+
+    it('never DELETEs an all-day exception that was moved onto the target date from another slot', async () => {
+      const provider = makeProvider();
+      const allDayMaster = {
+        ...master,
+        allDay: true,
+        startTime: undefined,
+        endTime: undefined,
+        timezone: undefined
+      } as unknown as OFCEvent;
+      requestMock.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'moved_from_10th',
+            recurringEventId: 'master_1',
+            originalStartTime: { date: '2026-12-10' },
+            start: { date: '2026-12-11' }
+          },
+          {
+            id: 'own_11th',
+            recurringEventId: 'master_1',
+            originalStartTime: { date: '2026-12-11' },
+            start: { date: '2026-12-11' }
+          }
+        ]
+      });
+      requestMock.mockResolvedValueOnce(true);
+
+      await provider.updateEvent({ persistentId: 'master_1' }, allDayMaster, {
+        ...allDayMaster,
+        skipDates: ['2026-12-11']
+      } as OFCEvent);
+
+      const [, deleteUrl, deleteMethod] = requestMock.mock.calls[1];
+      expect(deleteMethod).toBe('DELETE');
+      expect(deleteUrl).toMatch(/\/events\/own_11th$/);
+    });
+
+    it('treats 404/410 from the instance DELETE as already cancelled', async () => {
+      const provider = makeProvider();
+      requestMock.mockResolvedValueOnce({
+        items: [
+          {
+            id: 'master_1_20261211T090000Z',
+            recurringEventId: 'master_1',
+            originalStartTime: { dateTime: '2026-12-11T10:00:00+01:00', timeZone: 'Europe/Prague' }
+          }
+        ]
+      });
+      requestMock.mockRejectedValueOnce(new GoogleApiError('gone', 410));
+
+      await expect(
+        provider.updateEvent({ persistentId: 'master_1' }, master, {
+          ...master,
+          skipDates: ['2026-12-11']
+        } as OFCEvent)
+      ).resolves.toBeNull();
     });
   });
 });
@@ -1824,7 +2139,8 @@ describe('Google Calendar timed <-> all-day PATCH transitions and RRULE UNTIL no
 
     await provider.updateEvent({ persistentId: 'rec_1' }, oldMaster, newMaster);
 
-    const [, , , body] = requestMock.mock.calls[0];
+    // Timing changed, so the server recurrence is read first (GET) to carry EXDATEs over.
+    const [, , , body] = requestMock.mock.calls.find(([, , method]) => method === 'PATCH') ?? [];
     expect(body).toMatchObject({
       start: { date: '2026-06-15', dateTime: null, timeZone: null },
       end: { date: '2026-06-16', dateTime: null, timeZone: null },
@@ -1920,7 +2236,7 @@ describe('Google Calendar timed <-> all-day PATCH transitions and RRULE UNTIL no
 
     await provider.updateEvent({ persistentId: 'rec_la' }, oldMaster, newMaster);
 
-    const [, , , body] = requestMock.mock.calls[0];
+    const [, , , body] = requestMock.mock.calls.find(([, , method]) => method === 'PATCH') ?? [];
     expect(body).toMatchObject({
       recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261231']
     });

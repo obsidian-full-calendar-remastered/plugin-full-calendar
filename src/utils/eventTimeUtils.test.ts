@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import {
   computeDefaultTimedEnd,
   isEndBeforeStart,
@@ -5,7 +6,8 @@ import {
   parseFlexibleTime,
   recurrenceIdToMasterDate,
   shiftEndDatePreservingSpan,
-  toHtmlTimeInputValue
+  toHtmlTimeInputValue,
+  toSeriesLocalDate
 } from './eventTimeUtils';
 
 describe('eventTimeUtils', () => {
@@ -29,6 +31,35 @@ describe('eventTimeUtils', () => {
       expect(recurrenceIdToMasterDate('2026-06-09T01:00:00Z', 'America/Los_Angeles')).toBe(
         '2026-06-08'
       );
+    });
+  });
+
+  describe('toSeriesLocalDate', () => {
+    const instant = DateTime.fromISO('2026-07-05T22:30:00Z', { setZone: true });
+
+    it('projects an absolute instant into an IANA or UTC series zone', () => {
+      expect(toSeriesLocalDate(instant, 'Europe/Prague')).toBe('2026-07-06');
+      expect(toSeriesLocalDate(instant, 'America/Los_Angeles')).toBe('2026-07-05');
+      expect(toSeriesLocalDate(instant.setZone('Asia/Tokyo'), 'UTC')).toBe('2026-07-05');
+    });
+
+    it('falls back to the instant own date for missing, invalid, or lossy fixed-offset zones', () => {
+      const prague = instant.setZone('Europe/Prague');
+      expect(toSeriesLocalDate(prague)).toBe('2026-07-06');
+      expect(toSeriesLocalDate(prague, 'Not/AZone')).toBe('2026-07-06');
+      expect(toSeriesLocalDate(prague, 'UTC+1')).toBe('2026-07-06');
+    });
+
+    it('returns null for invalid instants', () => {
+      expect(toSeriesLocalDate(DateTime.invalid('bad'), 'Europe/Prague')).toBeNull();
+    });
+
+    it('is shared by recurrenceIdToMasterDate (no projection into fixed-offset master zones)', () => {
+      expect(recurrenceIdToMasterDate('2026-07-06T00:30:00+02:00', 'UTC+1')).toBe('2026-07-06');
+    });
+
+    it('still projects UTC instants into a fixed-offset series zone', () => {
+      expect(recurrenceIdToMasterDate('2026-01-11T23:30:00Z', 'UTC+1')).toBe('2026-01-12');
     });
   });
 

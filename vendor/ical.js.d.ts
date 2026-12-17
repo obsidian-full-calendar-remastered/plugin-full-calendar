@@ -74,6 +74,8 @@ declare module "ical.js" {
 
         constructor(jCal: unknown[] | string, parent?: Component);
 
+        public static fromString(str: string, designSet?: unknown): Property;
+
         public getFirstValue<T = unknown>(): T;
         public getValues<T = unknown>(): T[];
 

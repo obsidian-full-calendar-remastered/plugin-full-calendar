@@ -21,6 +21,7 @@ import { injectMeetingUrl } from '../../utils/meetingUrl';
 import { ICAL_DISPLAY_PROPERTY, isDisplayValue } from '../utils/displayProperty';
 
 import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
+import { exdateTimesToSkipDates } from '../utils/exdate';
 import { recurrenceIdToMasterDate } from '../../utils/eventTimeUtils';
 import { yieldToMainThread, yieldIfFrameBudgetExceeded } from '../../utils/async';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
@@ -376,18 +377,13 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
 
   if (input.isRecurring()) {
     const rrule = rrulestr(rruleStr);
-    const exdates = input.component
-      .getAllProperties('exdate')
-      .flatMap(exdateProp => exdateProp.getValues<ical.Time>())
-      .map(exdate => {
-        const exdateLuxon = parseTimezoneAwareString(exdate);
-        if (!exdateLuxon.isValid) {
-          console.warn(`Full Calendar ICS Parser: Skipping invalid EXDATE for event "${summary}"`);
-          return null;
-        }
-        return exdateLuxon.toISODate();
-      })
-      .filter((d): d is string => d !== null);
+    const exdates = exdateTimesToSkipDates(
+      input.component
+        .getAllProperties('exdate')
+        .flatMap(exdateProp => exdateProp.getValues<ical.Time>()),
+      timezone,
+      `event "${summary}"`
+    );
 
     const startDateISO = getLuxonDate(startDate);
     let endDateISO: string | null = null;
@@ -585,18 +581,11 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
 
   if (rruleStr) {
     const rrule = rrulestr(rruleStr);
-    const exdates = todo
-      .getAllProperties('exdate')
-      .flatMap(exdateProp => exdateProp.getValues<ical.Time>())
-      .map(exdate => {
-        const exdateLuxon = parseTimezoneAwareString(exdate);
-        if (!exdateLuxon.isValid) {
-          console.warn(`Full Calendar ICS Parser: Skipping invalid EXDATE for task "${summary}"`);
-          return null;
-        }
-        return exdateLuxon.toISODate();
-      })
-      .filter((d): d is string => d !== null);
+    const exdates = exdateTimesToSkipDates(
+      todo.getAllProperties('exdate').flatMap(exdateProp => exdateProp.getValues<ical.Time>()),
+      timezone,
+      `task "${summary}"`
+    );
 
     const startDateISO = getLuxonDate(startDate);
     let endDateISO: string | null = null;
@@ -741,12 +730,12 @@ function preprocessICSText(text: string): string {
   // Handle DTEND:YYYYMMDD (date only, missing VALUE=DATE)
   correctedText = correctedText.replace(/DTEND:(\d{8})(\r?\n|$)/gm, 'DTEND;VALUE=DATE:$1$2');
 
-  // Handle EXDATE:YYYYMMDD (date only, missing VALUE=DATE)
-  correctedText = correctedText.replace(/EXDATE[^:]*:(\d{8})(\r?\n|$)/gm, (match, date) => {
-    // Preserve any parameters before the colon
-    const prefix = match.substring(0, match.indexOf(':'));
-    return `${prefix};VALUE=DATE:${date}${match.endsWith('\r\n') ? '\r\n' : match.endsWith('\n') ? '\n' : ''}`;
-  });
+  // Handle EXDATE:YYYYMMDD[,YYYYMMDD...][,] (date-only values, missing VALUE=DATE)
+  correctedText = correctedText.replace(
+    /^EXDATE([^:\r\n]*):(\d{8}(?:,\d{8})*),?(\r?\n|$)/gim,
+    (_match, params: string, dates: string, eol: string) =>
+      `EXDATE${params}${/;VALUE=/i.test(params) ? '' : ';VALUE=DATE'}:${dates}${eol}`
+  );
 
   // Handle RECURRENCE-ID:YYYYMMDD (date only, missing VALUE=DATE)
   correctedText = correctedText.replace(/RECURRENCE-ID[^:]*:(\d{8})(\r?\n|$)/gm, (match, date) => {

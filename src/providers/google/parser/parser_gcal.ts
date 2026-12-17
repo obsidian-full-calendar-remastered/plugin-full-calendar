@@ -21,6 +21,7 @@ import {
 } from './googleExtendedProperties';
 import { getRecurringEventRule, normalizeRRuleUntil } from '../../utils/recurrenceRule';
 import { normalizeTimeString } from '../../../utils/eventTimeUtils';
+import { parseExdateLines } from '../../utils/exdate';
 
 /**
  * Transforms a single event object from the Google Calendar API into the OFCEvent format.
@@ -242,15 +243,13 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
     if (rruleString) {
       const rrule = rrulestr(rruleString);
 
-      const exdates = gEvent.recurrence
-        .filter((r: string) => r.startsWith('EXDATE'))
-        .flatMap((r: string) => {
-          const timezone = r.includes('TZID=') ? r.split('TZID=')[1].split(':')[0] : 'UTC';
-          const dateStr = r.split(':')[1];
-          // Parse exdate in its specified timezone, then convert to a plain ISO date string.
-          return DateTime.fromISO(dateStr, { zone: timezone }).toISODate();
-        })
-        .filter((d: string | null): d is string => !!d);
+      // Exclusions from CalDAV/PIM clients and ICS imports are stored as EXDATE lines, often
+      // multi-valued (`EXDATE;TZID=…:v1,v2`). Project them into the series zone (#462).
+      const exdates = parseExdateLines(
+        gEvent.recurrence,
+        eventData.allDay ? undefined : (eventData.timezone as string),
+        `Google event "${String(eventData.title)}"`
+      );
 
       const parsedRRule = eventData.allDay
         ? normalizeRRuleUntil(rrule.toString(), true, 'UTC')
@@ -288,6 +287,85 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
 export const normalizeGoogleRRuleUntil = normalizeRRuleUntil;
 
 /**
+ * Serializes an OFC recurring event's rule into Google's `recurrence` array (RRULE only;
+ * exclusions are owned by Google and never re-serialized from `skipDates`). Returns `[]` for
+ * non-recurring events.
+ */
+export function toGoogleRecurrence(event: OFCEvent, rruleReferenceTimeZone?: string): string[] {
+  if (event.type === 'rrule' && event.rrule) {
+    const rawRule = /^RRULE:/i.test(event.rrule)
+      ? event.rrule.replace(/^RRULE:/i, 'RRULE:')
+      : `RRULE:${event.rrule}`;
+    return [
+      normalizeGoogleRRuleUntil(
+        rawRule,
+        Boolean(event.allDay),
+        event.timezone || rruleReferenceTimeZone
+      )
+    ];
+  }
+  if (event.type === 'recurring') {
+    const rule = getRecurringEventRule(event);
+    return rule ? [`RRULE:${rule}`] : [];
+  }
+  return [];
+}
+
+/**
+ * Whether the per-occurrence start (value type, wall-clock time, zone) of a series changed.
+ * EXDATE values must equal an occurrence start (RFC 5545 §3.8.5.1), so such a change
+ * invalidates the server's existing EXDATE values.
+ */
+export function hasGoogleSeriesTimingChanged(oldEvent: OFCEvent, newEvent: OFCEvent): boolean {
+  if (Boolean(oldEvent.allDay) !== Boolean(newEvent.allDay)) return true;
+  if (oldEvent.allDay || newEvent.allDay) return false;
+  return oldEvent.startTime !== newEvent.startTime || oldEvent.timezone !== newEvent.timezone;
+}
+
+/**
+ * Carries the server's non-RRULE `recurrence` lines (EXDATE/RDATE/EXRULE, owned by Google and
+ * PIM clients) over into a series PATCH, which replaces `recurrence` wholesale.
+ *
+ * When the occurrence timing changed, EXDATEs are re-anchored: each exclusion keeps its
+ * series-local date but is re-emitted at the new start time/zone (or as `VALUE=DATE` for
+ * all-day), so previously deleted occurrences stay deleted. RDATE/EXRULE lines are dropped only
+ * when the value type (timed ↔ all-day) changes, since they would no longer match DTSTART.
+ */
+export function carryOverGoogleRecurrenceLines(
+  serverLines: readonly string[],
+  oldEvent: OFCEvent,
+  newEvent: OFCEvent
+): string[] {
+  const extras = serverLines.filter(line => !/^RRULE:/i.test(line));
+  if (!hasGoogleSeriesTimingChanged(oldEvent, newEvent)) {
+    return extras;
+  }
+
+  const valueTypeChanged = Boolean(oldEvent.allDay) !== Boolean(newEvent.allDay);
+  const kept = valueTypeChanged ? [] : extras.filter(line => !/^EXDATE[;:]/i.test(line));
+  const skipDates = parseExdateLines(
+    extras,
+    oldEvent.allDay ? undefined : oldEvent.timezone,
+    `Google event "${newEvent.title}"`
+  );
+  if (skipDates.length === 0) {
+    return kept;
+  }
+
+  if (newEvent.allDay) {
+    return [...kept, `EXDATE;VALUE=DATE:${skipDates.map(d => d.replace(/-/g, '')).join(',')}`];
+  }
+  const anchored = skipDates.map(date =>
+    formatGoogleDateTime(date, newEvent.startTime, newEvent.timezone)
+  );
+  const timeZone = anchored[0].timeZone;
+  const values = anchored.map(({ dateTime }) =>
+    DateTime.fromISO(dateTime, { zone: timeZone }).toFormat("yyyyMMdd'T'HHmmss")
+  );
+  return [...kept, `EXDATE;TZID=${timeZone}:${values.join(',')}`];
+}
+
+/**
  * Transforms an OFCEvent into a Google Calendar API-compatible JSON object for `POST` (`events.insert`).
  *
  * @param event The internal OFCEvent to convert.
@@ -303,25 +381,7 @@ export function toGoogleEvent(event: OFCEvent, rruleReferenceTimeZone?: string):
   gEvent.description = event.description;
 
   // 2. Recurrence
-  const recurrence: string[] = [];
-  if (event.type === 'rrule' && event.rrule) {
-    const rawRule = /^RRULE:/i.test(event.rrule)
-      ? event.rrule.replace(/^RRULE:/i, 'RRULE:')
-      : `RRULE:${event.rrule}`;
-    recurrence.push(
-      normalizeGoogleRRuleUntil(
-        rawRule,
-        Boolean(event.allDay),
-        event.timezone || rruleReferenceTimeZone
-      )
-    );
-  } else if (event.type === 'recurring') {
-    const rule = getRecurringEventRule(event);
-    if (rule) {
-      recurrence.push(`RRULE:${rule}`);
-    }
-  }
-
+  const recurrence = toGoogleRecurrence(event, rruleReferenceTimeZone);
   if (recurrence.length > 0) {
     gEvent.recurrence = recurrence;
   }

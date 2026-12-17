@@ -6,6 +6,9 @@ import {
   fromGoogleEvent,
   toGoogleEvent,
   toGoogleEventPatch,
+  toGoogleRecurrence,
+  carryOverGoogleRecurrenceLines,
+  hasGoogleSeriesTimingChanged,
   formatGoogleDateTime,
   GoogleEventLike
 } from './parser/parser_gcal';
@@ -26,6 +29,7 @@ import { GoogleAuthManager } from './auth/GoogleAuthManager';
 import { LinkedNoteIndex } from '../utils/LinkedNoteIndex';
 import { TFile } from 'obsidian';
 import { createLinkedNoteForProvider } from '../../features/linked-notes/linkedNotes';
+import { toSeriesLocalDate } from '../../utils/eventTimeUtils';
 
 // Settings row component for Google Provider
 const GoogleNameSetting: React.FC<{ source: Partial<import('../../types').CalendarInfo> }> = ({
@@ -237,20 +241,17 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
         }
         let skipDate: string | null = null;
         if (gEvent.originalStartTime.dateTime) {
+          // `originalStartTime.dateTime` is an absolute instant; take its date in the master's
+          // series zone (which `interop.ts` expands in), falling back to the instance's zone.
           const explicitZone = gEvent.originalStartTime.timeZone;
           const parsedOriginal = DateTime.fromISO(gEvent.originalStartTime.dateTime, {
             setZone: true
           });
-          if (explicitZone) {
-            skipDate = parsedOriginal.setZone(explicitZone).toISODate();
-          } else {
-            const masterZone = masterTimeZoneMap.get(parentId);
-            const isUtcLiteral = /(?:Z|[+-]00:?00)$/i.test(gEvent.originalStartTime.dateTime);
-            skipDate =
-              isUtcLiteral && masterZone
-                ? parsedOriginal.setZone(masterZone).toISODate()
-                : parsedOriginal.toISODate();
-          }
+          const ownZoned = explicitZone ? parsedOriginal.setZone(explicitZone) : parsedOriginal;
+          skipDate = toSeriesLocalDate(
+            ownZoned.isValid ? ownZoned : parsedOriginal,
+            masterTimeZoneMap.get(parentId) ?? explicitZone
+          );
         } else if (gEvent.originalStartTime.date) {
           skipDate = gEvent.originalStartTime.date;
         }
@@ -361,6 +362,10 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       )}/events/${encodeURIComponent(eventId)}`;
       const body = toGoogleEventPatch(newEventData, oldEventData.timezone);
 
+      let currentEvent: GoogleEventLike | undefined;
+      const getCurrentEvent = async (): Promise<GoogleEventLike> =>
+        (currentEvent ??= await makeAuthenticatedRequest<GoogleEventLike>(token, url, 'GET'));
+
       // PUT replaces the whole event resource (attendees, conferencing, colorId, other
       // integrations' extended properties). Use PATCH and only send fields we mean to change.
       if (!hasGoogleExtendedPropertiesChanged(oldEventData, newEventData)) {
@@ -368,7 +373,7 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       } else {
         // Read the current private map and merge only our changed keys so other
         // integrations' private properties survive intact.
-        const current = await makeAuthenticatedRequest<GoogleEventLike>(token, url, 'GET');
+        const current = await getCurrentEvent();
         const mergedPrivate = mergeGooglePrivatePropertiesForPatch(
           current.extendedProperties?.private,
           oldEventData,
@@ -378,6 +383,32 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
           body.extendedProperties = { private: mergedPrivate };
         } else {
           delete body.extendedProperties;
+        }
+      }
+
+      // `recurrence` is replaced wholesale on PATCH, and we only serialize the RRULE. Never let a
+      // series edit wipe server-side EXDATE/RDATE lines (e.g. occurrences deleted from a PIM
+      // client or the Google web UI, #462): omit `recurrence` when neither the rule nor the
+      // occurrence timing changed, otherwise carry the server lines over (re-anchoring EXDATEs).
+      // Note: `oldRecurrence` uses the same UNTIL reference zone as `toGoogleEventPatch`, so a
+      // zone-only change on an UNTIL rule registers as a rule change (harmless: carry path).
+      if (Array.isArray(body.recurrence)) {
+        const newRecurrence = body.recurrence as string[];
+        const oldRecurrence = toGoogleRecurrence(oldEventData, oldEventData.timezone);
+        const ruleUnchanged =
+          oldRecurrence.length === newRecurrence.length &&
+          oldRecurrence.every((line, i) => line === newRecurrence[i]);
+        if (ruleUnchanged && !hasGoogleSeriesTimingChanged(oldEventData, newEventData)) {
+          delete body.recurrence;
+        } else {
+          body.recurrence = [
+            ...newRecurrence,
+            ...carryOverGoogleRecurrenceLines(
+              (await getCurrentEvent()).recurrence ?? [],
+              oldEventData,
+              newEventData
+            )
+          ];
         }
       }
 
@@ -404,6 +435,15 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     await makeAuthenticatedRequest(token, url, 'DELETE');
   }
 
+  /**
+   * Cancels one occurrence of a Google recurring series.
+   *
+   * Per Google Calendar API v3, `recurringEventId` is read-only on `events.insert`, so the
+   * occurrence is resolved via `GET /events/{masterId}/instances` and removed with
+   * `DELETE /events/{instanceId}` (Google then stores the cancelled exception itself).
+   * An occurrence that no longer exists (already cancelled or excluded via `EXDATE`, e.g. by
+   * a PIM client) is treated as successfully cancelled, so the delete is idempotent.
+   */
   private async cancelInstance(parentEvent: OFCEvent, instanceDate: string): Promise<void> {
     const token = await this.authManager.getTokenForSource({
       type: 'google',
@@ -418,60 +458,45 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     if (!parentEvent.uid) {
       throw new Error('Cannot cancel an instance of a recurring event that has no master UID.');
     }
-    const body: Record<string, unknown> = {
-      recurringEventId: parentEvent.uid,
-      status: 'cancelled'
-    };
-    // Google API expects either a date (all-day) or dateTime/timeZone pair.
-    // `toISO()` can theoretically return null, so allow null and guard.
-    let startTimeObject: { date?: string; dateTime?: string; timeZone?: string };
-    if (parentEvent.allDay) {
-      startTimeObject = { date: instanceDate };
-    } else {
-      const timeZone = parentEvent.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const startTime =
-        !parentEvent.allDay && 'startTime' in parentEvent ? parentEvent.startTime : '00:00';
-      const isoDateTime = DateTime.fromISO(`${instanceDate}T${startTime}`, {
-        zone: timeZone
-      }).toISO();
-      startTimeObject = isoDateTime
-        ? { dateTime: isoDateTime, timeZone: timeZone }
-        : { date: instanceDate };
-    }
-    body.originalStartTime = startTimeObject;
-    body.start = startTimeObject;
-    body.end = startTimeObject;
 
-    const url = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(
-      this.source.calendarId
-    )}/events`;
-    await makeAuthenticatedRequest(token, url, 'POST', body);
+    const targetInstance = await this.findRecurringInstance(token, parentEvent, instanceDate);
+    if (!targetInstance?.id) {
+      // Already cancelled or excluded server-side (e.g. EXDATE written by a PIM client).
+      console.warn(
+        `Full Calendar: No live Google instance of "${parentEvent.title}" on ${instanceDate}; treating it as already cancelled.`
+      );
+      return;
+    }
+
+    try {
+      await makeAuthenticatedRequest(
+        token,
+        `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}/events/${encodeURIComponent(targetInstance.id)}`,
+        'DELETE'
+      );
+    } catch (e) {
+      // 404/410: deleted concurrently (e.g. from another client) - the goal state is reached.
+      if (e instanceof GoogleApiError && (e.status === 404 || e.status === 410)) {
+        return;
+      }
+      throw e;
+    }
   }
 
-  async createInstanceOverride(
+  /**
+   * Resolves the concrete (non-cancelled) Google instance of `masterEvent` whose ORIGINAL slot
+   * is `instanceDate`, via `GET /events/{masterId}/instances`. Matching is strict because the
+   * result drives destructive calls (`DELETE`/`PATCH`): an exception moved onto `instanceDate`
+   * from another slot, or an instance of a different day, is never returned.
+   */
+  private async findRecurringInstance(
+    token: string,
     masterEvent: OFCEvent,
-    instanceDate: string,
-    newEventData: OFCEvent
-  ): Promise<[OFCEvent, EventLocation | null]> {
-    const token = await this.authManager.getTokenForSource({
-      type: 'google',
-      id: this.source.id,
-      name: this.source.name,
-      calendarId: this.source.calendarId,
-      googleAccountId: this.source.googleAccountId,
-      color: ''
-    });
-    if (!token) throw new GoogleApiError('Cannot create instance override: not authenticated.');
-
+    instanceDate: string
+  ): Promise<GoogleEventLike | undefined> {
     if (!masterEvent.uid) {
-      throw new Error('Cannot create instance override: Master event has no UID.');
+      return undefined;
     }
-
-    // Per Google Calendar API v3, `recurringEventId` is read-only on `events.insert`.
-    // The official protocol to modify a single occurrence is:
-    //   1. GET /events/{masterId}/instances to resolve the concrete instance ID and existing properties
-    //   2. PATCH /events/{instanceId} so attendees, conferenceData, colorId, and third-party
-    //      extendedProperties are preserved intact.
     const instancesUrl = new URL(
       `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}/events/${encodeURIComponent(masterEvent.uid)}/instances`
     );
@@ -500,16 +525,55 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       'GET'
     );
     const items = Array.isArray(instancesResponse?.items) ? instancesResponse.items : [];
-    const targetInstance = masterEvent.allDay
-      ? items.find(
-          item => item.originalStartTime?.date === instanceDate || item.start?.date === instanceDate
-        )
-      : (items.find(item => {
-          if (!item.originalStartTime?.dateTime || !expectedTimedOriginalIso) return false;
-          const itemMillis = DateTime.fromISO(item.originalStartTime.dateTime).toMillis();
-          const expectedMillis = DateTime.fromISO(expectedTimedOriginalIso).toMillis();
-          return Number.isFinite(itemMillis) && itemMillis === expectedMillis;
-        }) ?? items[0]);
+    if (masterEvent.allDay) {
+      return items.find(item => item.originalStartTime?.date === instanceDate);
+    }
+
+    // Prefer the exact original instant; otherwise accept only an unambiguous instance whose
+    // original slot falls on `instanceDate` in the series zone (tolerates a server-side time
+    // shift of the whole series, never a different day).
+    const expectedMillis = expectedTimedOriginalIso
+      ? DateTime.fromISO(expectedTimedOriginalIso).toMillis()
+      : NaN;
+    const sameDay = items.filter(item => {
+      const original = item.originalStartTime?.dateTime;
+      if (!original) return false;
+      const parsed = DateTime.fromISO(original, { setZone: true });
+      return toSeriesLocalDate(parsed, masterEvent.timezone) === instanceDate;
+    });
+    return (
+      sameDay.find(
+        item =>
+          DateTime.fromISO(item.originalStartTime?.dateTime ?? '').toMillis() === expectedMillis
+      ) ?? (sameDay.length === 1 ? sameDay[0] : undefined)
+    );
+  }
+
+  async createInstanceOverride(
+    masterEvent: OFCEvent,
+    instanceDate: string,
+    newEventData: OFCEvent
+  ): Promise<[OFCEvent, EventLocation | null]> {
+    const token = await this.authManager.getTokenForSource({
+      type: 'google',
+      id: this.source.id,
+      name: this.source.name,
+      calendarId: this.source.calendarId,
+      googleAccountId: this.source.googleAccountId,
+      color: ''
+    });
+    if (!token) throw new GoogleApiError('Cannot create instance override: not authenticated.');
+
+    if (!masterEvent.uid) {
+      throw new Error('Cannot create instance override: Master event has no UID.');
+    }
+
+    // Per Google Calendar API v3, `recurringEventId` is read-only on `events.insert`.
+    // The official protocol to modify a single occurrence is:
+    //   1. GET /events/{masterId}/instances to resolve the concrete instance ID and existing properties
+    //   2. PATCH /events/{instanceId} so attendees, conferenceData, colorId, and third-party
+    //      extendedProperties are preserved intact.
+    const targetInstance = await this.findRecurringInstance(token, masterEvent, instanceDate);
 
     if (!targetInstance?.id) {
       throw new Error(

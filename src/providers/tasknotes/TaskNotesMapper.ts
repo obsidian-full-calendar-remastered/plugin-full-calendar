@@ -309,6 +309,9 @@ export function taskToEvent(
   }
 
   const { date, time } = getScheduledParts(task.scheduled);
+  if (!date) {
+    return null;
+  }
   const hasTimedSlot = !!time;
   const completedDate = task.completedDate || DateTime.now().toFormat('yyyy-MM-dd');
 

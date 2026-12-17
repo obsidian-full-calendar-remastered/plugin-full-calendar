@@ -7,6 +7,7 @@ export class SidebarModuleRegistry {
   private factories = new Map<string, SidebarModuleFactory>();
   private activeModules: ISidebarModule[] = [];
   private store: SidebarStateStore;
+  private mountGeneration = 0;
 
   constructor(store: SidebarStateStore) {
     this.store = store;
@@ -32,14 +33,21 @@ export class SidebarModuleRegistry {
 
   public async mountAll(containerEl: HTMLElement, context: SidebarContext): Promise<void> {
     this.destroyAll();
+    const gen = ++this.mountGeneration;
 
     const order = this.store.getSettings().moduleOrder;
 
     for (const id of order) {
+      if (gen !== this.mountGeneration) {
+        return;
+      }
       const factory = this.factories.get(id);
       if (factory) {
         try {
           const mod = await factory();
+          if (gen !== this.mountGeneration) {
+            return;
+          }
           mod.mount(containerEl, context);
           this.activeModules.push(mod);
         } catch (err) {
@@ -80,6 +88,9 @@ export class SidebarModuleRegistry {
   }
 
   public setAllCollapsed(collapsed: boolean): void {
+    for (const id of this.store.getSettings().moduleOrder) {
+      this.store.setModuleCollapsed(id, collapsed);
+    }
     this.activeModules.forEach(mod => {
       try {
         mod.setCollapsed?.(collapsed);
@@ -95,6 +106,7 @@ export class SidebarModuleRegistry {
   }
 
   public destroyAll(): void {
+    this.mountGeneration++;
     this.activeModules.forEach(mod => {
       try {
         mod.destroy();

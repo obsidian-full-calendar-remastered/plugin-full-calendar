@@ -30,11 +30,18 @@ export function parseRelativeOffset(offsetStr: string, baseDate: DateTime): Date
 export function getEventSources(
   config: ViewConfig,
   sourcePath: string,
-  internalAPI: InternalAPI
+  internalAPI: InternalAPI,
+  options?: {
+    enhancer?: ViewEnhancer;
+    activeViewType?: string;
+    suppressUnavailableNotice?: boolean;
+  }
 ): { sources: EventSourceInput[]; initialDate?: string } {
-  const enhancer = new ViewEnhancer(PluginState.getSettings());
+  const enhancer = options?.enhancer ?? new ViewEnhancer(PluginState.getSettings());
   const allCachedSources = PluginState.getCache().getAllEvents();
-  const { sources, config: calendarConfig } = enhancer.getEnhancedData(allCachedSources);
+  const { sources, config: calendarConfig } = enhancer.getEnhancedData(allCachedSources, {
+    suppressUnavailableNotice: options?.suppressUnavailableNotice ?? true
+  });
   const settings: FullCalendarSettings = {
     ...PluginState.getSettings(),
     ...calendarConfig
@@ -145,7 +152,9 @@ export function getEventSources(
     config.duration,
     pickViewSpans(config)
   );
-  const isTimelineView = isResourceTimelineView(resolvedView);
+  const isTimelineView = options?.activeViewType
+    ? isResourceTimelineView(options.activeViewType)
+    : isResourceTimelineView(resolvedView);
   const eventMappingSettings = isTimelineView
     ? { ...settings, enableAdvancedCategorization: true }
     : settings;

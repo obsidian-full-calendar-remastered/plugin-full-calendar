@@ -56,21 +56,6 @@ export class TaskBacklogManager {
   }
 
   public refreshViews(): void {
-    const leaves = this.plugin.app.workspace.getLeavesOfType(TASK_BACKLOG_VIEW_TYPE);
-    const legacyTasksLeaves = this.plugin.app.workspace.getLeavesOfType(
-      LEGACY_TASKS_BACKLOG_VIEW_TYPE
-    );
-    const legacyCalDAVLeaves = this.plugin.app.workspace.getLeavesOfType(
-      LEGACY_CALDAV_TASK_INBOX_VIEW_TYPE
-    );
-
-    for (const leaf of [...leaves, ...legacyTasksLeaves, ...legacyCalDAVLeaves]) {
-      const view = leaf.view;
-      if (view instanceof TaskBacklogView) {
-        void view.refresh();
-      }
-    }
-
     this.plugin.app.workspace.trigger('full-calendar:backlog-changed');
   }
 

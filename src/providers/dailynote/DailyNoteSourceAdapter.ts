@@ -11,6 +11,12 @@ import {
 import type { Moment } from 'moment';
 import type { DailyNoteProviderConfig } from './typesDaily';
 import {
+  isMarkdownFile,
+  isPathInFolder,
+  normalizeFolderPrefix,
+  normalizeVaultPath
+} from '../../utils/vaultPathUtils';
+import {
   getLegacyJournalsPlugin,
   isLegacyDayJournal,
   resolveJournalsBridge,
@@ -91,8 +97,16 @@ export class ObsidianDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
   }
 
   isFileRelevant(file: TFile): boolean {
-    const { folder } = getDailyNoteSettings();
-    if (folder && !file.path.startsWith(`${folder}/`)) {
+    if (!isMarkdownFile(file)) {
+      return false;
+    }
+    const { folder, format } = getDailyNoteSettings();
+    const normalizedFolder = normalizeFolderPrefix(folder || '');
+    if (normalizedFolder) {
+      if (!isPathInFolder(file.path, normalizedFolder)) {
+        return false;
+      }
+    } else if (!format?.includes('/') && normalizeVaultPath(file.path).includes('/')) {
       return false;
     }
     try {
@@ -234,6 +248,24 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
   }
 
   isFileRelevant(file: TFile): boolean {
-    return this.datesByPath.has(file.path);
+    if (this.datesByPath.has(file.path)) {
+      return true;
+    }
+    if (!isMarkdownFile(file)) {
+      return false;
+    }
+    try {
+      const resolution = resolveJournalsBridge(this.app);
+      if (resolution.state !== 'available') {
+        return false;
+      }
+      const note = resolution.bridge.journalOf(file);
+      if (note instanceof Promise) {
+        return true;
+      }
+      return Boolean(note && note.journal === this.journalId && this.remember(note));
+    } catch {
+      return false;
+    }
   }
 }

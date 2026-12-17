@@ -6,6 +6,8 @@ import {
   CalendarProviderCapabilities,
   ProviderLoadRetryPolicy,
   TaskBacklogProvider,
+  isAuxiliaryFileProvider,
+  isFileSyncableProvider,
   isLinkedNoteCapableProvider
 } from '../providers/Provider';
 import { CalendarInfo, EventLocation, OFCEvent } from '../types';
@@ -15,8 +17,9 @@ import { ObsidianIO, ObsidianInterface } from '../ObsidianAdapter';
 import { TaskBacklogManager } from '../features/task-backlogs/TaskBacklogManager';
 import { t } from '../features/i18n/i18n';
 import { IdentifierMapManager } from './IdentifierMapManager';
-import { yieldToMainThread } from '../utils/async';
+import { CoalescedRunner, KeyedCoalescedRunner, yieldToMainThread } from '../utils/async';
 import { LoadDebugProfiler } from '../utils/LoadDebugProfiler';
+import { normalizeFolderPrefix, normalizeVaultPath } from '../utils/vaultPathUtils';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -40,9 +43,7 @@ export class ProviderRegistry {
    * This is called by providers when their backlog data changes.
    */
   public refreshBacklogViews(): void {
-    if (this.taskBacklogManager.getIsLoaded()) {
-      this.taskBacklogManager.refreshViews();
-    }
+    this.taskBacklogManager.refreshViews();
   }
 
   /**
@@ -56,6 +57,13 @@ export class ProviderRegistry {
   private sources: CalendarInfo[] = [];
   private providerRetryTimers = new Map<string, number>();
   private providerRetryAttempts = new Map<string, number>();
+  private mutationRetryTimers = new Map<string, number>();
+  private fileRetryTimers = new Map<string, number>();
+  private fileDeleteEpoch = new Map<string, number>();
+  private initGeneration = 0;
+  private reloadCoalescer = new KeyedCoalescedRunner<string>();
+  private fileUpdateCoalescer = new KeyedCoalescedRunner<string>();
+  private sourcesChangedRunner = new CoalescedRunner();
 
   // Properties from IdentifierManager and for linking singletons
   private plugin: FullCalendarPlugin;
@@ -91,14 +99,57 @@ export class ProviderRegistry {
     // initializeInstances is now called from main.ts after settings are loaded.
   }
 
+  private clearMutationRetryTimers(): void {
+    for (const timer of this.mutationRetryTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    this.mutationRetryTimers.clear();
+  }
+
+  private clearFileRetryTimers(): void {
+    for (const timer of this.fileRetryTimers.values()) {
+      window.clearTimeout(timer);
+    }
+    this.fileRetryTimers.clear();
+  }
+
+  private scheduleFileRetry(file: TFile, normalizedPath: string): void {
+    const existing = this.fileRetryTimers.get(normalizedPath);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+    }
+    const timer = window.setTimeout(() => {
+      this.fileRetryTimers.delete(normalizedPath);
+      void this.handleFileUpdate(file);
+    }, 50);
+    this.fileRetryTimers.set(normalizedPath, timer);
+  }
+
+  private scheduleMutationTaintReload(settingsId: string): void {
+    const existing = this.mutationRetryTimers.get(settingsId);
+    if (existing !== undefined) {
+      window.clearTimeout(existing);
+    }
+    const timer = window.setTimeout(() => {
+      this.mutationRetryTimers.delete(settingsId);
+      this.reloadProviderNow(settingsId);
+    }, 50);
+    this.mutationRetryTimers.set(settingsId, timer);
+  }
+
   private teardownInstance(settingsId: string, instance: CalendarProvider<unknown>): void {
-    const teardownFn = (instance as unknown as { teardown?: () => void }).teardown;
-    if (typeof teardownFn !== 'function') {
+    this.reloadCoalescer.cancel(settingsId);
+    const mutationTimer = this.mutationRetryTimers.get(settingsId);
+    if (mutationTimer !== undefined) {
+      window.clearTimeout(mutationTimer);
+      this.mutationRetryTimers.delete(settingsId);
+    }
+    if (typeof instance.teardown !== 'function') {
       return;
     }
 
     try {
-      teardownFn.call(instance);
+      instance.teardown();
     } catch {
       // Ignore teardown errors during provider lifecycle transitions.
     }
@@ -196,7 +247,11 @@ export class ProviderRegistry {
       return; // Do nothing if ID is missing or instance already exists.
     }
 
+    const gen = this.initGeneration;
     const ProviderClass = await this.getProviderForType(source.type);
+    if (gen !== this.initGeneration || this.instances.has(settingsId)) {
+      return;
+    }
     if (ProviderClass) {
       const app = new ObsidianIO(this.plugin.app);
       const instance = new ProviderClass(source, this.plugin, app);
@@ -211,12 +266,17 @@ export class ProviderRegistry {
     }
   }
 
-  public async initializeInstances(): Promise<void> {
+  public async initializeInstances(): Promise<boolean> {
+    const gen = ++this.initGeneration;
     for (const timer of this.providerRetryTimers.values()) {
       window.clearTimeout(timer);
     }
     this.providerRetryTimers.clear();
     this.providerRetryAttempts.clear();
+    this.clearMutationRetryTimers();
+    this.clearFileRetryTimers();
+    this.reloadCoalescer.cancelAll();
+    this.fileUpdateCoalescer.cancelAll();
 
     const sources = PluginState.getSettings().calendarSources;
     const newInstances = new Map<string, CalendarProvider<unknown>>();
@@ -229,6 +289,9 @@ export class ProviderRegistry {
       }
 
       const ProviderClass = await this.getProviderForType(source.type);
+      if (gen !== this.initGeneration) {
+        return false;
+      }
 
       if (ProviderClass) {
         const app = new ObsidianIO(this.plugin.app);
@@ -255,6 +318,7 @@ export class ProviderRegistry {
 
     // Trigger workspace event to notify settings and other subscribers that instances are fully initialized
     this.plugin.app.workspace.trigger('full-calendar:instances-initialized');
+    return true;
   }
 
   // Methods from IdentifierManager, delegated
@@ -290,6 +354,10 @@ export class ProviderRegistry {
 
   public removeMapping(sessionId: string): void {
     this.identifierMapManager.removeMapping(sessionId);
+  }
+
+  public clearIdentifierMap(): void {
+    this.identifierMapManager.clear();
   }
 
   public async fetchAllEvents(): Promise<
@@ -341,10 +409,15 @@ export class ProviderRegistry {
       calendarId: string,
       events: [OFCEvent, EventLocation | null][]
     ) => void | Promise<void>,
-    onAllComplete?: () => void | Promise<void>
+    onAllComplete?: () => void | Promise<void>,
+    shouldAbort?: () => boolean
   ): Promise<void> {
     if (!this.cache) {
       throw new Error('Cache not set on ProviderRegistry');
+    }
+    const isAborted = (): boolean => Boolean(shouldAbort?.());
+    if (isAborted()) {
+      return;
     }
 
     // Sort all providers by loadPriority (lower number = higher priority)
@@ -365,7 +438,7 @@ export class ProviderRegistry {
     const now = new Date();
     const stage1Range = {
       start: new Date(now.getFullYear(), now.getMonth() - 3, 1),
-      end: new Date(now.getFullYear(), now.getMonth() + 3, 0)
+      end: new Date(now.getFullYear(), now.getMonth() + 4, 0, 23, 59, 59, 999)
     };
 
     // Helper to process results from a provider
@@ -391,33 +464,82 @@ export class ProviderRegistry {
     LoadDebugProfiler.startStage(stage1LocalName);
 
     const stage1LocalCounts = new Map<string, number>();
+    const stage1LocalFailed = new Set<string>();
 
-    for (const [settingsId, instance] of localProviders) {
-      const name = getProviderName(settingsId, instance);
-      LoadDebugProfiler.startProvider(stage1LocalName, settingsId, name);
-      try {
-        const rawEvents = await instance.getEvents(stage1Range);
-        stage1LocalCounts.set(settingsId, rawEvents.length);
-        await processResults(settingsId, rawEvents);
-        LoadDebugProfiler.endProvider(stage1LocalName, settingsId, rawEvents.length, true);
-      } catch (e) {
-        const source = this.getSource(settingsId);
-        console.warn(`Full Calendar: Failed to load local calendar source (Stage 1)`, source, e);
-        const errorMsg = e instanceof Error ? e.message : String(e);
-        LoadDebugProfiler.endProvider(stage1LocalName, settingsId, 0, false, errorMsg);
-        this.scheduleProviderReload(settingsId, instance, e);
+    const isMutationTainted = (settingsId: string, epochBefore: number): boolean => {
+      if (!this.cache) return false;
+      const hasActive = this.cache.hasActiveCalendarMutation?.(settingsId) ?? false;
+      const epochAfter = this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0;
+      return hasActive || epochAfter !== epochBefore;
+    };
+
+    const stage1LocalPromise = Promise.allSettled(
+      localProviders.map(async ([settingsId, instance]) => {
+        const name = getProviderName(settingsId, instance);
+        LoadDebugProfiler.startProvider(stage1LocalName, settingsId, name);
+        try {
+          if (isAborted()) {
+            LoadDebugProfiler.endProvider(stage1LocalName, settingsId, 0, true);
+            return;
+          }
+          const mutEpochBefore = this.cache?.getCalendarMutationEpoch?.(settingsId) ?? 0;
+          const rawEvents = await instance.getEvents(stage1Range);
+          if (isAborted() || this.instances.get(settingsId) !== instance) {
+            LoadDebugProfiler.endProvider(stage1LocalName, settingsId, 0, true);
+            return;
+          }
+          if (isMutationTainted(settingsId, mutEpochBefore)) {
+            LoadDebugProfiler.endProvider(stage1LocalName, settingsId, 0, true);
+            this.scheduleMutationTaintReload(settingsId);
+            return;
+          }
+          stage1LocalCounts.set(settingsId, rawEvents.length);
+          await processResults(settingsId, rawEvents);
+          LoadDebugProfiler.endProvider(stage1LocalName, settingsId, rawEvents.length, true);
+        } catch (e) {
+          stage1LocalFailed.add(settingsId);
+          const source = this.getSource(settingsId);
+          console.warn(`Full Calendar: Failed to load local calendar source (Stage 1)`, source, e);
+          const errorMsg = e instanceof Error ? e.message : String(e);
+          LoadDebugProfiler.endProvider(stage1LocalName, settingsId, 0, false, errorMsg);
+          if (!isAborted() && this.instances.get(settingsId) === instance) {
+            this.scheduleProviderReload(settingsId, instance, e);
+          }
+        }
+      })
+    );
+
+    // Allow fast local providers to paint within 150ms without blocking on slow warmups (e.g. Tasks).
+    let fastPaintTimer: number | null = null;
+    try {
+      await Promise.race([
+        stage1LocalPromise,
+        new Promise<void>(resolve => {
+          fastPaintTimer = window.setTimeout(resolve, 150);
+        })
+      ]);
+    } finally {
+      if (fastPaintTimer !== null) {
+        window.clearTimeout(fastPaintTimer);
       }
-      await yieldToMainThread();
     }
 
-    LoadDebugProfiler.endStage(stage1LocalName);
-
-    // Call completion callback here so the calendar renders immediately with local data.
-    if (onAllComplete) {
+    // Call completion callback here so the calendar renders immediately with ready local data.
+    if (onAllComplete && !isAborted()) {
       await onAllComplete();
     }
 
+    // Ensure all Stage 1 local providers finish before moving to Stage 2.
+    await stage1LocalPromise;
+    LoadDebugProfiler.endStage(stage1LocalName);
+    if (isAborted()) {
+      return;
+    }
+
     await yieldToMainThread();
+    if (isAborted()) {
+      return;
+    }
 
     // --- STAGE 2: Local Full Loading ---
     if (localProviders.length > 0) {
@@ -425,9 +547,16 @@ export class ProviderRegistry {
       LoadDebugProfiler.startStage(stage2LocalName);
 
       for (const [settingsId, instance] of localProviders) {
+        if (isAborted()) {
+          break;
+        }
         const name = getProviderName(settingsId, instance);
         LoadDebugProfiler.startProvider(stage2LocalName, settingsId, name);
         try {
+          if (this.instances.get(settingsId) !== instance) {
+            LoadDebugProfiler.endProvider(stage2LocalName, settingsId, 0, true);
+            continue;
+          }
           // If the provider does not support two-stage loading, Stage 1 already scanned
           // 100% of its notes/tasks. Skip the redundant second full scan.
           if (!instance.supportsSecondStage) {
@@ -435,14 +564,36 @@ export class ProviderRegistry {
             LoadDebugProfiler.endProvider(stage2LocalName, settingsId, prevEventsCount, true);
             continue;
           }
+          if (stage1LocalFailed.has(settingsId)) {
+            LoadDebugProfiler.endProvider(
+              stage2LocalName,
+              settingsId,
+              0,
+              false,
+              'Skipped after Stage 1 failure'
+            );
+            continue;
+          }
 
+          const mutEpochBefore = this.cache?.getCalendarMutationEpoch?.(settingsId) ?? 0;
           const rawEvents = await instance.getEvents();
+          if (isAborted() || this.instances.get(settingsId) !== instance) {
+            LoadDebugProfiler.endProvider(stage2LocalName, settingsId, 0, true);
+            continue;
+          }
+          if (isMutationTainted(settingsId, mutEpochBefore)) {
+            LoadDebugProfiler.endProvider(stage2LocalName, settingsId, 0, true);
+            this.scheduleMutationTaintReload(settingsId);
+            continue;
+          }
           await processResults(settingsId, rawEvents);
           LoadDebugProfiler.endProvider(stage2LocalName, settingsId, rawEvents.length, true);
         } catch (e) {
           const errorMsg = e instanceof Error ? e.message : String(e);
           LoadDebugProfiler.endProvider(stage2LocalName, settingsId, 0, false, errorMsg);
-          this.scheduleProviderReload(settingsId, instance, e);
+          if (!isAborted() && this.instances.get(settingsId) === instance) {
+            this.scheduleProviderReload(settingsId, instance, e);
+          }
         }
         await yieldToMainThread();
       }
@@ -450,74 +601,179 @@ export class ProviderRegistry {
       LoadDebugProfiler.endStage(stage2LocalName);
     }
 
+    if (isAborted()) {
+      return;
+    }
     await yieldToMainThread();
+    if (isAborted()) {
+      return;
+    }
 
     if (remoteProviders.length > 0) {
+      const MAX_REMOTE_CONCURRENCY = 6;
+      const runWithConcurrency = async <T>(
+        items: T[],
+        limit: number,
+        worker: (item: T) => Promise<void>
+      ) => {
+        let nextIndex = 0;
+        const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+          while (nextIndex < items.length) {
+            const current = items[nextIndex++];
+            await worker(current);
+          }
+        });
+        await Promise.allSettled(workers);
+      };
+
       // --- STAGE 1: Remote Range Loading ---
       const stage1RemoteName = 'Stage 1 (Remote - Range)';
       LoadDebugProfiler.startStage(stage1RemoteName);
 
       const stage1RemoteEvents = new Map<string, [OFCEvent, EventLocation | null][]>();
+      const stage1RemoteFailed = new Set<string>();
 
-      for (const [settingsId, instance] of remoteProviders) {
-        const name = getProviderName(settingsId, instance);
-        LoadDebugProfiler.startProvider(stage1RemoteName, settingsId, name);
-        try {
-          const rawEventsStage1 = await instance.getEvents(stage1Range);
-          stage1RemoteEvents.set(settingsId, rawEventsStage1);
-          await processResults(settingsId, rawEventsStage1);
-          LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, rawEventsStage1.length, true);
-        } catch (e) {
-          const source = this.getSource(settingsId);
-          console.warn(`Full Calendar: Failed to load remote calendar source (Stage 1)`, source, e);
-          const errorMsg = e instanceof Error ? e.message : String(e);
-          LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, 0, false, errorMsg);
-          this.scheduleProviderReload(settingsId, instance, e);
+      await runWithConcurrency(
+        remoteProviders,
+        MAX_REMOTE_CONCURRENCY,
+        async ([settingsId, instance]) => {
+          const name = getProviderName(settingsId, instance);
+          LoadDebugProfiler.startProvider(stage1RemoteName, settingsId, name);
+          try {
+            if (isAborted() || this.instances.get(settingsId) !== instance) {
+              LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, 0, true);
+              return;
+            }
+            const mutEpochBefore = this.cache?.getCalendarMutationEpoch?.(settingsId) ?? 0;
+            const rawEventsStage1 = await instance.getEvents(stage1Range);
+            if (isAborted() || this.instances.get(settingsId) !== instance) {
+              LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, 0, true);
+              return;
+            }
+            if (isMutationTainted(settingsId, mutEpochBefore)) {
+              LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, 0, true);
+              this.scheduleMutationTaintReload(settingsId);
+              return;
+            }
+            stage1RemoteEvents.set(settingsId, rawEventsStage1);
+            await processResults(settingsId, rawEventsStage1);
+            LoadDebugProfiler.endProvider(
+              stage1RemoteName,
+              settingsId,
+              rawEventsStage1.length,
+              true
+            );
+          } catch (e) {
+            stage1RemoteFailed.add(settingsId);
+            const source = this.getSource(settingsId);
+            console.warn(
+              `Full Calendar: Failed to load remote calendar source (Stage 1)`,
+              source,
+              e
+            );
+            const errorMsg = e instanceof Error ? e.message : String(e);
+            LoadDebugProfiler.endProvider(stage1RemoteName, settingsId, 0, false, errorMsg);
+            if (!isAborted() && this.instances.get(settingsId) === instance) {
+              this.scheduleProviderReload(settingsId, instance, e);
+            }
+          }
         }
-        await yieldToMainThread();
-      }
+      );
 
       LoadDebugProfiler.endStage(stage1RemoteName);
 
+      if (isAborted()) {
+        return;
+      }
       await yieldToMainThread();
+      if (isAborted()) {
+        return;
+      }
 
       // --- STAGE 2: Remote Full Loading ---
       const stage2RemoteName = 'Stage 2 (Remote - Full)';
       LoadDebugProfiler.startStage(stage2RemoteName);
 
-      for (const [settingsId, instance] of remoteProviders) {
-        const name = getProviderName(settingsId, instance);
-        LoadDebugProfiler.startProvider(stage2RemoteName, settingsId, name);
-        try {
-          // Optimization: If the provider does not support two-stage loading (its Stage 1
-          // getEvents(range) already retrieved the complete event set), skip the redundant
-          // second network request. This also avoids the race where a Stage 2 partial result
-          // wipes the Stage 1 populated cache via syncCalendar().
-          if (!instance.supportsSecondStage) {
-            const prevEvents = stage1RemoteEvents.get(settingsId) || [];
-            LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, prevEvents.length, true);
-            await this.refreshProviderAuxiliaryData(settingsId, instance);
-            continue;
-          }
+      await runWithConcurrency(
+        remoteProviders,
+        MAX_REMOTE_CONCURRENCY,
+        async ([settingsId, instance]) => {
+          const name = getProviderName(settingsId, instance);
+          LoadDebugProfiler.startProvider(stage2RemoteName, settingsId, name);
+          try {
+            if (isAborted() || this.instances.get(settingsId) !== instance) {
+              LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, 0, true);
+              return;
+            }
+            // Optimization: If the provider does not support two-stage loading (its Stage 1
+            // getEvents(range) already retrieved the complete event set), skip the redundant
+            // second network request. This also avoids the race where a Stage 2 partial result
+            // wipes the Stage 1 populated cache via syncCalendar().
+            if (!instance.supportsSecondStage) {
+              const prevEvents = stage1RemoteEvents.get(settingsId) || [];
+              LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, prevEvents.length, true);
+              if (!isAborted() && this.instances.get(settingsId) === instance) {
+                await this.refreshProviderAuxiliaryData(settingsId, instance);
+              }
+              return;
+            }
+            if (stage1RemoteFailed.has(settingsId)) {
+              LoadDebugProfiler.endProvider(
+                stage2RemoteName,
+                settingsId,
+                0,
+                false,
+                'Skipped after Stage 1 failure'
+              );
+              return;
+            }
 
-          const rawEventsStage2 = await instance.getEvents();
-          await processResults(settingsId, rawEventsStage2);
-          await this.refreshProviderAuxiliaryData(settingsId, instance);
-          LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, rawEventsStage2.length, true);
-        } catch (e) {
-          const source = this.getSource(settingsId);
-          console.warn(`Full Calendar: Failed to load remote calendar source (Stage 2)`, source, e);
-          const errorMsg = e instanceof Error ? e.message : String(e);
-          LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, 0, false, errorMsg);
-          this.scheduleProviderReload(settingsId, instance, e);
+            const mutEpochBefore = this.cache?.getCalendarMutationEpoch?.(settingsId) ?? 0;
+            const rawEventsStage2 = await instance.getEvents();
+            if (isAborted() || this.instances.get(settingsId) !== instance) {
+              LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, 0, true);
+              return;
+            }
+            if (isMutationTainted(settingsId, mutEpochBefore)) {
+              LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, 0, true);
+              this.scheduleMutationTaintReload(settingsId);
+              return;
+            }
+            await processResults(settingsId, rawEventsStage2);
+            if (!isAborted() && this.instances.get(settingsId) === instance) {
+              await this.refreshProviderAuxiliaryData(settingsId, instance);
+            }
+            LoadDebugProfiler.endProvider(
+              stage2RemoteName,
+              settingsId,
+              rawEventsStage2.length,
+              true
+            );
+          } catch (e) {
+            const source = this.getSource(settingsId);
+            console.warn(
+              `Full Calendar: Failed to load remote calendar source (Stage 2)`,
+              source,
+              e
+            );
+            const errorMsg = e instanceof Error ? e.message : String(e);
+            LoadDebugProfiler.endProvider(stage2RemoteName, settingsId, 0, false, errorMsg);
+            if (!isAborted() && this.instances.get(settingsId) === instance) {
+              this.scheduleProviderReload(settingsId, instance, e);
+            }
+          }
         }
-        await yieldToMainThread();
-      }
+      );
 
       LoadDebugProfiler.endStage(stage2RemoteName);
+      if (!isAborted()) {
+        this.lastRevalidation = Date.now();
+      }
     }
 
-    this.cache?.resync();
+    if (!onAllComplete && !isAborted()) {
+      this.cache?.resync();
+    }
   }
 
   private getRetryPolicy(instance: CalendarProvider<unknown>): ProviderLoadRetryPolicy | null {
@@ -578,31 +834,44 @@ export class ProviderRegistry {
     this.providerRetryTimers.set(settingsId, timer);
   }
 
-  private async reloadProvider(settingsId: string): Promise<void> {
-    if (!this.cache) {
-      return;
+  private reloadProvider(settingsId: string): Promise<void> {
+    if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) {
+      return Promise.resolve();
     }
 
-    const instance = this.instances.get(settingsId);
-    if (!instance) {
-      return;
-    }
-
-    try {
-      const rawEvents = await instance.getEvents();
-      if (this.instances.get(settingsId) !== instance) {
+    return this.reloadCoalescer.run(settingsId, async () => {
+      const instance = this.instances.get(settingsId);
+      if (
+        !instance ||
+        !this.cache ||
+        (this.cache.initialized === false && !this.cache.isPopulating)
+      ) {
         return;
       }
-      await this.cache.syncCalendar(settingsId, rawEvents);
-      await this.refreshProviderAuxiliaryData(settingsId, instance);
-      this.providerRetryAttempts.delete(settingsId);
-      this.refreshBacklogViews();
-      this.refreshCalDAVTaskInboxViews();
-    } catch (e) {
-      const source = this.getSource(settingsId);
-      console.warn(`Full Calendar: Delayed provider reload failed`, source, e);
-      this.scheduleProviderReload(settingsId, instance, e);
-    }
+
+      try {
+        const mutEpochBefore = this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0;
+        const rawEvents = await instance.getEvents();
+        if (!this.cache || this.instances.get(settingsId) !== instance) {
+          return;
+        }
+        if (
+          (this.cache.hasActiveCalendarMutation?.(settingsId) ?? false) ||
+          (this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0) !== mutEpochBefore
+        ) {
+          this.scheduleMutationTaintReload(settingsId);
+          return;
+        }
+        await this.cache.syncCalendar(settingsId, rawEvents);
+        await this.refreshProviderAuxiliaryData(settingsId, instance);
+        this.providerRetryAttempts.delete(settingsId);
+        this.refreshBacklogViews();
+      } catch (e) {
+        const source = this.getSource(settingsId);
+        console.warn(`Full Calendar: Delayed provider reload failed`, source, e);
+        this.scheduleProviderReload(settingsId, instance, e);
+      }
+    });
   }
 
   public reloadProviderNow(settingsId: string): void {
@@ -673,57 +942,165 @@ export class ProviderRegistry {
     }
   }
 
-  // NOTE: Keep handleFileUpdate and handleFileDelete stubs for now.
-  public async handleFileUpdate(file: TFile): Promise<void> {
-    if (!this.cache) return;
-
-    // Find all *local* provider instances that might be interested in this file.
-    const interestedInstances = [];
+  public handleAuxiliaryFileChange(pathOrFolder: string, isFolder = false): void {
     for (const [settingsId, instance] of this.instances.entries()) {
-      if (!instance.isRemote && instance.getEventsInFile) {
-        const sourceInfo = this.getSource(settingsId);
-        if (!sourceInfo) continue;
-
-        // Delegate file relevance check to the provider itself
-        const isRelevant = instance.isFileRelevant ? instance.isFileRelevant(file) : false;
-
-        if (isRelevant) {
-          interestedInstances.push({ instance, config: sourceInfo, settingsId });
-        }
-      }
-    }
-
-    if (interestedInstances.length === 0) {
-      // No providers care about this file, so ignore it.
-      // Avoid syncing an empty state here, which can remove events owned by
-      // provider-driven integrations that do not participate in file parsing.
-      return;
-    }
-
-    // Aggregate all events from all interested providers for this one file.
-    const allNewEvents: { event: OFCEvent; location: EventLocation | null; calendarId: string }[] =
-      [];
-    for (const { instance, settingsId } of interestedInstances) {
-      if (!instance.getEventsInFile) {
+      if (!isAuxiliaryFileProvider(instance)) {
         continue;
       }
-      const eventsFromFile = await instance.getEventsInFile(file);
-      for (const [event, location] of eventsFromFile) {
-        allNewEvents.push({ event, location, calendarId: settingsId });
+      const matches = isFolder
+        ? Boolean(instance.watchesAuxiliaryFolder?.(pathOrFolder))
+        : instance.watchesAuxiliaryFile(pathOrFolder);
+      if (matches) {
+        this.reloadProviderNow(settingsId);
       }
     }
+  }
 
-    // Push the definitive new state of the file to the cache for diffing.
-    await this.cache.syncFile(file, allNewEvents);
+  // NOTE: Keep handleFileUpdate and handleFileDelete stubs for now.
+  public async handleFileUpdate(file: TFile): Promise<void> {
+    if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
+    const expectedPath = normalizeVaultPath(file.path);
+    if (!expectedPath) return;
+
+    return this.fileUpdateCoalescer.run(expectedPath, async () => {
+      if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
+      if (normalizeVaultPath(file.path) !== expectedPath) return;
+      const delEpochBefore = this.fileDeleteEpoch.get(expectedPath) ?? 0;
+
+      const existingCalendarsInFile = new Set(
+        (this.cache.store?.getEventsInFile?.(file) ?? []).map(
+          (e: { calendarId: string }) => e.calendarId
+        )
+      );
+
+      // Find all *local* provider instances that might be interested in this file.
+      const interestedInstances: {
+        instance: CalendarProvider<unknown> & {
+          getEventsInFile: (f: TFile) => Promise<[OFCEvent, EventLocation | null][]>;
+        };
+        config: CalendarInfo;
+        settingsId: string;
+        mutEpochBefore: number;
+      }[] = [];
+      for (const [settingsId, instance] of this.instances.entries()) {
+        if (isFileSyncableProvider(instance)) {
+          const sourceInfo = this.getSource(settingsId);
+          if (!sourceInfo) continue;
+
+          // Include providers that already own events in this file (so removing date frontmatter
+          // clears stale events) as well as providers that deem the file relevant.
+          const isRelevant =
+            existingCalendarsInFile.has(settingsId) ||
+            (instance.isFileRelevant ? instance.isFileRelevant(file) : false);
+
+          if (isRelevant) {
+            interestedInstances.push({
+              instance,
+              config: sourceInfo,
+              settingsId,
+              mutEpochBefore: this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0
+            });
+          }
+        }
+      }
+
+      if (interestedInstances.length === 0) {
+        return;
+      }
+
+      // Run interested providers concurrently with per-provider error & mutation-taint isolation.
+      const results = await Promise.allSettled(
+        interestedInstances.map(async item => ({
+          item,
+          events: await item.instance.getEventsInFile(file)
+        }))
+      );
+
+      if (
+        !this.cache ||
+        normalizeVaultPath(file.path) !== expectedPath ||
+        (this.fileDeleteEpoch.get(expectedPath) ?? 0) !== delEpochBefore
+      ) {
+        return;
+      }
+
+      const allNewEvents: {
+        event: OFCEvent;
+        location: EventLocation | null;
+        calendarId: string;
+      }[] = [];
+      const managedCalendarIds: string[] = [];
+      let needsRetry = false;
+
+      for (const result of results) {
+        if (result.status !== 'fulfilled') {
+          console.warn(
+            `Full Calendar: Provider failed during handleFileUpdate(${expectedPath})`,
+            result.reason
+          );
+          continue;
+        }
+        const { item, events: eventsFromFile } = result.value;
+        const { settingsId, mutEpochBefore, instance } = item;
+        if (this.instances.get(settingsId) !== instance) {
+          continue;
+        }
+        const hasActiveMut = this.cache.hasActiveCalendarMutation?.(settingsId) ?? false;
+        const mutEpochAfter = this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0;
+        if (hasActiveMut || mutEpochAfter !== mutEpochBefore) {
+          needsRetry = true;
+          continue;
+        }
+
+        managedCalendarIds.push(settingsId);
+        this.cache.bumpCalendarMutationEpoch?.(settingsId);
+        for (const [event, location] of eventsFromFile) {
+          allNewEvents.push({ event, location, calendarId: settingsId });
+        }
+      }
+
+      if (managedCalendarIds.length > 0) {
+        await this.cache.syncFile(file, allNewEvents, managedCalendarIds);
+      }
+      if (needsRetry) {
+        this.scheduleFileRetry(file, expectedPath);
+      }
+    });
   }
 
   public async handleFileDelete(path: string): Promise<void> {
-    if (!this.cache) return;
-    // For a delete, the new state of the file is "no events".
-    // The cache will diff this against its old state and remove everything.
-    // Use a minimal file-like object; syncFile only requires the path for diffing.
-    // This avoids invoking provider-level delete logic during rename races.
-    await this.cache.syncFile({ path }, []);
+    if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
+    if (!normalizeFolderPrefix(path)) return;
+
+    // Scope deletions to file-backed local providers so provider-driven caches (e.g. Tasks) are untouched.
+    const managedCalendarIds: string[] = [];
+    for (const [settingsId, instance] of this.instances.entries()) {
+      if (isFileSyncableProvider(instance)) {
+        managedCalendarIds.push(settingsId);
+      }
+    }
+    if (managedCalendarIds.length === 0) return;
+
+    const matchingPaths = this.cache.store?.getIndexedPathsMatchingPrefix?.(path);
+    const targets = matchingPaths && matchingPaths.length > 0 ? matchingPaths : [path];
+    for (const targetPath of targets) {
+      const key = normalizeVaultPath(targetPath);
+      if (!key) continue;
+      this.fileDeleteEpoch.set(key, (this.fileDeleteEpoch.get(key) ?? 0) + 1);
+      const retryTimer = this.fileRetryTimers.get(key);
+      if (retryTimer !== undefined) {
+        window.clearTimeout(retryTimer);
+        this.fileRetryTimers.delete(key);
+      }
+      this.fileUpdateCoalescer.cancel(key);
+      await this.fileUpdateCoalescer.run(key, async () => {
+        if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
+        for (const calId of managedCalendarIds) {
+          this.cache.bumpCalendarMutationEpoch?.(calId);
+        }
+        await this.cache.syncFile({ path: targetPath }, [], managedCalendarIds);
+      });
+    }
   }
 
   // Add these properties for remote revalidation
@@ -753,9 +1130,17 @@ export class ProviderRegistry {
     showNotice(t('notices.revalidatingRemotes'));
 
     const promises = remoteInstances.map(([settingsId, instance]) => {
+      const mutEpochBefore = this.cache?.getCalendarMutationEpoch?.(settingsId) ?? 0;
       return Promise.all([
         instance.getEvents().then(async events => {
-          if (!this.cache) {
+          if (!this.cache || this.instances.get(settingsId) !== instance) {
+            return;
+          }
+          if (
+            (this.cache.hasActiveCalendarMutation?.(settingsId) ?? false) ||
+            (this.cache.getCalendarMutationEpoch?.(settingsId) ?? 0) !== mutEpochBefore
+          ) {
+            this.scheduleMutationTaintReload(settingsId);
             return;
           }
           await this.cache.syncCalendar(settingsId, events);
@@ -812,23 +1197,21 @@ export class ProviderRegistry {
 
   // Add pub/sub event bus logic for settings changes
   private onSourcesChanged = (): void => {
-    void (async () => {
+    this.sourcesChangedRunner.runDetached(async () => {
       if (!this.cache) return;
 
       // This is the "nuclear reset" logic moved from main.ts
-      await this.initializeInstances();
+      const isCurrent = await this.initializeInstances();
+      if (!isCurrent || !this.cache) return;
 
       // Use the centralized backlog lifecycle management
       this.syncBacklogManagerLifecycle();
 
       this.cache.reset();
       await this.cache.populate();
-      this.revalidateRemoteCalendars();
-      // Note: resync is now triggered automatically by populate's onAllComplete callback
-      // when all async providers finish loading, so we don't need to call it here
 
       this.refreshBacklogViews();
-    })();
+    });
   };
 
   /**
@@ -870,6 +1253,7 @@ export class ProviderRegistry {
     workspace.off('full-calendar:sources-changed', this.onSourcesChanged);
     workspace.off('full-calendar:settings-updated', this.onSettingsUpdated);
 
+    this.initGeneration++;
     this.teardownAllInstances();
 
     for (const timer of this.providerRetryTimers.values()) {
@@ -877,12 +1261,33 @@ export class ProviderRegistry {
     }
     this.providerRetryTimers.clear();
     this.providerRetryAttempts.clear();
+    this.clearMutationRetryTimers();
+    this.clearFileRetryTimers();
+    this.sourcesChangedRunner.cancel();
+    this.reloadCoalescer.cancelAll();
+    this.fileUpdateCoalescer.cancelAll();
+  }
+
+  public async resolveSessionIdForUpdate(
+    calendarId: string,
+    persistentId: string,
+    eventHint?: OFCEvent
+  ): Promise<string | null> {
+    const globalIdentifier = `${calendarId}::${persistentId}`;
+    let sessionId = await this.getSessionId(globalIdentifier);
+    if (!sessionId) {
+      sessionId = this.resolveSessionIdFromStoreFallback(calendarId, persistentId, eventHint);
+      if (sessionId) {
+        this.repairMappingFromStore(calendarId, sessionId);
+      }
+    }
+    return sessionId;
   }
 
   /**
    * The provider-facing entry point for syncing state.
-   * Accepts a payload with persistent IDs, translates them to session IDs,
-   * and forwards the commands to the EventCache for execution.
+   * Accepts a payload with persistent IDs, translates them to session IDs
+   * inside CacheSyncHandler's serialized syncChain, and executes them.
    */
   public async processProviderUpdates(
     calendarId: string,
@@ -892,62 +1297,14 @@ export class ProviderRegistry {
       deletions: string[];
     }
   ): Promise<void> {
-    if (!this.cache) return;
+    if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
 
-    const { additions, updates: updateArr, deletions } = updates;
-
-    const cachePayload = {
-      additions: additions, // Additions don't need translation.
-      updates: [] as { sessionId: string; event: OFCEvent; location: EventLocation | null }[],
-      deletions: [] as string[]
-    };
-
-    // Translate Update persistent IDs to session IDs
-    for (const update of updateArr) {
-      const globalIdentifier = `${calendarId}::${update.persistentId}`;
-      let sessionId = await this.getSessionId(globalIdentifier);
-      if (!sessionId) {
-        sessionId = this.resolveSessionIdFromStoreFallback(
-          calendarId,
-          update.persistentId,
-          update.event
-        );
-        if (sessionId) {
-          this.repairMappingFromStore(calendarId, sessionId);
-        }
-      }
-
-      if (sessionId) {
-        cachePayload.updates.push({
-          sessionId: sessionId,
-          event: update.event,
-          location: update.location
-        });
-      } else {
-        console.warn(
-          `[ProviderRegistry] Dropping update for ${globalIdentifier} because no sessionId was found.`
-        );
-      }
-    }
-
-    // Translate Deletion persistent IDs to session IDs
-    for (const persistentId of deletions) {
-      const globalIdentifier = `${calendarId}::${persistentId}`;
-      let sessionId = await this.getSessionId(globalIdentifier);
-      if (!sessionId) {
-        sessionId = this.resolveSessionIdFromStoreFallback(calendarId, persistentId);
-        if (sessionId) {
-          this.repairMappingFromStore(calendarId, sessionId);
-        }
-      }
-
-      if (sessionId) {
-        cachePayload.deletions.push(sessionId);
-      }
-    }
-
-    // Forward the translated payload to the EventCache for execution.
-    await this.cache.processProviderUpdates(calendarId, cachePayload);
+    await this.cache.processProviderUpdates(calendarId, {
+      additions: updates.additions,
+      updates: updates.updates,
+      deletions: [],
+      persistentDeletions: updates.deletions
+    });
   }
 
   public getActiveProviders(): CalendarProvider<unknown>[] {

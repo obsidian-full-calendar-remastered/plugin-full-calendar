@@ -37,7 +37,7 @@ If the Bases plugin is disabled, Full Calendar will prompt you to enable it befo
 
 For each file selected by your Base:
 
-- **Date / time:** pulled from frontmatter keys `date`, `start`, `startTime`, or `due` (first match). If none are present, the note is skipped.
+- **Date / time:** pulled from frontmatter keys `date`, `start`, `startDate`, `due`, `scheduled`, `startTime` (for single events), or `startRecur` (including unquoted YAML `Date` values). If none are present, the note is skipped.
 - **Title:** `title` frontmatter (authoritative) — if absent, a cleaned version of the note filename is used (date prefixes and recurrence prefixes are stripped automatically).
 - **Category / subcategory:** taken from `category`/`Category` and `sub category`/`subCategory` frontmatter. The title is expanded to `Category - Subcategory - Title` when present.
 - **All-day:** defaults to `true` unless `allDay` frontmatter is provided.
@@ -52,11 +52,12 @@ Events from Bases are **read-only** in the calendar. Edit the underlying note to
 
 The provider currently supports a subset of Bases filters evaluated against each file:
 
-- Logical operators: `and`, `or`, `not`
-- Simple statements:
-  - `file.hasTag("tag")`
+- Logical operators: `and`, `or`, `not`, and `!` statement negation
+- Simple statements (supporting `==`, `=`, `!=`, single/double quotes, and numeric `>`, `<`, `>=`, `<=`):
+  - `file.hasTag("tag")` (matches hierarchical `#tag/sub` tags)
   - `file.inFolder("path/")`
   - `file.ext == "md"`
+  - Frontmatter properties (e.g. `status != "archived"`, `priority >= 3`)
 
 Example `.base` snippet to only include markdown notes in `Projects/Events` tagged `#calendar`:
 

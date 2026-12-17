@@ -17,17 +17,7 @@
 import { parseYaml } from 'obsidian';
 import { OFCEvent } from '../../types';
 
-const FRONTMATTER_SEPARATOR = '---';
-
-/**
- * @param page Contents of a markdown file.
- * @returns Whether or not this page has a frontmatter section.
- */
-function hasFrontmatter(page: string): boolean {
-  return (
-    page.startsWith(FRONTMATTER_SEPARATOR) && page.slice(3).indexOf(FRONTMATTER_SEPARATOR) !== -1
-  );
-}
+const FRONTMATTER_REGEX = /^---(\r?\n[\s\S]*?\r?\n|\r?\n)---(?=\r?\n|$)/;
 
 /**
  * Return only frontmatter from a page.
@@ -35,10 +25,8 @@ function hasFrontmatter(page: string): boolean {
  * @returns Frontmatter section of a page.
  */
 export function extractFrontmatter(page: string): string | null {
-  if (hasFrontmatter(page)) {
-    return page.split(FRONTMATTER_SEPARATOR)[1];
-  }
-  return null;
+  const match = page.match(FRONTMATTER_REGEX);
+  return match ? match[1] : null;
 }
 
 /**
@@ -47,19 +35,19 @@ export function extractFrontmatter(page: string): string | null {
  * @returns Contents of a page without frontmatter.
  */
 function extractPageContents(page: string): string {
-  if (hasFrontmatter(page)) {
-    return page.split(FRONTMATTER_SEPARATOR).slice(2).join(FRONTMATTER_SEPARATOR);
-  }
-  return page;
+  const match = page.match(FRONTMATTER_REGEX);
+  return match ? page.slice(match[0].length) : page;
 }
 
 export function replaceFrontmatter(page: string, newFrontmatter: string): string {
-  const contents = extractPageContents(page).replace(/^\n+/, '');
+  const newline = page.includes('\r\n') ? '\r\n' : '\n';
+  const contents = extractPageContents(page).replace(/^(?:\r?\n)+/, '');
   // If the new frontmatter is empty, don't write any separators.
   if (!newFrontmatter || newFrontmatter.trim() === '') {
     return contents;
   }
-  return `---\n${newFrontmatter.trim()}\n---\n${contents}`;
+  const normalizedFm = newFrontmatter.trim().replace(/\r?\n/g, newline);
+  return `---${newline}${normalizedFm}${newline}---${newline}${contents}`;
 }
 
 export type PrintableAtom =
@@ -110,7 +98,7 @@ export function parseFrontmatterWithFallback(page: string): Record<string, unkno
   }
 
   const result: Record<string, unknown> = {};
-  const lines = raw.split('\n');
+  const lines = raw.split(/\r?\n/);
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -217,7 +205,7 @@ export function modifyFrontmatterString(
   modifications: Record<string, unknown>
 ): string {
   const frontmatter = extractFrontmatter(page);
-  const sourceLines = frontmatter ? frontmatter.split('\n') : [];
+  const sourceLines = frontmatter ? frontmatter.split(/\r?\n/) : [];
 
   if (sourceLines[0] === '') {
     sourceLines.shift();
@@ -272,7 +260,7 @@ export function modifyFrontmatterString(
     }
 
     const replacement = stringifyYamlLine(key, value);
-    const replacementLines = replacement.split('\n');
+    const replacementLines = replacement.split(/\r?\n/);
     if (range) {
       lines.splice(range.start, range.end - range.start, ...replacementLines);
     } else {

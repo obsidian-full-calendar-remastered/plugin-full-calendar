@@ -24,6 +24,7 @@ import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
 import { recordMilestoneAction } from '../milestones/milestones';
 import { recurrenceIdToMasterDate, shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
+import { normalizeFolderPrefix } from '../../utils/vaultPathUtils';
 import {
   findRecurringMasterSessionIdInEntries,
   stripCrossCalendarIdentity
@@ -53,6 +54,55 @@ export class RecurringEventManager {
   constructor(cache: EventCache, plugin: FullCalendarPlugin) {
     this.cache = cache;
     this.plugin = plugin;
+  }
+
+  private bulkReleaseStack: (() => void)[] = [];
+
+  private beginBulk(calendarId?: string): void {
+    const cacheWithBulk = this.cache as unknown as {
+      beginBulkUpdate?: () => (() => void) | void;
+      beginCalendarMutation?: (id: string) => (() => void) | void;
+      endBulkUpdate?: () => void;
+      endCalendarMutation?: (id: string) => void;
+      isBulkUpdating?: boolean;
+    };
+    let releaseBulk: (() => void) | null = null;
+    if (typeof cacheWithBulk.beginBulkUpdate === 'function') {
+      const token = cacheWithBulk.beginBulkUpdate();
+      if (typeof token === 'function') {
+        releaseBulk = token;
+      }
+    } else {
+      cacheWithBulk.isBulkUpdating = true;
+    }
+    let releaseCal: (() => void) | null = null;
+    if (calendarId) {
+      const token = cacheWithBulk.beginCalendarMutation?.(calendarId);
+      if (typeof token === 'function') {
+        releaseCal = token;
+      }
+    }
+    this.bulkReleaseStack.push(() => {
+      if (releaseCal) {
+        releaseCal();
+      } else if (calendarId) {
+        cacheWithBulk.endCalendarMutation?.(calendarId);
+      }
+      if (releaseBulk) {
+        releaseBulk();
+      } else if (typeof cacheWithBulk.endBulkUpdate === 'function') {
+        cacheWithBulk.endBulkUpdate();
+      } else {
+        cacheWithBulk.isBulkUpdating = false;
+      }
+    });
+  }
+
+  private endBulk(_calendarId?: string): void {
+    const release = this.bulkReleaseStack.pop();
+    if (release) {
+      release();
+    }
   }
 
   private getProviderAndConfig(calendarId: string) {
@@ -182,7 +232,7 @@ export class RecurringEventManager {
   ): Promise<void> {
     if (event.type === 'single' && event.recurrenceId && !event.recurringEventId) {
       await this.cache.deleteEvent(eventId, { silent: true, force: true });
-      this.cache.flushUpdateQueue([], []);
+      this.cache.flushUpdateQueue([], [], [calendarId]);
       return;
     }
 
@@ -194,21 +244,24 @@ export class RecurringEventManager {
           `Could not find provider for calendar ID ${calendarId}. Deleting orphan override.`
         );
         await this.cache.deleteEvent(eventId, { silent: true, force: true });
-        this.cache.flushUpdateQueue([], []);
+        this.cache.flushUpdateQueue([], [], [calendarId]);
         return;
       }
       const { config } = providerResult;
       if (config.type !== 'local') {
         await this.cache.deleteEvent(eventId, { silent: true, force: true });
-        this.cache.flushUpdateQueue([], []);
+        this.cache.flushUpdateQueue([], [], [calendarId]);
         return;
       }
-      const masterPath = `${config.directory}/${masterFilename}`;
+      const dirPrefix = normalizeFolderPrefix(config.directory || '');
+      const masterPath = dirPrefix ? `${dirPrefix}/${masterFilename}` : masterFilename;
       const globalMasterIdentifier = `${calendarId}::${masterPath}`;
 
-      const masterSessionId = await this.cache.getSessionId(globalMasterIdentifier);
+      const masterSessionId =
+        (await this.cache.getSessionId(globalMasterIdentifier)) ??
+        this.findRecurringMasterId(eventId, event, calendarId);
 
-      if (masterSessionId) {
+      if (masterSessionId && masterSessionId !== eventId) {
         await this.cache.processEvent(
           masterSessionId,
           e => {
@@ -227,7 +280,7 @@ export class RecurringEventManager {
         );
       }
       await this.cache.deleteEvent(eventId, { silent: true, force: true });
-      this.cache.flushUpdateQueue([], []);
+      this.cache.flushUpdateQueue([], [], [calendarId]);
       return;
     }
 
@@ -258,6 +311,8 @@ export class RecurringEventManager {
   }
 
   public async promoteRecurringChildren(masterEventId: string): Promise<void> {
+    const masterDetails = this.cache.store.getEventDetails(masterEventId);
+    const calendarId = masterDetails?.calendarId;
     const children = this.findRecurringChildren(masterEventId);
     if (children.length === 0) {
       // No children to promote, just delete the master.
@@ -265,36 +320,48 @@ export class RecurringEventManager {
       return;
     }
 
-    showNotice(t('recurEvents.promotingChildren', { count: children.length }));
-    for (const child of children) {
-      await this.cache.processEvent(
-        child.id,
-        e => ({
-          ...e,
-          recurringEventId: undefined
-        }),
-        { silent: true }
-      );
-    }
+    this.beginBulk(calendarId);
+    try {
+      showNotice(t('recurEvents.promotingChildren', { count: children.length }));
+      for (const child of children) {
+        await this.cache.processEvent(
+          child.id,
+          e => ({
+            ...e,
+            recurringEventId: undefined
+          }),
+          { silent: true }
+        );
+      }
 
-    // Now delete the original master event
-    await this.cache.deleteEvent(masterEventId, { force: true, silent: true });
-    this.cache.flushUpdateQueue([], []);
-    showNotice(t('recurEvents.deletedAndPromoted'));
+      // Now delete the original master event
+      await this.cache.deleteEvent(masterEventId, { force: true, silent: true });
+      this.cache.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+      showNotice(t('recurEvents.deletedAndPromoted'));
+    } finally {
+      this.endBulk(calendarId);
+    }
   }
 
   public async deleteAllRecurring(masterEventId: string): Promise<void> {
+    const masterDetails = this.cache.store.getEventDetails(masterEventId);
+    const calendarId = masterDetails?.calendarId;
     const children = this.findRecurringChildren(masterEventId);
-    showNotice(t('recurEvents.deletingWithChildren', { count: children.length }));
+    this.beginBulk(calendarId);
+    try {
+      showNotice(t('recurEvents.deletingWithChildren', { count: children.length }));
 
-    for (const child of children) {
-      await this.cache.deleteEvent(child.id, { force: true, silent: true });
+      for (const child of children) {
+        await this.cache.deleteEvent(child.id, { force: true, silent: true });
+      }
+
+      // Finally, delete the master event itself
+      await this.cache.deleteEvent(masterEventId, { force: true, silent: true });
+      this.cache.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+      showNotice(t('recurEvents.deletedAll'));
+    } finally {
+      this.endBulk(calendarId);
     }
-
-    // Finally, delete the master event itself
-    await this.cache.deleteEvent(masterEventId, { force: true, silent: true });
-    this.cache.flushUpdateQueue([], []);
-    showNotice(t('recurEvents.deletedAll'));
   }
 
   /**
@@ -379,7 +446,8 @@ export class RecurringEventManager {
 
     // CORRECTED: The calendar ID for addEvent comes from the source info.
     const created = await this.cache.addEvent(calendarInfo.id, finalOverrideEvent, {
-      silent: true
+      silent: true,
+      rejectDelegated: true
     });
     if (!created) {
       throw new Error('Failed to create recurring instance override.');
@@ -420,6 +488,7 @@ export class RecurringEventManager {
     // clear the cached master ETag so subsequent master edits do not send a stale If-Match.
     delete updatedMasterEvent.etag;
 
+    PluginState.getProviderRegistry().removeMapping?.(masterEventId);
     this.cache.store.delete(masterEventId);
     this.cache.store.add({
       calendarId,
@@ -429,6 +498,7 @@ export class RecurringEventManager {
       id: masterEventId,
       event: updatedMasterEvent
     });
+    PluginState.getProviderRegistry().addMapping?.(updatedMasterEvent, calendarId, masterEventId);
 
     this.cache.updateQueue.toRemove.add(masterEventId);
     this.cache.updateQueue.toAdd.set(masterEventId, {
@@ -484,32 +554,54 @@ export class RecurringEventManager {
       masterEvent
     );
 
-    // CORRECTED: Delegate the entire provider operation to the registry.
-    const [authoritativeOverrideEvent, overrideLocation] =
-      await PluginState.getProviderRegistry().createInstanceOverrideInProvider(
-        calendarId,
-        masterEvent,
-        instanceDate,
-        overrideEventWithInheritedReminders
-      );
-
-    const enhancedEvent = this.cache.enhancer.enhance(authoritativeOverrideEvent);
-
-    const overrideId = this.cache.generateId();
-    this.cache.store.add({
-      calendarId: calendarId,
-      location: overrideLocation,
-      id: overrideId,
-      event: enhancedEvent
-    });
-    PluginState.getProviderRegistry().addMapping?.(enhancedEvent, calendarId, overrideId);
-    this.cache.updateQueue.toAdd.set(overrideId, {
-      id: overrideId,
-      calendarId: calendarId,
-      event: enhancedEvent
-    });
-    this.cache.isBulkUpdating = true;
+    this.beginBulk(calendarId);
     try {
+      // CORRECTED: Delegate the entire provider operation to the registry.
+      const [authoritativeOverrideEvent, overrideLocation] =
+        await PluginState.getProviderRegistry().createInstanceOverrideInProvider(
+          calendarId,
+          masterEvent,
+          instanceDate,
+          overrideEventWithInheritedReminders
+        );
+
+      const enhancedEvent = this.cache.enhancer.enhance(authoritativeOverrideEvent);
+
+      const registry = PluginState.getProviderRegistry() as unknown as {
+        computeSyncKeyForEvent?: (e: OFCEvent, calId: string) => string | null;
+        removeMapping?: (id: string) => void;
+        addMapping?: (e: OFCEvent, calId: string, id: string) => void;
+      };
+      const overrideSyncKey = registry.computeSyncKeyForEvent?.(enhancedEvent, calendarId);
+      if (overrideSyncKey) {
+        const existingInCal =
+          (
+            this.cache.store as unknown as {
+              getEventsInCalendar?: (calId: string) => StoredEvent[];
+            }
+          ).getEventsInCalendar?.(calendarId) ?? [];
+        for (const existing of existingInCal) {
+          if (registry.computeSyncKeyForEvent?.(existing.event, calendarId) === overrideSyncKey) {
+            registry.removeMapping?.(existing.id);
+            this.cache.store.delete(existing.id);
+            this.cache.updateQueue.toRemove.add(existing.id);
+          }
+        }
+      }
+
+      const overrideId = this.cache.generateId();
+      this.cache.store.add({
+        calendarId: calendarId,
+        location: overrideLocation,
+        id: overrideId,
+        event: enhancedEvent
+      });
+      registry.addMapping?.(enhancedEvent, calendarId, overrideId);
+      this.cache.updateQueue.toAdd.set(overrideId, {
+        id: overrideId,
+        calendarId: calendarId,
+        event: enhancedEvent
+      });
       if (this.providerOwnsRecurringInstanceOverrides(providerResult)) {
         this.updateMasterSkipDateInCache(masterEventId, instanceDate);
       } else {
@@ -526,7 +618,7 @@ export class RecurringEventManager {
         );
       }
     } finally {
-      this.cache.isBulkUpdating = false;
+      this.endBulk(calendarId);
     }
   }
 
@@ -666,12 +758,20 @@ export class RecurringEventManager {
         }
 
         const { config } = providerResult;
-        const masterPath =
+        const dirPrefix =
           config.type === 'local' && 'directory' in config
-            ? `${config.directory}/${masterFilename}`
+            ? normalizeFolderPrefix(config.directory || '')
+            : '';
+        const masterPath =
+          config.type === 'local'
+            ? dirPrefix
+              ? `${dirPrefix}/${masterFilename}`
+              : masterFilename
             : masterFilename;
         const globalMasterIdentifier = `${calendarId}::${masterPath}`;
-        const masterSessionId = await this.cache.getSessionId(globalMasterIdentifier);
+        const masterSessionId =
+          (await this.cache.getSessionId(globalMasterIdentifier)) ??
+          this.findRecurringMasterId(eventId, clickedEvent, calendarId);
 
         if (masterSessionId) {
           const masterEvent = this.cache.getEventById(masterSessionId);
@@ -701,7 +801,8 @@ export class RecurringEventManager {
     calendarId: string,
     newParentFilename: string,
     newParentEvent: OFCEvent,
-    oldParentEvent: OFCEvent
+    oldParentEvent: OFCEvent,
+    explicitChildren?: StoredEvent[]
   ): Promise<void> {
     if (newParentEvent.type !== 'recurring' && newParentEvent.type !== 'rrule') {
       return;
@@ -711,17 +812,20 @@ export class RecurringEventManager {
     if (!providerResult) return;
     const { provider, config } = providerResult;
     if (config.type !== 'local') return;
-    const directory = config.directory;
-    if (!directory) return;
+    const dirPrefix = normalizeFolderPrefix(config.directory || '');
 
-    const oldFullTitle = PluginState.getCache().enhancer.prepareForStorage(oldParentEvent).title;
+    const oldFullTitle =
+      this.cache.enhancer.prepareForStorage?.(oldParentEvent).title ?? oldParentEvent.title;
     const sanitizedOldTitle = this._sanitizeTitleForFilename(oldFullTitle);
 
-    const childrenToUpdate = (newParentEvent.skipDates || []).flatMap((date: string) => {
-      const childFilename = `${date} ${sanitizedOldTitle}.md`;
-      const childPath = `${directory}/${childFilename}`;
-      return this.cache.store.getEventsInFile({ path: childPath });
-    });
+    const childrenToUpdate =
+      explicitChildren && explicitChildren.length > 0
+        ? explicitChildren
+        : (newParentEvent.skipDates || []).flatMap((date: string) => {
+            const childFilename = `${date} ${sanitizedOldTitle}.md`;
+            const childPath = dirPrefix ? `${dirPrefix}/${childFilename}` : childFilename;
+            return this.cache.store.getEventsInFile({ path: childPath });
+          });
 
     if (childrenToUpdate.length === 0) {
       return;
@@ -735,25 +839,20 @@ export class RecurringEventManager {
 
       const { calendarId: childCalendarId, event: childEvent } = childDetails;
 
-      // ====================================================================
-      // THIS IS THE CORRECTED BLOCK
-      // ====================================================================
       // 1. Create the version of the event for STORAGE on disk.
-      // It has a flat title (e.g., "Category - Title") and no category fields.
+      const preparedNewParent =
+        this.cache.enhancer.prepareForStorage?.(newParentEvent) ?? newParentEvent;
       const storageChildEvent: OFCEvent = {
         ...childEvent,
-        // Inherit the new full title from the parent that was prepared for storage.
-        title: this.cache.enhancer.prepareForStorage(newParentEvent).title,
+        title: preparedNewParent.title,
         recurringEventId: newParentFilename
       };
       delete storageChildEvent.category;
       delete storageChildEvent.subCategory;
 
       // 2. Create the version of the event for the in-memory CACHE and UI.
-      // It has separate, structured fields for title, category, etc.
       const enhancedChildForCache: OFCEvent = {
         ...childEvent,
-        // Inherit the new ENHANCED properties from the new parent event.
         title: newParentEvent.title,
         category: newParentEvent.category,
         subCategory: newParentEvent.subCategory,
@@ -765,24 +864,32 @@ export class RecurringEventManager {
 
       // 3. Pass the STORAGE version to the provider to write to the file.
       const newLocation = await provider.updateEvent(handle, childEvent, storageChildEvent);
+      const nextChildEvent =
+        childEvent.uid && handle.persistentId === childEvent.uid && newLocation?.file?.path
+          ? { ...enhancedChildForCache, uid: newLocation.file.path }
+          : enhancedChildForCache;
 
       // 4. Pass the ENHANCED version to the cache store and the UI update queue.
+      PluginState.getProviderRegistry().removeMapping?.(childStoredEvent.id);
       this.cache.store.delete(childStoredEvent.id);
       this.cache.store.add({
         calendarId: childCalendarId,
         location: newLocation,
         id: childStoredEvent.id,
-        event: enhancedChildForCache // Use the correct version here
+        event: nextChildEvent
       });
+      PluginState.getProviderRegistry().addMapping?.(
+        nextChildEvent,
+        childCalendarId,
+        childStoredEvent.id
+      );
 
-      this.cache.isBulkUpdating = true; // This flag is still relevant for batching
       this.cache.updateQueue.toRemove.add(childStoredEvent.id);
       this.cache.updateQueue.toAdd.set(childStoredEvent.id, {
         id: childStoredEvent.id,
         calendarId: childCalendarId,
-        event: enhancedChildForCache // And use the correct version here
+        event: nextChildEvent
       });
-      // ====================================================================
     }
   }
 
@@ -804,16 +911,21 @@ export class RecurringEventManager {
     if (!providerResult) {
       return false;
     }
-    const { provider } = providerResult;
+    const { provider, config } = providerResult;
 
     const oldHandle = provider.getEventHandle(oldEvent);
-    const newHandle = provider.getEventHandle(newEvent);
+    const preparedNew = this.cache.enhancer.prepareForStorage?.(newEvent) ?? newEvent;
+    const candidateNewForHandle =
+      config.type === 'local' && oldEvent.uid && oldHandle?.persistentId === oldEvent.uid
+        ? { ...preparedNew, uid: undefined }
+        : preparedNew;
+    const newHandle = provider.getEventHandle(candidateNewForHandle);
 
     const oldPath = oldHandle?.persistentId;
     const newPath = newHandle?.persistentId;
 
     // A rename is happening if the persistent ID (the file path for notes) changes.
-    if (oldPath && newPath && oldPath !== newPath) {
+    if (oldPath && newPath && oldPath !== newPath && newHandle) {
       // It's a rename. Delegate to the private handler to manage the entire atomic operation.
       await this._handleRecurringRename(oldEvent, newEvent, calendarId, oldHandle, newHandle);
       return true; // Signal that we've taken control.
@@ -824,7 +936,7 @@ export class RecurringEventManager {
 
   /**
    * Private worker to handle the atomic update of a renamed recurring parent and all its children.
-   * Manages the isBulkUpdating flag to prevent race conditions with the file watcher.
+   * Manages bulk/mutation guards to prevent race conditions with the file watcher.
    */
   private async _handleRecurringRename(
     oldEvent: OFCEvent,
@@ -833,7 +945,7 @@ export class RecurringEventManager {
     oldHandle: import('../../providers/typesProvider').EventHandle,
     newHandle: import('../../providers/typesProvider').EventHandle
   ): Promise<void> {
-    this.cache.isBulkUpdating = true;
+    this.beginBulk(calendarId);
     try {
       const providerResult = this.getProviderAndConfig(calendarId);
       if (!providerResult) {
@@ -841,47 +953,67 @@ export class RecurringEventManager {
       }
       const { provider } = providerResult;
 
-      // 1. Find the parent's session ID in the cache before doing anything.
+      // 1. Find the parent's session ID and children in the cache BEFORE mutating anything.
       const parentGlobalId = this.cache.getGlobalIdentifier(oldEvent, calendarId);
       const parentSessionId = parentGlobalId ? await this.cache.getSessionId(parentGlobalId) : null;
       if (!parentSessionId) {
         throw new Error('Could not find original parent event in cache to update.');
       }
+      const existingChildren = this.findRecurringChildren(parentSessionId);
 
-      // 2. Update all child notes to point to the new parent filename.
-      const oldFilename = oldHandle.persistentId.split('/').pop();
-      const newFilename = newHandle.persistentId.split('/').pop();
-      if (oldFilename && newFilename) {
-        await this.updateRecurringChildren(calendarId, newFilename, newEvent, oldEvent);
+      // 2. Rename the parent event's file FIRST to get the authoritative new file path.
+      const preparedOldEvent = this.cache.enhancer.prepareForStorage?.(oldEvent) ?? oldEvent;
+      const preparedNewEvent = this.cache.enhancer.prepareForStorage?.(newEvent) ?? newEvent;
+      const updatedParentLoc = await provider.updateEvent(
+        oldHandle,
+        preparedOldEvent,
+        preparedNewEvent
+      );
+      const actualNewPath = updatedParentLoc?.file?.path || newHandle.persistentId;
+
+      // 3. Update all child notes to point to the authoritative new parent filename.
+      const newFilename = actualNewPath.split('/').pop();
+      if (newFilename) {
+        await this.updateRecurringChildren(
+          calendarId,
+          newFilename,
+          newEvent,
+          oldEvent,
+          existingChildren
+        );
       }
 
-      // 3. Now, perform the update on the parent event's file itself.
-      const preparedOldEvent = this.cache.enhancer.prepareForStorage(oldEvent);
-      const preparedNewEvent = this.cache.enhancer.prepareForStorage(newEvent);
-      await provider.updateEvent(oldHandle, preparedOldEvent, preparedNewEvent);
-
       // 4. Update the parent event's entry in the cache store and queue the UI change.
+      const nextParentEvent =
+        oldEvent.uid && oldEvent.uid === oldHandle.persistentId
+          ? { ...newEvent, uid: actualNewPath }
+          : newEvent;
+      PluginState.getProviderRegistry().removeMapping?.(parentSessionId);
       this.cache.store.delete(parentSessionId);
       this.cache.store.add({
         calendarId,
-        location: { file: { path: newHandle.persistentId }, lineNumber: undefined },
+        location: updatedParentLoc || { file: { path: actualNewPath }, lineNumber: undefined },
         id: parentSessionId,
-        event: newEvent
+        event: nextParentEvent
       });
+      PluginState.getProviderRegistry().addMapping?.(nextParentEvent, calendarId, parentSessionId);
       this.cache.updateQueue.toRemove.add(parentSessionId);
       this.cache.updateQueue.toAdd.set(parentSessionId, {
         id: parentSessionId,
         calendarId,
-        event: newEvent
+        event: nextParentEvent
       });
+      (
+        this.cache as unknown as { timeEngine?: { scheduleCacheRebuild?: () => void } }
+      ).timeEngine?.scheduleCacheRebuild?.();
     } catch (e) {
       console.error('Error during recurring parent rename operation:', e);
       showNotice(t('recurEvents.updateError'));
-      // The finally block will still run to clean up.
+      throw e;
     } finally {
-      this.cache.isBulkUpdating = false;
+      this.endBulk(calendarId);
       // Flush all queued updates for the parent and children together.
-      this.cache.flushUpdateQueue([], []);
+      this.cache.flushUpdateQueue([], [], [calendarId]);
     }
   }
   /**

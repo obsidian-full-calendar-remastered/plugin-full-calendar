@@ -171,12 +171,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell is-other-month',
         text: String(dayNum),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          })
+          title: MiniMonthModule.cellTitleFormatter.format(cellDate)
         }
       });
       cell.addEventListener('click', () => {
@@ -191,12 +186,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell',
         text: String(day),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          })
+          title: MiniMonthModule.cellTitleFormatter.format(cellDate)
         }
       });
 
@@ -231,12 +221,7 @@ export class MiniMonthModule implements ISidebarModule {
         cls: 'ofc-mini-month-cell is-other-month',
         text: String(day),
         attr: {
-          title: cellDate.toLocaleDateString(undefined, {
-            weekday: 'short',
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric'
-          })
+          title: MiniMonthModule.cellTitleFormatter.format(cellDate)
         }
       });
       cell.addEventListener('click', () => {
@@ -244,6 +229,13 @@ export class MiniMonthModule implements ISidebarModule {
       });
     }
   }
+
+  private static readonly cellTitleFormatter = new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  });
 
   private selectDate(date: Date): void {
     this.selectedDate = new Date(date);
@@ -294,6 +286,15 @@ export class MiniMonthModule implements ISidebarModule {
   }
 
   public onDateChange(date: Date): void {
+    if (
+      date.getFullYear() === this.selectedDate.getFullYear() &&
+      date.getMonth() === this.selectedDate.getMonth() &&
+      date.getDate() === this.selectedDate.getDate() &&
+      this.displayedYear === date.getFullYear() &&
+      this.displayedMonth === date.getMonth()
+    ) {
+      return;
+    }
     this.selectedDate = new Date(date);
     if (
       this.selectedDate.getFullYear() !== this.displayedYear ||

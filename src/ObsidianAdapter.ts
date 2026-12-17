@@ -59,6 +59,11 @@ export interface ObsidianInterface {
   waitForMetadata(file: TFile): Promise<CachedMetadata>;
 
   /**
+   * Wait for metadata up to `timeoutMs` milliseconds, cleaning up listeners on timeout.
+   */
+  waitForMetadataWithTimeout?(file: TFile, timeoutMs: number): Promise<CachedMetadata | null>;
+
+  /**
    * @param file file to read.
    * Read a file from the vault.
    */
@@ -175,6 +180,14 @@ export class ObsidianIO implements ObsidianInterface {
   }
 
   waitForMetadata(file: TFile): Promise<CachedMetadata> {
+    return this.waitForMetadataInternal(file) as Promise<CachedMetadata>;
+  }
+
+  waitForMetadataWithTimeout(file: TFile, timeoutMs: number): Promise<CachedMetadata | null> {
+    return this.waitForMetadataInternal(file, timeoutMs);
+  }
+
+  private waitForMetadataInternal(file: TFile, timeoutMs?: number): Promise<CachedMetadata | null> {
     return new Promise((resolve, _reject) => {
       const cache = this.metadataCache.getFileCache(file);
       if (cache) {
@@ -184,10 +197,21 @@ export class ObsidianIO implements ObsidianInterface {
 
       let changedRef: EventRef | null = null;
       let resolveRef: EventRef | null = null;
+      let timeoutId: number | null = null;
 
       const cleanup = () => {
-        if (changedRef) this.metadataCache.offref(changedRef);
-        if (resolveRef) this.metadataCache.offref(resolveRef);
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        if (changedRef) {
+          this.metadataCache.offref(changedRef);
+          changedRef = null;
+        }
+        if (resolveRef) {
+          this.metadataCache.offref(resolveRef);
+          resolveRef = null;
+        }
       };
 
       changedRef = this.metadataCache.on('changed', (changedFile, _data, newCache) => {
@@ -214,14 +238,21 @@ export class ObsidianIO implements ObsidianInterface {
           }
         });
       }
+
+      if (typeof timeoutMs === 'number' && timeoutMs >= 0) {
+        timeoutId = window.setTimeout(() => {
+          cleanup();
+          resolve(null);
+        }, timeoutMs);
+      }
     });
   }
 
   async read(file: TFile): Promise<string> {
     try {
-      const cached = await this.vault.cachedRead(file);
-      if (cached) {
-        return cached;
+      const content = await this.vault.cachedRead(file);
+      if (content) {
+        return content;
       }
     } catch {
       // If cachedRead fails (e.g. during a rename race), fall back to direct disk read

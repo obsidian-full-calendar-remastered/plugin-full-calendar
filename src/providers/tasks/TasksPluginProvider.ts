@@ -38,13 +38,14 @@ import { t } from '../../features/i18n/i18n';
 import {
   CalendarTask,
   extractTimeFromTitle,
+  getCleanTaskTitle,
   TasksCacheData,
   TasksPluginTask,
   tasksToCalendarTasks
 } from './taskPayloadAdapter';
 import { TasksDateTarget, TasksDisplayFormat } from '../../types/settings';
 import { TasksQueryFilter } from './TasksQueryFilter';
-import { yieldIfFrameBudgetExceeded } from '../../utils/async';
+import { CoalescedRunner, yieldIfFrameBudgetExceeded } from '../../utils/async';
 
 export { extractTimeFromTitle };
 
@@ -161,7 +162,10 @@ export class TasksPluginProvider
   static getConfigurationComponent(): FCReactComponent<TasksConfigComponentProps> {
     return TasksConfigComponent;
   }
-  private async toggleTaskWithTasksApi(task: CalendarTask, isDone: boolean): Promise<void> {
+  private async toggleTaskWithTasksApi(
+    task: CalendarTask,
+    isDone: boolean
+  ): Promise<{ writtenLines: string[]; actualOneBasedLine: number }> {
     const tasksApi = (
       this.plugin.app as unknown as {
         plugins?: {
@@ -185,28 +189,45 @@ export class TasksPluginProvider
     const file = this.app.getFileByPath(task.filePath);
     if (!file) throw new Error(`File not found: ${task.filePath}`);
 
+    let writtenLines: string[] = [task.originalMarkdown];
+    let actualOneBasedLine = task.lineNumber;
     await this.app.rewrite(file, content => {
       const newline = content.includes('\r\n') ? '\r\n' : '\n';
       const lines = content.split(/\r?\n/);
-      const lineIndex = task.lineNumber - 1;
-      const currentLine = lines[lineIndex];
-      if (currentLine !== task.originalMarkdown) {
-        throw new Error(
-          'Unable to toggle task status: the task line changed. Wait for sync and try again.'
-        );
+      let lineIndex = task.lineNumber - 1;
+      if (lines[lineIndex] !== task.originalMarkdown) {
+        const matches: number[] = [];
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i] === task.originalMarkdown) {
+            matches.push(i);
+          }
+        }
+        if (matches.length !== 1) {
+          throw new Error(
+            'Unable to toggle task status: the task line changed. Wait for sync and try again.'
+          );
+        }
+        lineIndex = matches[0];
       }
+      actualOneBasedLine = lineIndex + 1;
+      const currentLine = lines[lineIndex];
 
-      const standardCheckbox = currentLine.match(/^\s*[-*+]\s+\[([ xX])\]/);
+      const standardCheckbox = currentLine.match(/^\s*(?:[-*+]|\d+[.)])\s+\[([ xX])\]/);
       if (standardCheckbox) {
         const currentIsDone = standardCheckbox[1].toLowerCase() === 'x';
-        if (currentIsDone === isDone) return content;
+        if (currentIsDone === isDone) {
+          writtenLines = [currentLine];
+          return content;
+        }
       }
 
       const replacement = executeToggleTaskDoneCommand(currentLine, task.filePath);
-      const replacementLines = replacement.split(/\r?\n/);
-      lines.splice(lineIndex, 1, ...replacementLines);
+      const replacementLines = replacement.split(/\r?\n/).filter(l => l.trim().length > 0);
+      writtenLines = replacementLines.length > 0 ? replacementLines : [replacement];
+      lines.splice(lineIndex, 1, ...writtenLines);
       return lines.join(newline);
     });
+    return { writtenLines, actualOneBasedLine };
   }
 
   public async toggleComplete(eventId: string, isDone: boolean): Promise<boolean> {
@@ -223,34 +244,18 @@ export class TasksPluginProvider
         throw new Error(`Task with persistent ID ${event.uid} not found in provider cache.`);
       }
 
-      await this.toggleTaskWithTasksApi(task, isDone);
+      const { writtenLines: replacementLines, actualOneBasedLine } =
+        await this.toggleTaskWithTasksApi(task, isDone);
 
-      // 2. Optimistically update the cache.
-      // The file watcher will eventually confirm this, but we want immediate UI feedback.
-      const completedStatus = isDone ? DateTime.now().toISO() : false; // MODIFIED
-
-      // Construct a new event object that is explicitly a 'single' type event.
-      const optimisticEvent: OFCEvent = {
-        ...event, // Spread the original single event
-        completed: completedStatus // Now this property is valid.
-      };
-
-      // Update our internal task model to match the optimistic state.
-      task.isDone = isDone;
-
-      // Push the update to the EventCache.
-      // We use the persistentId (event.uid) for the update payload.
-      await PluginState.getProviderRegistry().processProviderUpdates(this.source.id, {
-        additions: [],
-        updates: [
-          {
-            persistentId: event.uid,
-            event: optimisticEvent,
-            location: { file: { path: task.filePath }, lineNumber: task.lineNumber }
-          }
-        ],
-        deletions: []
-      });
+      // Update internal task model (including originalMarkdown and multi-line recurring splits)
+      // and push updates to EventCache immediately for responsive UI & consistent diffs.
+      await this.applyEditedTaskLinesInMemoryAndSync(
+        task.filePath,
+        actualOneBasedLine,
+        task.id,
+        replacementLines,
+        true
+      );
 
       return true;
     } catch (e) {
@@ -271,10 +276,19 @@ export class TasksPluginProvider
   private allTasks: CalendarTask[] = [];
   private isSubscribed = false;
   private isTasksCacheWarm = false;
+  private pendingGetEventsCount = 0;
+  private hasCompletedWarmEventsLoad = false;
+  private needsReloadAfterGetEvents = false;
   private tasksPromise: Promise<void> | null = null;
   private tasksPromiseResolve: (() => void) | null = null;
   private tasksCacheTimeoutId: number | null = null;
-  private isProcessingUpdate = false; // Singleton guard for live update
+  private trailingReloadTimeoutId: number | null = null;
+  private liveSyncRunner = new CoalescedRunner();
+  private latestPendingCacheData: TasksCacheData | null = null;
+  private cacheUpdateEventRef: EventRef | null = null;
+  private isDisposed = false;
+  private cacheResetGeneration = 0;
+  private lastSyncedDisplayDateTarget: TasksDateTarget | null = null;
 
   readonly type = 'tasks';
   readonly displayName = 'Obsidian Tasks';
@@ -339,14 +353,18 @@ export class TasksPluginProvider
     if (this.tasksPromise) {
       return this.tasksPromise;
     }
+    const resetGen = this.cacheResetGeneration;
     let didTimeout = false;
     this.tasksPromise = new Promise((resolve, reject) => {
       this.tasksPromiseResolve = resolve;
 
       const callback = (cacheData: TasksCacheData) => {
+        if (resetGen !== this.cacheResetGeneration) {
+          return;
+        }
         // this.debugTasksCachePayload('request-cache-update', cacheData);
         if (this.resolveTasksCacheWarm(cacheData)) {
-          if (didTimeout) {
+          if (didTimeout && this.pendingGetEventsCount === 0 && !this.hasCompletedWarmEventsLoad) {
             PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
           }
         }
@@ -424,6 +442,12 @@ export class TasksPluginProvider
       return null;
     }
 
+    const completedStatus: string | false = task.isDone
+      ? task.doneDate
+        ? DateTime.fromJSDate(task.doneDate).toISODate() || 'done'
+        : 'done'
+      : false;
+
     const ofcEvent: OFCEvent = task.startTime
       ? {
           type: 'single',
@@ -433,7 +457,7 @@ export class TasksPluginProvider
           endDate: null,
           startTime: task.startTime,
           endTime: task.endTime ?? this.getDefaultEndTime(task.startTime),
-          completed: task.isDone ? DateTime.now().toISO() : false,
+          completed: completedStatus,
           uid: task.id
         }
       : {
@@ -442,7 +466,7 @@ export class TasksPluginProvider
           allDay: true,
           date: DateTime.fromJSDate(displayDate).toFormat('yyyy-MM-dd'),
           endDate: null,
-          completed: task.isDone ? DateTime.now().toISO() : false,
+          completed: completedStatus,
           uid: task.id
         };
 
@@ -454,6 +478,54 @@ export class TasksPluginProvider
     return [ofcEvent, location];
   }
 
+  private clearTrailingReloadTimeout(): void {
+    if (this.trailingReloadTimeoutId !== null) {
+      window.clearTimeout(this.trailingReloadTimeoutId);
+      this.trailingReloadTimeoutId = null;
+    }
+  }
+
+  private settlePendingTasksPromise(): void {
+    const resolve = this.tasksPromiseResolve;
+    this.tasksPromise = null;
+    this.tasksPromiseResolve = null;
+    resolve?.();
+  }
+
+  public onCacheReset(): void {
+    this.cacheResetGeneration++;
+    this.allTasks = [];
+    this.lastSyncedDisplayDateTarget = null;
+    this.isTasksCacheWarm = false;
+    this.hasCompletedWarmEventsLoad = false;
+    this.needsReloadAfterGetEvents = false;
+    this.latestPendingCacheData = null;
+    this.clearTasksCacheTimeout();
+    this.clearTrailingReloadTimeout();
+    this.settlePendingTasksPromise();
+    this.liveSyncRunner.cancel();
+  }
+
+  public teardown(): void {
+    this.cacheResetGeneration++;
+    this.isDisposed = true;
+    this.isSubscribed = false;
+    this.allTasks = [];
+    this.lastSyncedDisplayDateTarget = null;
+    this.latestPendingCacheData = null;
+    this.clearTasksCacheTimeout();
+    this.clearTrailingReloadTimeout();
+    this.settlePendingTasksPromise();
+    this.liveSyncRunner.cancel();
+    if (this.cacheUpdateEventRef) {
+      const workspace = this.plugin.app.workspace as unknown as {
+        offref?: (ref: EventRef) => void;
+      };
+      workspace.offref?.(this.cacheUpdateEventRef);
+      this.cacheUpdateEventRef = null;
+    }
+  }
+
   /**
    * Initializes the provider by subscribing to live updates from the Tasks plugin.
    * Now performs granular diff and sync with EventCache.
@@ -462,34 +534,67 @@ export class TasksPluginProvider
     if (this.isSubscribed) {
       return;
     }
-    // The handler is now async to await cache operations.
-    const handleLiveCacheUpdate = async (cacheData: TasksCacheData) => {
-      if (
-        this.isProcessingUpdate ||
-        !cacheData ||
-        !(
-          (typeof cacheData.state === 'string' && cacheData.state === 'Warm') ||
-          (typeof cacheData.state === 'object' && cacheData.state?.name === 'Warm')
-        ) ||
-        !cacheData.tasks
-      ) {
+    this.isDisposed = false;
+
+    const getSafeCache = () => {
+      try {
+        return PluginState.getCache();
+      } catch {
+        return null;
+      }
+    };
+
+    const handleLiveCacheUpdate = (cacheData: TasksCacheData) => {
+      if (this.isDisposed || !this.isWarmTasksCacheData(cacheData)) {
         return;
       }
 
       if (!this.isTasksCacheWarm) {
+        const cache = getSafeCache();
+        const shouldReload =
+          (!cache || cache.initialized !== false || cache.isPopulating) &&
+          this.pendingGetEventsCount === 0 &&
+          !this.hasCompletedWarmEventsLoad;
         this.resolveTasksCacheWarm(cacheData);
-        PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
+        PluginState.getProviderRegistry().refreshBacklogViews();
+        if (shouldReload) {
+          PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
+        }
         return;
       }
 
-      if (!PluginState.getCache()) {
-        return;
-      }
+      this.latestPendingCacheData = cacheData;
+      this.liveSyncRunner.runDetached(async () => {
+        const nextData = this.latestPendingCacheData;
+        this.latestPendingCacheData = null;
+        if (!nextData || this.isDisposed || !this.isWarmTasksCacheData(nextData)) {
+          return;
+        }
 
-      this.isProcessingUpdate = true;
-      try {
+        const cache = getSafeCache();
+        if (!cache) {
+          return;
+        }
+
+        if (cache.initialized === false && !cache.isPopulating) {
+          this.allTasks = this.parseTasksForCalendar(nextData.tasks);
+          PluginState.getProviderRegistry().refreshBacklogViews();
+          return;
+        }
+
+        if (this.pendingGetEventsCount > 0 || !this.hasCompletedWarmEventsLoad) {
+          this.allTasks = this.parseTasksForCalendar(nextData.tasks);
+          PluginState.getProviderRegistry().refreshBacklogViews();
+          if (this.pendingGetEventsCount > 0) {
+            this.needsReloadAfterGetEvents = true;
+          } else {
+            PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
+          }
+          return;
+        }
+
         const oldTasksMap = new Map(this.allTasks.map(task => [task.id, task]));
-        const newTasks = this.parseTasksForCalendar(cacheData.tasks);
+        const newTasks = this.parseTasksForCalendar(nextData.tasks);
         const newTasksMap = new Map(newTasks.map(task => [task.id, task]));
 
         const providerPayload = {
@@ -502,15 +607,17 @@ export class TasksPluginProvider
           deletions: [] as string[]
         };
 
+        const currentDisplayTarget =
+          PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget;
+        const previousDisplayTarget = this.lastSyncedDisplayDateTarget ?? currentDisplayTarget;
+        const targetChanged =
+          this.lastSyncedDisplayDateTarget !== null &&
+          this.lastSyncedDisplayDateTarget !== currentDisplayTarget;
+
         // Find deletions
         for (const [id, oldTask] of oldTasksMap.entries()) {
           if (!newTasksMap.has(id)) {
-            if (
-              this.getTaskDateValue(
-                oldTask,
-                PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget
-              )
-            ) {
+            if (this.getTaskDateValue(oldTask, previousDisplayTarget)) {
               providerPayload.deletions.push(id);
             }
           }
@@ -521,29 +628,24 @@ export class TasksPluginProvider
           const oldTask = oldTasksMap.get(id);
           const transformed = this._taskToOFCEvent(newTask);
           const wasDated = oldTask
-            ? !!this.getTaskDateValue(
-                oldTask,
-                PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget
-              )
+            ? !!this.getTaskDateValue(oldTask, previousDisplayTarget)
             : false;
           const isDated = transformed !== null;
 
           if (!oldTask && isDated) {
-            // Addition
             const [ofcEvent, location] = transformed;
             providerPayload.additions.push({ event: ofcEvent, location });
-          } else if (oldTask && oldTask.originalMarkdown !== newTask.originalMarkdown) {
-            // Modification
+          } else if (
+            oldTask &&
+            (oldTask.originalMarkdown !== newTask.originalMarkdown || targetChanged)
+          ) {
             if (wasDated && isDated) {
-              // Update
               const [ofcEvent, location] = transformed;
               providerPayload.updates.push({ persistentId: id, event: ofcEvent, location });
             } else if (!wasDated && isDated) {
-              // Addition to calendar
               const [ofcEvent, location] = transformed;
               providerPayload.additions.push({ event: ofcEvent, location });
             } else if (wasDated && !isDated) {
-              // Deletion from calendar
               providerPayload.deletions.push(id);
             }
           }
@@ -551,6 +653,7 @@ export class TasksPluginProvider
 
         // Update the provider's internal state for the next diff.
         this.allTasks = newTasks;
+        this.lastSyncedDisplayDateTarget = currentDisplayTarget;
 
         // Send the entire batch of changes to the ProviderRegistry for translation and execution.
         if (
@@ -564,23 +667,20 @@ export class TasksPluginProvider
           );
         }
 
-        // Refresh the backlog view.
-        PluginState.getProviderRegistry().refreshBacklogViews();
-      } finally {
-        this.isProcessingUpdate = false;
-      }
+        if (!this.isDisposed) {
+          PluginState.getProviderRegistry().refreshBacklogViews();
+        }
+      });
     };
 
     const workspace = this.plugin.app.workspace as unknown as {
       on: (event: string, callback: (data: TasksCacheData) => void) => EventRef;
     };
 
-    this.plugin.registerEvent(
-      workspace.on('obsidian-tasks-plugin:cache-update', data => {
-        // this.debugTasksCachePayload('cache-update', data);
-        void handleLiveCacheUpdate(data);
-      })
-    );
+    this.cacheUpdateEventRef = workspace.on('obsidian-tasks-plugin:cache-update', data => {
+      handleLiveCacheUpdate(data);
+    });
+    this.plugin.registerEvent(this.cacheUpdateEventRef);
     this.isSubscribed = true;
   }
 
@@ -596,17 +696,48 @@ export class TasksPluginProvider
   // ====================================================================
 
   async getEvents(_range?: { start: Date; end: Date }): Promise<EditableEventResponse[]> {
-    await this._ensureTasksCacheIsWarm();
-    const results: EditableEventResponse[] = [];
-    let frameStart = performance.now();
-    for (let i = 0; i < this.allTasks.length; i++) {
-      const event = this._taskToOFCEvent(this.allTasks[i]);
-      if (event !== null) {
-        results.push(event);
+    const resetGen = this.cacheResetGeneration;
+    this.pendingGetEventsCount++;
+    try {
+      await this._ensureTasksCacheIsWarm();
+      if (resetGen !== this.cacheResetGeneration) {
+        return [];
       }
-      frameStart = await yieldIfFrameBudgetExceeded(frameStart, 6);
+      const tasksSnapshot = [...this.allTasks];
+      const results: EditableEventResponse[] = [];
+      let frameStart = performance.now();
+      for (let i = 0; i < tasksSnapshot.length; i++) {
+        const event = this._taskToOFCEvent(tasksSnapshot[i]);
+        if (event !== null) {
+          results.push(event);
+        }
+        frameStart = await yieldIfFrameBudgetExceeded(frameStart, 6);
+        if (resetGen !== this.cacheResetGeneration) {
+          return [];
+        }
+      }
+      if (resetGen === this.cacheResetGeneration && this.isTasksCacheWarm) {
+        this.hasCompletedWarmEventsLoad = true;
+        this.lastSyncedDisplayDateTarget =
+          PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget;
+      }
+      return results;
+    } finally {
+      this.pendingGetEventsCount--;
+      if (this.pendingGetEventsCount === 0 && this.needsReloadAfterGetEvents) {
+        this.needsReloadAfterGetEvents = false;
+        this.clearTrailingReloadTimeout();
+        this.trailingReloadTimeoutId = window.setTimeout(() => {
+          this.trailingReloadTimeoutId = null;
+          if (this.isDisposed) return;
+          try {
+            PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
+          } catch {
+            // Ignore if registry was torn down
+          }
+        }, 0);
+      }
     }
-    return results;
   }
 
   public async filterTasksByGlobalQuery(tasks: CalendarTask[]): Promise<CalendarTask[]> {
@@ -636,7 +767,11 @@ export class TasksPluginProvider
   }
 
   public async getUndatedTasks(): Promise<ParsedUndatedTask[]> {
+    const resetGen = this.cacheResetGeneration;
     await this._ensureTasksCacheIsWarm();
+    if (resetGen !== this.cacheResetGeneration) {
+      return [];
+    }
     let tasks = this.allTasks.filter(t => !this.hasBacklogTargetDate(t) && !t.isDone);
 
     const settings = PluginState.getSettings();
@@ -675,7 +810,7 @@ export class TasksPluginProvider
       id: `${task.location.path}::${task.location.lineNumber}`,
       title: task.title,
       completed: task.isDone,
-      subtitle: `${task.location.path}:${task.location.lineNumber}`
+      subtitle: `${task.location.path}:${task.location.lineNumber + 1}`
     }));
   }
 
@@ -686,8 +821,15 @@ export class TasksPluginProvider
         throw new Error(`Task with persistent ID ${taskId} not found in provider cache.`);
       }
 
-      await this.toggleTaskWithTasksApi(task, isDone);
-      task.isDone = isDone;
+      const { writtenLines: replacementLines, actualOneBasedLine } =
+        await this.toggleTaskWithTasksApi(task, isDone);
+      await this.applyEditedTaskLinesInMemoryAndSync(
+        task.filePath,
+        actualOneBasedLine,
+        task.id,
+        replacementLines,
+        true
+      );
       PluginState.getProviderRegistry().refreshBacklogViews();
       return true;
     } catch (e) {
@@ -700,60 +842,206 @@ export class TasksPluginProvider
   }
 
   public async openTaskBacklogItem(taskId: string): Promise<void> {
-    const [filePath, lineNumberStr] = taskId.split('::');
-    const lineNumber = Number.parseInt(lineNumberStr, 10);
-    if (!filePath || !Number.isFinite(lineNumber)) {
+    const parsed = this.parseTaskHandle(taskId);
+    if (!parsed) {
       throw new Error('Invalid task handle format. Expected "filePath::lineNumber".');
     }
 
-    const file = this.plugin.app.vault.getAbstractFileByPath(filePath);
+    const file = this.plugin.app.vault.getAbstractFileByPath(parsed.filePath);
     if (!(file instanceof TFile)) {
-      throw new Error(`Task file not found: ${filePath}`);
+      throw new Error(`Task file not found: ${parsed.filePath}`);
     }
 
     const leaf = this.plugin.app.workspace.getLeaf(true);
     await leaf.openFile(file);
     if (leaf.view instanceof MarkdownView) {
-      leaf.view.editor.setCursor({ line: lineNumber, ch: 0 });
+      leaf.view.editor.setCursor({ line: parsed.zeroBasedLine, ch: 0 });
     }
   }
 
   public async deleteTaskBacklogItem(taskId: string): Promise<void> {
     await this.deleteEvent({ persistentId: taskId });
-    this.allTasks = this.allTasks.filter(task => task.id !== taskId);
     PluginState.getProviderRegistry().refreshBacklogViews();
-  }
-
-  public getEventsInFile(file: TFile): Promise<EditableEventResponse[]> {
-    const events: EditableEventResponse[] = [];
-    // Filter the live cache for tasks in the specified file. This is very fast.
-    const tasksInFile = this.allTasks.filter(task => task.filePath === file.path);
-
-    // REPLACE the for-loop with corrected date priority and single-day logic
-    for (const task of tasksInFile) {
-      const result = this._taskToOFCEvent(task);
-      if (result) events.push(result);
-    }
-    return Promise.resolve(events);
   }
 
   // ====================================================================
   // FILE-WRITING METHODS (CUD)
   // ====================================================================
 
+  private parseTaskHandle(taskId: string): { filePath: string; zeroBasedLine: number } | null {
+    const sepIndex = taskId.lastIndexOf('::');
+    if (sepIndex <= 0) {
+      return null;
+    }
+    const filePath = taskId.slice(0, sepIndex);
+    const linePart = taskId.slice(sepIndex + 2);
+    if (!/^\d+$/.test(linePart)) {
+      return null;
+    }
+    return { filePath, zeroBasedLine: Number.parseInt(linePart, 10) };
+  }
+
+  private parseMarkdownLineToCalendarTask(
+    filePath: string,
+    oneBasedLine: number,
+    markdownLine: string
+  ): CalendarTask {
+    const lineWithoutPrefix = markdownLine.replace(/^\s*(?:[-*+]|\d+[.)])\s+\[[^\]]+\]\s+/, '');
+    const { title, startTime, endTime } = getCleanTaskTitle({
+      path: filePath,
+      description: lineWithoutPrefix,
+      taskLocation: { lineNumber: oneBasedLine - 1 },
+      originalMarkdown: markdownLine
+    });
+
+    const parseEmojiDate = (emoji: string): Date | null => {
+      const match = markdownLine.match(new RegExp(`${emoji}\\s*(\\d{4}-\\d{2}-\\d{2})`, 'u'));
+      if (!match) return null;
+      const parsed = DateTime.fromISO(match[1]);
+      return parsed.isValid ? parsed.toJSDate() : null;
+    };
+
+    return {
+      id: `${filePath}::${oneBasedLine - 1}`,
+      filePath,
+      lineNumber: oneBasedLine,
+      originalMarkdown: markdownLine,
+      title,
+      isDone: /^\s*(?:[-*+]|\d+[.)])\s+\[[xX]\]/.test(markdownLine),
+      scheduledDate: parseEmojiDate('⏳'),
+      dueDate: parseEmojiDate('📅'),
+      startDate: parseEmojiDate('🛫'),
+      doneDate: parseEmojiDate('✅'),
+      startTime,
+      endTime: startTime ? (endTime ?? this.getDefaultEndTime(startTime)) : null
+    };
+  }
+
+  private async applyEditedTaskLinesInMemoryAndSync(
+    filePath: string,
+    oneBasedLine: number,
+    oldTaskId: string,
+    replacementLines: string[],
+    syncEventCache: boolean
+  ): Promise<void> {
+    const delta = replacementLines.length - 1;
+    const oldTask = this.allTasks.find(t => t.id === oldTaskId);
+    const additions: { event: OFCEvent; location: EventLocation | null }[] = [];
+    const updates: { persistentId: string; event: OFCEvent; location: EventLocation | null }[] = [];
+    const deletions: string[] = [];
+
+    const nextTasks: CalendarTask[] = [];
+    const parsedReplacements = replacementLines.map((line, idx) =>
+      this.parseMarkdownLineToCalendarTask(filePath, oneBasedLine + idx, line)
+    );
+
+    let replaced = false;
+    for (const existing of this.allTasks) {
+      if (existing.id === oldTaskId) {
+        replaced = true;
+        for (let idx = 0; idx < parsedReplacements.length; idx++) {
+          const parsed = parsedReplacements[idx];
+          nextTasks.push(parsed);
+          const transformed = this._taskToOFCEvent(parsed);
+          if (idx === 0) {
+            const wasDated = oldTask ? this._taskToOFCEvent(oldTask) !== null : false;
+            if (wasDated && transformed) {
+              updates.push({
+                persistentId: oldTaskId,
+                event: transformed[0],
+                location: transformed[1]
+              });
+            } else if (!wasDated && transformed) {
+              additions.push({ event: transformed[0], location: transformed[1] });
+            } else if (wasDated && !transformed) {
+              deletions.push(oldTaskId);
+            }
+          } else if (transformed) {
+            additions.push({ event: transformed[0], location: transformed[1] });
+          }
+        }
+        continue;
+      }
+
+      if (delta !== 0 && existing.filePath === filePath && existing.lineNumber > oneBasedLine) {
+        const oldShiftedId = existing.id;
+        existing.lineNumber += delta;
+        existing.id = `${existing.filePath}::${existing.lineNumber - 1}`;
+        const transformed = this._taskToOFCEvent(existing);
+        if (transformed) {
+          updates.push({
+            persistentId: oldShiftedId,
+            event: transformed[0],
+            location: transformed[1]
+          });
+        }
+      }
+      nextTasks.push(existing);
+    }
+
+    if (!replaced) {
+      for (const parsed of parsedReplacements) {
+        nextTasks.push(parsed);
+        const transformed = this._taskToOFCEvent(parsed);
+        if (transformed) {
+          additions.push({ event: transformed[0], location: transformed[1] });
+        }
+      }
+    }
+
+    // Sort descending when shifting down (`delta > 0`) or ascending when shifting up (`delta < 0`)
+    // isn't needed because CacheSyncHandler Pass 1 resolves all persistentIds before mutating!
+    this.allTasks = nextTasks;
+
+    if (syncEventCache && (additions.length > 0 || updates.length > 0 || deletions.length > 0)) {
+      await PluginState.getProviderRegistry().processProviderUpdates(this.source.id, {
+        additions,
+        updates,
+        deletions
+      });
+    }
+  }
+
   /**
-   * Surgically replaces a line in a file.
+   * Surgically replaces a line in a file. Verifies expectedMarkdown when provided
+   * so stale line numbers never corrupt unrelated lines after concurrent edits.
    */
-  private async replaceTaskInFile(filePath: string, lineNumber: number, newLines: string[]) {
+  private async replaceTaskInFile(
+    filePath: string,
+    lineNumber: number,
+    newLines: string[],
+    expectedMarkdown?: string
+  ): Promise<number> {
     const file = this.app.getFileByPath(filePath);
     if (!file) throw new Error(`File not found: ${filePath}`);
 
+    let writtenOneBasedLine = lineNumber;
     await this.app.rewrite(file, content => {
-      const lines = content.split('\n');
-      // line number is 1-based, convert to 0-based index.
-      lines.splice(lineNumber - 1, 1, ...newLines);
-      return lines.join('\n');
+      const newline = content.includes('\r\n') ? '\r\n' : '\n';
+      const lines = content.split(/\r?\n/);
+      let lineIndex = lineNumber - 1;
+      if (expectedMarkdown !== undefined && lines[lineIndex] !== expectedMarkdown) {
+        const matches: number[] = [];
+        for (let i = 0; i < lines.length; i++) {
+          if (lines[i] === expectedMarkdown) {
+            matches.push(i);
+          }
+        }
+        if (matches.length !== 1) {
+          throw new Error(
+            'Unable to modify task: the task line changed on disk. Wait for sync and try again.'
+          );
+        }
+        lineIndex = matches[0];
+      }
+      if (lineIndex < 0 || lineIndex >= lines.length) {
+        throw new Error(`Task line ${lineNumber} is out of range in ${filePath}.`);
+      }
+      writtenOneBasedLine = lineIndex + 1;
+      lines.splice(lineIndex, 1, ...newLines);
+      return lines.join(newline);
     });
+    return writtenOneBasedLine;
   }
 
   /**
@@ -829,9 +1117,9 @@ export class TasksPluginProvider
     const blockLinkMatch = originalMarkdown.match(blockLinkRegex);
     if (blockLinkMatch) {
       const contentWithoutBlockLink = originalMarkdown.replace(blockLinkRegex, '');
-      return `${contentWithoutBlockLink.trim()} ${newDateComponent}${blockLinkMatch[1]}`;
+      return `${contentWithoutBlockLink.trimEnd()} ${newDateComponent}${blockLinkMatch[1]}`;
     }
-    return `${originalMarkdown.trim()} ${newDateComponent}`;
+    return `${originalMarkdown.trimEnd()} ${newDateComponent}`;
   }
 
   private clearTaskDateLine(
@@ -893,31 +1181,75 @@ export class TasksPluginProvider
       timeFormat24h,
       taskDisplayFormat ?? 'dayPlanner'
     );
-    const [filePath, lineNumberStr] = taskId.split('::');
+    const parsedHandle = this.parseTaskHandle(taskId);
+    if (!parsedHandle) {
+      throw new Error('Invalid task handle format. Expected "filePath::lineNumber".');
+    }
     return {
-      file: { path: filePath },
-      lineNumber: parseInt(lineNumberStr, 10)
+      file: { path: parsedHandle.filePath },
+      lineNumber: parsedHandle.zeroBasedLine + 1
     };
   }
 
   async deleteEvent(handle: EventHandle): Promise<void> {
-    const [filePath, lineNumberStr] = handle.persistentId.split('::');
-    if (!filePath || !lineNumberStr) {
+    const parsedHandle = this.parseTaskHandle(handle.persistentId);
+    if (!parsedHandle) {
       throw new Error('Invalid task handle format. Expected "filePath::lineNumber".');
     }
-    // To delete a task, we replace its line with an empty string.
-    // The line number in the handle is 0-indexed, but replaceTaskInFile expects a 1-based index.
-    await this.replaceTaskInFile(filePath, parseInt(lineNumberStr, 10) + 1, []);
+    const { filePath, zeroBasedLine } = parsedHandle;
+    const deletedOneBasedLine = zeroBasedLine + 1;
+    const targetTask = this.allTasks.find(t => t.id === handle.persistentId);
+
+    // Pre-update in-memory state BEFORE writing the file (with rollback on error)
+    // so an immediate `cache-update` never double-decrements sibling line numbers.
+    const previousTasks = this.allTasks.map(t => ({ ...t }));
+    const nextTasks: CalendarTask[] = [];
+    const shiftedDatedUpdates: {
+      persistentId: string;
+      event: OFCEvent;
+      location: EventLocation | null;
+    }[] = [];
+
+    for (const t of this.allTasks) {
+      if (t.id === handle.persistentId) {
+        continue;
+      }
+      if (t.filePath === filePath && t.lineNumber > deletedOneBasedLine) {
+        const oldShiftedId = t.id;
+        t.lineNumber -= 1;
+        t.id = `${t.filePath}::${t.lineNumber - 1}`;
+        const transformed = this._taskToOFCEvent(t);
+        if (transformed) {
+          shiftedDatedUpdates.push({
+            persistentId: oldShiftedId,
+            event: transformed[0],
+            location: transformed[1]
+          });
+        }
+      }
+      nextTasks.push(t);
+    }
+    this.allTasks = nextTasks;
+
+    try {
+      await this.replaceTaskInFile(filePath, deletedOneBasedLine, [], targetTask?.originalMarkdown);
+    } catch (err) {
+      this.allTasks = previousTasks;
+      throw err;
+    }
+
+    if (shiftedDatedUpdates.length > 0) {
+      await PluginState.getProviderRegistry().processProviderUpdates(this.source.id, {
+        additions: [],
+        updates: shiftedDatedUpdates,
+        deletions: []
+      });
+    }
   }
 
   /**
    * Centralized helper for surgically updating a task line in a file.
    * This is called by updateEvent (for drags and resizes).
-   * @param taskId        The persistent ID of the task (filePath::lineNumber).
-   * @param newDate       The new date to apply to the task.
-   * @param startTime     New start time in HH:mm, null to clear, or undefined to leave unchanged.
-   * @param endTime       New end time in HH:mm, null to clear, or undefined to leave unchanged.
-   * @param timeFormat24h Whether to write times in 24h format (default true).
    */
   private async _surgicallyUpdateTask(
     taskId: string,
@@ -944,19 +1276,37 @@ export class TasksPluginProvider
         taskDisplayFormat
       );
     }
-    await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine]);
+
+    const previousMarkdown = task.originalMarkdown;
+    const previousDate = this.getTaskDateValue(task, dateTarget);
+    const previousStartTime = task.startTime;
+    const previousEndTime = task.endTime;
+
     task.originalMarkdown = newLine;
     this.setTaskDate(task, dateTarget, newDate);
     if (startTime !== undefined) {
       task.startTime = startTime;
       task.endTime = startTime ? (endTime ?? null) : null;
     }
+
+    try {
+      await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine], previousMarkdown);
+    } catch (err) {
+      task.originalMarkdown = previousMarkdown;
+      this.setTaskDate(task, dateTarget, previousDate);
+      task.startTime = previousStartTime;
+      task.endTime = previousEndTime;
+      throw err;
+    }
   }
 
   public ownsTaskId(taskId: string): boolean {
-    const parts = taskId.split('::');
+    const parsed = this.parseTaskHandle(taskId);
+    if (!parsed || taskId.startsWith('caldav::') || taskId.startsWith('googletasks_')) {
+      return false;
+    }
     return (
-      parts.length === 2 && !taskId.startsWith('caldav::') && !taskId.startsWith('googletasks_')
+      this.allTasks.some(t => t.id === taskId) || Boolean(this.app.getFileByPath(parsed.filePath))
     );
   }
 
@@ -1042,7 +1392,7 @@ export class TasksPluginProvider
     task.endTime = scheduledEndTime;
 
     try {
-      await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine]);
+      await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine], previousMarkdown);
     } catch (err) {
       // Restore the previous in-memory state if the file write fails so the
       // provider cache stays consistent with the file on disk.
@@ -1067,14 +1417,26 @@ export class TasksPluginProvider
     ).plugins?.plugins?.['obsidian-tasks-plugin']?.apiV1;
     if (tasksApi && settings.tasksIntegration.openEditModalAfterBacklogDrop) {
       const editedTaskLine = await tasksApi.editTaskLineModal(newLine);
-      if (editedTaskLine !== undefined && editedTaskLine !== newLine) {
-        await this.replaceTaskInFile(task.filePath, task.lineNumber, [editedTaskLine]);
-        task.originalMarkdown = editedTaskLine;
-        const lineWithoutPrefix = editedTaskLine.replace(/^\s*[-*+]\s*\[[^\]]\]\s+/, '');
-        const { startTime: editedStart, endTime: editedEnd } =
-          extractTimeFromTitle(lineWithoutPrefix);
-        task.startTime = editedStart;
-        task.endTime = editedStart ? (editedEnd ?? this.getDefaultEndTime(editedStart)) : null;
+      if (editedTaskLine && editedTaskLine.trim().length > 0 && editedTaskLine !== newLine) {
+        const liveTask = this.allTasks.find(t => t.id === taskId) ?? task;
+        const replacementLines = editedTaskLine
+          .split(/\r?\n/)
+          .filter(line => line.trim().length > 0);
+        if (replacementLines.length > 0) {
+          const actualLine = await this.replaceTaskInFile(
+            liveTask.filePath,
+            liveTask.lineNumber,
+            replacementLines,
+            newLine
+          );
+          await this.applyEditedTaskLinesInMemoryAndSync(
+            liveTask.filePath,
+            actualLine,
+            liveTask.id,
+            replacementLines,
+            false
+          );
+        }
       }
     } else if (!tasksApi && settings.tasksIntegration.openEditModalAfterBacklogDrop) {
       showNotice(t('notices.tasks.scheduledNoModal'));
@@ -1110,7 +1472,7 @@ export class TasksPluginProvider
     task.endTime = null;
 
     try {
-      await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine]);
+      await this.replaceTaskInFile(task.filePath, task.lineNumber, [newLine], previousMarkdown);
     } catch (err) {
       task.originalMarkdown = previousMarkdown;
       for (const { target, value } of previousDates) {
@@ -1158,9 +1520,23 @@ export class TasksPluginProvider
     const originalMarkdown = task.originalMarkdown;
     const editedTaskLine = await tasksApi.editTaskLineModal(originalMarkdown);
 
-    if (editedTaskLine && editedTaskLine !== originalMarkdown) {
-      // The lineNumber on the task object is 1-based, which is what replaceTaskInFile expects.
-      await this.replaceTaskInFile(task.filePath, task.lineNumber, [editedTaskLine]);
+    if (editedTaskLine && editedTaskLine.trim().length > 0 && editedTaskLine !== originalMarkdown) {
+      const replacementLines = editedTaskLine.split(/\r?\n/).filter(line => line.trim().length > 0);
+      if (replacementLines.length > 0) {
+        const actualLine = await this.replaceTaskInFile(
+          task.filePath,
+          task.lineNumber,
+          replacementLines,
+          originalMarkdown
+        );
+        await this.applyEditedTaskLinesInMemoryAndSync(
+          task.filePath,
+          actualLine,
+          task.id,
+          replacementLines,
+          true
+        );
+      }
     }
   }
 
@@ -1185,8 +1561,11 @@ export class TasksPluginProvider
       return Promise.resolve({ isValid: true });
     }
 
-    // Use Luxon to perform a clean, time-zone-agnostic comparison of dates.
-    const dropDate = DateTime.fromJSDate(date).startOf('day');
+    const zone = PluginState.getSettings().displayTimezone || DateTime.local().zoneName;
+    const dropDateIso = DateTime.fromJSDate(date).setZone(zone).toISODate();
+    const dropDate = dropDateIso
+      ? DateTime.fromISO(dropDateIso).startOf('day')
+      : DateTime.fromJSDate(date).startOf('day');
 
     // Rule 1: Cannot schedule before the start date.
     if (task.startDate) {
@@ -1247,10 +1626,6 @@ export class TasksPluginProvider
 
   computeSyncKey(event: OFCEvent): string {
     return event.uid || JSON.stringify(event);
-  }
-
-  public isFileRelevant(file: TFile): boolean {
-    return file.extension === 'md';
   }
 
   createInstanceOverride(

@@ -32,6 +32,8 @@ import { initializeI18n, t } from './features/i18n/i18n';
 import './styles.css';
 import { livePreviewCoordinator } from './features/livepreview/LivePreviewCoordinator';
 import { LoadDebugProfiler } from './utils/LoadDebugProfiler';
+import { isPathInFolder } from './utils/vaultPathUtils';
+import { yieldToMainThread } from './utils/async';
 import { resetOAuthProxyNoticeState } from './providers/utils/oauthProxyNotice';
 
 import { AppWithSettings } from './types/obsidian-ext';
@@ -58,6 +60,9 @@ const FULL_CALENDAR_SIDEBAR_VIEW_TYPE = 'full-calendar-sidebar-view';
 export default class FullCalendarPlugin extends Plugin {
   #activityWatchAutoSyncTimer: number | null = null;
   #activityWatchAutoSyncInFlight = false;
+  #lazyPopulateTimer: number | null = null;
+  #initManagersIdleId: number | null = null;
+  #initManagersTimeoutId: number | null = null;
 
   #notificationManager!: NotificationManager;
   #statusBarManager!: StatusBarManager;
@@ -252,9 +257,18 @@ export default class FullCalendarPlugin extends Plugin {
     };
 
     if (typeof requestIdleCallback !== 'undefined') {
-      window.requestIdleCallback(() => initManagers(), { timeout: 1000 });
+      this.#initManagersIdleId = window.requestIdleCallback(
+        () => {
+          this.#initManagersIdleId = null;
+          initManagers();
+        },
+        { timeout: 1000 }
+      );
     } else {
-      window.setTimeout(() => initManagers(), 50);
+      this.#initManagersTimeoutId = window.setTimeout(() => {
+        this.#initManagersTimeoutId = null;
+        initManagers();
+      }, 50);
     }
     this.registerEvent(
       workspaceEvents.on(
@@ -264,17 +278,22 @@ export default class FullCalendarPlugin extends Plugin {
     );
 
     // Respond to obsidian events
-    const notifyIfActiveBasesFile = (file: TFile) => {
-      const activeWorkspaceId = PluginState.getSettings().activeWorkspace;
-      if (!activeWorkspaceId) {
-        return;
+    const notifyAuxiliaryPathChange = (targetPath: string, isFolder = false) => {
+      const settings = PluginState.getSettings();
+      const activeWorkspaceId = settings.activeWorkspace;
+      if (activeWorkspaceId) {
+        const activeWorkspace = settings.workspaces.find(w => w.id === activeWorkspaceId);
+        const basisPath = activeWorkspace?.basisQueryPath;
+        const matchesBasis =
+          basisPath &&
+          (isFolder
+            ? isPathInFolder(basisPath, targetPath)
+            : normalizePath(basisPath) === normalizePath(targetPath));
+        if (matchesBasis) {
+          this.app.workspace.trigger('full-calendar:settings-updated', settings);
+        }
       }
-      const activeWorkspace = PluginState.getSettings().workspaces.find(
-        w => w.id === activeWorkspaceId
-      );
-      if (activeWorkspace && activeWorkspace.basisQueryPath === file.path) {
-        this.app.workspace.trigger('full-calendar:settings-updated', PluginState.getSettings());
-      }
+      PluginState.getProviderRegistry().handleAuxiliaryFileChange(targetPath, isFolder);
     };
 
     const handleFileUpdateWrapper = (file: TFile) => {
@@ -282,13 +301,6 @@ export default class FullCalendarPlugin extends Plugin {
     };
 
     this.registerEvent(this.app.metadataCache.on('changed', handleFileUpdateWrapper));
-    this.registerEvent(
-      this.app.vault.on('modify', file => {
-        if (file instanceof TFile) {
-          notifyIfActiveBasesFile(file);
-        }
-      })
-    );
 
     // Also listen to 'resolve' for when Obsidian finishes parsing metadata after renames/moves
     const extendedMetadataCache = this.app.metadataCache as unknown as {
@@ -297,6 +309,21 @@ export default class FullCalendarPlugin extends Plugin {
     if (typeof extendedMetadataCache.on === 'function') {
       this.registerEvent(extendedMetadataCache.on('resolve', handleFileUpdateWrapper));
     }
+
+    this.registerEvent(
+      this.app.vault.on('create', file => {
+        if (this.app.workspace.layoutReady && file instanceof TFile) {
+          notifyAuxiliaryPathChange(file.path);
+        }
+      })
+    );
+    this.registerEvent(
+      this.app.vault.on('modify', file => {
+        if (file instanceof TFile) {
+          notifyAuxiliaryPathChange(file.path);
+        }
+      })
+    );
 
     const collectFolderFiles = (
       folder: TFolder,
@@ -319,13 +346,36 @@ export default class FullCalendarPlugin extends Plugin {
           void (async () => {
             await PluginState.getProviderRegistry().handleFileDelete(oldPath);
             await PluginState.getProviderRegistry().handleFileUpdate(file);
+            notifyAuxiliaryPathChange(oldPath);
+            notifyAuxiliaryPathChange(file.path);
           })();
         } else if (file instanceof TFolder) {
           void (async () => {
-            const pairs = collectFolderFiles(file, oldPath);
-            for (const { file: childFile, oldFilePath } of pairs) {
-              await PluginState.getProviderRegistry().handleFileDelete(oldFilePath);
-              await PluginState.getProviderRegistry().handleFileUpdate(childFile);
+            notifyAuxiliaryPathChange(oldPath, true);
+            notifyAuxiliaryPathChange(file.path, true);
+            const cache = PluginState.getCache();
+            const registry = PluginState.getProviderRegistry();
+            cache.beginBulkUpdate?.();
+            try {
+              await registry.handleFileDelete(oldPath);
+              const pairs = collectFolderFiles(file, oldPath);
+              const BATCH_SIZE = 15;
+              for (let i = 0; i < pairs.length; i += BATCH_SIZE) {
+                const batch = pairs.slice(i, i + BATCH_SIZE);
+                await Promise.all(
+                  batch.map(({ file: childFile, oldFilePath }) => {
+                    notifyAuxiliaryPathChange(oldFilePath);
+                    notifyAuxiliaryPathChange(childFile.path);
+                    return registry.handleFileUpdate(childFile);
+                  })
+                );
+                if (i + BATCH_SIZE < pairs.length) {
+                  await yieldToMainThread();
+                }
+              }
+            } finally {
+              cache.endBulkUpdate?.();
+              cache.flushUpdateQueue([], []);
             }
           })();
         }
@@ -335,8 +385,10 @@ export default class FullCalendarPlugin extends Plugin {
       this.app.vault.on('delete', file => {
         if (file instanceof TFile) {
           void PluginState.getProviderRegistry().handleFileDelete(file.path);
+          notifyAuxiliaryPathChange(file.path);
         } else if (file instanceof TFolder) {
           void PluginState.getProviderRegistry().handleFileDelete(file.path);
+          notifyAuxiliaryPathChange(file.path, true);
         }
       })
     );
@@ -553,9 +605,10 @@ export default class FullCalendarPlugin extends Plugin {
       // void startupCleanupTempNote(this.app);
       // void runMonthlyReportScheduler(this.app, this);
       void triggerDevMilestoneIfActive();
-      window.setTimeout(() => {
+      this.#lazyPopulateTimer = window.setTimeout(() => {
+        this.#lazyPopulateTimer = null;
         const cache = PluginState.getCache();
-        if (cache && !cache.initialized) {
+        if (cache && !cache.initialized && !cache.isPopulating) {
           void cache.populate();
         }
       }, 3000); // 3 seconds delay after layout is ready
@@ -568,6 +621,19 @@ export default class FullCalendarPlugin extends Plugin {
    * It cleans up by detaching all calendar and sidebar views.
    */
   onunload() {
+    LoadDebugProfiler.setEnabled(false);
+    if (this.#initManagersIdleId !== null) {
+      window.cancelIdleCallback?.(this.#initManagersIdleId);
+      this.#initManagersIdleId = null;
+    }
+    if (this.#initManagersTimeoutId !== null) {
+      window.clearTimeout(this.#initManagersTimeoutId);
+      this.#initManagersTimeoutId = null;
+    }
+    if (this.#lazyPopulateTimer !== null) {
+      window.clearTimeout(this.#lazyPopulateTimer);
+      this.#lazyPopulateTimer = null;
+    }
     this.#clearActivityWatchAutoSync();
     if (this.#localServer) {
       void this.#localServer.stop();
@@ -716,7 +782,7 @@ export default class FullCalendarPlugin extends Plugin {
       JSON.stringify(oldSettingsObj.categorySettings) !==
         JSON.stringify(newSettingsObj.categorySettings);
 
-    if (viewSettingsChanged) {
+    if (viewSettingsChanged && newSourcesString === oldSourcesString) {
       this.app.workspace.trigger('full-calendar:view-config-changed');
     }
 

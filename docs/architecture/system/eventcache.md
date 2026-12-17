@@ -68,6 +68,12 @@ To avoid timing-sensitive DOM issues in FullCalendar rendering, **never broadcas
 - **State mutations & File Syncs**: Every state mutation (add, delete, update) and file synchronization event (`syncFile`) must collect and explicitly pass the affected `calendarId`s.
 - **UI Performance & Stability**: Passing explicit calendar IDs forces `view.ts` to perform a stable, surgical refresh of only the changed event sources. Omitted or empty calendar IDs trigger a destructive full-calendar DOM reload, which is prone to timing conflicts and stale element display.
 
+### Concurrency, Generation & File-Sync Invariants
+
+- **Single `syncChain` & two-pass update resolution**: `CacheSyncHandler` serializes `syncCalendar`, `processProviderUpdates`, and `syncFile` onto one `syncChain` gated by `generation` (incremented on `reset()`). Key allocation disambiguates colliding sync keys by location (`areLocationsEqual`), `additions` do not overwrite distinct same-batch additions, and `processProviderUpdates` resolves all `targetId`s in a first pass before mutating `EventStore` or identifier maps so cascading intra-batch line/UID shifts never collide.
+- **Generation-bound ref-counted mutation guards**: `EventCache.beginBulkUpdate()` and `EventCache.beginCalendarMutation(calendarId)` return generation-bound release closures (`() => void`) that become safe no-ops after `reset()`, preventing pre-reset `finally` blocks from underflowing post-reset counters. `CacheMutationHandler` also checks `getResetGeneration()` after provider `await`s before committing `putStoredEvent`, and `CacheSyncHandler.processProviderUpdates` guards its `finally` cleanup with `opGeneration === this.generation`.
+- **Non-blocking local `syncFile` & per-path file-sync serialization**: `syncFile` remains active during unrelated remote bulk mutations so local vault edits are never dropped. Self-writes are coordinated via per-calendar mutation epochs (`hasActiveCalendarMutation` / `getCalendarMutationEpoch`), while `ProviderRegistry` serializes `handleFileUpdate` and `handleFileDelete` per normalized path using `KeyedCoalescedRunner` + `fileDeleteEpoch` to prevent deleted files from being resurrected by in-flight reads.
+
 ## Integration anchors
 
 - `src/core/EventCache.ts`

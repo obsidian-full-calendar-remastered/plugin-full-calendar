@@ -1,4 +1,4 @@
-import { EventInput } from '@fullcalendar/core';
+import { Calendar, EventInput } from '@fullcalendar/core';
 import { PluginState } from '../../core/PluginState';
 import { FullCalendarSettings } from '../../types/settings';
 import { toEventInput } from '../../core/interop';
@@ -40,8 +40,33 @@ interface ResourceItem {
 
 export class ViewTimelineHandler {
   public timelineResources: ResourceItem[] | null = null;
+  private appliedCalendar: Calendar | null = null;
+  private appliedResourcesSignature = '';
+  private shadowGeneration = 0;
 
   constructor(private ctx: ViewContext) {}
+
+  public resetState(): void {
+    this.timelineResources = null;
+    this.appliedCalendar = null;
+    this.appliedResourcesSignature = '';
+    this.shadowGeneration++;
+  }
+
+  public cancelPendingShadowEvents(): void {
+    this.shadowGeneration++;
+  }
+
+  private getResourcesSignature(resources: ResourceItem[]): string {
+    return JSON.stringify(
+      resources.map(r => ({
+        id: r.id,
+        title: r.title,
+        parentId: r.parentId ?? null,
+        eventColor: r.eventColor ?? null
+      }))
+    );
+  }
 
   public buildTimelineResources(options?: { forceEnable?: boolean }): ResourceItem[] {
     const resources: ResourceItem[] = [];
@@ -60,7 +85,33 @@ export class ViewTimelineHandler {
     }
 
     const allCachedSources = PluginState.getCache().getAllEvents();
-    const allSources = viewEnhancer.getFilteredSources(allCachedSources);
+    const allSources =
+      typeof viewEnhancer.getEnhancedData === 'function'
+        ? viewEnhancer
+            .getEnhancedData(allCachedSources, { suppressUnavailableNotice: true })
+            .sources.map(src => {
+              const sObj = src as { id?: string; events?: EventInput[] };
+              const events = Array.isArray(sObj.events)
+                ? sObj.events.map(ev => {
+                    const ext = (ev.extendedProps ?? {}) as {
+                      category?: string;
+                      subCategory?: string;
+                      originalEvent?: { category?: string; subCategory?: string };
+                    };
+                    return {
+                      id: String(ev.id ?? ''),
+                      event: {
+                        category: ext.category ?? ext.originalEvent?.category,
+                        subCategory: ext.subCategory ?? ext.originalEvent?.subCategory
+                      }
+                    };
+                  })
+                : [];
+              return { id: sObj.id ?? '', events };
+            })
+        : viewEnhancer.getFilteredSources(allCachedSources, {
+            suppressUnavailableNotice: true
+          });
     const workspace = viewEnhancer.getActiveWorkspace();
 
     const isCategoryVisible = (name: string) => {
@@ -136,42 +187,99 @@ export class ViewTimelineHandler {
     return projectSubcategoryShadowEvents(mainEvents);
   }
 
-  public addShadowEventsToView() {
+  public addShadowEventsToView(onlyCalendarIds?: ReadonlySet<string>) {
     const fullCalendarView = this.ctx.fullCalendarView;
     const config = this.ctx.viewEnhancer
       ? (this.ctx.viewEnhancer.getCalendarConfig() as FullCalendarSettings)
       : PluginState.getSettings();
 
-    if (!config.enableAdvancedCategorization || !fullCalendarView) {
+    if (
+      !config.enableAdvancedCategorization ||
+      !fullCalendarView ||
+      !isResourceTimelineView(fullCalendarView.view?.type)
+    ) {
       return;
     }
 
+    this.shadowGeneration++;
+    const gen = this.shadowGeneration;
+    const cache = PluginState.getCache();
+    const rawTargetSources = onlyCalendarIds
+      ? cache.getEventsForCalendars(Array.from(onlyCalendarIds))
+      : cache.getAllEvents();
+    const viewEnhancer = this.ctx.viewEnhancer;
+    const enhancedSources =
+      viewEnhancer && typeof viewEnhancer.getEnhancedData === 'function'
+        ? viewEnhancer.getEnhancedData(rawTargetSources, { suppressUnavailableNotice: true })
+            .sources
+        : null;
+    const filteredSources = enhancedSources
+      ? null
+      : viewEnhancer
+        ? viewEnhancer.getFilteredSources(rawTargetSources, {
+            suppressUnavailableNotice: true
+          })
+        : rawTargetSources;
+
+    const nextResources = this.buildTimelineResources();
+    const nextSignature = this.getResourcesSignature(nextResources);
+    if (
+      fullCalendarView !== this.appliedCalendar ||
+      nextSignature !== this.appliedResourcesSignature
+    ) {
+      fullCalendarView.setOption('resources', nextResources);
+      this.appliedCalendar = fullCalendarView;
+      this.appliedResourcesSignature = nextSignature;
+    }
+
+    const batchItems: { calendarId: string; shadowEvents: EventInput[] }[] = [];
     for (const source of fullCalendarView.getEventSources()) {
       const calendarId = source.id;
-      const cachedSource = PluginState.getCache()
-        .getAllEvents()
-        .find(s => s.id === calendarId);
-      if (!cachedSource) continue;
-
-      const { events } = cachedSource;
-
-      const mainEvents = events
-        .map((e: CachedEvent) => toEventInput(e.id, e.event, config))
-        .filter((e): e is EventInput => !!e);
+      if (onlyCalendarIds && !onlyCalendarIds.has(calendarId)) {
+        continue;
+      }
+      let mainEvents: EventInput[];
+      if (enhancedSources) {
+        const matchedSource = enhancedSources.find(
+          s => typeof s === 'object' && s !== null && 'id' in s && s.id === calendarId
+        );
+        if (!matchedSource) continue;
+        mainEvents = Array.isArray((matchedSource as { events?: unknown }).events)
+          ? (matchedSource as { events: EventInput[] }).events
+          : [];
+      } else {
+        const cachedSource = filteredSources?.find(s => s.id === calendarId);
+        if (!cachedSource) continue;
+        mainEvents = cachedSource.events
+          .map((e: CachedEvent) => toEventInput(e.id, e.event, config))
+          .filter((e): e is EventInput => !!e);
+      }
 
       const shadowEvents = this.generateShadowEvents(mainEvents, true);
+      if (shadowEvents.length > 0) {
+        batchItems.push({ calendarId, shadowEvents });
+      }
+    }
 
-      let i = 0;
-      const addNext = () => {
-        if (i < shadowEvents.length) {
-          window.requestAnimationFrame(() => {
-            fullCalendarView?.addEvent(shadowEvents[i], calendarId);
-            i++;
-            addNext();
-          });
+    if (batchItems.length === 0 || gen !== this.shadowGeneration) {
+      return;
+    }
+
+    const applyShadows = () => {
+      for (const { calendarId, shadowEvents } of batchItems) {
+        for (const shadow of shadowEvents) {
+          if (shadow.id && fullCalendarView.getEventById(String(shadow.id))) {
+            continue;
+          }
+          fullCalendarView.addEvent(shadow, calendarId);
         }
-      };
-      addNext();
+      }
+    };
+
+    if (typeof fullCalendarView.batchRendering === 'function') {
+      fullCalendarView.batchRendering(applyShadows);
+    } else {
+      applyShadows();
     }
   }
 
@@ -181,11 +289,23 @@ export class ViewTimelineHandler {
       return;
     }
 
-    const allEvents = fullCalendarView.getEvents();
-    allEvents.forEach(event => {
-      if (event.extendedProps.isShadow) {
+    const doRemove = () => {
+      const seenIds = new Set<string>();
+      const allEvents = fullCalendarView.getEvents();
+      for (const event of allEvents) {
+        if (!event.extendedProps.isShadow) continue;
+        if (event.id) {
+          if (seenIds.has(event.id)) continue;
+          seenIds.add(event.id);
+        }
         event.remove();
       }
-    });
+    };
+
+    if (typeof fullCalendarView.batchRendering === 'function') {
+      fullCalendarView.batchRendering(doRemove);
+    } else {
+      doRemove();
+    }
   }
 }

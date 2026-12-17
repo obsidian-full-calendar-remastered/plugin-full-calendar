@@ -1,4 +1,4 @@
-import { Component, setIcon, Menu, App } from 'obsidian';
+import { Component, setIcon, Menu, App, EventRef } from 'obsidian';
 import { Draggable } from '@fullcalendar/interaction';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
@@ -12,6 +12,8 @@ import {
 import { TasksBacklogDateTarget } from '../../types/settings';
 import { t } from '../i18n/i18n';
 import { createDocsLinksFragment } from '../../ui/settings/docsLinks';
+import { CoalescedRunner } from '../../utils/async';
+import { showNotice } from '../../utils/showNotice';
 import './task-backlog.css';
 
 type BacklogProviderInstance = CalendarProvider<unknown> & TaskBacklogProvider;
@@ -38,17 +40,25 @@ export class EmbeddedTaskBacklog extends Component {
   private displayedTasks: ProviderTaskBacklogItem[] = [];
   private readonly TASKS_PER_PAGE = 200;
   private currentPage = 1;
+  private extraLoadedCount = 0;
   private searchQuery = '';
   private shouldRestoreSearchFocus = false;
   private searchSelectionStart: number | null = null;
   private searchSelectionEnd: number | null = null;
+  private shouldRestoreNewTitleFocus = false;
+  private newTitleSelectionStart: number | null = null;
+  private newTitleSelectionEnd: number | null = null;
   private draggable: Draggable | null = null;
   private newTaskTitle = '';
   private selectedProviderId = '';
   private isCreatingTask = false;
+  private isSelfMutating = false;
   private showAdvancedFilters = false;
 
   private backlogWrapper!: HTMLElement;
+  private refreshRunner = new CoalescedRunner();
+  private isLoaded = false;
+  private backlogChangedRef: EventRef | null = null;
 
   constructor(
     private plugin: FullCalendarPlugin,
@@ -62,6 +72,7 @@ export class EmbeddedTaskBacklog extends Component {
   }
 
   onload(): void {
+    this.isLoaded = true;
     // Create child wrapper to isolate styling and prevent breaking container elements
     this.backlogWrapper = this.containerEl.createDiv({
       cls: 'fcr-task-backlog tasks-backlog-view'
@@ -73,17 +84,53 @@ export class EmbeddedTaskBacklog extends Component {
     this.onUpdateCallback(() => {
       void this.refresh();
     });
+
+    const workspace = this.app?.workspace as unknown as
+      | {
+          on?: (name: string, cb: () => void) => EventRef;
+        }
+      | undefined;
+    if (typeof workspace?.on === 'function') {
+      this.backlogChangedRef = workspace.on('full-calendar:backlog-changed', () => {
+        if (this.isSelfMutating) {
+          return;
+        }
+        void this.refresh();
+      });
+    }
   }
 
   onunload(): void {
+    this.isLoaded = false;
+    this.refreshRunner.cancel();
+    if (this.backlogChangedRef) {
+      const workspace = this.app?.workspace as unknown as
+        | {
+            offref?: (ref: EventRef) => void;
+          }
+        | undefined;
+      workspace?.offref?.(this.backlogChangedRef);
+      this.backlogChangedRef = null;
+    }
     this.draggable?.destroy();
     this.draggable = null;
     this.backlogWrapper.remove();
   }
 
-  public async refresh(): Promise<void> {
-    await this.loadTasks();
-    this.render();
+  public refresh(): Promise<void> {
+    if (!this.isLoaded) {
+      return Promise.resolve();
+    }
+    return this.refreshRunner.run(async () => {
+      if (!this.isLoaded) {
+        return;
+      }
+      await this.loadTasks();
+      if (!this.isLoaded) {
+        return;
+      }
+      this.render();
+    });
   }
 
   private getBacklogProviders(): BacklogProviderInstance[] {
@@ -164,7 +211,7 @@ export class EmbeddedTaskBacklog extends Component {
     const totalPages = Math.max(1, Math.ceil(this.filteredTasks.length / this.TASKS_PER_PAGE));
     this.currentPage = Math.min(this.currentPage, totalPages);
     const startIndex = (this.currentPage - 1) * this.TASKS_PER_PAGE;
-    const endIndex = startIndex + this.TASKS_PER_PAGE;
+    const endIndex = startIndex + this.TASKS_PER_PAGE + this.extraLoadedCount;
     this.displayedTasks = this.filteredTasks.slice(startIndex, endIndex);
   }
 
@@ -191,6 +238,20 @@ export class EmbeddedTaskBacklog extends Component {
   }
 
   private render(): void {
+    const activeEl = this.backlogWrapper.ownerDocument?.activeElement;
+    if (
+      !this.isCreatingTask &&
+      activeEl &&
+      activeEl.tagName === 'INPUT' &&
+      activeEl.classList.contains('tasks-backlog-new-title') &&
+      this.backlogWrapper.contains(activeEl)
+    ) {
+      const inputEl = activeEl as HTMLInputElement;
+      this.shouldRestoreNewTitleFocus = true;
+      this.newTitleSelectionStart = inputEl.selectionStart;
+      this.newTitleSelectionEnd = inputEl.selectionEnd;
+    }
+
     this.draggable?.destroy();
     this.draggable = null;
     this.backlogWrapper.empty();
@@ -201,6 +262,7 @@ export class EmbeddedTaskBacklog extends Component {
     const contentContainer = this.backlogWrapper.createDiv({ cls: 'tasks-backlog-content' });
 
     if (providers.length === 0) {
+      this.config.onTaskCountChange?.(0);
       this.renderNoProviders(contentContainer);
       return;
     }
@@ -262,6 +324,7 @@ export class EmbeddedTaskBacklog extends Component {
     }
 
     this.restoreSearchFocusIfNeeded();
+    this.restoreNewTitleFocusIfNeeded();
   }
 
   private renderNoProviders(container: HTMLElement): void {
@@ -501,6 +564,27 @@ export class EmbeddedTaskBacklog extends Component {
     this.searchSelectionEnd = null;
   }
 
+  private restoreNewTitleFocusIfNeeded(): void {
+    if (!this.shouldRestoreNewTitleFocus) {
+      return;
+    }
+
+    const input = this.backlogWrapper.querySelector<HTMLInputElement>('.tasks-backlog-new-title');
+    if (!input || input.disabled) {
+      this.shouldRestoreNewTitleFocus = false;
+      return;
+    }
+
+    input.focus();
+    if (this.newTitleSelectionStart !== null && this.newTitleSelectionEnd !== null) {
+      input.setSelectionRange(this.newTitleSelectionStart, this.newTitleSelectionEnd);
+    }
+
+    this.shouldRestoreNewTitleFocus = false;
+    this.newTitleSelectionStart = null;
+    this.newTitleSelectionEnd = null;
+  }
+
   private renderDateTargetSelector(container: HTMLElement): void {
     const wrapper = container.createEl('label', { cls: 'tasks-backlog-target' });
     wrapper.createSpan({ text: t('settings.taskBacklog.missingDateLabel') });
@@ -532,7 +616,19 @@ export class EmbeddedTaskBacklog extends Component {
         select.value as TasksBacklogDateTarget;
       this.currentPage = 1;
       void PluginState.saveSettings().then(() => {
-        PluginState.getProviderRegistry().refreshBacklogViews();
+        const registry = PluginState.getProviderRegistry();
+        for (const provider of registry.getActiveProviders()) {
+          const maybeBacklog = provider as unknown as {
+            type?: string;
+            taskService?: { invalidateUndatedCache?: () => void };
+            refreshTaskBacklogItems?: () => Promise<void>;
+          };
+          maybeBacklog.taskService?.invalidateUndatedCache?.();
+          if (maybeBacklog.type === 'caldavtasks') {
+            void maybeBacklog.refreshTaskBacklogItems?.();
+          }
+        }
+        registry.refreshBacklogViews();
       });
     });
   }
@@ -593,7 +689,10 @@ export class EmbeddedTaskBacklog extends Component {
         setIcon(openButton, 'file-text');
         openButton.addEventListener('click', event => {
           event.stopPropagation();
-          void task.provider.openTaskBacklogItem?.(task.id);
+          void task.provider.openTaskBacklogItem?.(task.id).catch(err => {
+            console.warn('[EmbeddedTaskBacklog] Failed to open task note.', err);
+            showNotice(err instanceof Error ? err.message : String(err));
+          });
         });
       }
 
@@ -628,7 +727,10 @@ export class EmbeddedTaskBacklog extends Component {
           .setTitle(t('ui.view.contextMenu.goToNote'))
           .setIcon('file-text')
           .onClick(() => {
-            void task.provider.openTaskBacklogItem?.(task.id);
+            void task.provider.openTaskBacklogItem?.(task.id).catch(err => {
+              console.warn('[EmbeddedTaskBacklog] Failed to open task note.', err);
+              showNotice(err instanceof Error ? err.message : String(err));
+            });
           });
       });
       hasActions = true;
@@ -664,9 +766,10 @@ export class EmbeddedTaskBacklog extends Component {
       await task.provider.deleteTaskBacklogItem(task.id);
       await this.loadTasks();
       this.render();
-      this.app.workspace.trigger('full-calendar:backlog-changed');
+      this.triggerBacklogChangedFromSelf();
     } catch (err) {
       console.warn('[EmbeddedTaskBacklog] Failed to delete task.', err);
+      showNotice(err instanceof Error ? err.message : String(err));
     }
   }
 
@@ -694,7 +797,7 @@ export class EmbeddedTaskBacklog extends Component {
       task.completed = nextCompleted;
       await this.loadTasks();
       this.render();
-      this.app.workspace.trigger('full-calendar:backlog-changed');
+      this.triggerBacklogChangedFromSelf();
     } catch (err) {
       console.warn('[EmbeddedTaskBacklog] Failed to update task completion.', err);
       checkbox.checked = previousCompleted;
@@ -731,13 +834,11 @@ export class EmbeddedTaskBacklog extends Component {
     nextBtn.disabled = this.currentPage === totalPages;
     nextBtn.addEventListener('click', () => this.goToNextPage());
 
-    if (this.currentPage < totalPages) {
+    const visibleLimit = this.currentPage * this.TASKS_PER_PAGE + this.extraLoadedCount;
+    if (visibleLimit < this.filteredTasks.length) {
       const loadMoreBtn = pagination.createEl('button', {
         text: t('settings.taskBacklog.loadMore', {
-          count: Math.min(
-            this.TASKS_PER_PAGE,
-            this.filteredTasks.length - this.currentPage * this.TASKS_PER_PAGE
-          )
+          count: Math.min(this.TASKS_PER_PAGE, this.filteredTasks.length - visibleLimit)
         }),
         cls: 'tasks-backlog-load-more'
       });
@@ -748,6 +849,7 @@ export class EmbeddedTaskBacklog extends Component {
   private goToPreviousPage(): void {
     if (this.currentPage > 1) {
       this.currentPage--;
+      this.extraLoadedCount = 0;
       this.updateDisplayedTasks();
       this.render();
     }
@@ -757,14 +859,15 @@ export class EmbeddedTaskBacklog extends Component {
     const totalPages = Math.ceil(this.filteredTasks.length / this.TASKS_PER_PAGE);
     if (this.currentPage < totalPages) {
       this.currentPage++;
+      this.extraLoadedCount = 0;
       this.updateDisplayedTasks();
       this.render();
     }
   }
 
   private loadMore(): void {
-    const newEndIndex = this.currentPage * this.TASKS_PER_PAGE + this.TASKS_PER_PAGE;
-    this.displayedTasks = this.filteredTasks.slice(0, newEndIndex);
+    this.extraLoadedCount += this.TASKS_PER_PAGE;
+    this.updateDisplayedTasks();
     this.render();
   }
 
@@ -788,13 +891,30 @@ export class EmbeddedTaskBacklog extends Component {
       await provider.createTaskBacklogItem(title);
       this.newTaskTitle = '';
       await this.loadTasks();
-      this.app.workspace.trigger('full-calendar:backlog-changed');
+      this.triggerBacklogChangedFromSelf();
     } catch (err) {
       console.warn('[EmbeddedTaskBacklog] Failed to create task.', err);
+      showNotice(err instanceof Error ? err.message : String(err));
     } finally {
+      const active = this.backlogWrapper.ownerDocument?.activeElement;
+      const shouldRefocus =
+        !active ||
+        active === this.backlogWrapper.ownerDocument?.body ||
+        this.backlogWrapper.contains(active);
       this.isCreatingTask = false;
       this.render();
-      this.backlogWrapper.querySelector<HTMLInputElement>('.tasks-backlog-new-title')?.focus();
+      if (shouldRefocus) {
+        this.backlogWrapper.querySelector<HTMLInputElement>('.tasks-backlog-new-title')?.focus();
+      }
+    }
+  }
+
+  private triggerBacklogChangedFromSelf(): void {
+    this.isSelfMutating = true;
+    try {
+      this.app.workspace.trigger('full-calendar:backlog-changed');
+    } finally {
+      this.isSelfMutating = false;
     }
   }
 }

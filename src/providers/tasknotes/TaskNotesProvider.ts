@@ -61,6 +61,7 @@ export class TaskNotesProvider
   private plugin: FullCalendarPlugin;
   private source: TaskNotesProviderConfig;
   private isSubscribed = false;
+  private isDisposed = false;
   private tasksById: Map<string, TaskNotesTask> = new Map();
   private subscriptionTimer: number | null = null;
   private subscriptionAttempts = 0;
@@ -102,6 +103,7 @@ export class TaskNotesProvider
   }
 
   private scheduleReload(delayMs = 500): void {
+    if (this.isDisposed) return;
     if (this.reloadTimer) window.clearTimeout(this.reloadTimer);
     try {
       PluginState.getProviderRegistry();
@@ -110,6 +112,7 @@ export class TaskNotesProvider
     }
     this.reloadTimer = window.setTimeout(() => {
       this.reloadTimer = null;
+      if (this.isDisposed) return;
       try {
         PluginState.getProviderRegistry().reloadProviderNow(this.source.id);
       } catch {
@@ -119,6 +122,7 @@ export class TaskNotesProvider
   }
 
   private enqueueTaskUpdated(path: string, payloadTask?: TaskNotesTask): void {
+    if (this.isDisposed) return;
     const normalizedPath = this.normalizePersistentId(path);
     this.pendingTaskUpdatePayloads.set(normalizedPath, payloadTask);
 
@@ -174,11 +178,13 @@ export class TaskNotesProvider
 
   private async handleTaskUpdated(path: string, payloadTask?: TaskNotesTask): Promise<void> {
     try {
+      if (this.isDisposed) return;
       const normalizedPath = this.normalizePersistentId(path);
       const taskNotes = this.getTaskNotesPlugin();
       if (!taskNotes) return;
 
       let task = await resolveTaskWithFallback(taskNotes, path, normalizedPath, payloadTask);
+      if (this.isDisposed) return;
       let providerRegistry;
       try {
         providerRegistry = PluginState.getProviderRegistry();
@@ -188,6 +194,7 @@ export class TaskNotesProvider
 
       const globalIdentifier = `${this.source.id}::${normalizedPath}`;
       const existingSessionId = await providerRegistry.getSessionId(globalIdentifier);
+      if (this.isDisposed) return;
       if (!task) {
         if (existingSessionId) this.scheduleReload();
         return;
@@ -204,6 +211,7 @@ export class TaskNotesProvider
       let eventEntry = taskToEvent(task, isCompleted);
       if (!eventEntry) {
         const fallbackCanonical = await taskNotes.cacheManager.getTaskInfo(path);
+        if (this.isDisposed) return;
         if (fallbackCanonical) {
           task = fallbackCanonical;
           this.tasksById.set(normalizedPath, fallbackCanonical);
@@ -241,15 +249,23 @@ export class TaskNotesProvider
   }
 
   private async handleTaskDeleted(path: string): Promise<void> {
+    if (this.isDisposed) return;
     const normalizedPath = this.normalizePersistentId(path);
+    const pendingTimer = this.pendingTaskUpdateTimers.get(normalizedPath);
+    if (pendingTimer !== undefined) {
+      window.clearTimeout(pendingTimer);
+      this.pendingTaskUpdateTimers.delete(normalizedPath);
+    }
+    this.pendingTaskUpdatePayloads.delete(normalizedPath);
+    this.lastTaskVersionByPath.delete(normalizedPath);
+    this.tasksById.delete(normalizedPath);
     try {
       if (!PluginState.getCache()) return;
       const providerRegistry = PluginState.getProviderRegistry();
       const globalIdentifier = `${this.source.id}::${normalizedPath}`;
       const existingSessionId = await providerRegistry.getSessionId(globalIdentifier);
-      if (!existingSessionId) return;
+      if (this.isDisposed || !existingSessionId) return;
 
-      this.tasksById.delete(normalizedPath);
       await this.dispatchUpdates({ additions: [], updates: [], deletions: [normalizedPath] });
     } catch {
       return;
@@ -263,12 +279,19 @@ export class TaskNotesProvider
 
   public initialize(): void {
     if (this.isSubscribed) return;
+    this.isDisposed = false;
     const taskNotes = this.getTaskNotesPlugin();
     if (!taskNotes) {
       this.scheduleSubscriptionRetry();
       return;
     }
 
+    if (this.subscriptionTimer) {
+      window.clearTimeout(this.subscriptionTimer);
+      this.subscriptionTimer = null;
+    }
+
+    const wasRetry = this.subscriptionAttempts > 0;
     this.isSubscribed = true;
     this.subscriptionAttempts = 0;
     this.subscription = subscribeToTaskNotes(taskNotes, {
@@ -290,10 +313,13 @@ export class TaskNotesProvider
       }
     });
 
-    this.scheduleReload(0);
+    if (wasRetry) {
+      this.scheduleReload(0);
+    }
   }
 
   public teardown(): void {
+    this.isDisposed = true;
     if (this.subscriptionTimer) {
       window.clearTimeout(this.subscriptionTimer);
       this.subscriptionTimer = null;
@@ -457,7 +483,7 @@ export class TaskNotesProvider
         throw new Error('TaskNotes provider cannot convert single events into recurring events.');
       }
       const updatedTask = await syncRecurringSkipDates(taskNotes, task, oldEvent, newEvent);
-      this.tasksById.set(updatedTask.path, updatedTask);
+      this.tasksById.set(this.normalizePersistentId(updatedTask.path), updatedTask);
       return { file: { path: updatedTask.path }, lineNumber: undefined };
     }
 
@@ -472,7 +498,7 @@ export class TaskNotesProvider
       oldEvent,
       newEvent
     );
-    this.tasksById.set(updatedTask.path, updatedTask);
+    this.tasksById.set(this.normalizePersistentId(updatedTask.path), updatedTask);
     return { file: { path: updatedTask.path }, lineNumber: undefined };
   }
 
@@ -502,7 +528,7 @@ export class TaskNotesProvider
     }
 
     const createdTask = await createTaskNotesOverride(taskNotes, masterPersistentId, newEventData);
-    this.tasksById.set(createdTask.path, createdTask);
+    this.tasksById.set(this.normalizePersistentId(createdTask.path), createdTask);
 
     const isCompleted = taskNotes?.statusManager?.isCompletedStatus(createdTask.status) ?? false;
     const mapped = taskToEvent(createdTask, isCompleted);
@@ -524,6 +550,11 @@ export class TaskNotesProvider
 
       const task = await taskNotes.cacheManager.getTaskInfo(event.uid);
       if (!task) return false;
+
+      const currentCompleted = taskNotes.statusManager?.isCompletedStatus(task.status) ?? false;
+      if (currentCompleted === isDone) {
+        return true;
+      }
 
       const { updatedTask, isCompleted, completedValue } = await toggleTaskStatus(taskNotes, task);
       const normalizedPath = this.normalizePersistentId(updatedTask.path || event.uid);

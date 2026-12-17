@@ -334,7 +334,251 @@ describe('TasksPluginProvider', () => {
       });
 
       await expect(eventsPromise).resolves.toHaveLength(1);
+      expect(mockPlugin.providerRegistry.reloadProviderNow).not.toHaveBeenCalled();
+    });
+
+    it('triggers reloadProviderNow when live cache warms up with no getEvents in flight', () => {
+      let liveCacheUpdate: ((data: unknown) => void) | null = null;
+      mockPlugin.app.workspace.on.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:cache-update') {
+            liveCacheUpdate = callback;
+          }
+          return {} as never;
+        }
+      );
+
+      provider.initialize();
+      const emitLiveCacheUpdate = liveCacheUpdate as unknown as (data: unknown) => void;
+      emitLiveCacheUpdate({
+        state: 'Warm',
+        tasks: [
+          {
+            path: 'Daily.md',
+            description: 'Warm task',
+            taskLocation: { lineNumber: 0 },
+            scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+            originalMarkdown: '- [ ] Warm task ⏳ 2026-05-02',
+            isDone: false
+          }
+        ]
+      });
+
       expect(mockPlugin.providerRegistry.reloadProviderNow).toHaveBeenCalledWith('tasks_1');
+    });
+
+    it('does not participate in per-file syncFile hooks and keeps completed status deterministic', async () => {
+      expect(
+        (provider as unknown as { getEventsInFile?: unknown }).getEventsInFile
+      ).toBeUndefined();
+      expect((provider as unknown as { isFileRelevant?: unknown }).isFileRelevant).toBeUndefined();
+
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'Done task',
+                  taskLocation: { lineNumber: 0 },
+                  scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+                  doneDate: { toDate: () => new Date('2026-05-03T00:00:00') },
+                  originalMarkdown: '- [x] Done task ⏳ 2026-05-02 ✅ 2026-05-03',
+                  isDone: true
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      const first = await provider.getEvents();
+      const second = await provider.getEvents();
+      expect(first).toHaveLength(1);
+      expect(second).toHaveLength(1);
+      if (first[0][0].type === 'single' && second[0][0].type === 'single') {
+        expect(first[0][0].completed).toBe(second[0][0].completed);
+        expect(first[0][0].completed).toBe('2026-05-03');
+      }
+    });
+
+    it('updates internal tasks without processProviderUpdates when Warm cache-update arrives before cache.initialized', () => {
+      let liveCacheUpdate: ((data: unknown) => void) | null = null;
+      mockPlugin.app.workspace.on.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:cache-update') {
+            liveCacheUpdate = callback;
+          }
+          return {} as never;
+        }
+      );
+
+      PluginState.setCache({
+        initialized: false,
+        isPopulating: false
+      } as unknown as EventCache);
+
+      provider.initialize();
+      const emitLiveCacheUpdate = liveCacheUpdate as unknown as (data: unknown) => void;
+      emitLiveCacheUpdate({
+        state: 'Warm',
+        tasks: [
+          {
+            path: 'Daily.md',
+            description: 'Early task V1',
+            taskLocation: { lineNumber: 0 },
+            scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+            originalMarkdown: '- [ ] Early task V1 ⏳ 2026-05-02',
+            isDone: false
+          }
+        ]
+      });
+      emitLiveCacheUpdate({
+        state: 'Warm',
+        tasks: [
+          {
+            path: 'Daily.md',
+            description: 'Early task V2',
+            taskLocation: { lineNumber: 0 },
+            scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+            originalMarkdown: '- [ ] Early task V2 ⏳ 2026-05-02',
+            isDone: false
+          }
+        ]
+      });
+
+      expect(mockPlugin.providerRegistry.reloadProviderNow).not.toHaveBeenCalled();
+      expect(mockPlugin.providerRegistry.processProviderUpdates).not.toHaveBeenCalled();
+    });
+
+    it('detaches workspace listener on teardown and coalesces Warm updates during async processProviderUpdates', async () => {
+      const listeners = new Map<string, ((data: unknown) => void)[]>();
+      mockPlugin.app.workspace.on.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          const list = listeners.get(eventName) ?? [];
+          list.push(callback);
+          listeners.set(eventName, list);
+          return { eventName, callback } as never;
+        }
+      );
+      (mockPlugin.app.workspace as unknown as { offref: jest.Mock }).offref = jest.fn(
+        (ref: { eventName: string; callback: (data: unknown) => void }) => {
+          const list = listeners.get(ref.eventName) ?? [];
+          listeners.set(
+            ref.eventName,
+            list.filter(cb => cb !== ref.callback)
+          );
+        }
+      );
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'Initial task',
+                  taskLocation: { lineNumber: 0 },
+                  scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+                  originalMarkdown: '- [ ] Initial task ⏳ 2026-05-02',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      PluginState.setCache({
+        initialized: true,
+        isPopulating: false
+      } as unknown as EventCache);
+
+      let resolveFirstUpdate!: () => void;
+      mockPlugin.providerRegistry.processProviderUpdates
+        .mockImplementationOnce(
+          () =>
+            new Promise<void>(resolve => {
+              resolveFirstUpdate = resolve;
+            })
+        )
+        .mockResolvedValue(undefined);
+
+      provider.initialize();
+      await provider.getEvents();
+
+      const emit = (data: unknown) => {
+        (listeners.get('obsidian-tasks-plugin:cache-update') ?? []).forEach(cb => cb(data));
+      };
+
+      // First update suspends inside processProviderUpdates
+      emit({
+        state: 'Warm',
+        tasks: [
+          {
+            path: 'Daily.md',
+            description: 'Initial task',
+            taskLocation: { lineNumber: 0 },
+            scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+            originalMarkdown: '- [ ] Initial task ⏳ 2026-05-02',
+            isDone: false
+          },
+          {
+            path: 'Daily.md',
+            description: 'Task V2',
+            taskLocation: { lineNumber: 1 },
+            scheduledDate: { toDate: () => new Date('2026-05-03T00:00:00') },
+            originalMarkdown: '- [ ] Task V2 ⏳ 2026-05-03',
+            isDone: false
+          }
+        ]
+      });
+
+      // Second update arrives while first is still awaiting -> must be coalesced, NOT dropped!
+      emit({
+        state: 'Warm',
+        tasks: [
+          {
+            path: 'Daily.md',
+            description: 'Initial task',
+            taskLocation: { lineNumber: 0 },
+            scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+            originalMarkdown: '- [ ] Initial task ⏳ 2026-05-02',
+            isDone: false
+          },
+          {
+            path: 'Daily.md',
+            description: 'Task V2',
+            taskLocation: { lineNumber: 1 },
+            scheduledDate: { toDate: () => new Date('2026-05-03T00:00:00') },
+            originalMarkdown: '- [ ] Task V2 ⏳ 2026-05-03',
+            isDone: false
+          },
+          {
+            path: 'Daily.md',
+            description: 'Task V3',
+            taskLocation: { lineNumber: 2 },
+            scheduledDate: { toDate: () => new Date('2026-05-04T00:00:00') },
+            originalMarkdown: '- [ ] Task V3 ⏳ 2026-05-04',
+            isDone: false
+          }
+        ]
+      });
+
+      resolveFirstUpdate();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(mockPlugin.providerRegistry.processProviderUpdates).toHaveBeenCalledTimes(2);
+
+      // Teardown detaches listener so subsequent broadcasts are ignored.
+      provider.teardown();
+      emit({ state: 'Warm', tasks: [] });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(mockPlugin.providerRegistry.processProviderUpdates).toHaveBeenCalledTimes(2);
     });
 
     it('registers the live cache listener through the plugin lifecycle', () => {
@@ -501,6 +745,7 @@ describe('TasksPluginProvider', () => {
       );
 
       await provider.getUndatedTasks();
+      await provider.getUndatedTasks();
       await provider.scheduleTask('Daily.md::0', new Date('2026-05-02T00:00:00'));
 
       expect(editTaskLineModal).not.toHaveBeenCalled();
@@ -550,6 +795,7 @@ describe('TasksPluginProvider', () => {
         }
       );
 
+      await provider.getUndatedTasks();
       await provider.getUndatedTasks();
       await provider.scheduleTask('Daily.md::0', new Date('2026-05-02T00:00:00'));
       await expect(provider.getUndatedTasks()).resolves.toEqual([]);
@@ -723,8 +969,9 @@ describe('TasksPluginProvider', () => {
     it('opens the Tasks edit modal after backlog drops only when enabled', async () => {
       const file = { path: 'Daily.md' };
       mockApp.getFileByPath.mockReturnValue(file);
+      let diskContent = '- [ ] Backlog task';
       mockApp.rewrite.mockImplementation((_file: unknown, update: (content: string) => string) => {
-        update('- [ ] Backlog task');
+        diskContent = update(diskContent);
         return Promise.resolve();
       });
       mockPlugin.settings.tasksIntegration = {
@@ -759,6 +1006,7 @@ describe('TasksPluginProvider', () => {
         }
       );
 
+      await provider.getUndatedTasks();
       await provider.getUndatedTasks();
       await provider.scheduleTask('Daily.md::0', new Date('2026-05-02T00:00:00'));
 
@@ -1675,6 +1923,247 @@ describe('TasksPluginProvider', () => {
       const tasks = await provider.getUndatedTasks();
       expect(tasks).toHaveLength(1);
       expect(tasks[0].title).toBe('Task 1 #next');
+    });
+
+    it('settles pending cold-start getEvents() on teardown(), resets warm flags on onCacheReset(), and returns 1-based lineNumber in updateEvent', async () => {
+      mockPlugin.app.workspace.trigger.mockImplementation(() => {});
+      provider.onCacheReset();
+      const pendingGetEvents = provider.getEvents();
+      provider.teardown();
+      await expect(pendingGetEvents).resolves.toEqual([]);
+
+      // Warm up, then reset cache -> onCacheReset() clears warm state
+      let requestCount = 0;
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            requestCount++;
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'Scheduled task',
+                  taskLocation: { lineNumber: 4 },
+                  scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+                  originalMarkdown: '- [ ] Scheduled task ⏳ 2026-05-02',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      await provider.getEvents();
+      expect(requestCount).toBe(1);
+      provider.onCacheReset();
+      await provider.getEvents();
+      expect(requestCount).toBe(2);
+
+      // updateEvent returns 1-based lineNumber matching _taskToOFCEvent
+      mockApp.getFileByPath.mockReturnValue({ path: 'Daily.md' });
+      mockApp.rewrite.mockResolvedValue(undefined);
+      const loc = await provider.updateEvent(
+        { persistentId: 'Daily.md::4' },
+        {
+          type: 'single',
+          title: 'Scheduled task',
+          date: '2026-05-02',
+          endDate: null,
+          allDay: true,
+          uid: 'Daily.md::4'
+        },
+        {
+          type: 'single',
+          title: 'Scheduled task',
+          date: '2026-05-03',
+          endDate: null,
+          allDay: true,
+          uid: 'Daily.md::4'
+        }
+      );
+      expect(loc).toEqual({ file: { path: 'Daily.md' }, lineNumber: 5 });
+    });
+
+    it('deleteEvent removes deleted task and shifts subsequent line numbers/IDs in allTasks', async () => {
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'First task',
+                  taskLocation: { lineNumber: 1 },
+                  scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+                  originalMarkdown: '- [ ] First task ⏳ 2026-05-02',
+                  isDone: false
+                },
+                {
+                  path: 'Daily.md',
+                  description: 'Second task',
+                  taskLocation: { lineNumber: 2 },
+                  scheduledDate: { toDate: () => new Date('2026-05-03T00:00:00') },
+                  originalMarkdown: '- [ ] Second task ⏳ 2026-05-03',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      await provider.getEvents();
+      mockApp.getFileByPath.mockReturnValue({ path: 'Daily.md' });
+      mockApp.rewrite.mockResolvedValue(undefined);
+
+      await provider.deleteEvent({ persistentId: 'Daily.md::1' });
+
+      const eventsAfter = await provider.getEvents();
+      expect(eventsAfter).toHaveLength(1);
+      expect(eventsAfter[0][0].title).toBe('Second task');
+      expect(eventsAfter[0][0].uid).toBe('Daily.md::1');
+      expect(eventsAfter[0][1]?.lineNumber).toBe(2);
+    });
+
+    it('keeps scheduled task line intact when openEditModalAfterBacklogDrop is cancelled with empty string', async () => {
+      PluginState.getSettings().tasksIntegration = {
+        ...PluginState.getSettings().tasksIntegration,
+        backlogDateTarget: 'scheduledDate',
+        calendarDisplayDateTarget: 'scheduledDate',
+        openEditModalAfterBacklogDrop: true
+      };
+      const editTaskLineModal = jest.fn().mockResolvedValue('');
+      mockPlugin.app.plugins = {
+        plugins: {
+          'obsidian-tasks-plugin': {
+            apiV1: { editTaskLineModal }
+          }
+        }
+      };
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'Backlog task',
+                  taskLocation: { lineNumber: 0 },
+                  originalMarkdown: '- [ ] Backlog task',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      let writtenContent = '- [ ] Backlog task';
+      mockApp.getFileByPath.mockReturnValue({ path: 'Daily.md' });
+      mockApp.rewrite.mockImplementation(
+        async (_file: unknown, fn: (content: string) => string) => {
+          writtenContent = fn(writtenContent);
+        }
+      );
+
+      await provider.getUndatedTasks();
+      await provider.scheduleTask('Daily.md::0', new Date('2026-05-02T00:00:00'));
+
+      expect(editTaskLineModal).toHaveBeenCalledTimes(1);
+      expect(writtenContent).toContain('- [ ] Backlog task ⏳ 2026-05-02');
+    });
+
+    it('preserves leading indentation when scheduling a nested task', async () => {
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'Nested task',
+                  taskLocation: { lineNumber: 0 },
+                  originalMarkdown: '  - [ ] Nested task',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      let writtenContent = '  - [ ] Nested task';
+      mockApp.getFileByPath.mockReturnValue({ path: 'Daily.md' });
+      mockApp.rewrite.mockImplementation(
+        async (_file: unknown, fn: (content: string) => string) => {
+          writtenContent = fn(writtenContent);
+        }
+      );
+
+      await provider.getUndatedTasks();
+      await provider.scheduleTask('Daily.md::0', new Date('2026-05-02T00:00:00'));
+
+      expect(writtenContent).toBe('  - [ ] Nested task ⏳ 2026-05-02');
+    });
+
+    it('syncs shifted subsequent dated task UIDs via cache.processProviderUpdates on deleteEvent', async () => {
+      mockPlugin.app.workspace.trigger.mockImplementation(
+        (eventName: string, callback: (data: unknown) => void) => {
+          if (eventName === 'obsidian-tasks-plugin:request-cache-update') {
+            callback({
+              state: 'Warm',
+              tasks: [
+                {
+                  path: 'Daily.md',
+                  description: 'First task',
+                  taskLocation: { lineNumber: 1 },
+                  scheduledDate: { toDate: () => new Date('2026-05-02T00:00:00') },
+                  originalMarkdown: '- [ ] First task ⏳ 2026-05-02',
+                  isDone: false
+                },
+                {
+                  path: 'Daily.md',
+                  description: 'Second task',
+                  taskLocation: { lineNumber: 2 },
+                  scheduledDate: { toDate: () => new Date('2026-05-03T00:00:00') },
+                  originalMarkdown: '- [ ] Second task ⏳ 2026-05-03',
+                  isDone: false
+                }
+              ]
+            });
+          }
+        }
+      );
+
+      const registrySpy = jest
+        .spyOn(PluginState.getProviderRegistry(), 'processProviderUpdates')
+        .mockResolvedValue(undefined);
+
+      try {
+        await provider.getEvents();
+        mockApp.getFileByPath.mockReturnValue({ path: 'Daily.md' });
+        mockApp.rewrite.mockResolvedValue(undefined);
+
+        await provider.deleteEvent({ persistentId: 'Daily.md::1' });
+
+        expect(registrySpy).toHaveBeenCalledTimes(1);
+        const [sourceId, payload] = registrySpy.mock.calls[0] as [
+          string,
+          { updates: Array<{ persistentId?: string; event: { uid?: string; title?: string } }> }
+        ];
+        expect(sourceId).toBe('tasks_1');
+        expect(payload.updates).toHaveLength(1);
+        expect(payload.updates[0].persistentId).toBe('Daily.md::2');
+        expect(payload.updates[0].event.uid).toBe('Daily.md::1');
+        expect(payload.updates[0].event.title).toBe('Second task');
+      } finally {
+        registrySpy.mockRestore();
+      }
     });
   });
 });

@@ -171,5 +171,30 @@ describe('BasesProvider', () => {
       expect(dateOnlyEvents).toHaveLength(1);
       expect(dateOnlyEvents[0][0].allDay).toBe(true);
     });
+
+    it('fails closed (returns []) when .base file is missing or invalid YAML, and enforces folder boundary on file.inFolder', async () => {
+      // Missing .base file
+      (mockPlugin.app.vault.getAbstractFileByPath as jest.Mock).mockReturnValueOnce(null);
+      await expect(provider.getEventsInFile(mockFile)).resolves.toEqual([]);
+
+      // Invalid YAML in .base file
+      (mockPlugin.app.vault.read as jest.Mock).mockRejectedValueOnce(new Error('bad yaml'));
+      await expect(provider.getEventsInFile(mockFile)).resolves.toEqual([]);
+
+      // file.inFolder("Projects") must reject "ProjectsArchive/Note.md"
+      const archiveFolder = new TFolder();
+      archiveFolder.name = 'ProjectsArchive';
+      const archiveFile = new TFile();
+      archiveFile.name = 'Note.md';
+      archiveFile.parent = archiveFolder;
+      expect(provider.evaluateFilterString('file.inFolder("Projects")', archiveFile)).toBe(false);
+
+      const projectsFolder = new TFolder();
+      projectsFolder.name = 'Projects';
+      const validFile = new TFile();
+      validFile.name = 'Note.md';
+      validFile.parent = projectsFolder;
+      expect(provider.evaluateFilterString('file.inFolder("Projects")', validFile)).toBe(true);
+    });
   });
 });

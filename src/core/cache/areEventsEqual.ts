@@ -7,7 +7,52 @@
  * and avoiding 32-bit hash collision risks.
  */
 
-import { OFCEvent } from '../../types';
+import { OFCEvent, OFCAlarm } from '../../types';
+
+function alarmsEqual(a?: OFCAlarm[], b?: OFCAlarm[]): boolean {
+  if (!a?.length && !b?.length) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].minutesBefore !== b[i].minutesBefore ||
+      (a[i].action ?? 'DISPLAY') !== (b[i].action ?? 'DISPLAY')
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function icalTaskDateEqual(
+  a?: { value: string; allDay: boolean; timezone?: string },
+  b?: { value: string; allDay: boolean; timezone?: string }
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.value === b.value && a.allDay === b.allDay && a.timezone === b.timezone;
+}
+
+function icalTaskEqual(
+  a?: Extract<OFCEvent, { type: 'single' }>['icalTask'],
+  b?: Extract<OFCEvent, { type: 'single' }>['icalTask']
+): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.status === b.status &&
+    a.completedAt === b.completedAt &&
+    a.percentComplete === b.percentComplete &&
+    a.priority === b.priority &&
+    a.created === b.created &&
+    a.lastModified === b.lastModified &&
+    icalTaskDateEqual(a.start, b.start) &&
+    icalTaskDateEqual(a.due, b.due)
+  );
+}
 
 function arraysEqual(a?: string[], b?: string[]): boolean {
   if (a === b) {
@@ -50,6 +95,26 @@ export function areEventsEqual(a: OFCEvent, b: OFCEvent): boolean {
     return false;
   }
   if (a.timezone !== b.timezone) {
+    return false;
+  }
+  if (a.display !== b.display || a.url !== b.url || a.endReminder !== b.endReminder) {
+    return false;
+  }
+  if (
+    a.recurringEventId !== b.recurringEventId ||
+    a.recurrenceId !== b.recurrenceId ||
+    a.etag !== b.etag ||
+    a.caldavHref !== b.caldavHref
+  ) {
+    return false;
+  }
+  if ((a.isTask ?? undefined) !== (b.isTask ?? undefined)) {
+    return false;
+  }
+  if ((a.notify?.value ?? undefined) !== (b.notify?.value ?? undefined)) {
+    return false;
+  }
+  if (!alarmsEqual(a.alarms, b.alarms) || !icalTaskEqual(a.icalTask, b.icalTask)) {
     return false;
   }
 

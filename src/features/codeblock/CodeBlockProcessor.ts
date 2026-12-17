@@ -10,6 +10,7 @@ import { renderCalendar } from '../../ui/settings/sections/calendars/calendar';
 import { findBestZoomConfigKey, VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
 import { ViewTimelineHandler } from '../../ui/calendar/ViewTimelineHandler';
 import { resolveCalendarRenderConfig } from '../../ui/calendar/CalendarViewConfigResolver';
+import { replaceAllEventSourcesBatched } from '../../ui/calendar/utils';
 import {
   assignViewSpans,
   isResourceTimelineView,
@@ -131,6 +132,8 @@ export class EmbeddedCalendar extends Component implements ViewContext {
   private timelineHandler: ViewTimelineHandler;
   private callback: (() => void) | null = null;
   private resizeObservers: ResizeObserver[] = [];
+  private pendingUpdateRaf: number | null = null;
+  isUnloaded = false;
 
   constructor(
     plugin: FullCalendarPlugin,
@@ -154,10 +157,16 @@ export class EmbeddedCalendar extends Component implements ViewContext {
   }
 
   onload(): void {
+    this.isUnloaded = false;
     void this.initializeCalendars();
   }
 
   onunload(): void {
+    this.isUnloaded = true;
+    if (this.pendingUpdateRaf !== null) {
+      window.cancelAnimationFrame(this.pendingUpdateRaf);
+      this.pendingUpdateRaf = null;
+    }
     this.calendars.forEach(cal => cal.destroy());
     this.calendars = [];
     this.activeCalendar = null;
@@ -182,11 +191,18 @@ export class EmbeddedCalendar extends Component implements ViewContext {
   }
 
   private async initializeCalendars(): Promise<void> {
-    if (!PluginState.getCache()) {
+    const cache = PluginState.getCache();
+    if (!cache) {
       return;
     }
-    if (!PluginState.getCache().initialized) {
-      await PluginState.getCache().populate();
+    if (this.viewEnhancer?.getActiveWorkspace()?.basisQueryPath) {
+      await this.viewEnhancer.loadBasesFilter();
+      if (this.isUnloaded) {
+        return;
+      }
+    }
+    if (!cache.initialized && !cache.isPopulating) {
+      void cache.populate();
     }
 
     this.contentEl.empty();
@@ -209,17 +225,36 @@ export class EmbeddedCalendar extends Component implements ViewContext {
         pendingUpdate = true;
         return;
       }
-      this.calendars.forEach(calendar => {
-        const { sources: updatedSources } = this.getSourcesAndConfig(this.config);
-        window.requestAnimationFrame(() => {
-          calendar.removeAllEventSources();
-          updatedSources.forEach(source => calendar.addEventSource(source));
+      if (this.pendingUpdateRaf !== null) {
+        return;
+      }
+      this.pendingUpdateRaf = window.requestAnimationFrame(() => {
+        this.pendingUpdateRaf = null;
+        if (this.isUnloaded || this.calendars.length === 0) {
+          return;
+        }
+        this.calendars.forEach(calendar => {
+          const activeViewType = calendar.view?.type;
+          if (isResourceTimelineView(activeViewType)) {
+            calendar.setOption(
+              'resources',
+              this.timelineHandler.buildTimelineResources({ forceEnable: true })
+            );
+          }
+          const { sources: updatedSources } = this.getSourcesAndConfig(this.config, activeViewType);
+          replaceAllEventSourcesBatched(calendar, updatedSources);
         });
       });
     };
     this.widgetCtx.onUpdate(this.callback);
 
     await this.renderSingleCalendar(this.contentEl, this.config);
+    if (this.isUnloaded) {
+      this.calendars.forEach(cal => cal.destroy());
+      this.calendars = [];
+      this.activeCalendar = null;
+      return;
+    }
 
     // If a cache update arrived while we were awaiting renderSingleCalendar
     // (or the populate() above), apply it now that the calendar is mounted.
@@ -279,6 +314,8 @@ export class EmbeddedCalendar extends Component implements ViewContext {
     assignViewSpans(embedBaseConfig, {});
 
     // Render using renderCalendar factory
+    let lastViewType = viewType;
+    let cal: Calendar | null = null;
     const renderProps = resolveCalendarRenderConfig(embedBaseConfig, PluginState.getSettings(), {
       initialView: {
         desktop: resolvedView || 'dayGridMonth',
@@ -297,21 +334,46 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       ...(slotLabelInterval !== undefined && { slotLabelInterval }),
       ...(isTimelineView && { enableAdvancedCategorization: true }),
       ...(resources !== undefined && { resources }),
+      onViewChange: () => {
+        if (!cal) return;
+        const nextViewType = cal.view?.type || '';
+        const wasTimeline = isResourceTimelineView(lastViewType);
+        const nowTimeline = isResourceTimelineView(nextViewType);
+        lastViewType = nextViewType;
+        if (wasTimeline !== nowTimeline) {
+          if (nowTimeline) {
+            cal.setOption(
+              'resources',
+              this.timelineHandler.buildTimelineResources({ forceEnable: true })
+            );
+          }
+          const { sources: nextSources } = this.getSourcesAndConfig(config, nextViewType);
+          replaceAllEventSourcesBatched(cal, nextSources);
+        }
+      },
       eventClick: (info: EventClickArg) => {
-        this.activeCalendar = cal;
+        if (cal) this.activeCalendar = cal;
         void this.interactionHandler.handleEventClick(info);
       },
-      select: async (start: Date, end: Date, allDay: boolean, viewType: string) => {
-        this.activeCalendar = cal;
-        await this.interactionHandler.handleSelect(start, end, allDay, viewType);
+      select: async (start: Date, end: Date, allDay: boolean, activeViewType: string) => {
+        if (cal) this.activeCalendar = cal;
+        await this.interactionHandler.handleSelect(start, end, allDay, activeViewType);
       },
       modifyEvent: async (
         newEvent: EventApi,
         oldEvent: EventApi,
         newResource: string | undefined
       ) => {
-        this.activeCalendar = cal;
+        if (cal) this.activeCalendar = cal;
         return await this.interactionHandler.handleModifyEvent(newEvent, oldEvent, newResource);
+      },
+      eventDragStop: (eventApi: EventApi, mouseEvent: MouseEvent) => {
+        if (cal) this.activeCalendar = cal;
+        void this.interactionHandler.handleEventDragStop(eventApi, mouseEvent);
+      },
+      drop: (taskId: string, date: Date, allDay: boolean) => {
+        if (cal) this.activeCalendar = cal;
+        return this.interactionHandler.handleDrop(taskId, date, allDay);
       },
       toggleTask: async (eventApi: EventApi, isDone: boolean) => {
         return await this.interactionHandler.handleToggleTask(eventApi, isDone);
@@ -321,29 +383,58 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       }
     });
 
-    const cal = await renderCalendar(el, sources, renderProps);
+    cal = await renderCalendar(el, sources, renderProps);
+    if (this.isUnloaded) {
+      cal.destroy();
+      return;
+    }
 
-    this.calendars.push(cal);
+    const mountedCal = cal;
+    this.calendars.push(mountedCal);
 
     const resizeObserver = new ResizeObserver(() => {
-      cal.updateSize();
+      mountedCal.updateSize();
     });
     resizeObserver.observe(el);
     this.resizeObservers.push(resizeObserver);
   }
 
-  private getSourcesAndConfig(config: ViewConfig): {
+  private getSourcesAndConfig(
+    config: ViewConfig,
+    activeViewType?: string
+  ): {
     sources: EventSourceInput[];
     initialDate?: string;
   } {
-    return PluginState.getInternalAPI().getEventSources(config, this.widgetCtx.sourcePath);
+    const internalAPI = PluginState.getInternalAPI() as unknown as {
+      getEventSources: (
+        cfg: ViewConfig,
+        sp: string,
+        opts?: {
+          enhancer?: ViewEnhancer;
+          activeViewType?: string;
+          suppressUnavailableNotice?: boolean;
+        }
+      ) => { sources: EventSourceInput[]; initialDate?: string };
+    };
+    return internalAPI.getEventSources(config, this.widgetCtx.sourcePath, {
+      enhancer: this.viewEnhancer ?? undefined,
+      activeViewType,
+      suppressUnavailableNotice: true
+    });
   }
 
   public async refreshView(): Promise<void> {
     this.calendars.forEach(calendar => {
-      const { sources } = this.getSourcesAndConfig(this.config);
-      calendar.removeAllEventSources();
-      sources.forEach(source => calendar.addEventSource(source));
+      const activeViewType = calendar.view?.type;
+      if (isResourceTimelineView(activeViewType)) {
+        calendar.setOption(
+          'resources',
+          this.timelineHandler.buildTimelineResources({ forceEnable: true })
+        );
+      }
+      const { sources } = this.getSourcesAndConfig(this.config, activeViewType);
+      replaceAllEventSourcesBatched(calendar, sources);
     });
   }
 }
@@ -467,9 +558,16 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
 
     const instances: EmbeddedWidgetInstance[] = [];
     const updateCallbacks: (() => void)[] = [];
+    let isChildUnloaded = false;
 
     const mountWidget = async () => {
+      if (isChildUnloaded) {
+        return;
+      }
       const renderItem = async (targetEl: HTMLElement, itemConfig: Record<string, unknown>) => {
+        if (isChildUnloaded) {
+          return;
+        }
         const normalizedItemConfig = sanitizeEmbeddedConfig(itemConfig);
 
         if (!normalizedItemConfig || typeof normalizedItemConfig !== 'object') {
@@ -513,6 +611,9 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
 
         const strategyName = resolveStrategy(normalizedItemConfig);
         const strategy = await getOrLoadStrategy(strategyName, plugin);
+        if (isChildUnloaded) {
+          return;
+        }
         if (!strategy) {
           targetEl.empty();
           targetEl.createEl('pre', {
@@ -524,10 +625,17 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
         const inst = await strategy.render(targetEl, normalizedItemConfig, {
           sourcePath: ctx.sourcePath,
           onUpdate: callback => {
+            if (isChildUnloaded) {
+              return;
+            }
             updateCallbacks.push(callback);
             PluginState.getCache().on('update', callback);
           }
         });
+        if (isChildUnloaded) {
+          inst.destroy();
+          return;
+        }
         instances.push(inst);
       };
 
@@ -671,6 +779,7 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
 
     const renderChild = new MarkdownRenderChild(container);
     renderChild.onunload = () => {
+      isChildUnloaded = true;
       if (observer) {
         observer.disconnect();
         observer = null;

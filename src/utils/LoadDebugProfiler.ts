@@ -100,6 +100,7 @@ interface ContextFrame {
   name: string;
   details?: string;
   startTime: number;
+  parentPath: string;
 }
 
 class LoadDebugProfilerImpl {
@@ -240,6 +241,11 @@ class LoadDebugProfilerImpl {
     this.currentStages.clear();
     this.currentPhases.clear();
     this.contextStack = [];
+    if (!this.isColdBoot) {
+      this.traceLogs = [];
+    } else if (this.traceLogs.length > 2000) {
+      this.traceLogs.splice(0, this.traceLogs.length - 2000);
+    }
     this.completedStages = [];
     this.completedPhases = [];
     this.completedSubPhases = [];
@@ -259,18 +265,47 @@ class LoadDebugProfilerImpl {
 
   public pushContext(name: string, details?: string): void {
     if (!this.enabled) return;
-    this.contextStack.push({ name, details, startTime: performance.now() });
-    this.addLogEntry('subphase_start', this.getContextPath(), undefined, details);
+    const isProviderFrame = name.startsWith('Provider: ');
+    let parentFrames: ContextFrame[];
+    if (isProviderFrame) {
+      parentFrames = this.contextStack.filter(c => !c.name.startsWith('Provider: '));
+    } else {
+      let lastProviderIdx = -1;
+      for (let i = this.contextStack.length - 1; i >= 0; i--) {
+        if (this.contextStack[i].name.startsWith('Provider: ')) {
+          lastProviderIdx = i;
+          break;
+        }
+      }
+      parentFrames = this.contextStack.filter(
+        (c, idx) => !c.name.startsWith('Provider: ') || idx === lastProviderIdx
+      );
+    }
+    const parentPath = parentFrames.map(c => c.name).join(' > ');
+    this.contextStack.push({ name, details, startTime: performance.now(), parentPath });
+    const fullPath = parentPath ? `${parentPath} > ${name}` : name;
+    this.addLogEntry('subphase_start', fullPath, undefined, details);
   }
 
-  public popContext(): void {
+  public popContext(expectedName?: string): void {
     if (!this.enabled || this.contextStack.length === 0) return;
-    const frame = this.contextStack.pop();
+    let frame: ContextFrame | undefined;
+    if (expectedName !== undefined) {
+      let idx = -1;
+      for (let i = this.contextStack.length - 1; i >= 0; i--) {
+        if (this.contextStack[i].name === expectedName) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx === -1) return;
+      frame = this.contextStack.splice(idx, 1)[0];
+    } else {
+      frame = this.contextStack.pop();
+    }
     if (!frame) return;
     const durationMs = Number((performance.now() - frame.startTime).toFixed(2));
-    const contextPath = this.getContextPath()
-      ? `${this.getContextPath()} > ${frame.name}`
-      : frame.name;
+    const contextPath = frame.parentPath ? `${frame.parentPath} > ${frame.name}` : frame.name;
     this.completedSubPhases.push({
       subPhaseName: frame.name,
       durationMs,
@@ -297,13 +332,13 @@ class LoadDebugProfilerImpl {
       const result = fn();
       if (result && typeof (result as unknown as Promise<unknown>).then === 'function') {
         return (result as unknown as Promise<unknown>).finally(() => {
-          this.popContext();
+          this.popContext(name);
         }) as T;
       }
-      this.popContext();
+      this.popContext(name);
       return result;
     } catch (e) {
-      this.popContext();
+      this.popContext(name);
       throw e;
     }
   }
@@ -375,6 +410,7 @@ class LoadDebugProfilerImpl {
   public markPluginOnloadEnd(): void {
     if (!this.enabled || this.onloadStartTime === null) return;
     this.onloadEndTime = performance.now();
+    this.stopLagMonitor();
     this.addLogEntry(
       'info',
       'Plugin onload() finished',
@@ -415,7 +451,7 @@ class LoadDebugProfilerImpl {
       calendarName,
       startTime: performance.now()
     });
-    this.pushContext(`Provider: ${calendarName}`);
+    this.pushContext(`Provider: ${calendarName} [${calendarId}]`);
     this.addLogEntry('provider_start', `${stageName} > ${calendarName}`);
   }
 
@@ -451,7 +487,7 @@ class LoadDebugProfilerImpl {
       durationMs,
       `events: ${eventCount}, success: ${success}`
     );
-    this.popContext();
+    this.popContext(`Provider: ${provider.calendarName} [${calendarId}]`);
   }
 
   public endStage(stageName: string): void {
@@ -467,7 +503,7 @@ class LoadDebugProfilerImpl {
       providers: [...stage.completedProviders]
     });
     this.addLogEntry('stage_end', stageName, durationMs);
-    this.popContext();
+    this.popContext(stageName);
   }
 
   public startPhase(phaseName: string): void {
@@ -486,7 +522,7 @@ class LoadDebugProfilerImpl {
     }
     this.currentPhases.delete(phaseName);
     this.completedPhases.push({ phaseName, durationMs });
-    this.popContext();
+    this.popContext(`Phase: ${phaseName}`);
   }
 
   public endPopulate(): void {

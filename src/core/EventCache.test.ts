@@ -1858,6 +1858,385 @@ describe('editable calendars', () => {
           expect(passedEvent.endTime).toBe('00:30');
         }
       });
+
+      it('deduplicates concurrent syncCalendar calls and idempotent processProviderUpdates additions', async () => {
+        const taskEvent = mockEvent();
+        const [cache] = makeEditableCache([[taskEvent, mockLocation()]]);
+        await cache.populate();
+
+        // Fire concurrent syncCalendar calls with identical payload on the registered 'test' calendar
+        await Promise.all([
+          cache.syncCalendar('test', [[taskEvent, mockLocation()]]),
+          cache.syncCalendar('test', [[taskEvent, mockLocation()]])
+        ]);
+        expect(cache.store.getEventsInCalendar('test')).toHaveLength(1);
+        expect(cache.getAllEvents()[0].events).toHaveLength(1);
+
+        // Fire duplicate addition via processProviderUpdates on 'test'
+        await cache.processProviderUpdates('test', {
+          additions: [{ event: taskEvent, location: mockLocation() }],
+          updates: [],
+          deletions: []
+        });
+        expect(cache.store.getEventsInCalendar('test')).toHaveLength(1);
+        expect(cache.getAllEvents()[0].events).toHaveLength(1);
+      });
+
+      it('updates EventStore pathIndex when only location changes in syncCalendar', async () => {
+        const remoteEvent = mockEvent();
+        const [cache] = makeEditableCache([[remoteEvent, null]]);
+        await cache.populate();
+
+        expect(cache.store.getEventsInFile({ path: 'Linked.md' })).toHaveLength(0);
+
+        await cache.syncCalendar('test', [
+          [remoteEvent, { file: { path: 'Linked.md' }, lineNumber: undefined }]
+        ]);
+        expect(cache.store.getEventsInFile({ path: 'Linked.md' })).toHaveLength(1);
+      });
+
+      it('preserves surviving globalIdentifier mapping when cleaning up a duplicate in store', async () => {
+        const { IdentifierMapManager } = await import('../providers/IdentifierMapManager');
+        const mapMgr = new IdentifierMapManager(
+          () => null,
+          () =>
+            ({
+              computeSyncKey: (e: OFCEvent) => e.uid || e.title,
+              getEventHandle: (e: OFCEvent) => ({ persistentId: e.uid || e.title })
+            }) as unknown as CalendarProvider<unknown>
+        );
+        const ev = mockEvent();
+        mapMgr.addMapping(ev, 'test', 'session-1');
+        mapMgr.addMapping(ev, 'test', 'session-2');
+        // Removing stale session-1 must NOT delete globalIdentifier -> session-2
+        mapMgr.removeMapping('session-1');
+        await expect(mapMgr.getSessionId(`test::${ev.uid}`)).resolves.toBe('session-2');
+      });
+
+      it('syncFile scoped to managedCalendarIds does not delete events from unmanaged calendars', async () => {
+        const taskEvent = mockEvent();
+        const [cache] = makeEditableCache([
+          [taskEvent, { file: { path: 'Daily.md' }, lineNumber: 1 }]
+        ]);
+        await cache.populate();
+
+        await cache.syncFile({ path: 'Daily.md' }, [], ['other_local_cal']);
+        expect(cache.getAllEvents()[0].events).toHaveLength(1);
+      });
+
+      it('does not drop syncCalendar even while isBulkUpdating is true', async () => {
+        const ev1 = mockEvent();
+        const ev2 = mockEvent();
+        const [cache] = makeEditableCache([[ev1, mockLocation()]]);
+        await cache.populate();
+
+        cache.isBulkUpdating = true;
+        await cache.syncCalendar('test', [
+          [ev1, mockLocation()],
+          [ev2, mockLocation()]
+        ]);
+        cache.isBulkUpdating = false;
+
+        expect(cache.store.getEventsInCalendar('test')).toHaveLength(2);
+      });
+
+      it('ignores stale in-flight populate() callbacks and does not clobber newer populatePromise after reset()', async () => {
+        const staleEvent = mockEvent();
+        const freshEvent = mockEvent();
+        let resolveStale!: () => void;
+        let callCount = 0;
+
+        const mockPlugin = {
+          settings: {
+            ...DEFAULT_SETTINGS,
+            calendarSources: [{ id: 'test', type: 'local', color: 'red' }]
+          },
+          providerRegistry: {
+            getAllSources: () => [{ id: 'test', type: 'local', color: 'red' }],
+            getSource: () => ({ id: 'test', type: 'local', color: 'red' }),
+            getInstance: () => ({
+              getCapabilities: () => ({ canCreate: false, canEdit: false, canDelete: false })
+            }),
+            generateId: withCounter(x => x, 'id-'),
+            buildMap: jest.fn(),
+            clearIdentifierMap: jest.fn(),
+            addMapping: jest.fn(),
+            removeMapping: jest.fn(),
+            computeSyncKeyForEvent: (e: OFCEvent, calId: string) => `${calId}::${e.uid || e.title}`,
+            fetchAllByPriority: async (
+              onProviderComplete?: (
+                calId: string,
+                events: [OFCEvent, EventLocation | null][]
+              ) => Promise<void>,
+              onAllComplete?: () => Promise<void>
+            ) => {
+              const myCall = ++callCount;
+              if (myCall === 1) {
+                await new Promise<void>(resolve => {
+                  resolveStale = resolve;
+                });
+                await onProviderComplete?.('test', [[staleEvent, null]]);
+                await onAllComplete?.();
+              } else {
+                await onProviderComplete?.('test', [[freshEvent, null]]);
+                await onAllComplete?.();
+              }
+            }
+          }
+        } as unknown as FullCalendarPlugin;
+
+        setPluginStateFromMock(mockPlugin);
+        const cache = new EventCache(mockPlugin);
+        cache.reset();
+
+        const p1 = cache.populate();
+        cache.reset();
+        const p2 = cache.populate();
+        await p2;
+
+        resolveStale();
+        await p1;
+
+        const stored = cache.store.getEventsInCalendar('test');
+        expect(stored).toHaveLength(1);
+        expect(stored[0].event.uid).toBe(freshEvent.uid);
+      });
+
+      it('CoalescedRunner preserves single-flight across cancel() and synchronous re-entrancy', async () => {
+        const { CoalescedRunner } = await import('../utils/async');
+        const runner = new CoalescedRunner();
+        let activeCount = 0;
+        let maxConcurrent = 0;
+        let resolveFirst!: () => void;
+        let secondRan = false;
+        let reentrantRan = false;
+
+        const p1 = runner.run(async () => {
+          activeCount++;
+          maxConcurrent = Math.max(maxConcurrent, activeCount);
+          // Synchronous re-entrancy inside task prefix must queue, not run concurrently.
+          void runner.run(async () => {
+            activeCount++;
+            maxConcurrent = Math.max(maxConcurrent, activeCount);
+            reentrantRan = true;
+            activeCount--;
+          });
+          await new Promise<void>(resolve => {
+            resolveFirst = resolve;
+          });
+          activeCount--;
+        });
+
+        expect(reentrantRan).toBe(false);
+        expect(maxConcurrent).toBe(1);
+
+        // Cancel while p1 is still in flight, then immediately schedule p2 -> must wait for p1.
+        runner.cancel();
+        const p2 = runner.run(async () => {
+          activeCount++;
+          maxConcurrent = Math.max(maxConcurrent, activeCount);
+          secondRan = true;
+          activeCount--;
+        });
+
+        expect(secondRan).toBe(false);
+        resolveFirst();
+        await Promise.all([p1, p2]);
+        expect(secondRan).toBe(true);
+        expect(maxConcurrent).toBe(1);
+      });
+
+      it('processProviderUpdates resolves persistentId inside syncChain after yielding syncCalendar', async () => {
+        const taskEvent = mockEvent();
+        const updatedEvent: OFCEvent = { ...taskEvent, title: 'Updated Title' };
+        const [cache] = makeEditableCache([[taskEvent, mockLocation()]]);
+        await cache.populate();
+
+        // Clear and run a syncCalendar followed immediately by a persistentId update
+        cache.reset();
+        const syncPromise = cache.syncCalendar('test', [[taskEvent, mockLocation()]]);
+        const updatePromise = cache.processProviderUpdates('test', {
+          additions: [],
+          updates: [
+            {
+              persistentId: taskEvent.uid!,
+              event: updatedEvent,
+              location: mockLocation()
+            }
+          ],
+          deletions: []
+        });
+
+        await Promise.all([syncPromise, updatePromise]);
+        const stored = cache.store.getEventsInCalendar('test');
+        expect(stored).toHaveLength(1);
+        expect(stored[0].event.title).toBe('Updated Title');
+      });
+
+      it('calls provider.onCacheReset() on EventCache.reset()', () => {
+        const onCacheReset = jest.fn();
+        const taskEvent = mockEvent();
+        const [cache] = makeEditableCache([[taskEvent, mockLocation()]]);
+        const inst = PluginState.getProviderRegistry().getInstance('test') as unknown as {
+          onCacheReset?: () => void;
+        };
+        inst.onCacheReset = onCacheReset;
+
+        cache.reset();
+        expect(onCacheReset).toHaveBeenCalledTimes(1);
+      });
+
+      it('ref-counts beginBulkUpdate/endBulkUpdate so overlapping bulk updates stay guarded', () => {
+        const taskEvent = mockEvent();
+        const [cache] = makeEditableCache([[taskEvent, mockLocation()]]);
+        const internalCtx = (
+          cache as unknown as { syncHandler: { ctx: { isBulkUpdating: () => boolean } } }
+        ).syncHandler.ctx;
+
+        cache.beginBulkUpdate();
+        cache.beginBulkUpdate();
+        expect(internalCtx.isBulkUpdating()).toBe(true);
+
+        cache.endBulkUpdate();
+        expect(internalCtx.isBulkUpdating()).toBe(true);
+
+        cache.endBulkUpdate();
+        expect(internalCtx.isBulkUpdating()).toBe(false);
+      });
+
+      it('still processes syncFile during beginBulkUpdate so local edits are not dropped', async () => {
+        const initial: OFCEvent = { ...mockEvent(), title: 'Initial Event', uid: 'Daily.md::0' };
+        const loc0 = { file: { path: 'Daily.md' } as unknown as TFile, lineNumber: 0 };
+        const [cache] = makeEditableCache([[initial, loc0]]);
+        await cache.populate();
+
+        cache.beginBulkUpdate();
+        try {
+          const updated: OFCEvent = { ...mockEvent(), title: 'Locally Edited', uid: 'Daily.md::0' };
+          await cache.syncFile(
+            { path: 'Daily.md' },
+            [{ event: updated, location: loc0, calendarId: 'test' }],
+            ['test']
+          );
+          const stored = cache.store.getEventsInCalendar('test');
+          expect(stored).toHaveLength(1);
+          expect(stored[0].event.title).toBe('Locally Edited');
+        } finally {
+          cache.endBulkUpdate();
+        }
+      });
+
+      it('handles cascading intra-batch line/UID shifts in processProviderUpdates without collision', async () => {
+        const taskA: OFCEvent = {
+          ...mockEvent(),
+          title: 'Task A',
+          uid: 'Daily.md::1'
+        };
+        const taskB: OFCEvent = {
+          ...mockEvent(),
+          title: 'Task B',
+          uid: 'Daily.md::2'
+        };
+        const loc1 = { file: { path: 'Daily.md' } as unknown as TFile, lineNumber: 1 };
+        const loc2 = { file: { path: 'Daily.md' } as unknown as TFile, lineNumber: 2 };
+        const loc3 = { file: { path: 'Daily.md' } as unknown as TFile, lineNumber: 3 };
+        const [cache] = makeEditableCache([
+          [taskA, loc1],
+          [taskB, loc2]
+        ]);
+        await cache.populate();
+        const beforeIds = cache.store.getEventsInCalendar('test').map(e => ({
+          id: e.id,
+          title: e.event.title
+        }));
+        const idA = beforeIds.find(e => e.title === 'Task A')?.id;
+        const idB = beforeIds.find(e => e.title === 'Task B')?.id;
+        expect(idA).toBeTruthy();
+        expect(idB).toBeTruthy();
+
+        const reg = PluginState.getProviderRegistry() as unknown as {
+          getSessionId?: (gid: string) => Promise<string | null>;
+        };
+        reg.getSessionId = jest.fn(async (gid: string) => {
+          if (gid === 'test::Daily.md::1') return idA ?? null;
+          if (gid === 'test::Daily.md::2') return idB ?? null;
+          return null;
+        });
+
+        // Cascading shift: Task B moves 2->3 while Task A moves 1->2 in the same batch.
+        await cache.processProviderUpdates('test', {
+          additions: [],
+          updates: [
+            {
+              persistentId: 'Daily.md::1',
+              event: { ...taskA, uid: 'Daily.md::2' },
+              location: loc2
+            },
+            {
+              persistentId: 'Daily.md::2',
+              event: { ...taskB, uid: 'Daily.md::3' },
+              location: loc3
+            }
+          ],
+          deletions: []
+        });
+
+        const after = cache.store.getEventsInCalendar('test');
+        expect(after).toHaveLength(2);
+        const afterA = after.find(e => e.event.title === 'Task A');
+        const afterB = after.find(e => e.event.title === 'Task B');
+        expect(afterA?.id).toBe(idA);
+        expect(afterA?.event.uid).toBe('Daily.md::2');
+        expect(afterB?.id).toBe(idB);
+        expect(afterB?.event.uid).toBe('Daily.md::3');
+      });
+
+      it('makes beginBulkUpdate/beginCalendarMutation release tokens safe no-ops after cache.reset()', () => {
+        const taskEvent = mockEvent();
+        const [cache] = makeEditableCache([[taskEvent, mockLocation()]]);
+        const internalCtx = (
+          cache as unknown as { syncHandler: { ctx: { isBulkUpdating: () => boolean } } }
+        ).syncHandler.ctx;
+
+        const staleBulkRelease = cache.beginBulkUpdate();
+        const staleMutRelease = cache.beginCalendarMutation('test');
+        cache.reset();
+
+        const freshBulkRelease = cache.beginBulkUpdate();
+        const freshMutRelease = cache.beginCalendarMutation('test');
+
+        // Stale pre-reset closures must NOT decrement post-reset counters
+        staleBulkRelease();
+        staleMutRelease();
+        expect(internalCtx.isBulkUpdating()).toBe(true);
+        expect(cache.hasActiveCalendarMutation('test')).toBe(true);
+
+        freshBulkRelease();
+        freshMutRelease();
+        expect(internalCtx.isBulkUpdating()).toBe(false);
+        expect(cache.hasActiveCalendarMutation('test')).toBe(false);
+      });
+
+      it('adds two distinct events in the same processProviderUpdates additions batch even with identical syncKey', async () => {
+        const [cache] = makeEditableCache([]);
+        await cache.populate();
+
+        const ev1: OFCEvent = { ...mockEvent(), title: 'Same Key Event', uid: 'shared-key' };
+        const ev2: OFCEvent = { ...mockEvent(), title: 'Same Key Event', uid: 'shared-key' };
+        const loc1 = { file: { path: 'A.md' } as unknown as TFile, lineNumber: 1 };
+        const loc2 = { file: { path: 'B.md' } as unknown as TFile, lineNumber: 2 };
+
+        await cache.processProviderUpdates('test', {
+          additions: [
+            { event: ev1, location: loc1 },
+            { event: ev2, location: loc2 }
+          ],
+          updates: [],
+          deletions: []
+        });
+
+        expect(cache.store.getEventsInCalendar('test')).toHaveLength(2);
+      });
     });
   });
 });

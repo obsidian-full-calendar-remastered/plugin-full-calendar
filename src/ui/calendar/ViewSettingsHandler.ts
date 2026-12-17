@@ -29,11 +29,23 @@ export class ViewSettingsHandler {
   private mountedWorkspaceName: string | null = null;
   private mountedInitialView = 'null';
   private mountedDefaultDate: string | null = null;
+  private mountedFingerprint = '';
+  private hasPendingUpdateDuringMount = false;
 
   constructor(
     private ctx: ViewContext,
     private getRenderConfig: () => ResolvedCalendarProps | null
   ) {}
+
+  private computeSettingsFingerprint(settings: FullCalendarSettings): string {
+    const {
+      sidebarConfig: _sidebarConfig,
+      taskBacklogLastProviderId: _taskBacklogLastProviderId,
+      caldavTaskInboxLastCalendarId: _caldavTaskInboxLastCalendarId,
+      ...calendarRelevant
+    } = settings;
+    return JSON.stringify(calendarRelevant);
+  }
 
   public recordMountedState(
     settings: FullCalendarSettings,
@@ -44,6 +56,20 @@ export class ViewSettingsHandler {
       settings.workspaces.find(w => w.id === settings.activeWorkspace)?.name ?? null;
     this.mountedInitialView = JSON.stringify(renderConfig.initialView ?? null);
     this.mountedDefaultDate = renderConfig.defaultDate ?? null;
+    this.mountedFingerprint = this.computeSettingsFingerprint(settings);
+  }
+
+  public consumePendingUpdateDuringMount(): boolean {
+    const pending = this.hasPendingUpdateDuringMount;
+    this.hasPendingUpdateDuringMount = false;
+    return pending;
+  }
+
+  public unregister(): void {
+    if (this.eventRef) {
+      this.ctx.app.workspace.offref(this.eventRef);
+      this.eventRef = null;
+    }
   }
 
   /**
@@ -54,10 +80,26 @@ export class ViewSettingsHandler {
 
     this.eventRef = customWorkspace.on('full-calendar:settings-updated', updatedSettings => {
       void (async () => {
+        if (this.ctx.isUnloaded) {
+          return;
+        }
+        if (this.ctx.isMounting) {
+          this.hasPendingUpdateDuringMount = true;
+          return;
+        }
         const cal = this.ctx.fullCalendarView;
         const renderConfig = this.getRenderConfig();
         const viewEnhancer = this.ctx.viewEnhancer;
         if (!cal || !renderConfig || !viewEnhancer) {
+          if (updatedSettings.calendarSources.some(s => s.type !== 'FOR_TEST_ONLY')) {
+            void this.ctx.refreshView();
+          }
+          return;
+        }
+
+        const nextFingerprint = this.computeSettingsFingerprint(updatedSettings);
+        const hasBasisQuery = Boolean(viewEnhancer.getActiveWorkspace()?.basisQueryPath);
+        if (!hasBasisQuery && nextFingerprint === this.mountedFingerprint) {
           return;
         }
 
@@ -65,12 +107,13 @@ export class ViewSettingsHandler {
         const prevCategorization = Boolean(renderConfig.enableAdvancedCategorization);
         viewEnhancer.updateSettings(updatedSettings);
 
-        if (viewEnhancer.getActiveWorkspace()?.basisQueryPath) {
+        if (hasBasisQuery) {
           await viewEnhancer.reloadBasesFilter();
-          if (seq !== this.updateSeq || this.ctx.fullCalendarView !== cal) {
+          if (this.ctx.isUnloaded || seq !== this.updateSeq || this.ctx.fullCalendarView !== cal) {
             return;
           }
         }
+        this.mountedFingerprint = nextFingerprint;
 
         const calendarConfig = viewEnhancer.getCalendarConfig();
         const resolvedProps = resolveCalendarRenderConfig(calendarConfig, updatedSettings, {
@@ -84,6 +127,7 @@ export class ViewSettingsHandler {
         const nextDefaultDate = resolvedProps.defaultDate ?? null;
 
         if (
+          !updatedSettings.calendarSources.some(s => s.type !== 'FOR_TEST_ONLY') ||
           (!prevCategorization && Boolean(resolvedProps.enableAdvancedCategorization)) ||
           nextWorkspaceId !== this.mountedWorkspaceId ||
           nextWorkspaceName !== this.mountedWorkspaceName ||
@@ -140,7 +184,5 @@ export class ViewSettingsHandler {
         calWithHelpers.refreshMobileAgenda?.();
       })();
     });
-
-    this.ctx.plugin.registerEvent(this.eventRef);
   }
 }

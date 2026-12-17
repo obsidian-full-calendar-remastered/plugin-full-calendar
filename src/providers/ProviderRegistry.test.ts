@@ -298,7 +298,11 @@ describe('ProviderRegistry Unit Tests', () => {
       registry.updateSources([testSource]);
 
       await registry.handleFileDelete('events/OldName.md');
-      expect(mockCache.syncFile).toHaveBeenCalledWith({ path: 'events/OldName.md' }, []);
+      expect(mockCache.syncFile).toHaveBeenCalledWith(
+        { path: 'events/OldName.md' },
+        [],
+        ['local_1']
+      );
 
       const mockNewFile = Object.assign(new TFile(), { path: 'events/NewName.md' });
       await registry.handleFileUpdate(mockNewFile);
@@ -312,7 +316,8 @@ describe('ProviderRegistry Unit Tests', () => {
             event: mockEvent,
             calendarId: 'local_1'
           })
-        ])
+        ]),
+        ['local_1']
       );
     });
 
@@ -443,6 +448,161 @@ describe('ProviderRegistry Unit Tests', () => {
       await reloadPromise;
 
       expect(mockCache.syncCalendar).not.toHaveBeenCalled();
+    });
+
+    it('coalesces concurrent reloadProvider calls for the same calendarId', async () => {
+      let resolveFirstGetEvents!: (events: OFCEvent[]) => void;
+      const instance = {
+        getEvents: jest
+          .fn()
+          .mockImplementationOnce(
+            () =>
+              new Promise<OFCEvent[]>(resolve => {
+                resolveFirstGetEvents = resolve;
+              })
+          )
+          .mockResolvedValue([])
+      };
+
+      const instances = (registry as unknown as { instances: Map<string, unknown> }).instances;
+      instances.set('cal-coalesce', instance);
+
+      const reloadFn = (
+        registry as unknown as { reloadProvider: (id: string) => Promise<void> }
+      ).reloadProvider.bind(registry);
+
+      const p1 = reloadFn('cal-coalesce');
+      const p2 = reloadFn('cal-coalesce');
+
+      expect(instance.getEvents).toHaveBeenCalledTimes(1);
+      resolveFirstGetEvents([]);
+      await Promise.all([p1, p2]);
+      // Second call queued a single trailing reload and p2 awaited its completion.
+      expect(instance.getEvents).toHaveBeenCalledTimes(2);
+    });
+
+    it('skips handleFileUpdate and handleFileDelete when cache is uninitialized and not populating', async () => {
+      (mockCache as unknown as { initialized: boolean; isPopulating: boolean }).initialized = false;
+      (mockCache as unknown as { initialized: boolean; isPopulating: boolean }).isPopulating =
+        false;
+      const mockFile = Object.assign(new TFile(), { path: 'events/Note.md' });
+
+      await registry.handleFileUpdate(mockFile);
+      await registry.handleFileDelete('events/Note.md');
+
+      expect(mockCache.syncFile).not.toHaveBeenCalled();
+    });
+
+    it('includes a provider in handleFileUpdate when store already has events for that file even if isFileRelevant returns false', async () => {
+      const mockFile = Object.assign(new TFile(), { path: 'events/Demoted.md' });
+      const mockInstance = {
+        isRemote: false,
+        isFileRelevant: jest.fn().mockReturnValue(false),
+        getEventsInFile: jest.fn().mockResolvedValue([])
+      };
+
+      (registry as unknown as { instances: Map<string, unknown> }).instances.set(
+        'bases_1',
+        mockInstance
+      );
+      registry.updateSources([
+        {
+          type: 'bases',
+          id: 'bases_1',
+          name: 'Bases',
+          basePath: 'test.base',
+          color: '#000'
+        } as unknown as Parameters<typeof registry.updateSources>[0][number]
+      ]);
+
+      (mockCache.store as unknown as { getEventsInFile: jest.Mock }).getEventsInFile = jest
+        .fn()
+        .mockReturnValue([{ calendarId: 'bases_1', id: 'e1' }]);
+
+      await registry.handleFileUpdate(mockFile);
+
+      expect(mockInstance.getEventsInFile).toHaveBeenCalledWith(mockFile);
+      expect(mockCache.syncFile).toHaveBeenCalledWith(mockFile, [], ['bases_1']);
+    });
+
+    it('purges all indexed child file paths when handleFileDelete is called with a folder path', async () => {
+      const mockInstance = {
+        isRemote: false,
+        getEventsInFile: jest.fn().mockResolvedValue([])
+      };
+      (registry as unknown as { instances: Map<string, unknown> }).instances.set(
+        'local_1',
+        mockInstance
+      );
+      (
+        mockCache.store as unknown as { getIndexedPathsMatchingPrefix?: jest.Mock }
+      ).getIndexedPathsMatchingPrefix = jest
+        .fn()
+        .mockReturnValue(['events/sub/One.md', 'events/sub/Two.md']);
+
+      await registry.handleFileDelete('events/sub');
+
+      expect(mockCache.syncFile).toHaveBeenCalledWith(
+        { path: 'events/sub/One.md' },
+        [],
+        ['local_1']
+      );
+      expect(mockCache.syncFile).toHaveBeenCalledWith(
+        { path: 'events/sub/Two.md' },
+        [],
+        ['local_1']
+      );
+    });
+
+    it('ignores empty or root folder paths in handleFileDelete to prevent full-store wipes', async () => {
+      const mockInstance = {
+        isRemote: false,
+        getEventsInFile: jest.fn().mockResolvedValue([])
+      };
+      (registry as unknown as { instances: Map<string, unknown> }).instances.set(
+        'local_1',
+        mockInstance
+      );
+
+      await registry.handleFileDelete('');
+      await registry.handleFileDelete('/');
+
+      expect(mockCache.syncFile).not.toHaveBeenCalled();
+    });
+
+    it('does not resurrect events when handleFileDelete runs while handleFileUpdate is in-flight', async () => {
+      let resolveRead!: (value: unknown[]) => void;
+      const readPromise = new Promise<unknown[]>(resolve => {
+        resolveRead = resolve;
+      });
+      const mockInstance = {
+        isRemote: false,
+        isFileRelevant: jest.fn().mockReturnValue(true),
+        getEventsInFile: jest.fn().mockReturnValue(readPromise)
+      };
+      (registry as unknown as { instances: Map<string, unknown> }).instances.set(
+        'local_1',
+        mockInstance
+      );
+      registry.updateSources([
+        {
+          type: 'fullnote',
+          id: 'local_1',
+          name: 'Local',
+          directory: 'events',
+          color: '#000'
+        } as unknown as Parameters<typeof registry.updateSources>[0][number]
+      ]);
+
+      const file = Object.assign(new TFile(), { path: 'events/Race.md' });
+      const updatePromise = registry.handleFileUpdate(file);
+      const deletePromise = registry.handleFileDelete('events/Race.md');
+
+      resolveRead([[{ title: 'Ghost Event', type: 'single', date: '2026-06-01' }, null]]);
+      await Promise.all([updatePromise, deletePromise]);
+
+      expect(mockCache.syncFile).toHaveBeenCalledTimes(1);
+      expect(mockCache.syncFile).toHaveBeenCalledWith({ path: 'events/Race.md' }, [], ['local_1']);
     });
   });
 });

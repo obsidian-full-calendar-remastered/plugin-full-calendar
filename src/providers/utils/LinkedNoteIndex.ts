@@ -1,7 +1,18 @@
 import { App, TFile, EventRef } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
 import { OFCEvent, isRecurringEvent } from '../../types';
-import { parseUniqueSuffixNumber, normalizeLinkedNotesDirectory } from './noteUtils';
+import {
+  parseUniqueSuffixNumber,
+  normalizeLinkedNotesDirectory,
+  waitForMetadataWithTimeout
+} from './noteUtils';
+import {
+  collectMarkdownFilesInFolder,
+  isPathInFolder,
+  normalizeFolderPrefix,
+  normalizeVaultPath
+} from '../../utils/vaultPathUtils';
+import { ObsidianIO } from '../../ObsidianAdapter';
 
 export class LinkedNoteIndex {
   private app: App;
@@ -29,7 +40,24 @@ export class LinkedNoteIndex {
     }
 
     const unresolvedFiles: TFile[] = [];
-    const files = this.app.vault.getMarkdownFiles();
+    let files: TFile[];
+    const hasGetRoot = typeof this.app.vault.getRoot === 'function';
+    if (dir === '/') {
+      files = this.app.vault.getMarkdownFiles();
+    } else {
+      const folder =
+        typeof this.app.vault.getAbstractFileByPath === 'function'
+          ? this.app.vault.getAbstractFileByPath(dir)
+          : null;
+      if (folder && 'children' in folder) {
+        files = collectMarkdownFilesInFolder(folder as unknown as { children?: unknown[] });
+      } else if (hasGetRoot) {
+        // Real Vault API where configured folder does not exist yet: avoid full-vault scan.
+        return [];
+      } else {
+        files = this.app.vault.getMarkdownFiles();
+      }
+    }
 
     for (const file of files) {
       if (this.isFileInDirectory(file)) {
@@ -308,8 +336,7 @@ export class LinkedNoteIndex {
   private isFileInDirectory(file: TFile): boolean {
     const normalizedDir = this.getNormalizedDirectory();
     if (!normalizedDir) return false;
-    if (normalizedDir === '/') return true;
-    return file.path.startsWith(`${normalizedDir}/`);
+    return isPathInFolder(file.path, normalizedDir);
   }
 
   public initialize(): void {
@@ -373,15 +400,18 @@ export class LinkedNoteIndex {
     const appWithMetadata = this.app as App & {
       waitForMetadata?: (file: TFile) => Promise<unknown>;
     };
-    if (typeof appWithMetadata.waitForMetadata !== 'function') {
-      return;
-    }
+    const fallbackIo =
+      typeof appWithMetadata.waitForMetadata !== 'function' ? new ObsidianIO(this.app) : null;
 
     let changed = false;
 
     for (const file of files) {
       try {
-        await appWithMetadata.waitForMetadata(file);
+        if (typeof appWithMetadata.waitForMetadata === 'function') {
+          await appWithMetadata.waitForMetadata(file);
+        } else if (fallbackIo) {
+          await waitForMetadataWithTimeout(fallbackIo, file, 1500);
+        }
       } catch {
         continue;
       }
@@ -579,6 +609,19 @@ export class LinkedNoteIndex {
     });
     this.eventRefs.push(changedRef);
 
+    const resolveMetaRef = (
+      this.app.metadataCache as unknown as {
+        on?: (name: string, cb: (file: TFile) => void) => EventRef;
+      }
+    ).on?.('resolve', file => {
+      if (file instanceof TFile && this.isFileInDirectory(file)) {
+        this.processFile(file);
+      }
+    });
+    if (resolveMetaRef) {
+      this.eventRefs.push(resolveMetaRef);
+    }
+
     const createRef = this.app.vault.on('create', file => {
       if (
         file instanceof TFile &&
@@ -593,6 +636,18 @@ export class LinkedNoteIndex {
     const deleteRef = this.app.vault.on('delete', file => {
       if (file instanceof TFile) {
         this.removePathFromIndex(file.path);
+      } else if (file && typeof file.path === 'string' && normalizeFolderPrefix(file.path)) {
+        let anyRemoved = false;
+        for (const p of Array.from(this.keyByPath.keys())) {
+          if (isPathInFolder(p, file.path)) {
+            if (this.removePathFromIndex(p, false)) {
+              anyRemoved = true;
+            }
+          }
+        }
+        if (anyRemoved) {
+          this.triggerReload();
+        }
       }
     });
     this.eventRefs.push(deleteRef);
@@ -618,6 +673,52 @@ export class LinkedNoteIndex {
             this.triggerReload();
           }
         } else if (removed) {
+          this.triggerReload();
+        }
+      } else if (
+        file &&
+        'children' in file &&
+        typeof file.path === 'string' &&
+        normalizeFolderPrefix(oldPath)
+      ) {
+        let changed = false;
+        const oldKeysSnapshot = new Map<string, string>();
+        for (const indexedPath of Array.from(this.keyByPath.keys())) {
+          if (isPathInFolder(indexedPath, oldPath)) {
+            const oldKey = this.keyByPath.get(indexedPath);
+            if (oldKey) {
+              oldKeysSnapshot.set(normalizeVaultPath(indexedPath), oldKey);
+            }
+            if (this.removePathFromIndex(indexedPath, false)) {
+              changed = true;
+            }
+          }
+        }
+        const normOldPrefix = normalizeFolderPrefix(oldPath);
+        const normNewPrefix = normalizeFolderPrefix(file.path);
+        const mdFiles = collectMarkdownFilesInFolder(file as unknown as { children?: unknown[] });
+        for (const mdFile of mdFiles) {
+          if (!this.isFileInDirectory(mdFile)) continue;
+          if (this.app.metadataCache.getFileCache(mdFile)) {
+            if (this.processFile(mdFile, false)) {
+              changed = true;
+            }
+          } else {
+            const normNewPath = normalizeVaultPath(mdFile.path);
+            const rel = normNewPath.startsWith(`${normNewPrefix}/`)
+              ? normNewPath.slice(normNewPrefix.length + 1)
+              : mdFile.name;
+            const candidateOldPath = normOldPrefix ? `${normOldPrefix}/${rel}` : rel;
+            const oldKey = oldKeysSnapshot.get(candidateOldPath);
+            if (oldKey) {
+              const { uid, recId } = this.parseCompoundKey(oldKey);
+              if (this.upsertFileMapping(mdFile, uid, recId || undefined, false)) {
+                changed = true;
+              }
+            }
+          }
+        }
+        if (changed) {
           this.triggerReload();
         }
       }

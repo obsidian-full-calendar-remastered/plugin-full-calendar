@@ -1,4 +1,4 @@
-import { CachedMetadata, moment as obsidianMoment, TFile, Vault } from 'obsidian';
+import { moment as obsidianMoment, TFile, Vault } from 'obsidian';
 import * as React from 'react';
 
 import {
@@ -48,10 +48,10 @@ import { HeadingInput } from '../../ui/components/forms/HeadingInput';
 import { PluginState } from '../../core/PluginState';
 import { resolveJournalsBridge } from '../journals/JournalsBridge';
 import { migrateJournalsSourceRename } from '../journals/JournalsSourceIdentity';
+import { waitForMetadataWithTimeout } from '../utils/noteUtils';
 
 type MomentFactory = typeof import('moment');
 const moment = obsidianMoment as unknown as MomentFactory;
-const METADATA_WAIT_TIMEOUT_MS = 1500;
 
 export type EditableEventResponse = [OFCEvent, EventLocation | null];
 
@@ -86,30 +86,6 @@ const JournalsHeadingInput: React.FC<{
   }, [journalId, plugin.app]);
 
   return React.createElement(HeadingInput, { value, headings: [...headings], onChange });
-};
-
-const waitForMetadataWithTimeout = async (
-  app: ObsidianInterface,
-  file: TFile,
-  timeoutMs = METADATA_WAIT_TIMEOUT_MS
-): Promise<CachedMetadata | null> => {
-  const existing = app.getMetadata(file);
-  if (existing) {
-    return existing;
-  }
-
-  try {
-    return await Promise.race([
-      app.waitForMetadata(file),
-      new Promise<null>(resolve => window.setTimeout(() => resolve(null), timeoutMs))
-    ]);
-  } catch (error) {
-    console.warn(
-      `Full Calendar: Failed while waiting for metadata for daily note file "${file.path}".`,
-      error
-    );
-    return null;
-  }
 };
 
 // Settings row component for Daily Note Provider
@@ -302,6 +278,7 @@ export class DailyNoteProvider
   }
 
   teardown(): void {
+    this.parseCache.destroy();
     if (this.noteSource instanceof JournalsDailyNoteSourceAdapter) {
       this.noteSource.teardown();
     }
@@ -388,6 +365,7 @@ export class DailyNoteProvider
       return cached;
     }
 
+    const cacheStamp = this.parseCache.captureStamp(file);
     const cache = this.app.getMetadata(file) || (await waitForMetadataWithTimeout(this.app, file));
     if (!cache) {
       return [];
@@ -395,20 +373,26 @@ export class DailyNoteProvider
 
     // PRE-FILTER: If the user configured a specific heading for Daily Notes (e.g. "Calendar"),
     // check if this file's metadata contains that heading. If not, skip reading the file!
-    if (this.source.heading && this.source.heading.trim()) {
-      const headingText = this.source.heading.trim();
+    const canCacheEmpty =
+      Boolean(cache.sections && cache.sections.length > 0) || file.stat?.size === 0;
+    const headingText = (this.source.heading ?? '').trim();
+    if (headingText) {
       const hasHeading = cache.headings?.some(h => h.heading === headingText);
       if (!hasHeading) {
         LoadDebugProfiler.recordDailyNotesStats({ preFiltered: 1 });
-        this.parseCache.set(file, []);
+        if (canCacheEmpty) {
+          this.parseCache.setIfCurrent(file, cacheStamp, []);
+        }
         return [];
       }
     }
 
-    const listItems = getListsUnderHeading(this.source.heading, cache);
+    const listItems = getListsUnderHeading(headingText, cache);
     if (listItems.length === 0) {
       LoadDebugProfiler.recordDailyNotesStats({ preFiltered: 1 });
-      this.parseCache.set(file, []);
+      if (canCacheEmpty) {
+        this.parseCache.setIfCurrent(file, cacheStamp, []);
+      }
       return [];
     }
 
@@ -423,7 +407,7 @@ export class DailyNoteProvider
       return [event, { file, lineNumber }];
     });
 
-    this.parseCache.set(file, result);
+    this.parseCache.setIfCurrent(file, cacheStamp, result);
     return result;
   }
 
@@ -485,13 +469,16 @@ export class DailyNoteProvider
 
     const eventToStore = await this._assignLocalUid(file, event);
 
-    const metadata = await this.app.waitForMetadata(file);
-    const headingInfo = metadata.headings?.find(h => h.heading === this.source.heading);
+    const headingText = (this.source.heading ?? '').trim();
+    const metadata = await waitForMetadataWithTimeout(this.app, file);
+    const headingInfo = headingText
+      ? metadata?.headings?.find(h => h.heading === headingText)
+      : undefined;
 
     const lineNumber = await this.app.rewrite(file, (contents: string) => {
       const { page, lineNumber } = addToHeading(
         contents,
-        { heading: headingInfo, item: eventToStore, headingText: this.source.heading },
+        { heading: headingInfo, item: eventToStore, headingText },
         this.source
       );
       return [page, lineNumber] as [string, number];
@@ -539,29 +526,28 @@ export class DailyNoteProvider
 
       Object.assign(newEventData, eventToStore);
 
-      // First, delete the line from the old file.
-      await this.app.rewrite(file, oldFileContents => {
-        const lines = oldFileContents.split('\n');
-        lines.splice(lineNumber, 1);
-        return lines.join('\n');
-      });
-
-      // Second, add the event to the new file and get its line number.
-      const metadata = await this.app.waitForMetadata(newFile);
-      const headingInfo = metadata.headings?.find(h => h.heading === this.source.heading);
-      // if (!headingInfo) {
-      //   throw new Error(
-      //     `Could not find heading ${this.source.heading} in daily note ${newFile.path}.`
-      //   );
-      // }
+      // First, add the event to the new file so a write failure never deletes the old event.
+      const headingText = (this.source.heading ?? '').trim();
+      const metadata = await waitForMetadataWithTimeout(this.app, newFile);
+      const headingInfo = headingText
+        ? metadata?.headings?.find(h => h.heading === headingText)
+        : undefined;
 
       const newLn = await this.app.rewrite(newFile, newFileContents => {
         const { page, lineNumber } = addToHeading(
           newFileContents,
-          { heading: headingInfo, item: eventToStore, headingText: this.source.heading },
+          { heading: headingInfo, item: eventToStore, headingText },
           this.source
         );
         return [page, lineNumber] as [string, number];
+      });
+
+      // Second, delete the line from the old file.
+      await this.app.rewrite(file, oldFileContents => {
+        const newline = oldFileContents.includes('\r\n') ? '\r\n' : '\n';
+        const lines = oldFileContents.split(/\r?\n/);
+        lines.splice(lineNumber, 1);
+        return lines.join(newline);
       });
 
       // Finally, return the authoritative new location to the cache.

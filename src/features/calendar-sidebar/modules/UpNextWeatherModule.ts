@@ -33,13 +33,24 @@ export class UpNextWeatherModule implements ISidebarModule {
   private store!: SidebarStateStore;
   private listEl!: HTMLElement;
   private weatherData: Record<string, WeatherInfo> | null = null;
-  private isFetchingWeather = false;
+  private weatherFetchPromise: Promise<void> | null = null;
+  private timeTickListener: (() => void) | null = null;
+  private isDestroyed = false;
+  private refreshSeq = 0;
 
   constructor(store: SidebarStateStore) {
     this.store = store;
   }
 
+  private formatLocalISODate(d: Date): string {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  }
+
   public mount(containerEl: HTMLElement, context: SidebarContext): void {
+    this.isDestroyed = false;
     this.context = context;
 
     this.section = new CollapsibleSection(containerEl, {
@@ -53,6 +64,20 @@ export class UpNextWeatherModule implements ISidebarModule {
     const bodyEl = this.section.getBodyEl();
     this.listEl = bodyEl.createDiv({ cls: 'ofc-upnext-list' });
 
+    try {
+      const cache = PluginState.getCache() as unknown as
+        { on?: (eventType: 'time-tick', cb: () => void) => () => void } | null | undefined;
+      if (typeof cache?.on === 'function') {
+        this.timeTickListener = cache.on('time-tick', () => {
+          if (!this.isDestroyed) {
+            void this.refreshData();
+          }
+        });
+      }
+    } catch {
+      // EventCache not initialized yet
+    }
+
     void this.refreshData();
   }
 
@@ -65,13 +90,21 @@ export class UpNextWeatherModule implements ISidebarModule {
   }
 
   private async refreshData(): Promise<void> {
-    if (!this.listEl) return;
+    if (this.isDestroyed || !this.listEl) return;
 
-    const items = this.getUpcomingItems();
-    this.section.setBadge(items.length > 0 ? String(items.length) : null);
+    const seq = ++this.refreshSeq;
+    const initialItems = this.getUpcomingItems();
+    this.section.setBadge(initialItems.length > 0 ? String(initialItems.length) : null);
+    this.renderItems(initialItems);
 
     await this.ensureWeatherData();
-    this.renderItems(items);
+    if (this.isDestroyed || seq !== this.refreshSeq || !this.listEl) {
+      return;
+    }
+
+    const latestItems = this.getUpcomingItems();
+    this.section.setBadge(latestItems.length > 0 ? String(latestItems.length) : null);
+    this.renderItems(latestItems);
   }
 
   private getUpcomingItems(): UpcomingItem[] {
@@ -112,22 +145,26 @@ export class UpNextWeatherModule implements ISidebarModule {
         // Fallback to store if occurrences not yet populated
       }
 
-      // 2. If occurrences didn't find anything, scan store single events
-      if (items.length === 0 && cache.store) {
+      // 2. If occurrences aren't built yet (e.g. cold cache in tests), scan store single events
+      if (items.length === 0 && !cache.initialized && cache.store) {
         const rawEvents = cache.store.getAllEvents();
         rawEvents.forEach(item => {
           const ev = item.event;
           if (ev.type !== 'single' || !ev.date || !ev.title) return;
 
+          const normalizeTime = (timeStr: string) =>
+            timeStr.split(':').length >= 3 ? timeStr : `${timeStr}:00`;
           const dateStr =
-            ev.allDay || !ev.startTime ? `${ev.date}T00:00:00` : `${ev.date}T${ev.startTime}:00`;
+            ev.allDay || !ev.startTime
+              ? `${ev.date}T00:00:00`
+              : `${ev.date}T${normalizeTime(ev.startTime)}`;
           const startDate = new Date(dateStr);
           if (isNaN(startDate.getTime())) return;
 
           const endDate = ev.allDay
             ? new Date(`${ev.endDate || ev.date}T23:59:59`)
             : ev.endTime
-              ? new Date(`${ev.endDate || ev.date}T${ev.endTime}:00`)
+              ? new Date(`${ev.endDate || ev.date}T${normalizeTime(ev.endTime)}`)
               : new Date(startDate.getTime() + 60 * 60 * 1000);
 
           if (endDate < now || startDate > endOfWindow) return;
@@ -156,32 +193,50 @@ export class UpNextWeatherModule implements ISidebarModule {
 
   private async ensureWeatherData(): Promise<void> {
     const settings = PluginState.getSettings();
-    if (settings.weatherHide || !settings.weatherLatitude || !settings.weatherLongitude) {
+    const { weatherHide, weatherLatitude, weatherLongitude } = settings;
+    if (weatherHide) {
+      this.weatherData = null;
+      return;
+    }
+    if (
+      weatherLatitude === null ||
+      weatherLatitude === undefined ||
+      weatherLongitude === null ||
+      weatherLongitude === undefined
+    ) {
       return;
     }
 
-    if (this.isFetchingWeather) return;
-
-    try {
-      this.isFetchingWeather = true;
-      const todayStr = new Date().toISOString().split('T')[0];
-      const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
-      const tomorrowStr = tomorrow.toISOString().split('T')[0];
-
-      const data = await fetchWeatherForecast(
-        settings.weatherLatitude,
-        settings.weatherLongitude,
-        todayStr,
-        tomorrowStr
-      );
-      if (data) {
-        this.weatherData = data;
-      }
-    } catch {
-      // Weather failure is non-blocking
-    } finally {
-      this.isFetchingWeather = false;
+    if (this.weatherFetchPromise) {
+      await this.weatherFetchPromise;
+      return;
     }
+
+    const fetchPromise = (async () => {
+      try {
+        const now = new Date();
+        const todayStr = this.formatLocalISODate(now);
+        const tomorrow = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+        const tomorrowStr = this.formatLocalISODate(tomorrow);
+
+        const data = await fetchWeatherForecast(
+          weatherLatitude,
+          weatherLongitude,
+          todayStr,
+          tomorrowStr
+        );
+        if (data) {
+          this.weatherData = data;
+        }
+      } catch {
+        // Weather failure is non-blocking
+      } finally {
+        this.weatherFetchPromise = null;
+      }
+    })();
+
+    this.weatherFetchPromise = fetchPromise;
+    await fetchPromise;
   }
 
   private renderItems(items: UpcomingItem[]): void {
@@ -229,9 +284,7 @@ export class UpNextWeatherModule implements ISidebarModule {
         timePill.setText(t('ui.sidebar.inMinutes', { minutes: diffMins }));
         timePill.addClass('is-soon');
       } else {
-        const hours = item.start.getHours().toString().padStart(2, '0');
-        const mins = item.start.getMinutes().toString().padStart(2, '0');
-        timePill.setText(`${hours}:${mins}`);
+        timePill.setText(this.formatTime(item.start));
       }
 
       // Bottom Row: Time details & Weather
@@ -282,16 +335,17 @@ export class UpNextWeatherModule implements ISidebarModule {
   }
 
   private getHourlyWeatherForDate(date: Date): HourlyForecast | null {
-    if (!this.weatherData) return null;
+    if (!this.weatherData || PluginState.getSettings().weatherHide) return null;
 
-    const dateStr = date.toISOString().split('T')[0];
+    const dateStr = this.formatLocalISODate(date);
     const dayData = this.weatherData[dateStr];
     if (!dayData || !dayData.hourly || dayData.hourly.length === 0) return null;
 
     const targetHour = date.getHours();
-    // Hourly data items have format "YYYY-MM-DDTHH:00"
+    // HourlyForecast.time may be "HH:mm" or "YYYY-MM-DDTHH:mm"
     const matched = dayData.hourly.find(h => {
-      const matchHour = parseInt(h.time.split('T')[1]?.split(':')[0] || '-1', 10);
+      const timePart = h.time.includes('T') ? h.time.split('T')[1] : h.time;
+      const matchHour = parseInt(timePart?.split(':')[0] || '-1', 10);
       return matchHour === targetHour;
     });
 
@@ -307,6 +361,14 @@ export class UpNextWeatherModule implements ISidebarModule {
   }
 
   public destroy(): void {
+    this.isDestroyed = true;
+    this.refreshSeq++;
+    if (this.timeTickListener) {
+      const cache = PluginState.getCache() as
+        { off?: (eventType: 'time-tick', cb: () => void) => void } | null | undefined;
+      cache?.off?.('time-tick', this.timeTickListener);
+      this.timeTickListener = null;
+    }
     this.section.destroy();
   }
 }

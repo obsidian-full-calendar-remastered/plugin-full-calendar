@@ -31,7 +31,18 @@ export class TasksIntegrationSettingsModal extends Modal {
             PluginState.getSettings().tasksIntegration.backlogDateTarget =
               value as TasksBacklogDateTarget;
             await PluginState.saveSettings();
-            PluginState.getProviderRegistry().refreshBacklogViews();
+            const registry = PluginState.getProviderRegistry();
+            for (const provider of registry.getActiveProviders()) {
+              const maybeBacklog = provider as unknown as {
+                taskService?: { invalidateUndatedCache?: () => void };
+                refreshTaskBacklogItems?: () => Promise<unknown>;
+              };
+              maybeBacklog.taskService?.invalidateUndatedCache?.();
+              if (provider.type === 'caldavtasks') {
+                void maybeBacklog.refreshTaskBacklogItems?.();
+              }
+            }
+            registry.refreshBacklogViews();
             this.onChange();
           });
       });
@@ -49,6 +60,17 @@ export class TasksIntegrationSettingsModal extends Modal {
             PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget =
               value as TasksDateTarget;
             await PluginState.saveSettings();
+            const registry = PluginState.getProviderRegistry();
+            for (const source of registry.getAllSources()) {
+              if (
+                source.id &&
+                (source.type === 'tasks' ||
+                  source.type === 'caldav' ||
+                  source.type === 'caldavtasks')
+              ) {
+                registry.reloadProviderNow(source.id);
+              }
+            }
             this.onChange();
           });
       });

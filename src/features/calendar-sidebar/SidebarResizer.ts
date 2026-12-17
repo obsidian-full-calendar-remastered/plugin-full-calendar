@@ -85,13 +85,19 @@ export class SidebarResizer {
 
     ownerWin.addEventListener('pointermove', this.boundPointerMove);
     ownerWin.addEventListener('pointerup', this.boundPointerUp);
+    ownerWin.addEventListener('pointercancel', this.boundPointerUp);
   }
 
   private handlePointerMove(e: PointerEvent): void {
     if (!this.isDragging) return;
 
+    const shellWidth = this.shellEl.getBoundingClientRect().width || this.shellEl.clientWidth;
+    const dynamicMax =
+      shellWidth > 0
+        ? Math.max(this.minWidth, Math.min(this.maxWidth, shellWidth - 310))
+        : this.maxWidth;
     const deltaX = e.clientX - this.startX;
-    const nextWidth = Math.max(this.minWidth, Math.min(this.maxWidth, this.startWidth + deltaX));
+    const nextWidth = Math.max(this.minWidth, Math.min(dynamicMax, this.startWidth + deltaX));
 
     this.currentWidth = nextWidth;
     this.onResize(nextWidth);
@@ -112,6 +118,7 @@ export class SidebarResizer {
     ownerDoc.body.removeClass('ofc-sidebar-is-resizing');
     ownerWin.removeEventListener('pointermove', this.boundPointerMove);
     ownerWin.removeEventListener('pointerup', this.boundPointerUp);
+    ownerWin.removeEventListener('pointercancel', this.boundPointerUp);
 
     this.store.setWidth(this.currentWidth);
     this.onResizeEnd(this.currentWidth);
@@ -123,6 +130,7 @@ export class SidebarResizer {
     ownerDoc.body.removeClass('ofc-sidebar-is-resizing');
     ownerWin.removeEventListener('pointermove', this.boundPointerMove);
     ownerWin.removeEventListener('pointerup', this.boundPointerUp);
+    ownerWin.removeEventListener('pointercancel', this.boundPointerUp);
     this.resizerEl.remove();
   }
 }

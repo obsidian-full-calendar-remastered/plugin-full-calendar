@@ -9,6 +9,8 @@ export interface ViewContext {
   containerEl: HTMLElement;
   contentEl: HTMLElement;
   inSidebar: boolean;
+  readonly isMounting?: boolean;
+  readonly isUnloaded?: boolean;
 
   get fullCalendarView(): Calendar | null;
   get viewEnhancer(): ViewEnhancer | null;

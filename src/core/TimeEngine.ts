@@ -91,7 +91,10 @@ export class TimeEngine {
   private intervalId: number | null = null;
   private occurrenceCache: EnrichedOFCEvent[] = [];
   private isBuildingCache = false;
+  private isCacheTruncated = false;
+  private cacheHorizonEnd: DateTime | null = null;
   private rebuildTimeout: number | null = null;
+  private runGeneration = 0;
 
   constructor(cache: EventCache) {
     this.cache = cache;
@@ -101,20 +104,27 @@ export class TimeEngine {
     if (this.intervalId !== null) {
       this.stop();
     }
+    const gen = ++this.runGeneration;
 
     return (async () => {
       // 1. Await the initial, critical build of the occurrence cache.
       await this.rebuildOccurrenceCache();
+      if (gen !== this.runGeneration) {
+        return;
+      }
 
       // 2. Immediate tick so subscribers receive initial state without waiting a minute.
       this.tick();
 
       // 3. Begin regular ticking.
-      this.intervalId = window.setInterval(() => this.tick(), CHECK_INTERVAL_MS);
+      if (gen === this.runGeneration) {
+        this.intervalId = window.setInterval(() => this.tick(), CHECK_INTERVAL_MS);
+      }
     })();
   }
 
   stop() {
+    this.runGeneration++;
     if (this.intervalId !== null) {
       window.clearInterval(this.intervalId);
       this.intervalId = null;
@@ -124,6 +134,8 @@ export class TimeEngine {
       this.rebuildTimeout = null;
     }
     this.occurrenceCache = [];
+    this.isCacheTruncated = false;
+    this.cacheHorizonEnd = null;
   }
 
   /**
@@ -134,22 +146,34 @@ export class TimeEngine {
     if (this.rebuildTimeout) {
       window.clearTimeout(this.rebuildTimeout);
     }
+    const gen = this.runGeneration;
     this.rebuildTimeout = window.setTimeout(() => {
-      void this.rebuildOccurrenceCache();
+      this.rebuildTimeout = null;
+      void (async () => {
+        await this.rebuildOccurrenceCache();
+        if (gen === this.runGeneration && this.intervalId !== null) {
+          this.tick(false);
+        }
+      })();
     }, 500); // 500ms debounce to batch rapid changes.
   }
 
-  private tick() {
+  private tick(allowReplenish = true) {
     const now = DateTime.now();
 
     // Prune past events from the cache that are no longer relevant.
-    const firstRelevantIndex = this.occurrenceCache.findIndex(occ => occ.end > now);
-    if (firstRelevantIndex > 0) {
-      this.occurrenceCache.splice(0, firstRelevantIndex);
+    if (this.occurrenceCache.some(occ => occ.end <= now)) {
+      this.occurrenceCache = this.occurrenceCache.filter(occ => occ.end > now);
     }
 
-    // If the cache is running low, trigger a background rebuild.
-    if (this.occurrenceCache.length < MAX_OCCURRENCES / 2) {
+    // Replenish when the count-truncated cache runs low OR the 7-day lookahead horizon is <= 2 days away.
+    const horizonRunningLow =
+      this.cacheHorizonEnd !== null && now.plus({ days: 2 }) >= this.cacheHorizonEnd;
+    if (
+      allowReplenish &&
+      ((this.isCacheTruncated && this.occurrenceCache.length < MAX_OCCURRENCES / 2) ||
+        horizonRunningLow)
+    ) {
       this.scheduleCacheRebuild();
     }
 
@@ -224,9 +248,12 @@ export class TimeEngine {
           } else {
             const start = parseEventDateTime(event.date, event.startTime, event.timezone);
             if (!start.isValid) continue;
-            const end = event.endTime
+            let end = event.endTime
               ? parseEventDateTime(event.endDate || event.date, event.endTime, event.timezone)
               : start.plus({ hours: 1 });
+            if (event.endTime && !event.endDate && end < start) {
+              end = end.plus({ days: 1 });
+            }
             if (end >= now) {
               newOccurrences.push({ id, event, location, start, end });
             }
@@ -237,13 +264,18 @@ export class TimeEngine {
             let dtstart: Date;
             if (event.type === 'rrule') {
               const dt = parseRecurringStart(event);
-              dtstart = dt.isValid ? dt.toJSDate() : new Date(event.startDate);
+              dtstart = dt.isValid
+                ? new Date(Date.UTC(dt.year, dt.month - 1, dt.day, dt.hour, dt.minute, dt.second))
+                : new Date(event.startDate);
             } else {
-              dtstart = parseEventDateTime(
+              const dt = parseEventDateTime(
                 event.startRecur || '1970-01-01',
                 event.allDay ? undefined : event.startTime,
                 event.allDay ? undefined : event.timezone
-              ).toJSDate();
+              );
+              dtstart = dt.isValid
+                ? new Date(Date.UTC(dt.year, dt.month - 1, dt.day, dt.hour, dt.minute, dt.second))
+                : new Date(Date.UTC(1970, 0, 1));
             }
 
             let ruleOptions: Partial<import('rrule').Options> = { dtstart };
@@ -287,7 +319,9 @@ export class TimeEngine {
                 ruleOptions.interval = event.repeatInterval;
               }
               if (event.endRecur) {
-                ruleOptions.until = parseEventDateTime(event.endRecur).endOf('day').toJSDate();
+                ruleOptions.until = DateTime.fromISO(event.endRecur, { zone: 'utc' })
+                  .endOf('day')
+                  .toJSDate();
               }
             } else {
               const parsed = rrulestr(event.rrule);
@@ -295,23 +329,22 @@ export class TimeEngine {
             }
             rule = new RRule(ruleOptions);
 
-            const occurrences = rule.between(now.toJSDate(), lookaheadEnd.toJSDate());
+            const occWindowStart = new Date(
+              Date.UTC(windowStart.year, windowStart.month - 1, windowStart.day, 0, 0, 0)
+            );
+            const occWindowEnd = new Date(
+              Date.UTC(lookaheadEnd.year, lookaheadEnd.month - 1, lookaheadEnd.day, 23, 59, 59)
+            );
+            const occurrences = rule.between(occWindowStart, occWindowEnd, true);
             for (const occDate of occurrences) {
-              // `rrule` encodes all occurrences at the same UTC instant as
-              // `dtstart`, so DateTime.fromJSDate() gives the correct local
-              // *calendar date* but the *hour* can drift by ±1 h whenever the
-              // occurrence falls in a different DST period than `dtstart`.
-              // For timed events we already have the authoritative wall-clock
-              // time in event.startTime, so we pin that onto the correctly-
-              // dated baseDate instead of relying on rrule's shifted hour.
-              const baseDate = DateTime.fromJSDate(occDate);
+              const baseDate = DateTime.fromJSDate(occDate, { zone: 'utc' });
               const dateStr = baseDate.toISODate();
               if (dateStr && event.skipDates.includes(dateStr)) continue;
 
+              const zone = resolveEffectiveTimezone(event.timezone);
               let start: DateTime;
               if (!event.allDay && event.startTime && dateStr) {
                 const [h, m] = event.startTime.split(':').map(Number);
-                const zone = resolveEffectiveTimezone(event.timezone);
                 start = DateTime.fromObject(
                   {
                     year: baseDate.year,
@@ -325,7 +358,32 @@ export class TimeEngine {
                   { zone }
                 );
               } else {
-                start = baseDate;
+                start = DateTime.fromObject(
+                  {
+                    year: baseDate.year,
+                    month: baseDate.month,
+                    day: baseDate.day,
+                    hour: 0,
+                    minute: 0,
+                    second: 0,
+                    millisecond: 0
+                  },
+                  { zone }
+                );
+              }
+
+              const masterStartDateStr =
+                event.type === 'rrule' ? event.startDate : event.startRecur;
+              let spanDays = 0;
+              if (masterStartDateStr && event.endDate && event.endDate > masterStartDateStr) {
+                const mStart = DateTime.fromISO(masterStartDateStr, { zone });
+                const mEnd = DateTime.fromISO(event.endDate, { zone });
+                if (mStart.isValid && mEnd.isValid) {
+                  spanDays = Math.max(
+                    0,
+                    Math.round(mEnd.startOf('day').diff(mStart.startOf('day'), 'days').days)
+                  );
+                }
               }
 
               let end: DateTime;
@@ -333,15 +391,22 @@ export class TimeEngine {
                 const startTime = DateTime.fromFormat(event.startTime, 'HH:mm');
                 const endTime = DateTime.fromFormat(event.endTime, 'HH:mm');
                 if (startTime.isValid && endTime.isValid) {
-                  const duration = endTime.diff(startTime);
-                  end = start.plus(duration);
+                  const duration =
+                    endTime < startTime && spanDays === 0
+                      ? endTime.plus({ days: 1 }).diff(startTime)
+                      : endTime.diff(startTime);
+                  end = start.plus({ days: spanDays }).plus(duration);
                 } else {
-                  end = start.plus({ hours: 1 });
+                  end = start.plus({ days: spanDays, hours: 1 });
                 }
+              } else if (!event.allDay && event.startTime) {
+                end = start.plus({ days: spanDays, hours: 1 });
               } else {
-                end = start.endOf('day');
+                end = start.plus({ days: spanDays }).endOf('day');
               }
-              newOccurrences.push({ id, event, location, start, end });
+              if (end >= now) {
+                newOccurrences.push({ id, event, location, start, end });
+              }
             }
           } catch (e) {
             console.error(`[TimeEngine] Error parsing rrule for "${event.title}"`, e);
@@ -358,6 +423,8 @@ export class TimeEngine {
       const sortedQueryables = EventFilterSortEngine.sortEvents(queryables, [
         { field: 'start', order: 'asc' }
       ]);
+      this.isCacheTruncated = sortedQueryables.length > MAX_OCCURRENCES;
+      this.cacheHorizonEnd = lookaheadEnd;
       this.occurrenceCache = sortedQueryables
         .map(q => q.rawEvent as EnrichedOFCEvent)
         .slice(0, MAX_OCCURRENCES);

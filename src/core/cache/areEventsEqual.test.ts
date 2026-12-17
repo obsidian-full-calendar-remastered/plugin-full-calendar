@@ -55,4 +55,31 @@ describe('areEventsEqual', () => {
     expect(areEventsEqual(event1, event2)).toBe(true);
     expect(areEventsEqual(event1, event3)).toBe(false);
   });
+
+  it('detects differences in display, alarms, notify, endReminder, url, isTask, etag, and recurrence metadata', () => {
+    expect(areEventsEqual(baseSingleEvent, { ...baseSingleEvent, display: 'background' })).toBe(
+      false
+    );
+    expect(
+      areEventsEqual(baseSingleEvent, {
+        ...baseSingleEvent,
+        alarms: [{ minutesBefore: 15, action: 'DISPLAY' }]
+      })
+    ).toBe(false);
+    expect(areEventsEqual(baseSingleEvent, { ...baseSingleEvent, notify: { value: 10 } })).toBe(
+      false
+    );
+    expect(areEventsEqual(baseSingleEvent, { ...baseSingleEvent, endReminder: true })).toBe(false);
+    expect(
+      areEventsEqual(baseSingleEvent, { ...baseSingleEvent, url: 'https://example.com' })
+    ).toBe(false);
+    expect(areEventsEqual(baseSingleEvent, { ...baseSingleEvent, isTask: true })).toBe(false);
+    expect(areEventsEqual(baseSingleEvent, { ...baseSingleEvent, etag: '"v2"' })).toBe(false);
+    expect(
+      areEventsEqual(baseSingleEvent, { ...baseSingleEvent, recurrenceId: '2026-07-28' })
+    ).toBe(false);
+    expect(
+      areEventsEqual(baseSingleEvent, { ...baseSingleEvent, recurringEventId: 'master-1' })
+    ).toBe(false);
+  });
 });

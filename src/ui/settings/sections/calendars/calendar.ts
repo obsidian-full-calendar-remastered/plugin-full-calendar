@@ -746,6 +746,13 @@ export async function renderCalendar(
 
   highlightManager.updateCurrentOrNextEventHighlight();
 
+  const handleContextMenu = (event: MouseEvent) => {
+    if (!event.defaultPrevented && viewRightClick) {
+      event.preventDefault();
+      viewRightClick(event, cal);
+    }
+  };
+
   const originalDestroy = cal.destroy.bind(cal);
   cal.destroy = () => {
     isDestroyed = true;
@@ -761,6 +768,11 @@ export async function renderCalendar(
     gestures.teardown();
     highlightManager.destroy();
     mobileAgendaManager.destroy();
+    searchController.destroy();
+    dateNavigation?.destroy();
+    if (viewRightClick) {
+      containerEl.removeEventListener('contextmenu', handleContextMenu);
+    }
     originalDestroy();
     fcMountEl.remove();
     containerEl.classList.remove(
@@ -775,12 +787,7 @@ export async function renderCalendar(
   dateNavigation = createDateNavigation(cal, containerEl);
 
   if (viewRightClick) {
-    containerEl.addEventListener('contextmenu', (event: MouseEvent) => {
-      if (!event.defaultPrevented) {
-        event.preventDefault();
-        viewRightClick(event, cal);
-      }
-    });
+    containerEl.addEventListener('contextmenu', handleContextMenu);
   }
 
   const calWithHelpers = cal as unknown as {
@@ -798,6 +805,13 @@ export async function renderCalendar(
   calWithHelpers.refreshDynamicViewsAndToolbar = () => {
     if (isDestroyed || !cal) return;
     const nextShowResourceViews = getShowResourceViews();
+    if (
+      !nextShowResourceViews &&
+      isResourceTimelineView(cal.view?.type) &&
+      typeof cal.changeView === 'function'
+    ) {
+      cal.changeView(isNarrow ? 'timeGrid3Days' : 'timeGridWeek');
+    }
     const nextViews = buildCalendarViews({
       isNarrow,
       showResourceViews: nextShowResourceViews,
@@ -832,13 +846,6 @@ export async function renderCalendar(
       cal.setOption('footerToolbar', nextToolbarLayout.footerToolbar);
     }
 
-    if (
-      !nextShowResourceViews &&
-      isResourceTimelineView(cal.view?.type) &&
-      typeof cal.changeView === 'function'
-    ) {
-      cal.changeView(isNarrow ? 'timeGrid3Days' : 'timeGridWeek');
-    }
     syncNavigationUiForActiveView(cal.view);
     window.requestAnimationFrame(() => {
       if (!isDestroyed) {

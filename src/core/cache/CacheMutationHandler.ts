@@ -6,6 +6,7 @@ import { isTask } from '../../types/tasks';
 import { t } from '../../features/i18n/i18n';
 import { CacheEntry } from './types';
 import { areEventsEqual } from './areEventsEqual';
+import { areLocationsEqual } from './CacheSyncHandler';
 import {
   CalendarProvider,
   CalendarProviderCapabilities,
@@ -34,6 +35,8 @@ export interface MutationContext extends CacheContext {
     location: EventPathLocation | null;
     event: OFCEvent;
   };
+  beginCalendarMutation?: (calendarId: string) => (() => void) | void;
+  endCalendarMutation?: (calendarId: string) => void;
 }
 
 export type AddEventOptions = MilestoneRecordOptions & {
@@ -174,71 +177,114 @@ export class CacheMutationHandler {
     const optimisticId = this.ctx.generateId();
     const optimisticEvent = normalizedInputEvent;
 
-    this.ctx.store.add({
-      calendarId: calendarId,
-      location: null,
-      id: optimisticId,
-      event: optimisticEvent
-    });
-    PluginState.getProviderRegistry().addMapping(optimisticEvent, calendarId, optimisticId);
-
-    const optimisticCacheEntry: CacheEntry = {
-      event: optimisticEvent,
-      id: optimisticId,
-      calendarId: calendarId
-    };
-
-    if (options?.silent) {
-      this.ctx.updateQueue.toAdd.set(optimisticId, optimisticCacheEntry);
-    } else {
-      this.ctx.flushUpdateQueue([], [optimisticCacheEntry], [calendarId]);
-    }
-
+    const resetGen = this.ctx.getResetGeneration?.();
+    const releaseCalMutation = this.ctx.beginCalendarMutation?.(calendarId);
     try {
-      const eventForStorage = this.ctx.enhancer.prepareForStorage(normalizedInputEvent);
-      const [finalEvent, newLocation] =
-        await PluginState.getProviderRegistry().createEventInProvider(calendarId, eventForStorage);
-
-      const authoritativeEvent = this.ctx.enhancer.enhance(finalEvent);
-
-      this.ctx.store.delete(optimisticId);
-      this.ctx.store.add({
+      this.ctx.putStoredEvent({
         calendarId: calendarId,
-        location: newLocation,
+        location: null,
         id: optimisticId,
-        event: authoritativeEvent
+        event: optimisticEvent
       });
+      const revAfterOptimistic = this.ctx.store.revision;
 
-      PluginState.getProviderRegistry().removeMapping(optimisticId);
-      PluginState.getProviderRegistry().addMapping(authoritativeEvent, calendarId, optimisticId);
-
-      const authoritativeCacheEntry: CacheEntry = {
-        event: authoritativeEvent,
+      const optimisticCacheEntry: CacheEntry = {
+        event: optimisticEvent,
         id: optimisticId,
         calendarId: calendarId
       };
+
       if (options?.silent) {
-        this.ctx.updateQueue.toAdd.set(optimisticId, authoritativeCacheEntry);
-      } else if (
-        !areEventsEqual(optimisticEvent, authoritativeEvent) ||
-        optimisticEvent.display !== authoritativeEvent.display
-      ) {
-        this.ctx.flushUpdateQueue([optimisticId], [authoritativeCacheEntry], [calendarId]);
+        this.ctx.updateQueue.toAdd.set(optimisticId, optimisticCacheEntry);
+      } else {
+        this.ctx.flushUpdateQueue([], [optimisticCacheEntry], [calendarId]);
       }
 
-      this.ctx.timeEngine.scheduleCacheRebuild();
-      await recordMilestoneAction('created', calendarId, {
-        ...options,
-        milestoneMeta: {
-          ...options?.milestoneMeta,
-          event: authoritativeEvent
+      try {
+        const eventForStorage = this.ctx.enhancer.prepareForStorage(normalizedInputEvent);
+        const [finalEvent, newLocation] =
+          await PluginState.getProviderRegistry().createEventInProvider(
+            calendarId,
+            eventForStorage
+          );
+
+        if (
+          resetGen !== undefined &&
+          this.ctx.getResetGeneration &&
+          resetGen !== this.ctx.getResetGeneration()
+        ) {
+          return { status: 'failed' };
         }
-      });
-      return { status: 'created', id: optimisticId };
-    } catch (e) {
-      if (e instanceof DelegatedProviderActionError) {
-        PluginState.getProviderRegistry().removeMapping(optimisticId);
-        this.ctx.store.delete(optimisticId);
+
+        const authoritativeEvent = this.ctx.enhancer.enhance(finalEvent);
+
+        const idsToRemove = [optimisticId];
+        const authoritativeKey = this.ctx.computeSyncKey(authoritativeEvent, calendarId);
+        if (authoritativeKey) {
+          for (const existing of this.ctx.store.getEventsInCalendar(calendarId)) {
+            if (
+              existing.id !== optimisticId &&
+              this.ctx.computeSyncKey(existing.event, calendarId) === authoritativeKey
+            ) {
+              this.ctx.deleteStoredEvent(existing.id);
+              idsToRemove.push(existing.id);
+              if (options?.silent) {
+                this.ctx.updateQueue.toRemove.add(existing.id);
+              }
+            }
+          }
+        }
+
+        const revBeforeAuthoritativePut = this.ctx.store.revision;
+        this.ctx.putStoredEvent({
+          calendarId: calendarId,
+          location: newLocation,
+          id: optimisticId,
+          event: authoritativeEvent
+        });
+
+        const authoritativeCacheEntry: CacheEntry = {
+          event: authoritativeEvent,
+          id: optimisticId,
+          calendarId: calendarId
+        };
+        if (options?.silent) {
+          this.ctx.updateQueue.toAdd.set(optimisticId, authoritativeCacheEntry);
+        } else if (
+          !areEventsEqual(optimisticEvent, authoritativeEvent) ||
+          revBeforeAuthoritativePut !== revAfterOptimistic ||
+          idsToRemove.length > 1
+        ) {
+          this.ctx.flushUpdateQueue(idsToRemove, [authoritativeCacheEntry], [calendarId]);
+        }
+
+        this.ctx.timeEngine.scheduleCacheRebuild();
+        await recordMilestoneAction('created', calendarId, {
+          ...options,
+          milestoneMeta: {
+            ...options?.milestoneMeta,
+            event: authoritativeEvent
+          }
+        });
+        return { status: 'created', id: optimisticId };
+      } catch (e) {
+        if (e instanceof DelegatedProviderActionError) {
+          this.ctx.deleteStoredEvent(optimisticId);
+
+          if (options?.silent) {
+            this.ctx.updateQueue.toAdd.delete(optimisticId);
+          } else {
+            this.ctx.flushUpdateQueue([optimisticId], [], [calendarId]);
+          }
+
+          return { status: 'delegated' };
+        }
+
+        console.error(`Failed to create event with provider. Rolling back cache state.`, {
+          error: e
+        });
+
+        this.ctx.deleteStoredEvent(optimisticId);
 
         if (options?.silent) {
           this.ctx.updateQueue.toAdd.delete(optimisticId);
@@ -246,24 +292,15 @@ export class CacheMutationHandler {
           this.ctx.flushUpdateQueue([optimisticId], [], [calendarId]);
         }
 
-        return { status: 'delegated' };
+        showNotice(t('eventCache.createFailed'));
+        return { status: 'failed' };
       }
-
-      console.error(`Failed to create event with provider. Rolling back cache state.`, {
-        error: e
-      });
-
-      PluginState.getProviderRegistry().removeMapping(optimisticId);
-      this.ctx.store.delete(optimisticId);
-
-      if (options?.silent) {
-        this.ctx.updateQueue.toAdd.delete(optimisticId);
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
       } else {
-        this.ctx.flushUpdateQueue([optimisticId], [], [calendarId]);
+        this.ctx.endCalendarMutation?.(calendarId);
       }
-
-      showNotice(t('eventCache.createFailed'));
-      return { status: 'failed' };
     }
   }
 
@@ -291,68 +328,78 @@ export class CacheMutationHandler {
 
     const handle = provider.getEventHandle(event);
 
-    PluginState.getProviderRegistry().removeMapping(eventId);
-    this.ctx.store.delete(eventId);
-
-    if (options?.silent) {
-      this.ctx.updateQueue.toRemove.add(eventId);
-    } else {
-      this.ctx.flushUpdateQueue([eventId], [], [calendarId]);
-    }
-
-    if (!handle) {
-      console.warn(
-        `Could not generate a persistent handle for the event being deleted. Proceeding with deletion from cache only.`
-      );
-      this.ctx.timeEngine.scheduleCacheRebuild();
-      return;
-    }
-
+    const releaseCalMutation = this.ctx.beginCalendarMutation?.(calendarId);
     try {
-      await PluginState.getProviderRegistry().deleteEventInProvider(eventId, event, calendarId);
-      this.ctx.timeEngine.scheduleCacheRebuild();
-      await recordMilestoneAction('deleted', calendarId, options);
-    } catch (e) {
-      console.error(`Failed to delete event with provider. Rolling back cache state.`, {
-        eventId,
-        error: e
-      });
-
-      const locationForStore = originalDetails.location
-        ? {
-            file: { path: originalDetails.location.path },
-            lineNumber: originalDetails.location.lineNumber
-          }
-        : null;
-
-      this.ctx.store.add({
-        calendarId: originalDetails.calendarId,
-        location: locationForStore,
-        id: originalDetails.id,
-        event: originalDetails.event
-      });
-
-      PluginState.getProviderRegistry().addMapping(
-        originalDetails.event,
-        originalDetails.calendarId,
-        originalDetails.id
-      );
-
-      const cacheEntry: CacheEntry = {
-        event: originalDetails.event,
-        id: originalDetails.id,
-        calendarId: originalDetails.calendarId
-      };
+      const prevQueuedAdd = options?.silent ? this.ctx.updateQueue.toAdd.get(eventId) : undefined;
+      this.ctx.deleteStoredEvent(eventId);
 
       if (options?.silent) {
-        this.ctx.updateQueue.toRemove.delete(eventId);
-        this.ctx.updateQueue.toAdd.set(eventId, cacheEntry);
+        this.ctx.updateQueue.toAdd.delete(eventId);
+        this.ctx.updateQueue.toRemove.add(eventId);
       } else {
-        this.ctx.flushUpdateQueue([], [cacheEntry], [calendarId]);
+        this.ctx.flushUpdateQueue([eventId], [], [calendarId]);
       }
 
-      showNotice(t('eventCache.deleteFailed'));
-      throw e;
+      if (!handle) {
+        console.warn(
+          `Could not generate a persistent handle for the event being deleted. Proceeding with deletion from cache only.`
+        );
+        this.ctx.timeEngine.scheduleCacheRebuild();
+        return;
+      }
+
+      try {
+        await PluginState.getProviderRegistry().deleteEventInProvider(eventId, event, calendarId);
+        this.ctx.timeEngine.scheduleCacheRebuild();
+        await recordMilestoneAction('deleted', calendarId, options);
+      } catch (e) {
+        console.error(`Failed to delete event with provider. Rolling back cache state.`, {
+          eventId,
+          error: e
+        });
+
+        const locationForStore = originalDetails.location
+          ? {
+              file: { path: originalDetails.location.path },
+              lineNumber: originalDetails.location.lineNumber
+            }
+          : null;
+
+        this.ctx.putStoredEvent({
+          calendarId: originalDetails.calendarId,
+          location: locationForStore,
+          id: originalDetails.id,
+          event: originalDetails.event
+        });
+
+        const cacheEntry: CacheEntry = {
+          event: originalDetails.event,
+          id: originalDetails.id,
+          calendarId: originalDetails.calendarId
+        };
+
+        if (options?.silent) {
+          if (this.ctx.updateQueue.toRemove.has(eventId)) {
+            this.ctx.updateQueue.toRemove.delete(eventId);
+            if (prevQueuedAdd) {
+              this.ctx.updateQueue.toAdd.set(eventId, prevQueuedAdd);
+            }
+          } else {
+            this.ctx.updateQueue.toAdd.set(eventId, cacheEntry);
+          }
+        } else {
+          this.ctx.flushUpdateQueue([], [cacheEntry], [calendarId]);
+        }
+
+        showNotice(t('eventCache.deleteFailed'));
+        throw e;
+      }
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
     }
   }
 
@@ -438,11 +485,13 @@ export class CacheMutationHandler {
       throw new Error(`Could not generate a persistent handle for the event being modified.`);
     }
 
-    this.ctx.setBulkUpdating(true);
+    const releaseBulk = this.ctx.beginBulkUpdate?.();
+    if (!this.ctx.beginBulkUpdate) {
+      this.ctx.setBulkUpdating(true);
+    }
+    const resetGen = this.ctx.getResetGeneration?.();
+    const releaseCalMutation = this.ctx.beginCalendarMutation?.(calendarId);
     try {
-      PluginState.getProviderRegistry().removeMapping(eventId);
-      this.ctx.store.delete(eventId);
-
       const locationForStore = originalDetails.location
         ? {
             file: { path: originalDetails.location.path },
@@ -450,13 +499,16 @@ export class CacheMutationHandler {
           }
         : null;
 
-      this.ctx.store.add({
+      const hadQueuedRemove = options?.silent ? this.ctx.updateQueue.toRemove.has(eventId) : false;
+      const prevQueuedAdd = options?.silent ? this.ctx.updateQueue.toAdd.get(eventId) : undefined;
+
+      this.ctx.putStoredEvent({
         calendarId: calendarId,
         location: locationForStore,
         id: eventId,
         event: newEvent
       });
-      PluginState.getProviderRegistry().addMapping(newEvent, calendarId, eventId);
+      const revAfterOptimistic = this.ctx.store.revision;
 
       const newCacheEntry: CacheEntry = {
         event: newEvent,
@@ -473,7 +525,7 @@ export class CacheMutationHandler {
 
       try {
         const preparedOldEvent = this.ctx.enhancer.prepareForStorage(oldEvent);
-        const preparedNewEvent = this.ctx.enhancer.prepareForStorage(newEvent);
+        let preparedNewEvent = this.ctx.enhancer.prepareForStorage(newEvent);
 
         const updatedLocation = await PluginState.getProviderRegistry().updateEventInProvider(
           eventId,
@@ -482,23 +534,51 @@ export class CacheMutationHandler {
           preparedNewEvent
         );
 
+        if (
+          resetGen !== undefined &&
+          this.ctx.getResetGeneration &&
+          resetGen !== this.ctx.getResetGeneration()
+        ) {
+          return false;
+        }
+
+        if (
+          updatedLocation?.file?.path &&
+          originalDetails.location?.path &&
+          updatedLocation.file.path !== originalDetails.location.path &&
+          oldEvent.uid === originalDetails.location.path
+        ) {
+          preparedNewEvent = { ...preparedNewEvent, uid: updatedLocation.file.path };
+        }
+
         const authoritativeUpdatedEvent = this.ctx.enhancer.enhance(preparedNewEvent);
 
-        PluginState.getProviderRegistry().removeMapping(eventId);
-        this.ctx.store.delete(eventId);
-
+        const revBeforeAuthoritativePut = this.ctx.store.revision;
         const finalLocation = updatedLocation || locationForStore;
-        this.ctx.store.add({
+        this.ctx.putStoredEvent({
           calendarId: calendarId,
           location: finalLocation,
           id: eventId,
           event: authoritativeUpdatedEvent
         });
-        PluginState.getProviderRegistry().addMapping(
-          authoritativeUpdatedEvent,
-          calendarId,
-          eventId
-        );
+
+        if (options?.silent) {
+          this.ctx.updateQueue.toAdd.set(eventId, {
+            event: authoritativeUpdatedEvent,
+            id: eventId,
+            calendarId
+          });
+        } else if (
+          !areEventsEqual(newEvent, authoritativeUpdatedEvent) ||
+          !areLocationsEqual(locationForStore, finalLocation) ||
+          revBeforeAuthoritativePut !== revAfterOptimistic
+        ) {
+          this.ctx.flushUpdateQueue(
+            [eventId],
+            [{ event: authoritativeUpdatedEvent, id: eventId, calendarId }],
+            [calendarId]
+          );
+        }
 
         this.ctx.timeEngine.scheduleCacheRebuild();
         await recordMilestoneAction('updated', calendarId, options);
@@ -509,9 +589,6 @@ export class CacheMutationHandler {
           error: e
         });
 
-        PluginState.getProviderRegistry().removeMapping(eventId);
-        this.ctx.store.delete(eventId);
-
         const locationForStoreRollback = originalDetails.location
           ? {
               file: { path: originalDetails.location.path },
@@ -519,17 +596,12 @@ export class CacheMutationHandler {
             }
           : null;
 
-        this.ctx.store.add({
+        this.ctx.putStoredEvent({
           calendarId: originalDetails.calendarId,
           location: locationForStoreRollback,
           id: originalDetails.id,
           event: originalDetails.event
         });
-        PluginState.getProviderRegistry().addMapping(
-          originalDetails.event,
-          originalDetails.calendarId,
-          originalDetails.id
-        );
 
         const originalCacheEntry: CacheEntry = {
           event: originalDetails.event,
@@ -538,8 +610,19 @@ export class CacheMutationHandler {
         };
 
         if (options?.silent) {
-          this.ctx.updateQueue.toRemove.delete(eventId);
-          this.ctx.updateQueue.toAdd.set(eventId, originalCacheEntry);
+          if (this.ctx.updateQueue.toAdd.get(eventId) === newCacheEntry) {
+            if (!hadQueuedRemove) {
+              this.ctx.updateQueue.toRemove.delete(eventId);
+            }
+            if (prevQueuedAdd) {
+              this.ctx.updateQueue.toAdd.set(eventId, prevQueuedAdd);
+            } else {
+              this.ctx.updateQueue.toAdd.delete(eventId);
+            }
+          } else {
+            this.ctx.updateQueue.toRemove.add(eventId);
+            this.ctx.updateQueue.toAdd.set(eventId, originalCacheEntry);
+          }
         } else {
           this.ctx.flushUpdateQueue([eventId], [originalCacheEntry], [calendarId]);
         }
@@ -548,7 +631,18 @@ export class CacheMutationHandler {
         return false;
       }
     } finally {
-      this.ctx.setBulkUpdating(false);
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
+      if (typeof releaseBulk === 'function') {
+        releaseBulk();
+      } else if (this.ctx.endBulkUpdate) {
+        this.ctx.endBulkUpdate();
+      } else {
+        this.ctx.setBulkUpdating(false);
+      }
     }
   }
 
@@ -605,12 +699,23 @@ export class CacheMutationHandler {
         throw new Error(t('eventCache.tasksUnsupported'));
       }
     }
-    const recurringManager = await this.ctx.getRecurringEventManager();
-    await recurringManager.toggleRecurringInstance(eventId, instanceDate, isDone);
-    this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
-    this.ctx.timeEngine.scheduleCacheRebuild();
-    if (calendarId) {
-      await recordMilestoneAction('updated', calendarId);
+    const releaseCalMutation = calendarId
+      ? this.ctx.beginCalendarMutation?.(calendarId)
+      : undefined;
+    try {
+      const recurringManager = await this.ctx.getRecurringEventManager();
+      await recurringManager.toggleRecurringInstance(eventId, instanceDate, isDone);
+      this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+      this.ctx.timeEngine.scheduleCacheRebuild();
+      if (calendarId) {
+        await recordMilestoneAction('updated', calendarId);
+      }
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else if (calendarId) {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
     }
   }
 
@@ -628,13 +733,24 @@ export class CacheMutationHandler {
         return;
       }
     }
-    const eventForStorage = this.ctx.enhancer.prepareForStorage(newEventData);
-    const recurringManager = await this.ctx.getRecurringEventManager();
-    await recurringManager.modifyRecurringInstance(masterEventId, instanceDate, eventForStorage);
-    this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
-    this.ctx.timeEngine.scheduleCacheRebuild();
-    if (calendarId) {
-      await recordMilestoneAction('updated', calendarId);
+    const releaseCalMutation = calendarId
+      ? this.ctx.beginCalendarMutation?.(calendarId)
+      : undefined;
+    try {
+      const eventForStorage = this.ctx.enhancer.prepareForStorage(newEventData);
+      const recurringManager = await this.ctx.getRecurringEventManager();
+      await recurringManager.modifyRecurringInstance(masterEventId, instanceDate, eventForStorage);
+      this.ctx.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+      this.ctx.timeEngine.scheduleCacheRebuild();
+      if (calendarId) {
+        await recordMilestoneAction('updated', calendarId);
+      }
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else if (calendarId) {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
     }
   }
 
@@ -644,12 +760,21 @@ export class CacheMutationHandler {
       throw new Error(`No task backlog provider found that owns task ID: ${taskId}`);
     }
 
-    await provider.scheduleTask(taskId, date, allDay);
+    const calendarId = provider.getTaskBacklogInfo().id;
+    const releaseCalMutation = this.ctx.beginCalendarMutation?.(calendarId);
+    try {
+      await provider.scheduleTask(taskId, date, allDay);
 
-    const events = await provider.getEvents();
-    await PluginState.getCache()?.syncCalendar(provider.getTaskBacklogInfo().id, events);
-    PluginState.getProviderRegistry().refreshBacklogViews();
-    PluginState.getProviderRegistry().refreshCalDAVTaskInboxViews();
+      const events = await provider.getEvents();
+      await PluginState.getCache()?.syncCalendar(calendarId, events);
+      PluginState.getProviderRegistry().refreshBacklogViews();
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
+    }
   }
 
   public async unscheduleTaskEvent(eventId: string): Promise<void> {
@@ -664,12 +789,21 @@ export class CacheMutationHandler {
       throw new Error(`Task provider does not support returning tasks to the backlog.`);
     }
 
-    await provider.unscheduleTask(details.event.uid);
+    const calendarId = details.calendarId;
+    const releaseCalMutation = this.ctx.beginCalendarMutation?.(calendarId);
+    try {
+      await provider.unscheduleTask(details.event.uid);
 
-    const events = await provider.getEvents();
-    await PluginState.getCache()?.syncCalendar(details.calendarId, events);
-    PluginState.getProviderRegistry().refreshBacklogViews();
-    PluginState.getProviderRegistry().refreshCalDAVTaskInboxViews();
+      const events = await provider.getEvents();
+      await PluginState.getCache()?.syncCalendar(calendarId, events);
+      PluginState.getProviderRegistry().refreshBacklogViews();
+    } finally {
+      if (typeof releaseCalMutation === 'function') {
+        releaseCalMutation();
+      } else {
+        this.ctx.endCalendarMutation?.(calendarId);
+      }
+    }
   }
 
   public async validateTaskSchedule(

@@ -28,6 +28,12 @@ import { FrontmatterCardDecorator } from './codemirror/FrontmatterCardDecorator'
 import { LivePreviewDecorator } from '../../features/livepreview/LivePreviewDecorator';
 import { TemplateEngine } from '../../features/linked-notes/TemplateEngine';
 import { yieldToMainThread } from '../../utils/async';
+import {
+  collectMarkdownFilesInFolder,
+  isMarkdownFile,
+  isPathInFolder,
+  normalizeFolderPrefix
+} from '../../utils/vaultPathUtils';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
 
 export type EditableEventResponse = [OFCEvent, EventLocation | null];
@@ -195,22 +201,23 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
 
     // Fallback for legacy events or events created in-memory that haven't been saved yet.
     const filename = filenameForEvent(event, PluginState.getSettings());
-    const path = normalizePath(`${this.source.directory}/${filename}`);
+    const dir = normalizeFolderPrefix(this.source.directory || '');
+    const path = normalizePath(dir ? `${dir}/${filename}` : filename);
     return { persistentId: path };
   }
 
   computeSyncKey(event: OFCEvent): string {
     if (event.uid) return event.uid;
     const filename = filenameForEvent(event, PluginState.getSettings());
-    return normalizePath(`${this.source.directory}/${filename}`);
+    const dir = normalizeFolderPrefix(this.source.directory || '');
+    return normalizePath(dir ? `${dir}/${filename}` : filename);
   }
 
   public isFileRelevant(file: TFile): boolean {
-    const directory = normalizePath(this.source.directory || '');
-    if (!directory || directory === '/' || directory === '.') {
-      return true;
+    if (!isMarkdownFile(file)) {
+      return false;
     }
-    return file.path.startsWith(`${directory}/`);
+    return isPathInFolder(file.path, this.source.directory || '');
   }
 
   public async getEventsInFile(file: TFile): Promise<EditableEventResponse[]> {
@@ -268,7 +275,9 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     const formatFrontmatterDate = (val: unknown): string => {
       if (typeof val === 'string') return val.trim();
       if (typeof val === 'number' || typeof val === 'boolean') return `${val}`.trim();
-      if (val instanceof Date) return val.toISOString();
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
       return '';
     };
 
@@ -304,25 +313,15 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
 
   async getEvents(_range?: { start: Date; end: Date }): Promise<EditableEventResponse[]> {
     return LoadDebugProfiler.withContext('Full Note Sync', async () => {
-      const eventFolder = this.app.getAbstractFileByPath(this.source.directory);
+      const normalizedDir = normalizeFolderPrefix(this.source.directory || '');
+      const lookupDir = normalizedDir || '/';
+      const eventFolder = this.app.getAbstractFileByPath(lookupDir);
       if (!eventFolder || !(eventFolder instanceof TFolder)) {
         return [];
       }
 
-      const collectFiles = (folder: TFolder): TFile[] => {
-        const result: TFile[] = [];
-        for (const child of folder.children) {
-          if (child instanceof TFile) {
-            result.push(child);
-          } else if (child instanceof TFolder) {
-            result.push(...collectFiles(child));
-          }
-        }
-        return result;
-      };
-
       const events: EditableEventResponse[] = [];
-      const files = collectFiles(eventFolder);
+      const files = collectMarkdownFilesInFolder(eventFolder);
       const BATCH_SIZE = 15;
 
       for (let i = 0; i < files.length; i += BATCH_SIZE) {

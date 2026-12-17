@@ -82,15 +82,15 @@ Filters are evaluated against each calendar event file in your vault. They suppo
 | :--- | :--- | :--- |
 | `and` | All nested conditions must evaluate to `true` | `and: [ 'file.ext == "md"', 'priority > 2' ]` |
 | `or` | At least one nested condition must evaluate to `true` | `or: [ 'file.hasTag("work")', 'file.hasTag("urgent")' ]` |
-| `not` | Negates the nested conditions | `not: [ 'status == "completed"' ]` |
+| `not` / `!` | Negates nested blocks (`not`) or individual statements (`!`) | `not: [ 'status == "completed"' ]` or `'!file.hasTag("archive")'` |
 
 #### Built-in File Properties
-- **Tags**: `file.hasTag("tag_name")` checks if the note contains the tag (with or without `#`).
-- **Folders**: `file.inFolder("folder/path")` checks if the note path starts with the directory.
-- **Extension**: `file.ext == "md"` checks the file extension.
+- **Tags**: `file.hasTag("tag_name")` checks if the note contains the tag (with or without `#`, single or double quotes) and matches hierarchical nested tags (e.g. `file.hasTag("work")` matches `#work/project`).
+- **Folders**: `file.inFolder("folder/path")` checks if the note path starts with the normalized directory.
+- **Extension**: `file.ext == "md"` (or `!=`) checks the file extension.
 
 #### Context Variables
-You can filter events based on calendar and category properties provided at runtime:
+You can filter events based on calendar and category properties provided at runtime (`==`, `=`, or `!=`):
 - `file.calendarId == "id"` (e.g. `file.calendarId == "local_1"`)
 - `file.calendarName == "name"` (e.g. `file.calendarName == "Personal"`)
 - `file.category == "category"` (e.g. `file.category == "Wellness"`)
@@ -98,12 +98,12 @@ You can filter events based on calendar and category properties provided at runt
 
 #### Frontmatter Metadata Properties
 You can filter by any custom YAML frontmatter property:
-- **Existence check**: Specify the property name alone (e.g. `status` or `priority`).
-- **Equality comparisons** (`==`, `=`): Compares string, number, or boolean values.
-  - `status == "done"` (String)
+- **Existence check**: Specify the property name alone (e.g. `status` or `priority`), or negate with `!priority`.
+- **Equality & inequality comparisons** (`==`, `=`, `!=`): Compares string (single- or double-quoted), number, or boolean values.
+  - `status == "done"` / `status != 'archived'` (String)
   - `isTask == true` (Boolean)
   - `priority == 3` (Number)
-- **Inequality comparisons** (`>`, `<`, `>=`, `<=`, only for numbers):
+- **Numeric comparisons** (`>`, `<`, `>=`, `<=`): Only match valid numeric values (`null`, empty strings, and booleans are not coerced to `0`).
   - `priority > 3`
   - `difficulty <= 2`
 

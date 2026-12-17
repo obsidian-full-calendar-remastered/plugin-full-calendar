@@ -1,13 +1,11 @@
-import { CalendarProvider, SyncKeyProvider, CanonicalTitleProvider } from './Provider';
+import { CalendarProvider, isCanonicalTitleProvider, isSyncKeyProvider } from './Provider';
 import { OFCEvent } from '../types';
 import EventCache from '../core/EventCache';
-import { yieldIfFrameBudgetExceeded } from '../utils/async';
 
 export class IdentifierMapManager {
   private pkCounter = 0;
   private identifierToSessionIdMap = new Map<string, string>();
   private sessionIdToIdentifierMap = new Map<string, string>();
-  private identifierMapPromise: Promise<void> | null = null;
 
   constructor(
     private getCache: () => EventCache | null,
@@ -33,23 +31,50 @@ export class IdentifierMapManager {
 
     const eventsInCalendar = cache.store.getEventsInCalendar(calendarId);
 
-    const byPersistentId = eventsInCalendar.find(stored => {
+    const matchesPersistentId = (stored: {
+      event: OFCEvent;
+      location: { path: string; lineNumber: number | undefined } | null;
+    }) => {
       const uid = stored.event.uid ? this.normalizePersistentId(stored.event.uid) : null;
-      const locationPath = stored.location?.path
-        ? this.normalizePersistentId(stored.location.path)
+      const caldavHref = stored.event.caldavHref
+        ? this.normalizePersistentId(stored.event.caldavHref)
         : null;
-      return uid === normalizedPersistentId || locationPath === normalizedPersistentId;
-    });
+      const locationPath =
+        stored.location?.path && stored.location.lineNumber === undefined
+          ? this.normalizePersistentId(stored.location.path)
+          : null;
+      return (
+        uid === normalizedPersistentId ||
+        caldavHref === normalizedPersistentId ||
+        locationPath === normalizedPersistentId
+      );
+    };
+
+    const matchesHintShape = (stored: { event: OFCEvent }) => {
+      if (!eventHint) return true;
+      const hintRecurrenceId = eventHint.recurrenceId ?? undefined;
+      const storedRecurrenceId = stored.event.recurrenceId ?? undefined;
+      const hintIsMaster = eventHint.type === 'rrule' || eventHint.type === 'recurring';
+      const storedIsMaster = stored.event.type === 'rrule' || stored.event.type === 'recurring';
+      return hintRecurrenceId === storedRecurrenceId && hintIsMaster === storedIsMaster;
+    };
+
+    const byPersistentId =
+      eventsInCalendar.find(stored => matchesPersistentId(stored) && matchesHintShape(stored)) ??
+      eventsInCalendar.find(stored => matchesPersistentId(stored));
 
     if (byPersistentId) {
       return byPersistentId.id;
     }
 
     if (normalizedEventUid) {
-      const byEventUid = eventsInCalendar.find(stored => {
+      const matchesUid = (stored: { event: OFCEvent }) => {
         const uid = stored.event.uid ? this.normalizePersistentId(stored.event.uid) : null;
         return uid === normalizedEventUid;
-      });
+      };
+      const byEventUid =
+        eventsInCalendar.find(stored => matchesUid(stored) && matchesHintShape(stored)) ??
+        eventsInCalendar.find(stored => matchesUid(stored));
       if (byEventUid) {
         return byEventUid.id;
       }
@@ -76,11 +101,8 @@ export class IdentifierMapManager {
     return `${this.pkCounter++}`;
   }
 
-  public async getSessionId(globalIdentifier: string): Promise<string | null> {
-    if (this.identifierMapPromise) {
-      await this.identifierMapPromise;
-    }
-    return this.identifierToSessionIdMap.get(globalIdentifier) || null;
+  public getSessionId(globalIdentifier: string): Promise<string | null> {
+    return Promise.resolve(this.identifierToSessionIdMap.get(globalIdentifier) || null);
   }
 
   public getGlobalIdentifier(event: OFCEvent, calendarId: string): string | null {
@@ -90,11 +112,8 @@ export class IdentifierMapManager {
       return null;
     }
 
-    if (
-      'computeSyncKey' in instance &&
-      typeof (instance as SyncKeyProvider).computeSyncKey === 'function'
-    ) {
-      const key = (instance as SyncKeyProvider).computeSyncKey(event);
+    if (isSyncKeyProvider(instance)) {
+      const key = instance.computeSyncKey(event);
       if (key) {
         return `${calendarId}::${key}`;
       }
@@ -113,12 +132,8 @@ export class IdentifierMapManager {
 
   public getCanonicalTitle(event: OFCEvent, calendarId: string): string {
     const instance = this.getInstance(calendarId);
-    if (
-      instance &&
-      'getCanonicalTitle' in instance &&
-      typeof (instance as CanonicalTitleProvider).getCanonicalTitle === 'function'
-    ) {
-      return (instance as CanonicalTitleProvider).getCanonicalTitle(event);
+    if (instance && isCanonicalTitleProvider(instance)) {
+      return instance.getCanonicalTitle(event);
     }
 
     return event.title;
@@ -129,41 +144,45 @@ export class IdentifierMapManager {
   }): void {
     const cache = this.getCache();
     if (!cache) return;
-    this.identifierMapPromise = (async () => {
-      this.identifierToSessionIdMap.clear();
-      this.sessionIdToIdentifierMap.clear();
-      const allEvents = store.getAllEvents();
-      let frameStart = performance.now();
-      for (const storedEvent of allEvents) {
-        const globalIdentifier = this.getGlobalIdentifier(
-          storedEvent.event,
-          storedEvent.calendarId
-        );
-        if (globalIdentifier) {
-          this.identifierToSessionIdMap.set(globalIdentifier, storedEvent.id);
-          this.sessionIdToIdentifierMap.set(storedEvent.id, globalIdentifier);
-        }
-        frameStart = await yieldIfFrameBudgetExceeded(frameStart, 5);
-      }
-    })();
+    this.identifierToSessionIdMap.clear();
+    this.sessionIdToIdentifierMap.clear();
+    const allEvents = store.getAllEvents();
+    for (const storedEvent of allEvents) {
+      this.addMapping(storedEvent.event, storedEvent.calendarId, storedEvent.id);
+    }
   }
 
   public addMapping(event: OFCEvent, calendarId: string, sessionId: string): void {
     const globalIdentifier = this.getGlobalIdentifier(event, calendarId);
-    if (globalIdentifier) {
-      const existingGlobalId = this.sessionIdToIdentifierMap.get(sessionId);
-      if (existingGlobalId && existingGlobalId !== globalIdentifier) {
-        this.identifierToSessionIdMap.delete(existingGlobalId);
-      }
-      this.identifierToSessionIdMap.set(globalIdentifier, sessionId);
-      this.sessionIdToIdentifierMap.set(sessionId, globalIdentifier);
+    if (!globalIdentifier) {
+      this.removeMapping(sessionId);
+      return;
     }
+
+    const existingGlobalId = this.sessionIdToIdentifierMap.get(sessionId);
+    if (
+      existingGlobalId &&
+      existingGlobalId !== globalIdentifier &&
+      this.identifierToSessionIdMap.get(existingGlobalId) === sessionId
+    ) {
+      this.identifierToSessionIdMap.delete(existingGlobalId);
+    }
+
+    const prevSessionOwner = this.identifierToSessionIdMap.get(globalIdentifier);
+    if (prevSessionOwner && prevSessionOwner !== sessionId) {
+      this.sessionIdToIdentifierMap.delete(prevSessionOwner);
+    }
+
+    this.identifierToSessionIdMap.set(globalIdentifier, sessionId);
+    this.sessionIdToIdentifierMap.set(sessionId, globalIdentifier);
   }
 
   public removeMapping(sessionId: string): void {
     const globalIdentifier = this.sessionIdToIdentifierMap.get(sessionId);
     if (globalIdentifier) {
-      this.identifierToSessionIdMap.delete(globalIdentifier);
+      if (this.identifierToSessionIdMap.get(globalIdentifier) === sessionId) {
+        this.identifierToSessionIdMap.delete(globalIdentifier);
+      }
       this.sessionIdToIdentifierMap.delete(sessionId);
     }
   }
@@ -171,6 +190,5 @@ export class IdentifierMapManager {
   public clear(): void {
     this.identifierToSessionIdMap.clear();
     this.sessionIdToIdentifierMap.clear();
-    this.identifierMapPromise = null;
   }
 }

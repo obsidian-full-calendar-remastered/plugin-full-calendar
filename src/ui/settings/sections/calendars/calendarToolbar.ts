@@ -660,6 +660,7 @@ export function createToolbarSearchController(options: {
 }): {
   ensureToolbarSearchControl: () => void;
   getSearchQuery: () => string;
+  destroy: () => void;
 } {
   const { containerEl, initialSearchQuery, onSearchQueryChange } = options;
 
@@ -815,6 +816,12 @@ export function createToolbarSearchController(options: {
 
   return {
     ensureToolbarSearchControl,
-    getSearchQuery: () => searchQuery
+    getSearchQuery: () => searchQuery,
+    destroy: () => {
+      if (searchDebounceId !== null) {
+        window.clearTimeout(searchDebounceId);
+        searchDebounceId = null;
+      }
+    }
   };
 }

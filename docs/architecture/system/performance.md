@@ -33,10 +33,10 @@ When the plugin initializes (or when a full resync is triggered), the `ProviderR
 
 #### Stage 2 (Remote): Background Remote Sync & Provider Contracts (`supportsSecondStage`)
 - **Range**: All time (Full Remote History).
-- **Goal**: Complete remote calendar sync.
-- **Behavior**: Rather than hardcoding provider-type checks, the `ProviderRegistry` inspects the `supportsSecondStage` contract flag on each provider instance:
-  - **`supportsSecondStage: true`** (`CalDAVProvider`, `DailyNoteProvider`): Actively executes Stage 2 across full vault history or remote collections.
-  - **`supportsSecondStage: false`** (`GoogleProvider`, `GoogleTasksProvider`, `ICSProvider`, `OutlookProvider`, `CalDAVTaskProvider`, `HolidayProvider`): Because their full payload is already retrieved or range-independent in Stage 1, Stage 2 execution is completely bypassed, eliminating redundant network round-trips and CPU parsing.
+- **Goal**: Complete background sync without duplicate startup ingestion.
+- **Behavior**: Rather than hardcoding provider-type checks, the `ProviderRegistry` inspects the `supportsSecondStage` contract flag on each provider instance and passes an abort predicate (`shouldAbort`, bound to `EventCache.populateGeneration`) so superseded `reset()`/`populate()` waves exit early before emitting stale results. After Stage 2 completes, `lastRevalidation` is stamped directly so startup does not trigger a redundant remote revalidation pass:
+  - **`supportsSecondStage: true`** (`CalDAVProvider`, `DailyNoteProvider`, `JournalsProvider`): Actively executes Stage 2 across full vault history or range-windowed remote collections.
+  - **`supportsSecondStage: false`** (`FullNoteProvider`, `BasesProvider`, `TasksPluginProvider`, `TaskNotesProvider`, `HolidayProvider`, `ICSProvider`, `CalDAVTaskProvider`, `GoogleProvider`, `GoogleTasksProvider`, `OutlookProvider`): Because their full dataset is already retrieved or range-independent in Stage 1, Stage 2 execution is completely bypassed, eliminating duplicate startup ingestion, redundant network round-trips, and CPU parsing.
 
 #### Single Atomic Render Pass & Intermediate Emission Suppression
 During initial Stage 1 startup, intermediate per-provider emissions to FullCalendar are suppressed. Instead of triggering multiple sequential re-renders as each provider finishes, `CalendarView` executes a single atomic render pass once Stage 1 completes, eliminating layout thrashing and UI jitter.
@@ -49,8 +49,8 @@ Subsequent event updates, moves, and creations are debounced and coalesced using
 ## Reactive In-Memory Daily Note Parse Cache (`DailyNoteParseCache`)
 
 To eliminate disk I/O and line-parsing bottlenecks when scanning daily notes:
-- **`mtime` + `size` Validation**: Stores parsed `[OFCEvent, EventLocation | null][]` arrays in memory. On subsequent reads, if `file.stat.mtime` and `file.stat.size` match the cached entry, the provider returns the cached events in **0ms** (bypassing disk read and regex parsing).
-- **Reactive Vault Invalidation**: Binds directly to Obsidian `Vault` lifecycle events (`vault.on('modify')`, `vault.on('delete')`, `vault.on('rename')`) to clear/evict modified file entries immediately, guaranteeing zero stale data.
+- **`mtime` + `size` Validation**: Stores parsed `[OFCEvent, EventLocation | null][]` arrays in memory. On subsequent reads, if `file.stat.mtime` and `file.stat.size` match the cached entry, the provider returns the cached events in **0ms** (bypassing disk read and regex parsing). `captureStamp()` / `setIfCurrent()` stamp validation prevents stale async reads from overwriting newer file versions.
+- **Reactive Vault Invalidation**: Binds directly to Obsidian `Vault` lifecycle events (`vault.on('modify')`, `vault.on('delete')`, `vault.on('rename')`)—including folder-prefix invalidation on directory deletes and renames—to clear/evict modified file entries immediately, guaranteeing zero stale data.
 
 ---
 
@@ -107,7 +107,7 @@ Prior to v0.13.7, mapping daily note events during startup performed an O(N x V)
 A high-performance diagnostic timing engine tracks plugin startup, staging, and indexing performance:
 
 ### Zero-Overhead Architecture
-- When disabled (`LoadDebugProfiler.isEnabled === false`), all profiler entry points (`startStage`, `startProvider`, `endProvider`, `startPhase`, `endPhase`, `recordYield`) evaluate `if (!this.enabled) return;` immediately on entry.
+- When disabled (`LoadDebugProfiler.isEnabled === false`), all profiler entry points (`startStage`, `startProvider`, `endProvider`, `startPhase`, `endPhase`, `recordYield`) evaluate `if (!this.enabled) return;` immediately on entry. Non-cold-boot `resetPopulateState()` calls clear prior `traceLogs`, and `traceLogs` are capped at `2,000` entries to bound memory usage.
 
 ### Metrics Captured
 1. **Startup Milestones**:

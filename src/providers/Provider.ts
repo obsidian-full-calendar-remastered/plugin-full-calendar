@@ -234,6 +234,18 @@ export interface CalendarProvider<TConfig> {
   initialize?(): void;
 
   /**
+   * Optional teardown hook called before a provider instance is replaced or unloaded.
+   * Use this to detach workspace listeners, cancel timers, and abort in-flight syncs.
+   */
+  teardown?(): void;
+
+  /**
+   * Optional hook called when EventCache.reset() clears cached events while keeping
+   * existing provider instances alive (e.g. "Reset cache" command).
+   */
+  onCacheReset?(): void;
+
+  /**
    * Optional retry policy for providers that may be temporarily unavailable during
    * Obsidian startup. The registry owns the delayed retry loop so views can render
    * while provider data catches up in the background.
@@ -353,4 +365,47 @@ export interface RecurringInstanceStateProvider {
     instanceDate: string,
     nextState: RecurringInstanceState
   ): Promise<boolean>;
+}
+
+/**
+ * Optional interface for providers backed by an auxiliary vault file (e.g. a `.base`
+ * definition or a local `.ics` file) so modifications/renames/deletes of that file
+ * trigger a provider reload without hardcoding provider types in main.ts.
+ */
+export interface AuxiliaryFileProvider {
+  watchesAuxiliaryFile(filePath: string): boolean;
+  watchesAuxiliaryFolder?(folderPath: string): boolean;
+}
+
+export function isAuxiliaryFileProvider(p: unknown): p is AuxiliaryFileProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'watchesAuxiliaryFile' in p &&
+    typeof (p as AuxiliaryFileProvider).watchesAuxiliaryFile === 'function'
+  );
+}
+
+export function isSyncKeyProvider(p: unknown): p is SyncKeyProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'computeSyncKey' in p &&
+    typeof (p as SyncKeyProvider).computeSyncKey === 'function'
+  );
+}
+
+export function isCanonicalTitleProvider(p: unknown): p is CanonicalTitleProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'getCanonicalTitle' in p &&
+    typeof (p as CanonicalTitleProvider).getCanonicalTitle === 'function'
+  );
+}
+
+export function isFileSyncableProvider<T>(
+  p: CalendarProvider<T>
+): p is CalendarProvider<T> & Required<Pick<CalendarProvider<T>, 'getEventsInFile'>> {
+  return !p.isRemote && typeof p.getEventsInFile === 'function';
 }

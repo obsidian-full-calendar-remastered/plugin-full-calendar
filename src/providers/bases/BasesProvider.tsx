@@ -1,11 +1,24 @@
-import { TFile, parseYaml, getAllTags } from 'obsidian';
-import { CalendarProvider, CalendarProviderCapabilities, SyncKeyProvider } from '../Provider';
+import { TFile, parseYaml, normalizePath } from 'obsidian';
+import {
+  AuxiliaryFileProvider,
+  CalendarProvider,
+  CalendarProviderCapabilities,
+  SyncKeyProvider
+} from '../Provider';
 import { OFCEvent, EventLocation, CalendarInfo, validateEvent } from '../../types';
 import { FCReactComponent, EventHandle } from '../typesProvider';
 import FullCalendarPlugin from '../../main';
 import { ObsidianInterface } from '../../ObsidianAdapter';
-import { extractCleanTitleFromBasename } from '../utils/noteUtils';
+import { extractCleanTitleFromBasename, waitForMetadataWithTimeout } from '../utils/noteUtils';
 import { parseFlexibleTime } from '../../utils/eventTimeUtils';
+import { isMarkdownFile, isPathInFolder } from '../../utils/vaultPathUtils';
+import { yieldIfFrameBudgetExceeded } from '../../utils/async';
+import {
+  BaseFilter,
+  evaluateBaseFilter,
+  evaluateBaseFilterString
+} from '../../features/workspaces/bases/BasesFilterEvaluator';
+import { parseFrontmatterWithFallback } from '../fullnote/frontmatter';
 import { BasesConfigComponent, BasesConfigComponentProps } from './BasesConfigComponent';
 
 export interface BasesProviderConfig {
@@ -15,19 +28,15 @@ export interface BasesProviderConfig {
   name: string;
 }
 
-interface BaseFilter {
-  or?: (BaseFilter | string)[];
-  and?: (BaseFilter | string)[];
-  not?: (BaseFilter | string)[];
-}
-
 interface BaseFile {
-  filters?: BaseFilter | (BaseFilter | string)[];
+  filters?: BaseFilter | string | (BaseFilter | string)[];
   views?: unknown[];
   properties?: unknown;
 }
 
-export class BasesProvider implements CalendarProvider<BasesProviderConfig>, SyncKeyProvider {
+export class BasesProvider
+  implements CalendarProvider<BasesProviderConfig>, SyncKeyProvider, AuxiliaryFileProvider
+{
   static type = 'bases';
   static displayName = 'Obsidian Bases';
   static getConfigurationComponent(): FCReactComponent<BasesConfigComponentProps> {
@@ -63,61 +72,79 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
     };
   }
 
+  public watchesAuxiliaryFile(filePath: string): boolean {
+    return Boolean(
+      this.config.basePath && normalizePath(this.config.basePath) === normalizePath(filePath)
+    );
+  }
+
+  public watchesAuxiliaryFolder(folderPath: string): boolean {
+    return Boolean(this.config.basePath && isPathInFolder(this.config.basePath, folderPath));
+  }
+
+  private async loadActiveBaseData(): Promise<BaseFile | null> {
+    const app = this.plugin.app as unknown as {
+      internalPlugins?: { getPluginById?: (id: string) => unknown };
+      plugins?: { getPlugin?: (id: string) => unknown };
+    };
+    if (app.internalPlugins || app.plugins) {
+      const basesPlugin =
+        app.internalPlugins?.getPluginById?.('bases') || app.plugins?.getPlugin?.('bases');
+      if (!basesPlugin) {
+        console.warn('Bases plugin not found or disabled.');
+        return null;
+      }
+    }
+
+    const normalizedPath = normalizePath(this.config.basePath || '');
+    if (!normalizedPath) {
+      return null;
+    }
+
+    const baseFile = this.plugin.app.vault.getAbstractFileByPath(normalizedPath);
+    if (!(baseFile instanceof TFile)) {
+      return null;
+    }
+
+    try {
+      return await this.getBaseData(baseFile);
+    } catch (e) {
+      console.warn('Failed to parse Base file as YAML', e);
+      return null;
+    }
+  }
+
   // --- Filter Evaluation Logic ---
+  private cachedBaseData: { path: string; mtime: number; size: number; data: BaseFile } | null =
+    null;
+
+  private async getBaseData(baseFile: TFile): Promise<BaseFile> {
+    const mtime = baseFile.stat?.mtime ?? 0;
+    const size = baseFile.stat?.size ?? -1;
+    if (
+      typeof mtime === 'number' &&
+      mtime > 0 &&
+      this.cachedBaseData &&
+      this.cachedBaseData.path === baseFile.path &&
+      this.cachedBaseData.mtime === mtime &&
+      this.cachedBaseData.size === size
+    ) {
+      return this.cachedBaseData.data;
+    }
+    const content = await this.plugin.app.vault.read(baseFile);
+    const data = parseYaml(content) as BaseFile;
+    if (typeof mtime === 'number' && mtime > 0) {
+      this.cachedBaseData = { path: baseFile.path, mtime, size, data };
+    }
+    return data;
+  }
 
   evaluateFilter(filter: BaseFilter | string | (BaseFilter | string)[], file: TFile): boolean {
-    if (Array.isArray(filter)) {
-      return filter.every(f => this.evaluateFilter(f, file));
-    }
-
-    if (typeof filter === 'string') {
-      return this.evaluateFilterString(filter, file);
-    }
-
-    if (filter.or) {
-      return filter.or.some(f => this.evaluateFilter(f, file));
-    }
-    if (filter.and) {
-      return filter.and.every(f => this.evaluateFilter(f, file));
-    }
-    if (filter.not) {
-      return !filter.not.some(f => this.evaluateFilter(f, file));
-    }
-    return true; // Default to true if empty object
+    return evaluateBaseFilter(filter, file, this.plugin.app.metadataCache);
   }
 
   evaluateFilterString(statement: string, file: TFile): boolean {
-    // Very basic implementation of filter string evaluation
-    // Supports: file.hasTag("tag"), file.inFolder("folder"), file.ext == "md"
-
-    const cache = this.plugin.app.metadataCache.getFileCache(file);
-    const tags = getAllTags(cache || {}) || [];
-
-    if (statement.includes('file.hasTag')) {
-      const match = statement.match(/file\.hasTag\("([^"]+)"\)/);
-      if (match) {
-        const tag = match[1];
-        // Handle #tag format in cache vs tag format in filter
-        return tags.some(t => t === tag || t === `#${tag}`);
-      }
-    }
-
-    if (statement.includes('file.inFolder')) {
-      const match = statement.match(/file\.inFolder\("([^"]+)"\)/);
-      if (match) {
-        const folder = match[1];
-        return file.path.startsWith(folder);
-      }
-    }
-
-    if (statement.includes('file.ext')) {
-      // Simple check for markdown files
-      if (statement.includes('"md"')) {
-        return file.extension === 'md';
-      }
-    }
-
-    return true;
+    return evaluateBaseFilterString(statement, file, this.plugin.app.metadataCache);
   }
 
   // --- Event Extraction Logic ---
@@ -128,44 +155,26 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
   }): Promise<[OFCEvent, EventLocation | null][]> {
     const events: [OFCEvent, EventLocation | null][] = [];
 
-    // Check if Bases plugin is enabled
-    const app = this.plugin.app as unknown as {
-      internalPlugins?: { getPluginById: (id: string) => unknown };
-      plugins?: { getPlugin: (id: string) => unknown };
-    };
-    const basesPlugin =
-      app.internalPlugins?.getPluginById('bases') || app.plugins?.getPlugin('bases');
-    if (!basesPlugin) {
-      console.warn('Bases plugin not found or disabled.');
-      return [];
-    }
-
-    const baseFile = this.plugin.app.vault.getAbstractFileByPath(this.config.basePath);
-    if (!(baseFile instanceof TFile)) {
+    const baseData = await this.loadActiveBaseData();
+    if (!baseData) {
       return [];
     }
 
     try {
-      const content = await this.plugin.app.vault.read(baseFile);
-      let baseData: BaseFile;
-      try {
-        baseData = parseYaml(content) as BaseFile;
-      } catch (e) {
-        console.warn('Failed to parse Base file as YAML', e);
-        return [];
-      }
+      const allFiles =
+        typeof this.plugin.app.vault.getMarkdownFiles === 'function'
+          ? this.plugin.app.vault.getMarkdownFiles()
+          : this.plugin.app.vault.getFiles().filter(f => isMarkdownFile(f));
+      let frameStart = performance.now();
 
-      const allFiles = this.plugin.app.vault.getFiles();
-      const filteredFiles = allFiles.filter(file => {
-        if (!baseData.filters) return true; // No filters = all files
-        return this.evaluateFilter(baseData.filters, file);
-      });
-
-      for (const file of filteredFiles) {
-        const eventData = this.getEventFromFile(file);
-        if (eventData) {
-          events.push(eventData);
+      for (const file of allFiles) {
+        if (!baseData.filters || this.evaluateFilter(baseData.filters, file)) {
+          const eventData = this.getEventFromFile(file);
+          if (eventData) {
+            events.push(eventData);
+          }
         }
+        frameStart = await yieldIfFrameBudgetExceeded(frameStart, 6);
       }
     } catch (e) {
       console.error('Error processing Base file', e);
@@ -174,14 +183,32 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
     return events;
   }
 
-  getEventFromFile(file: TFile): [OFCEvent, EventLocation | null] | null {
-    const metadata = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+  getEventFromFile(
+    file: TFile,
+    fallbackFrontmatter?: Record<string, unknown> | null
+  ): [OFCEvent, EventLocation | null] | null {
+    const metadata =
+      this.plugin.app.metadataCache.getFileCache(file)?.frontmatter ?? fallbackFrontmatter;
     if (!metadata) return null;
 
-    // Heuristic to find date fields
-    const date: unknown =
-      metadata.date || metadata.start || metadata.startTime || metadata.due || metadata.scheduled;
-    if (!date) return null;
+    const metadataType = typeof metadata.type === 'string' ? metadata.type : 'single';
+    const rawDateValue: unknown =
+      metadata.date ??
+      metadata.start ??
+      metadata.startDate ??
+      metadata.startRecur ??
+      metadata.due ??
+      metadata.scheduled ??
+      (metadataType === 'single' ? metadata.startTime : undefined);
+    const formatDateField = (val: unknown): string | undefined => {
+      if (typeof val === 'string') return val.trim() || undefined;
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
+      return undefined;
+    };
+    const dateStr = formatDateField(rawDateValue);
+    if (!dateStr && metadataType === 'single') return null;
 
     const title: string =
       typeof metadata.title === 'string' && metadata.title.trim() !== ''
@@ -203,23 +230,20 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
             : undefined;
 
     let finalTitle: string = title;
-    if (category && subCategory) {
-      finalTitle = `${category} - ${subCategory} - ${title}`;
-    } else if (category) {
-      finalTitle = `${category} - ${title}`;
-    } else if (subCategory) {
-      finalTitle = `${subCategory} - ${title}`;
+    const catPrefix =
+      category && subCategory ? `${category} - ${subCategory}` : category || subCategory;
+    if (catPrefix && !title.startsWith(`${catPrefix} - `)) {
+      finalTitle = `${catPrefix} - ${title}`;
     }
 
     // Construct a raw object to pass to validateEvent for standard processing
-    const metadataType = typeof metadata.type === 'string' ? metadata.type : 'single';
     const hasStartTime =
       typeof metadata.startTime === 'string' && parseFlexibleTime(metadata.startTime) !== null;
     const metadataAllDay = typeof metadata.allDay === 'boolean' ? metadata.allDay : !hasStartTime;
     const rawEvent: Record<string, unknown> = {
       ...metadata,
       title: finalTitle,
-      date: date,
+      ...(dateStr ? { date: dateStr } : {}),
       type: metadataType, // Default to single if not specified
       allDay: metadataAllDay, // Default to all day
       category: category,
@@ -236,31 +260,63 @@ export class BasesProvider implements CalendarProvider<BasesProviderConfig>, Syn
   }
 
   public isFileRelevant(file: TFile): boolean {
-    if (file.extension !== 'md') {
+    if (!isMarkdownFile(file)) {
       return false;
     }
-    const metadata = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
+    const fileCache = this.plugin.app.metadataCache.getFileCache(file);
+    if (!fileCache) {
+      // Avoid 500ms metadata waits on unrelated folder renames if cached filter already excludes path.
+      const cachedFilters = this.cachedBaseData?.data?.filters;
+      if (
+        typeof cachedFilters === 'string' &&
+        cachedFilters.includes('file.inFolder') &&
+        !this.evaluateFilterString(cachedFilters, file)
+      ) {
+        return false;
+      }
+      // Allow post-rename files whose metadata has not yet resolved to enter getEventsInFile.
+      return true;
+    }
+    const metadata = fileCache.frontmatter;
     if (!metadata) return false;
     const date: unknown =
-      metadata.date || metadata.start || metadata.startTime || metadata.due || metadata.scheduled;
+      metadata.date ||
+      metadata.start ||
+      metadata.startDate ||
+      metadata.startRecur ||
+      metadata.startTime ||
+      metadata.due ||
+      metadata.scheduled;
     return !!date;
   }
 
   public async getEventsInFile(file: TFile): Promise<[OFCEvent, EventLocation | null][]> {
-    const baseFile = this.plugin.app.vault.getAbstractFileByPath(this.config.basePath);
-    if (baseFile instanceof TFile) {
-      try {
-        const content = await this.plugin.app.vault.read(baseFile);
-        const baseData = parseYaml(content) as BaseFile;
-        if (baseData.filters && !this.evaluateFilter(baseData.filters, file)) {
-          return [];
-        }
-      } catch (e) {
-        console.warn('Failed to parse Base file during file update', e);
+    try {
+      if (!this.plugin.app.metadataCache.getFileCache(file) && this.app) {
+        await waitForMetadataWithTimeout(this.app, file, 500);
       }
+      const baseData = await this.loadActiveBaseData();
+      if (!baseData) {
+        return [];
+      }
+      if (baseData.filters && !this.evaluateFilter(baseData.filters, file)) {
+        return [];
+      }
+      let fallbackFrontmatter: Record<string, unknown> | null = null;
+      if (!this.plugin.app.metadataCache.getFileCache(file)?.frontmatter) {
+        try {
+          const content = await this.plugin.app.vault.read(file);
+          fallbackFrontmatter = parseFrontmatterWithFallback(content);
+        } catch {
+          // Ignore read failures on transient files
+        }
+      }
+      const eventData = this.getEventFromFile(file, fallbackFrontmatter);
+      return eventData ? [eventData] : [];
+    } catch (e) {
+      console.warn(`BasesProvider: Error reading file ${file.path}`, e);
+      return [];
     }
-    const eventData = this.getEventFromFile(file);
-    return eventData ? [eventData] : [];
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {

@@ -164,10 +164,16 @@ export const waitForMetadataWithTimeout = async (
     return existing;
   }
 
+  let timerId: number | null = null;
   try {
+    if (typeof app.waitForMetadataWithTimeout === 'function') {
+      return await app.waitForMetadataWithTimeout(file, timeoutMs);
+    }
     return await Promise.race([
       app.waitForMetadata(file),
-      new Promise<null>(resolve => window.setTimeout(() => resolve(null), timeoutMs))
+      new Promise<null>(resolve => {
+        timerId = window.setTimeout(() => resolve(null), timeoutMs);
+      })
     ]);
   } catch (error) {
     console.warn(
@@ -175,6 +181,10 @@ export const waitForMetadataWithTimeout = async (
       error
     );
     return null;
+  } finally {
+    if (timerId !== null) {
+      window.clearTimeout(timerId);
+    }
   }
 };
 

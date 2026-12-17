@@ -110,6 +110,10 @@ export class CalDAVTaskService {
     return this.undatedTaskLoadPromise;
   }
 
+  public invalidateUndatedCache(): void {
+    this.hasLoadedUndatedTasks = false;
+  }
+
   async refreshTaskBacklogItems(): Promise<TaskBacklogItem[]> {
     const tasks = await this.refreshUndatedTasks();
     return tasks.map(task => this.toTaskBacklogItem(task));

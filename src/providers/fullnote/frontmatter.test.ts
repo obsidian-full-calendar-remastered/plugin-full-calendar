@@ -350,5 +350,28 @@ Body text`;
       expect(result?.description).toBe('This is line one and this is line two');
       expect(result?.allDay).toBe(true);
     });
+
+    it('updates CRLF frontmatter keys in place without duplicating keys or matching body delimiters', () => {
+      const page = [
+        '---',
+        'title: "CRLF Event"',
+        'date: 2026-05-01',
+        '---',
+        'Body before divider',
+        '---',
+        'title: Not frontmatter'
+      ].join('\r\n');
+
+      const modified = modifyFrontmatterString(page, {
+        title: 'Updated CRLF Event',
+        date: '2026-05-02'
+      });
+
+      const parsed = parseFrontmatterWithFallback(modified);
+      expect(parsed?.title).toBe('Updated CRLF Event');
+      expect(parsed?.date).toBe('2026-05-02');
+      expect(modified).toContain('Body before divider\r\n---\r\ntitle: Not frontmatter');
+      expect(modified.match(/^date:/gm)).toHaveLength(1);
+    });
   });
 });

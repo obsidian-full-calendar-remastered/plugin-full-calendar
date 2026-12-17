@@ -176,4 +176,258 @@ describe('TimeEngine', () => {
     expect(occurrence.start.toUTC().toISO()).toBe('2026-06-15T08:00:00.000Z');
     expect(occurrence.end.toUTC().toISO()).toBe('2026-06-15T09:00:00.000Z');
   });
+
+  it('does not enter an infinite 500ms rebuild/tick loop when total occurrences < MAX_OCCURRENCES / 2', async () => {
+    jest.useFakeTimers();
+    try {
+      Settings.now = () => Date.parse('2026-06-15T08:00:00.000Z');
+      const getAllEvents = jest.fn(() => [
+        {
+          id: 'evt-1',
+          location: null,
+          event: {
+            type: 'single',
+            title: 'Single Event',
+            date: '2026-06-15',
+            startTime: '10:00',
+            endTime: '11:00',
+            allDay: false,
+            endDate: null
+          }
+        }
+      ]);
+      const broadcastTimeTick = jest.fn();
+      const cache = { store: { getAllEvents }, broadcastTimeTick } as unknown as EventCache;
+      const engine = new TimeEngine(cache);
+
+      await engine.start();
+      expect(getAllEvents).toHaveBeenCalledTimes(1);
+      expect(broadcastTimeTick).toHaveBeenCalledTimes(1);
+
+      engine.scheduleCacheRebuild();
+      await jest.advanceTimersByTimeAsync(5000);
+
+      // Should rebuild once after the 500ms debounce and tick once, NOT loop every 500ms.
+      expect(getAllEvents).toHaveBeenCalledTimes(2);
+      expect(broadcastTimeTick).toHaveBeenCalledTimes(2);
+
+      engine.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('replenishes when approaching cacheHorizonEnd even if not count-truncated, and prunes final expired event', async () => {
+    jest.useFakeTimers();
+    try {
+      let currentNow = Date.parse('2026-06-01T08:00:00.000Z');
+      Settings.now = () => currentNow;
+
+      const getAllEvents = jest.fn(() => [
+        {
+          id: 'rec-daily',
+          location: null,
+          event: {
+            type: 'recurring',
+            title: 'Daily Standup',
+            fcrDaily: true,
+            startRecur: '2026-06-01',
+            startTime: '09:00',
+            endTime: '09:30',
+            allDay: false,
+            endDate: null,
+            skipDates: []
+          }
+        }
+      ]);
+      const broadcastTimeTick = jest.fn();
+      const cache = { store: { getAllEvents }, broadcastTimeTick } as unknown as EventCache;
+      const engine = new TimeEngine(cache);
+
+      await engine.start();
+      expect(getAllEvents).toHaveBeenCalledTimes(1);
+      expect(engine.getOccurrenceCache().length).toBeLessThan(10);
+
+      // Advance 6 days: within 2 days of the 7-day lookahead horizon -> tick() must replenish!
+      currentNow = Date.parse('2026-06-07T08:00:00.000Z');
+      await jest.advanceTimersByTimeAsync(60_000 + 600);
+      expect(getAllEvents.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+      // If all cached events expire with no future events, final expired occurrence is pruned to [].
+      getAllEvents.mockReturnValue([]);
+      engine.scheduleCacheRebuild();
+      await jest.advanceTimersByTimeAsync(600);
+      expect(engine.getOccurrenceCache()).toHaveLength(0);
+
+      engine.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('prunes mid-array ended events while earlier all-day event is active and computes overnight recurring duration', async () => {
+    jest.useFakeTimers();
+    try {
+      let currentNow = Date.parse('2026-06-01T10:00:00.000Z');
+      Settings.now = () => currentNow;
+
+      const getAllEvents = jest.fn(() => [
+        {
+          id: 'all-day-1',
+          location: null,
+          event: {
+            type: 'single',
+            title: 'All Day Event',
+            date: '2026-06-01',
+            endDate: null,
+            allDay: true
+          }
+        },
+        {
+          id: 'short-1',
+          location: null,
+          event: {
+            type: 'single',
+            title: 'Short Morning Event',
+            date: '2026-06-01',
+            endDate: null,
+            startTime: '10:00',
+            endTime: '10:30',
+            allDay: false,
+            timezone: 'UTC'
+          }
+        },
+        {
+          id: 'overnight-rec',
+          location: null,
+          event: {
+            type: 'recurring',
+            title: 'Night Shift',
+            fcrDaily: true,
+            startRecur: '2026-06-01',
+            startTime: '23:00',
+            endTime: '01:00',
+            allDay: false,
+            endDate: null,
+            skipDates: [],
+            timezone: 'UTC'
+          }
+        }
+      ]);
+      const broadcastTimeTick = jest.fn();
+      const cache = { store: { getAllEvents }, broadcastTimeTick } as unknown as EventCache;
+      const engine = new TimeEngine(cache);
+
+      await engine.start();
+      const overnightOcc = engine.getOccurrenceCache().find(occ => occ.id === 'overnight-rec');
+      expect(overnightOcc).toBeDefined();
+      expect(overnightOcc?.end.diff(overnightOcc.start, 'hours').hours).toBe(2);
+
+      // Advance past short-1 (10:30) while all-day-1 is still active -> short-1 must be pruned.
+      currentNow = Date.parse('2026-06-01T11:00:00.000Z');
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(engine.getOccurrenceCache().some(occ => occ.id === 'short-1')).toBe(false);
+      expect(engine.getOccurrenceCache().some(occ => occ.id === 'all-day-1')).toBe(true);
+
+      engine.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('computes next-day end for overnight single timed events without endDate', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(Date.parse('2026-06-01T23:30:00.000Z'));
+      const getAllEvents = jest.fn(() => [
+        {
+          id: 'overnight-single',
+          location: null,
+          event: {
+            type: 'single',
+            title: 'Late Night Focus',
+            date: '2026-06-01',
+            endDate: null,
+            startTime: '23:00',
+            endTime: '01:00',
+            allDay: false,
+            timezone: 'UTC'
+          }
+        }
+      ]);
+      const cache = {
+        store: { getAllEvents },
+        broadcastTimeTick: jest.fn()
+      } as unknown as EventCache;
+      const engine = new TimeEngine(cache);
+
+      await engine.start();
+      const occ = engine.getOccurrenceCache().find(item => item.id === 'overnight-single');
+      expect(occ).toBeDefined();
+      expect(occ?.end.diff(occ.start, 'hours').hours).toBe(2);
+
+      engine.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('preserves endRecur boundary occurrence in positive UTC offsets and spans multi-day recurring endDate', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.setSystemTime(Date.parse('2026-06-01T00:00:00.000Z'));
+      const getAllEvents = jest.fn(() => [
+        {
+          id: 'tokyo-boundary',
+          location: null,
+          event: {
+            type: 'recurring',
+            title: 'Tokyo Evening',
+            fcrDaily: true,
+            startRecur: '2026-06-01',
+            endRecur: '2026-06-01',
+            startTime: '20:00',
+            endTime: '21:00',
+            allDay: false,
+            endDate: null,
+            skipDates: [],
+            timezone: 'Asia/Tokyo'
+          }
+        },
+        {
+          id: 'multiday-rec',
+          location: null,
+          event: {
+            type: 'recurring',
+            title: 'Three-Day Sprint',
+            fcrDaily: false,
+            daysOfWeek: ['M'],
+            startRecur: '2026-06-01',
+            endRecur: '2026-06-01',
+            allDay: true,
+            endDate: '2026-06-03',
+            skipDates: [],
+            timezone: 'UTC'
+          }
+        }
+      ]);
+      const cache = {
+        store: { getAllEvents },
+        broadcastTimeTick: jest.fn()
+      } as unknown as EventCache;
+      const engine = new TimeEngine(cache);
+
+      await engine.start();
+      const occs = engine.getOccurrenceCache();
+      expect(occs.some(o => o.id === 'tokyo-boundary')).toBe(true);
+
+      const multi = occs.find(o => o.id === 'multiday-rec');
+      expect(multi).toBeDefined();
+      expect(multi?.end.toISODate()).toBe('2026-06-03');
+
+      engine.stop();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

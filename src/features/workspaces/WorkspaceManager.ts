@@ -19,10 +19,11 @@ import { FullCalendarSettings, WorkspaceSettings } from '../../types/settings';
 import { EventInput, EventSourceInput } from '@fullcalendar/core';
 import { OFCEventSource, CachedEvent } from '../../core/EventCache';
 import { toEventInput } from '../../core/interop';
-import { TFile, parseYaml } from 'obsidian';
+import { TFile, normalizePath, parseYaml } from 'obsidian';
 import { evaluateBaseFilter, BaseFile } from './bases/BasesFilterEvaluator';
 import { PluginState } from '../../core/PluginState';
 import { getCalendarColors } from '../../ui/calendar/utils';
+import { normalizeVaultPath } from '../../utils/vaultPathUtils';
 import {
   isResourceTimelineView,
   pickViewSpans,
@@ -44,7 +45,8 @@ export class WorkspaceManager {
    */
   public async loadBasesFilter(): Promise<void> {
     const workspace = this.getActiveWorkspace();
-    const queryPath = workspace?.basisQueryPath;
+    const rawQueryPath = workspace?.basisQueryPath;
+    const queryPath = rawQueryPath ? normalizePath(normalizeVaultPath(rawQueryPath)) : undefined;
 
     if (!queryPath) {
       this.cachedBasesData = null;
@@ -211,7 +213,10 @@ export class WorkspaceManager {
    * @param sources An array of all OFCEventSource objects from the cache.
    * @returns A filtered array of OFCEventSource objects.
    */
-  public filterCalendarSources(sources: OFCEventSource[]): OFCEventSource[] {
+  public filterCalendarSources(
+    sources: OFCEventSource[],
+    options?: { suppressUnavailableNotice?: boolean }
+  ): OFCEventSource[] {
     const workspace = this.getActiveWorkspace();
     if (!workspace) return sources;
 
@@ -221,7 +226,7 @@ export class WorkspaceManager {
     const selectedSet = new Set(selected);
     const filtered = sources.filter(source => selectedSet.has(String(source.id)));
 
-    if (filtered.length === 0 && selected.length > 0) {
+    if (!options?.suppressUnavailableNotice && filtered.length === 0 && selected.length > 0) {
       showNotice(
         'The active workspace is filtering for calendars that are not available. Check workspace settings.',
         5000 // 5-second notice
@@ -287,8 +292,11 @@ export class WorkspaceManager {
    * @param allSources The complete, unfiltered list of sources from EventCache.
    * @returns An array of EventSourceInput objects ready for FullCalendar.
    */
-  public getFilteredEventSources(allSources: OFCEventSource[]): EventSourceInput[] {
-    const filteredSources = this.filterCalendarSources(allSources);
+  public getFilteredEventSources(
+    allSources: OFCEventSource[],
+    options?: { suppressUnavailableNotice?: boolean }
+  ): EventSourceInput[] {
+    const filteredSources = this.filterCalendarSources(allSources, options);
     const workspaceSettings = this.getCalendarConfig() as FullCalendarSettings;
 
     const sources = filteredSources.map(({ events, editable, color, id }): EventSourceInput => {

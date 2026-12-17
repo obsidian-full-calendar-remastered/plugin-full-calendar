@@ -1,4 +1,5 @@
 import { DateTime } from 'luxon';
+import { classifyTimezone } from './timezoneUtils';
 
 export const DEFAULT_TIMED_START_TIME = '09:00';
 export const DEFAULT_TIMED_END_TIME = '10:00';
@@ -19,10 +20,18 @@ const FLEXIBLE_TIME_FORMATS = [
  * on a neutral UTC reference day so callers can format or compare times reliably.
  */
 export function parseFlexibleTime(time: string | null | undefined): DateTime | null {
-  if (!time || !time.trim()) {
+  if (!time) {
     return null;
   }
-  const normalized = time.trim().replace(/\s*([ap]m)$/i, ' $1');
+  const trimmed = time.trim();
+  if (!trimmed) {
+    return null;
+  }
+  const tail = trimmed.slice(-2).toLowerCase();
+  const normalized =
+    tail === 'am' || tail === 'pm'
+      ? `${trimmed.slice(0, -2).trimEnd()} ${trimmed.slice(-2)}`
+      : trimmed;
   for (const fmt of FLEXIBLE_TIME_FORMATS) {
     const dt = DateTime.fromFormat(normalized, fmt, { zone: 'utc' });
     if (dt.isValid) {
@@ -58,31 +67,6 @@ export function recurrenceIdToMasterDate(
   return toSeriesLocalDate(dt, masterTimezone) || undefined;
 }
 
-type ZoneKind = 'exact' | 'fixed' | 'invalid';
-
-// Bounded in practice by the handful of distinct zone names a vault's calendars use.
-const zoneKindCache = new Map<string, ZoneKind>();
-
-function zoneKindOf(dt: DateTime): ZoneKind {
-  if (!dt.isValid) return 'invalid';
-  return dt.zone.type === 'iana' || (dt.zone.isUniversal && dt.offset === 0) ? 'exact' : 'fixed';
-}
-
-/**
- * Classifies a zone name: `exact` for IANA zones and UTC (DST-aware / offset-free), `fixed` for
- * non-zero fixed offsets such as `UTC+1` (produced when a source TZID like Outlook's
- * "Customized Time Zone" is unknown to Luxon and its VTIMEZONE offset is used instead), or
- * `invalid`.
- */
-function classifyZone(zone: string): ZoneKind {
-  let kind = zoneKindCache.get(zone);
-  if (kind === undefined) {
-    kind = zoneKindOf(DateTime.now().setZone(zone));
-    zoneKindCache.set(zone, kind);
-  }
-  return kind;
-}
-
 /**
  * Returns the calendar date (`YYYY-MM-DD`) of an absolute instant as seen by a recurring
  * series expanded in `seriesTimeZone`. This is the single conversion used for every
@@ -104,11 +88,21 @@ export function toSeriesLocalDate(
   if (!instant.isValid) {
     return null;
   }
-  const seriesKind = seriesTimeZone ? classifyZone(seriesTimeZone) : 'invalid';
+  const classified = seriesTimeZone ? classifyTimezone(seriesTimeZone) : null;
+  const seriesKind =
+    classified?.kind === 'iana' || classified?.kind === 'utc'
+      ? 'exact'
+      : classified?.kind === 'fixed'
+        ? 'fixed'
+        : 'invalid';
   const isUtcInstant = instant.zone.isUniversal && instant.offset === 0;
   const shouldProject = seriesKind === 'exact' || (seriesKind === 'fixed' && isUtcInstant);
-  if (seriesTimeZone && shouldProject) {
-    const projected = instant.setZone(seriesTimeZone);
+  if (
+    classified &&
+    shouldProject &&
+    (classified.kind === 'iana' || classified.kind === 'utc' || classified.kind === 'fixed')
+  ) {
+    const projected = instant.setZone(classified.tzid);
     if (projected.isValid) {
       return projected.toISODate();
     }

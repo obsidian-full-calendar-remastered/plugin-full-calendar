@@ -10,6 +10,7 @@ import {
   normalizeTimeString,
   shiftEndDatePreservingSpan
 } from '../../../utils/eventTimeUtils';
+import { classifyTimezone } from '../../../utils/timezoneUtils';
 
 export interface OutlookEventLike {
   id?: string;
@@ -437,15 +438,37 @@ export function toOutlookEvent(event: OFCEvent): object {
   const formatOutlookTime = (time: string) =>
     /^\d{2}:\d{2}:\d{2}$/.test(time) ? time : `${time}:00`;
 
-  payload.isAllDay = false;
-  payload.start = {
-    dateTime: `${startDate}T${formatOutlookTime(normalizedStartTime)}`,
-    timeZone: timezone
-  };
-  payload.end = {
-    dateTime: `${resolvedEndDate}T${formatOutlookTime(normalizedEndTime)}`,
-    timeZone: timezone
-  };
+  const classifiedTz = classifyTimezone(timezone);
+  if (classifiedTz.kind === 'fixed') {
+    // Microsoft Graph API rejects Luxon fixed-offset names like "UTC+2"; convert the
+    // exact instants to UTC so Graph accepts the payload without shifting the time.
+    const startUtc = DateTime.fromISO(`${startDate}T${formatOutlookTime(normalizedStartTime)}`, {
+      zone: classifiedTz.tzid
+    }).toUTC();
+    const endUtc = DateTime.fromISO(`${resolvedEndDate}T${formatOutlookTime(normalizedEndTime)}`, {
+      zone: classifiedTz.tzid
+    }).toUTC();
+    payload.isAllDay = false;
+    payload.start = {
+      dateTime: startUtc.toFormat("yyyy-MM-dd'T'HH:mm:ss"),
+      timeZone: 'UTC'
+    };
+    payload.end = {
+      dateTime: endUtc.toFormat("yyyy-MM-dd'T'HH:mm:ss"),
+      timeZone: 'UTC'
+    };
+  } else {
+    const outZone = classifiedTz.kind === 'iana' ? classifiedTz.tzid : 'UTC';
+    payload.isAllDay = false;
+    payload.start = {
+      dateTime: `${startDate}T${formatOutlookTime(normalizedStartTime)}`,
+      timeZone: outZone
+    };
+    payload.end = {
+      dateTime: `${resolvedEndDate}T${formatOutlookTime(normalizedEndTime)}`,
+      timeZone: outZone
+    };
+  }
 
   if (event.type === 'recurring') {
     payload.recurrence = buildOutlookRecurrence(event);

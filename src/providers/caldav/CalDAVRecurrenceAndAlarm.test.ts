@@ -569,4 +569,60 @@ END:VCALENDAR`;
       })
     ).rejects.toThrow('Converting a recurring CalDAV event into a task is not supported.');
   });
+
+  it('embeds VTIMEZONE and preserves master RECURRENCE-ID timezone on re-zoned override creation (#463)', async () => {
+    const masterEvent = {
+      type: 'rrule',
+      uid: 'rezoned-series',
+      caldavHref: '/caldav/user/calendar/events/rezoned-series.ics',
+      etag: 'rezoned-etag',
+      title: 'Berlin Weekly',
+      startDate: '2026-06-01',
+      endDate: null,
+      rrule: 'FREQ=WEEKLY',
+      skipDates: [],
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      timezone: 'Europe/Berlin'
+    } as OFCEvent;
+
+    const overrideEvent = {
+      type: 'single',
+      uid: 'rezoned-series',
+      title: 'Berlin Weekly (NY Visit)',
+      date: '2026-06-08',
+      endDate: null,
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:00',
+      timezone: 'America/New_York'
+    } as OFCEvent;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 200,
+        text: () =>
+          Promise.resolve(`BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VEVENT
+UID:rezoned-series
+SUMMARY:Berlin Weekly
+DTSTART;TZID=Europe/Berlin:20260601T100000
+DTEND;TZID=Europe/Berlin:20260601T110000
+RRULE:FREQ=WEEKLY
+END:VEVENT
+END:VCALENDAR`)
+      } as Response)
+      .mockResolvedValueOnce({ status: 204, statusText: 'No Content' } as Response);
+
+    await provider.createInstanceOverride(masterEvent, '2026-06-08', overrideEvent);
+
+    const putCall = mockObsidianFetch.mock.calls[mockObsidianFetch.mock.calls.length - 1];
+    const body = typeof putCall[1]?.body === 'string' ? putCall[1].body : '';
+    expect(body).toContain('TZID:Europe/Berlin');
+    expect(body).toContain('TZID:America/New_York');
+    expect(body).toContain('RECURRENCE-ID;TZID=Europe/Berlin:20260608T100000');
+    expect(body).toContain('DTSTART;TZID=America/New_York:20260608T090000');
+  });
 });

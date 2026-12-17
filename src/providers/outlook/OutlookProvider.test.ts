@@ -505,4 +505,40 @@ describe('OutlookProvider timezone handling', () => {
       })
     ).toThrow('Outlook supports only daily, weekly, monthly, or yearly recurrence frequencies.');
   });
+
+  it('normalizes Windows timezone and converts fixed-offset timezone to UTC in toOutlookEvent (#463)', () => {
+    const winSerialized = toOutlookEvent({
+      type: 'single',
+      title: 'Windows TZ',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      timezone: 'W. Europe Standard Time'
+    }) as { start: { dateTime: string; timeZone: string } };
+    expect(winSerialized.start.timeZone).toBe('Europe/Berlin');
+
+    const fixedSerialized = toOutlookEvent({
+      type: 'single',
+      title: 'Fixed Offset TZ',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '14:00',
+      endTime: '15:00',
+      timezone: 'UTC+2'
+    }) as {
+      start: { dateTime: string; timeZone: string };
+      end: { dateTime: string; timeZone: string };
+    };
+    expect(fixedSerialized.start).toEqual({
+      dateTime: '2026-06-15T12:00:00',
+      timeZone: 'UTC'
+    });
+    expect(fixedSerialized.end).toEqual({
+      dateTime: '2026-06-15T13:00:00',
+      timeZone: 'UTC'
+    });
+  });
 });

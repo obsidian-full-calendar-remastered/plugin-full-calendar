@@ -1,4 +1,4 @@
-import { getRecurringEventRule } from './recurrenceRule';
+import { getRecurringEventRule, normalizeRRuleUntil } from './recurrenceRule';
 import { OFCEvent } from '../../types';
 
 describe('getRecurringEventRule', () => {
@@ -98,5 +98,20 @@ describe('getRecurringEventRule', () => {
       repeatOn: { week: 4, weekday: 4 }
     } as Extract<OFCEvent, { type: 'recurring' }>;
     expect(getRecurringEventRule(yearlyEvent)).toBe('FREQ=YEARLY;BYMONTH=11;BYDAY=4TH');
+  });
+
+  it('keeps floating UNTIL without Z for floating timed series (RFC 5545 §3.3.10)', () => {
+    expect(normalizeRRuleUntil('FREQ=WEEKLY;UNTIL=20261231', false, undefined, true)).toBe(
+      'FREQ=WEEKLY;UNTIL=20261231T235959'
+    );
+    expect(normalizeRRuleUntil('FREQ=WEEKLY;UNTIL=20261231', false)).toBe(
+      'FREQ=WEEKLY;UNTIL=20261231T235959Z'
+    );
+    expect(normalizeRRuleUntil('FREQ=WEEKLY;UNTIL=20261231T120000Z', false, 'floating')).toBe(
+      'FREQ=WEEKLY;UNTIL=20261231T120000'
+    );
+    expect(normalizeRRuleUntil('FREQ=WEEKLY;UNTIL=20261231T120000', false, 'Europe/Berlin')).toBe(
+      'FREQ=WEEKLY;UNTIL=20261231T110000Z'
+    );
   });
 });

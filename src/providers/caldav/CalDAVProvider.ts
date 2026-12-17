@@ -1,4 +1,4 @@
-import ical from 'ical.js';
+import { parseVCalendar, serializeICalendar } from '../utils/icalendar';
 import { TFile } from 'obsidian';
 import { OFCEvent, EventLocation } from '../../types';
 import { getEventsFromICS } from '../ics/ics';
@@ -503,8 +503,7 @@ export class CalDAVProvider
     }
     const originalIcs = await res.text();
 
-    const jcal = ical.parse(originalIcs);
-    const vcalendar = new ical.Component(jcal);
+    const vcalendar = parseVCalendar(originalIcs);
 
     const { overrideEventData, overrideVEvent } = buildOverrideEventData(
       masterEvent,
@@ -514,7 +513,7 @@ export class CalDAVProvider
 
     vcalendar.addSubcomponent(overrideVEvent);
 
-    const newIcsContent = (vcalendar as unknown as { toString(): string }).toString();
+    const newIcsContent = serializeICalendar(vcalendar);
 
     const putResponse = await this.doRequest(url, {
       method: 'PUT',

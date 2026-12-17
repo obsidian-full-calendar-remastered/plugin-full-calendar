@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { Settings } from 'luxon';
 import { CalDAVProvider } from './CalDAVProvider';
 import { obsidianFetch } from './obsidian-fetch_caldav';
 import { fetchCalendarInfo } from './helper_caldav';
@@ -954,6 +955,112 @@ END:VCALENDAR`;
     expect(body).toContain('DTSTART;TZID=Europe/Amsterdam:20260615T143000');
     expect(body).not.toContain('DUE');
     expect(body).not.toContain('VALUE=DATE:20260615');
+  });
+
+  it('schedules a timed task in displayTimezone even when host OS timezone differs (#463)', async () => {
+    const prevZone = Settings.defaultZone;
+    Settings.defaultZone = 'Asia/Tokyo';
+    try {
+      PluginState.getSettings = jest.fn().mockReturnValue({
+        displayTimezone: 'America/Los_Angeles',
+        tasksIntegration: {
+          backlogDateTarget: 'scheduledDate',
+          calendarDisplayDateTarget: 'scheduledDate'
+        }
+      });
+
+      const mockInboxPropfind = `
+      <d:multistatus xmlns:d="DAV:">
+        <d:response>
+          <d:href>/caldav/user/calendar/events/task-1.ics</d:href>
+          <d:propstat>
+            <d:prop><d:getetag>"task-etag"</d:getetag></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`;
+
+      const mockIcs = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:task-1
+SUMMARY:Cross-TZ Task
+STATUS:NEEDS-ACTION
+END:VTODO
+END:VCALENDAR`;
+
+      mockObsidianFetch
+        .mockResolvedValueOnce({
+          status: 207,
+          text: () => Promise.resolve(mockInboxPropfind)
+        } as Response)
+        .mockResolvedValueOnce({
+          status: 200,
+          text: () => Promise.resolve(mockIcs)
+        } as Response)
+        .mockResolvedValueOnce({
+          status: 204,
+          statusText: 'No Content'
+        } as Response);
+
+      // 13:30 UTC == 06:30 America/Los_Angeles (PDT) == 22:30 Asia/Tokyo
+      await provider.scheduleTask('task-1', new Date('2026-06-15T13:30:00Z'), false);
+
+      const body = mockObsidianFetch.mock.calls[2][1]?.body;
+      if (typeof body !== 'string') throw new Error('Expected CalDAV PUT body to be a string');
+      expect(body).toContain('BEGIN:VTIMEZONE');
+      expect(body).toContain('TZID:America/Los_Angeles');
+      expect(body).toContain('DTSTART;TZID=America/Los_Angeles:20260615T063000');
+      expect(body).toMatch(/LAST-MODIFIED:\d{8}T\d{6}Z/);
+    } finally {
+      Settings.defaultZone = prevZone;
+    }
+  });
+
+  it('completes a backlog task with a UTC COMPLETED timestamp (#463)', async () => {
+    PluginState.getProviderRegistry = jest.fn().mockReturnValue({
+      refreshBacklogViews: jest.fn()
+    });
+    const mockInboxPropfind = `
+      <d:multistatus xmlns:d="DAV:">
+        <d:response>
+          <d:href>/caldav/user/calendar/events/task-1.ics</d:href>
+          <d:propstat>
+            <d:prop><d:getetag>"task-etag"</d:getetag></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`;
+
+    const mockIcs = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:task-1
+SUMMARY:Backlog Task
+STATUS:NEEDS-ACTION
+END:VTODO
+END:VCALENDAR`;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(mockInboxPropfind)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 200,
+        text: () => Promise.resolve(mockIcs)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 204,
+        statusText: 'No Content'
+      } as Response);
+
+    const ok = await provider.setTaskBacklogItemComplete('task-1', true);
+    expect(ok).toBe(true);
+    const body = mockObsidianFetch.mock.calls[2][1]?.body;
+    if (typeof body !== 'string') throw new Error('Expected CalDAV PUT body to be a string');
+    expect(body).toContain('STATUS:COMPLETED');
+    expect(body).toMatch(/COMPLETED:\d{8}T\d{6}Z/);
   });
 
   it('returns a scheduled CalDAV task to the backlog by removing dates', async () => {

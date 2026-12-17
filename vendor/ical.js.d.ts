@@ -41,6 +41,10 @@ declare module "ical.js" {
         public removeAllProperties(name?: string): boolean;
 
         public addSubcomponent(component: Component): Component;
+        public removeSubcomponent(component: Component): boolean;
+        public removeAllSubcomponents(name?: string): boolean;
+        public jCal: unknown[];
+        public toString(): string;
     }
 
     export class Event {
@@ -78,11 +82,13 @@ declare module "ical.js" {
 
         public getFirstValue<T = unknown>(): T;
         public getValues<T = unknown>(): T[];
+        public getParameter(name: string): string | string[] | undefined;
 
         public setParameter(name: string, value: string | string[]): void;
         public setValue(value: string | object): void;
         public setValues(values: (string | object)[]): void;
         public toJSON(): unknown;
+        public toICALString(): string;
     }
 
     interface TimeJsonData {
@@ -93,6 +99,7 @@ declare module "ical.js" {
         minute?: number;
         second?: number;
         isDate?: boolean;
+        timezone?: string;
     }
 
     export class Time {
@@ -167,6 +174,8 @@ declare module "ical.js" {
         public tzid: string;
         public component: Component;
 
+        public utcOffset(tt: Time): number;
+
         constructor(
             data:
                 | Component
@@ -229,6 +238,7 @@ declare module "ical.js" {
     }
 
     export class Recur {
+        public static fromString(str: string): Recur;
         constructor(data?: RecurData);
         public until: Time | null;
         public freq: FrequencyValues;
@@ -238,5 +248,10 @@ declare module "ical.js" {
         public toJSON(): Omit<RecurData, "until"> & { until?: string };
         public iterator(startTime?: Time): RecurIterator;
         public isByCount(): boolean;
+    }
+
+    export class Period {
+        public start: Time;
+        public end: Time;
     }
 }

@@ -1,4 +1,16 @@
 import ical from 'ical.js';
+import {
+  addICalRecurrenceRule,
+  createDateTimeProperty,
+  createVCalendar,
+  extractICalPropertyTimezone,
+  icalUtcFromDateTime,
+  icalUtcNow,
+  luxonZoneFor,
+  parseVCalendar,
+  resolveICalZone,
+  serializeICalendar
+} from '../utils/icalendar';
 import { DateTime } from 'luxon';
 import { OFCEvent, validateEvent } from '../../types';
 import { t } from '../../features/i18n/i18n';
@@ -54,17 +66,12 @@ function readDateValue(component: ical.Component, name: string): VTodoDateValue 
     if (!dateTime.isValid) return undefined;
 
     const allDay = Boolean(time.isDate);
-    const parameterTimezone = (
-      property as unknown as { getParameter(name: string): string | undefined }
-    ).getParameter('tzid');
-    const timezone =
-      allDay === false
-        ? String(parameterTimezone || dateTime.zoneName || '').replace(/^floating$/i, '') ||
-          undefined
-        : undefined;
+    const timezone = extractICalPropertyTimezone(property, time, dateTime);
     const value = allDay
       ? dateTime.toISODate()
-      : dateTime.toISO({ suppressMilliseconds: true, includeOffset: true });
+      : timezone
+        ? dateTime.toISO({ suppressMilliseconds: true, includeOffset: true })
+        : dateTime.toFormat("yyyy-MM-dd'T'HH:mm:ss");
     if (!value) return undefined;
 
     return { value, allDay, ...(timezone ? { timezone } : {}) };
@@ -89,18 +96,27 @@ function readTimestamp(component: ical.Component, name: string): string | undefi
   }
 }
 
+const VTODO_EXPLICIT_OFFSET_RE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+function parseVTodoDateTime(value: VTodoDateValue): DateTime {
+  if (value.allDay) {
+    return DateTime.fromISO(value.value.slice(0, 10), { zone: 'utc' });
+  }
+  if (value.timezone) {
+    const zone = luxonZoneFor(value.timezone);
+    return VTODO_EXPLICIT_OFFSET_RE.test(value.value)
+      ? DateTime.fromISO(value.value, { setZone: true }).setZone(zone)
+      : DateTime.fromISO(value.value, { zone });
+  }
+  return DateTime.fromISO(value.value, { zone: 'utc' });
+}
+
 function getDatePart(value: VTodoDateValue): string | null {
-  return DateTime.fromISO(value.value, {
-    setZone: true,
-    ...(value.timezone ? { zone: value.timezone } : {})
-  }).toISODate();
+  return parseVTodoDateTime(value).toISODate();
 }
 
 function getTimePart(value: VTodoDateValue): string | null {
-  return DateTime.fromISO(value.value, {
-    setZone: true,
-    ...(value.timezone ? { zone: value.timezone } : {})
-  }).toFormat('HH:mm');
+  return parseVTodoDateTime(value).toFormat('HH:mm');
 }
 
 function buildEvent(task: Omit<ParsedVTodo, 'event'>): OFCEvent | null {
@@ -167,7 +183,7 @@ export function parseVTodoCalendar(ics: string): ParsedVTodo[] {
 
   let calendar: ical.Component;
   try {
-    calendar = new ical.Component(ical.parse(ics));
+    calendar = parseVCalendar(ics);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(t('settings.calendars.caldavTasks.errors.malformedData', { message }), {
@@ -219,32 +235,21 @@ function eventPlacement(event: OFCEvent): VTodoDateValue | null {
 
   const startTime = 'startTime' in event ? event.startTime : null;
   if (!startTime) return null;
-  const parsed = DateTime.fromISO(`${date}T${startTime}`, {
-    ...(event.timezone ? { zone: event.timezone } : {})
-  });
-  const value = parsed.toISO({ suppressMilliseconds: true, includeOffset: true });
-  return value
-    ? { value, allDay: false, ...(event.timezone ? { timezone: event.timezone } : {}) }
-    : null;
-}
-
-function toIcalTime(value: VTodoDateValue): ical.Time {
-  const parsed = DateTime.fromISO(value.value, {
-    setZone: true,
-    ...(value.timezone ? { zone: value.timezone } : {})
-  });
-  const utc = value.timezone === 'UTC' || value.timezone === 'Z';
-  const normalized = utc ? parsed.toUTC() : parsed;
-  return new ical.Time({
-    year: normalized.year,
-    month: normalized.month,
-    day: normalized.day,
-    hour: value.allDay ? 0 : normalized.hour,
-    minute: value.allDay ? 0 : normalized.minute,
-    second: value.allDay ? 0 : normalized.second,
-    isDate: value.allDay,
-    ...(!value.allDay && utc ? { timezone: 'Z' } : {})
-  });
+  const parsed = DateTime.fromISO(`${date}T${startTime}`, { zone: luxonZoneFor(event.timezone) });
+  const zoneKind = resolveICalZone(event.timezone);
+  const resolvedTz =
+    zoneKind.kind === 'zoned'
+      ? zoneKind.tzid
+      : zoneKind.kind === 'utc' || zoneKind.kind === 'unresolved'
+        ? 'UTC'
+        : undefined;
+  const value = resolvedTz
+    ? (resolvedTz === 'UTC' ? parsed.toUTC() : parsed).toISO({
+        suppressMilliseconds: true,
+        includeOffset: true
+      })
+    : parsed.toFormat("yyyy-MM-dd'T'HH:mm:ss");
+  return value ? { value, allDay: false, ...(resolvedTz ? { timezone: resolvedTz } : {}) } : null;
 }
 
 function replaceDateProperty(
@@ -255,12 +260,8 @@ function replaceDateProperty(
   component.removeAllProperties(name);
   if (!value) return;
 
-  const property = new ical.Property(name);
-  if (!value.allDay && value.timezone && value.timezone !== 'UTC' && value.timezone !== 'Z') {
-    property.setParameter('TZID', value.timezone);
-  }
-  property.setValue(toIcalTime(value));
-  component.addProperty(property);
+  const instant = parseVTodoDateTime(value);
+  component.addProperty(createDateTimeProperty(name, instant, value.allDay, value.timezone));
 }
 
 function replaceTextProperty(component: ical.Component, name: string, value?: string): void {
@@ -268,25 +269,11 @@ function replaceTextProperty(component: ical.Component, name: string, value?: st
   if (value) component.addPropertyWithValue(name, value);
 }
 
-function addRecurrence(component: ical.Component, rule?: string): void {
-  if (!rule) return;
-  try {
-    const recur = (ical.Recur as unknown as { fromString(value: string): unknown }).fromString(
-      rule.replace(/^RRULE:/i, '')
-    ) as string;
-    component.addPropertyWithValue('rrule', recur);
-  } catch {
-    const property = new ical.Property('rrule');
-    property.setValue(rule.replace(/^RRULE:/i, ''));
-    component.addProperty(property);
-  }
-}
-
 function completionTimestamp(event: OFCEvent): ical.Time {
   const completed = event.type === 'single' ? event.completed : false;
   const parsed =
     typeof completed === 'string' ? DateTime.fromISO(completed, { setZone: true }) : DateTime.utc();
-  return ical.Time.fromJSDate((parsed.isValid ? parsed : DateTime.utc()).toJSDate(), true);
+  return icalUtcFromDateTime(parsed);
 }
 
 function applyCompletion(component: ical.Component, event: OFCEvent): void {
@@ -313,19 +300,18 @@ function applyCompletion(component: ical.Component, event: OFCEvent): void {
 }
 
 function durationBetween(start: VTodoDateValue, due: VTodoDateValue): number | null {
-  const startDate = DateTime.fromISO(start.value, { setZone: true });
-  const dueDate = DateTime.fromISO(due.value, { setZone: true });
+  const startDate = parseVTodoDateTime(start);
+  const dueDate = parseVTodoDateTime(due);
   return startDate.isValid && dueDate.isValid ? dueDate.toMillis() - startDate.toMillis() : null;
 }
 
 function addDuration(value: VTodoDateValue, milliseconds: number, allDay: boolean): VTodoDateValue {
-  const parsed = DateTime.fromISO(value.value, {
-    setZone: true,
-    ...(value.timezone ? { zone: value.timezone } : {})
-  }).plus({ milliseconds });
+  const parsed = parseVTodoDateTime(value).plus({ milliseconds });
   const nextValue = allDay
     ? parsed.toISODate()
-    : parsed.toISO({ suppressMilliseconds: true, includeOffset: true });
+    : value.timezone
+      ? parsed.toISO({ suppressMilliseconds: true, includeOffset: true })
+      : parsed.toFormat("yyyy-MM-dd'T'HH:mm:ss");
   return {
     value: nextValue || value.value,
     allDay,
@@ -363,15 +349,13 @@ function updateTaskDates(todo: ical.Component, oldEvent: OFCEvent, newEvent: OFC
 }
 
 export function createVTodoCalendar(event: OFCEvent, uid: string): string {
-  const calendar = new ical.Component(['vcalendar', [], []]);
-  calendar.addPropertyWithValue('version', '2.0');
-  calendar.addPropertyWithValue('prodid', PRODID);
+  const calendar = createVCalendar(PRODID);
 
   const todo = new ical.Component('vtodo');
   todo.addPropertyWithValue('uid', uid);
-  todo.addPropertyWithValue('dtstamp', ical.Time.now());
-  todo.addPropertyWithValue('created', ical.Time.now());
-  todo.addPropertyWithValue('last-modified', ical.Time.now());
+  todo.addPropertyWithValue('dtstamp', icalUtcNow());
+  todo.addPropertyWithValue('created', icalUtcNow());
+  todo.addPropertyWithValue('last-modified', icalUtcNow());
   todo.addPropertyWithValue(
     'summary',
     event.title || t('settings.calendars.caldavTasks.untitledTask')
@@ -390,11 +374,13 @@ export function createVTodoCalendar(event: OFCEvent, uid: string): string {
   if (taskMetadata?.priority !== undefined) {
     todo.addPropertyWithValue('priority', taskMetadata.priority);
   }
-  if (event.type === 'rrule') addRecurrence(todo, event.rrule);
+  if (event.type === 'rrule') {
+    addICalRecurrenceRule(todo, event.rrule, Boolean(event.allDay), event.timezone);
+  }
   applyCompletion(todo, event);
   calendar.addSubcomponent(todo);
 
-  return (calendar as unknown as { toString(): string }).toString();
+  return serializeICalendar(calendar);
 }
 
 export function updateVTodoCalendar(
@@ -403,7 +389,7 @@ export function updateVTodoCalendar(
   oldEvent: OFCEvent,
   newEvent: OFCEvent
 ): string {
-  const calendar = new ical.Component(ical.parse(ics));
+  const calendar = parseVCalendar(ics);
   const todo = calendar
     .getAllSubcomponents('vtodo')
     .find(component => textValue(component, 'uid').trim() === uid);
@@ -420,7 +406,7 @@ export function updateVTodoCalendar(
   replaceTextProperty(todo, 'location', newEvent.location);
   updateTaskDates(todo, oldEvent, newEvent);
   applyCompletion(todo, newEvent);
-  todo.updatePropertyWithValue('last-modified', ical.Time.now());
+  todo.updatePropertyWithValue('last-modified', icalUtcNow());
 
-  return (calendar as unknown as { toString(): string }).toString();
+  return serializeICalendar(calendar);
 }

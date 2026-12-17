@@ -29,10 +29,10 @@ The pipeline for selecting, serializing, and writing calendar cache entries as `
 ### 1. Multi-Event Formatter (`src/providers/ics/formatter.ts`)
 We extend the existing iCal formatter (`formatter.ts`) by introducing and exporting `eventsToIcs(events: OFCEvent[]): string`:  
 
-- Instantiates a single top-level `ical.Component('vcalendar')` envelope.
-- Loops through the compiled `OFCEvent` list.
-- Calls the internal `createVEventComponent` (for standard events) or `createVTodoComponent` (for tasks) to format each event.
-- Serializes the entire component tree into a single standard `.ics` string.
+- Instantiates a single top-level `ical.Component('vcalendar')` envelope via `createVCalendar`.
+- Pre-indexes master recurring events in `O(N)` so overrides preserve their master series' `RECURRENCE-ID` timezone.
+- Calls `createVEventComponent` or `createOverrideVEvent` (delegating property, UTC timestamp, and `RRULE` normalization to `src/providers/utils/icalendar.ts`).
+- Serializes the component tree via `serializeICalendar`, which prepends RFC 5545 §3.6.5 `VTIMEZONE` components for every referenced `TZID`.
 
 ### 2. User Interface Modal (`src/features/export/IcsExportModal.ts`)
 The `IcsExportModal` orchestrates the user interaction:  

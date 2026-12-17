@@ -21,6 +21,7 @@ import {
 } from './googleExtendedProperties';
 import { getRecurringEventRule, normalizeRRuleUntil } from '../../utils/recurrenceRule';
 import { normalizeTimeString } from '../../../utils/eventTimeUtils';
+import { classifyTimezone } from '../../../utils/timezoneUtils';
 import { parseExdateLines } from '../../utils/exdate';
 
 /**
@@ -92,17 +93,31 @@ export function formatGoogleDateTime(
 ): { dateTime: string; timeZone: string } {
   const paddedTime = normalizeTimeString(time);
   const fallbackZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-  const candidateZones = [preferredTimeZone, fallbackZone, 'UTC'].filter((z): z is string =>
-    Boolean(z)
-  );
+  const candidates = [preferredTimeZone, fallbackZone, 'UTC'];
 
-  for (const zone of candidateZones) {
-    const dt = DateTime.fromISO(`${date}T${paddedTime}`, { zone });
-    if (dt.isValid) {
-      const iso = dt.toISO();
-      if (iso) {
-        return { dateTime: iso, timeZone: zone };
+  for (const candidate of candidates) {
+    const classified = classifyTimezone(candidate);
+    if (classified.kind === 'floating' || classified.kind === 'invalid') {
+      continue;
+    }
+
+    const parseZone = classified.kind === 'utc' ? 'UTC' : classified.tzid;
+    const dt = DateTime.fromISO(`${date}T${paddedTime}`, { zone: parseZone });
+    if (!dt.isValid) continue;
+
+    if (classified.kind === 'fixed') {
+      // Google Calendar API v3 rejects Luxon fixed-offset names like "UTC+2" in `timeZone`;
+      // preserve the exact instant in UTC so it is always accepted.
+      const utcIso = dt.toUTC().toISO();
+      if (utcIso) {
+        return { dateTime: utcIso, timeZone: 'UTC' };
       }
+      continue;
+    }
+
+    const iso = dt.toISO();
+    if (iso) {
+      return { dateTime: iso, timeZone: classified.kind === 'utc' ? 'UTC' : classified.tzid };
     }
   }
 
@@ -362,6 +377,9 @@ export function carryOverGoogleRecurrenceLines(
   const values = anchored.map(({ dateTime }) =>
     DateTime.fromISO(dateTime, { zone: timeZone }).toFormat("yyyyMMdd'T'HHmmss")
   );
+  if (timeZone === 'UTC') {
+    return [...kept, `EXDATE:${values.map(v => `${v}Z`).join(',')}`];
+  }
   return [...kept, `EXDATE;TZID=${timeZone}:${values.join(',')}`];
 }
 
@@ -444,13 +462,10 @@ export function toGoogleEvent(event: OFCEvent, rruleReferenceTimeZone?: string):
     const formattedStart = formatGoogleDateTime(startDate, event.startTime, event.timezone);
     gEvent.start = formattedStart;
 
+    const endTimeZone = event.timezone || formattedStart.timeZone;
     if (event.endTime) {
       let resolvedEndDate = endDate || startDate;
-      let formattedEnd = formatGoogleDateTime(
-        resolvedEndDate,
-        event.endTime,
-        formattedStart.timeZone
-      );
+      let formattedEnd = formatGoogleDateTime(resolvedEndDate, event.endTime, endTimeZone);
 
       // Guard against legacy overnight events with no distinct `endDate` (e.g., 23:30 -> 00:30).
       if (!endDate || endDate === startDate) {
@@ -462,11 +477,7 @@ export function toGoogleEvent(event: OFCEvent, rruleReferenceTimeZone?: string):
             .toISODate();
           if (nextDay) {
             resolvedEndDate = nextDay;
-            formattedEnd = formatGoogleDateTime(
-              resolvedEndDate,
-              event.endTime,
-              formattedStart.timeZone
-            );
+            formattedEnd = formatGoogleDateTime(resolvedEndDate, event.endTime, endTimeZone);
           }
         }
       }
@@ -474,7 +485,7 @@ export function toGoogleEvent(event: OFCEvent, rruleReferenceTimeZone?: string):
       gEvent.end = formattedEnd;
     } else if (endDate && endDate !== startDate) {
       // Preserve multi-day span when endTime is omitted by anchoring end at startTime on endDate.
-      gEvent.end = formatGoogleDateTime(endDate, event.startTime, formattedStart.timeZone);
+      gEvent.end = formatGoogleDateTime(endDate, event.startTime, endTimeZone);
     } else {
       // Google Calendar API strictly requires an end time for timed events.
       // Default to 1 hour after start if endTime is omitted.

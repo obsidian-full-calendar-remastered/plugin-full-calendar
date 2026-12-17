@@ -15,6 +15,7 @@ import { LinkedNoteIndex } from '../utils/LinkedNoteIndex';
 import { TFile } from 'obsidian';
 import { createLinkedNoteForProvider } from '../../features/linked-notes/linkedNotes';
 import { resolveEffectiveTimezone } from '../../features/timezone/Timezone';
+import { toLuxonZoneName } from '../../utils/timezoneUtils';
 
 const OutlookNameSetting: React.FC<{ source: Partial<import('../../types').CalendarInfo> }> = ({
   source
@@ -297,7 +298,7 @@ export class OutlookProvider implements CalendarProvider<OutlookProviderConfig>,
     timeZone?: string,
     startTime?: string
   ): Promise<string | null> {
-    const zone = timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const zone = toLuxonZoneName(timeZone) ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
     const startAt = startTime || '00:00';
     const startDateTime = DateTime.fromISO(`${instanceDate}T${startAt}`, { zone });
     const endDateTime = startDateTime.plus({ days: 1 });

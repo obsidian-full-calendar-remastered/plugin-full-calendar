@@ -2241,4 +2241,75 @@ describe('Google Calendar timed <-> all-day PATCH transitions and RRULE UNTIL no
       recurrence: ['RRULE:FREQ=WEEKLY;UNTIL=20261231']
     });
   });
+
+  it('normalizes Windows timezone and converts fixed-offset timezone to UTC in toGoogleEvent (#463)', () => {
+    const winSerialized = toGoogleEvent({
+      type: 'single',
+      title: 'Windows TZ',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '10:00',
+      endTime: '11:00',
+      timezone: 'W. Europe Standard Time'
+    }) as { start: { dateTime: string; timeZone: string } };
+    expect(winSerialized.start.timeZone).toBe('Europe/Berlin');
+
+    const fixedSerialized = toGoogleEvent({
+      type: 'single',
+      title: 'Fixed Offset TZ',
+      date: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '14:00',
+      endTime: '15:00',
+      timezone: 'UTC+2'
+    }) as {
+      start: { dateTime: string; timeZone: string };
+      end: { dateTime: string; timeZone: string };
+    };
+    expect(fixedSerialized.start).toEqual({
+      dateTime: '2026-06-15T12:00:00.000Z',
+      timeZone: 'UTC'
+    });
+    expect(fixedSerialized.end).toEqual({
+      dateTime: '2026-06-15T13:00:00.000Z',
+      timeZone: 'UTC'
+    });
+  });
+
+  it('emits EXDATE:...Z without TZID=UTC when re-anchoring a UTC/fixed-offset series', async () => {
+    const provider = makeProvider();
+    requestMock
+      .mockResolvedValueOnce({
+        recurrence: ['RRULE:FREQ=WEEKLY', 'EXDATE:20260622T120000Z']
+      })
+      .mockResolvedValueOnce(true);
+
+    const oldMaster: OFCEvent = {
+      uid: 'rec_fixed',
+      title: 'Fixed Weekly',
+      type: 'rrule',
+      startDate: '2026-06-15',
+      endDate: null,
+      allDay: false,
+      startTime: '14:00',
+      endTime: '15:00',
+      timezone: 'UTC+2',
+      rrule: 'RRULE:FREQ=WEEKLY',
+      skipDates: ['2026-06-22']
+    };
+    const newMaster: OFCEvent = {
+      ...oldMaster,
+      startTime: '15:00',
+      endTime: '16:00'
+    };
+
+    await provider.updateEvent({ persistentId: 'rec_fixed' }, oldMaster, newMaster);
+
+    const [, , , body] = requestMock.mock.calls.find(([, , method]) => method === 'PATCH') ?? [];
+    expect(body).toMatchObject({
+      recurrence: ['RRULE:FREQ=WEEKLY', 'EXDATE:20260622T130000Z']
+    });
+  });
 });

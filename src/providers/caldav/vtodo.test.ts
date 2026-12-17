@@ -1,3 +1,4 @@
+import { Settings } from 'luxon';
 import { OFCEvent } from '../../types';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -281,5 +282,149 @@ END:VCALENDAR`;
     expect(() =>
       parseVTodoCalendar('BEGIN:VCALENDAR\nBEGIN:VTODO\nUID:broken\nEND:VCALENDAR')
     ).toThrow();
+  });
+
+  describe('timezone fidelity under non-UTC host (#463)', () => {
+    const prevZone = Settings.defaultZone;
+
+    beforeEach(() => {
+      Settings.defaultZone = 'America/Los_Angeles';
+    });
+
+    afterEach(() => {
+      Settings.defaultZone = prevZone;
+    });
+
+    it('emits VTIMEZONE, UTC metadata timestamps, and normalized UNTIL on timed VTODOs', () => {
+      const task: OFCEvent = {
+        type: 'rrule',
+        uid: 'vtodo-tz',
+        title: 'Timed Recurring Task',
+        startDate: '2026-06-01',
+        endDate: null,
+        allDay: false,
+        startTime: '10:00',
+        endTime: '11:00',
+        timezone: 'Europe/Berlin',
+        rrule: 'RRULE:FREQ=WEEKLY;UNTIL=20260701T100000',
+        skipDates: []
+      };
+      const created = createVTodoCalendar(task, 'vtodo-tz');
+      expect(created.indexOf('BEGIN:VTIMEZONE')).toBeGreaterThan(-1);
+      expect(created.indexOf('BEGIN:VTIMEZONE')).toBeLessThan(created.indexOf('BEGIN:VTODO'));
+      expect(created).toMatch(/DTSTAMP:\d{8}T\d{6}Z/);
+      expect(created).toMatch(/CREATED:\d{8}T\d{6}Z/);
+      expect(created).toMatch(/LAST-MODIFIED:\d{8}T\d{6}Z/);
+      expect(created).toContain('RRULE:FREQ=WEEKLY;UNTIL=20260701T080000Z');
+
+      const updated = updateVTodoCalendar(created, 'vtodo-tz', task, {
+        ...task,
+        title: 'Updated Timed Recurring Task'
+      });
+      expect(updated).toContain('BEGIN:VTIMEZONE');
+      expect(updated).toContain('RRULE:FREQ=WEEKLY;UNTIL=20260701T080000Z');
+    });
+
+    it('preserves custom VTIMEZONE offsets (e.g. Customized Time Zone +0200) without host-OS shift', () => {
+      const customIcs = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Test//EN',
+        'BEGIN:VTIMEZONE',
+        'TZID:Customized Time Zone',
+        'BEGIN:STANDARD',
+        'DTSTART:16010101T000000',
+        'TZOFFSETFROM:+0200',
+        'TZOFFSETTO:+0200',
+        'END:STANDARD',
+        'END:VTIMEZONE',
+        'BEGIN:VTODO',
+        'UID:custom-tz-task',
+        'SUMMARY:Outlook Task',
+        'DTSTART;TZID=Customized Time Zone:20260820T180000',
+        'DUE;TZID=Customized Time Zone:20260820T190000',
+        'STATUS:NEEDS-ACTION',
+        'END:VTODO',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const [parsed] = parseVTodoCalendar(customIcs);
+      expect(parsed.event).toMatchObject({
+        type: 'single',
+        date: '2026-08-20',
+        startTime: '18:00',
+        endTime: '18:00',
+        allDay: false,
+        timezone: 'UTC+2'
+      });
+
+      const oldEv = parsed.event!;
+      const updated = updateVTodoCalendar(customIcs, 'custom-tz-task', oldEv, {
+        ...oldEv,
+        title: 'Outlook Task Renamed'
+      });
+      const [reparsed] = parseVTodoCalendar(updated);
+      expect(reparsed.event).toMatchObject({
+        title: 'Outlook Task Renamed',
+        startTime: '18:00',
+        endTime: '18:00',
+        timezone: 'UTC+2'
+      });
+    });
+
+    it('normalizes Windows TZID on VTODO parse and preserves VTIMEZONE on write', () => {
+      const winIcs = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Test//EN',
+        'BEGIN:VTODO',
+        'UID:win-vtodo',
+        'SUMMARY:Windows Task',
+        'DTSTART;TZID=W. Europe Standard Time:20260820T100000',
+        'DUE;TZID=W. Europe Standard Time:20260820T110000',
+        'END:VTODO',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const [parsed] = parseVTodoCalendar(winIcs);
+      expect(parsed.event).toMatchObject({
+        startTime: '10:00',
+        endTime: '10:00',
+        timezone: 'Europe/Berlin'
+      });
+
+      const created = createVTodoCalendar(parsed.event!, 'win-vtodo');
+      expect(created).toContain('BEGIN:VTIMEZONE');
+      expect(created).toContain('TZID:Europe/Berlin');
+    });
+
+    it('round-trips floating timed VTODOs without adding Z or TZID', () => {
+      const floatingIcs = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Test//EN',
+        'BEGIN:VTODO',
+        'UID:floating-vtodo',
+        'SUMMARY:Floating Task',
+        'DTSTART:20260820T090000',
+        'DUE:20260820T100000',
+        'END:VTODO',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const [parsed] = parseVTodoCalendar(floatingIcs);
+      expect(parsed.event).toMatchObject({
+        startTime: '09:00',
+        endTime: '09:00',
+        allDay: false,
+        timezone: undefined
+      });
+
+      const created = createVTodoCalendar(parsed.event!, 'floating-vtodo');
+      expect(created).toContain('DTSTART:20260820T090000');
+      expect(created).toContain('DUE:20260820T100000');
+      expect(created).not.toContain('DTSTART;TZID=');
+      expect(created).not.toMatch(/DTSTART:20260820T090000Z/);
+    });
   });
 });

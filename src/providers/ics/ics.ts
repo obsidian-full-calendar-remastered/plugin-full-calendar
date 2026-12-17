@@ -22,6 +22,7 @@ import { ICAL_DISPLAY_PROPERTY, isDisplayValue } from '../utils/displayProperty'
 
 import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
 import { exdateTimesToSkipDates } from '../utils/exdate';
+import { extractICalPropertyTimezone, readICalRecurrenceId } from '../utils/icalendar';
 import { recurrenceIdToMasterDate } from '../../utils/eventTimeUtils';
 import { yieldToMainThread, yieldIfFrameBudgetExceeded } from '../../utils/async';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
@@ -148,49 +149,6 @@ function extractDisplayMode(component: ical.Component): OFCEvent['display'] | un
   return isDisplayValue(stored) ? stored : undefined;
 }
 
-function recurrenceIdToString(
-  recurrenceId: ical.Time | null,
-  recurrenceProp?: ical.Property | null
-): string | undefined {
-  if (!recurrenceId) return undefined;
-
-  const dt = parseTimezoneAwareString(recurrenceId);
-  if (!dt.isValid) return undefined;
-
-  if (recurrenceId.isDate) {
-    return dt.toISODate() || undefined;
-  }
-
-  const paramTzid =
-    (
-      recurrenceProp as unknown as { getParameter?: (name: string) => string | undefined } | null
-    )?.getParameter?.('tzid') ||
-    (
-      recurrenceProp as unknown as { getParameter?: (name: string) => string | undefined } | null
-    )?.getParameter?.('TZID');
-  if (paramTzid) {
-    const zoned = DateTime.fromObject(
-      {
-        year: recurrenceId.year,
-        month: recurrenceId.month,
-        day: recurrenceId.day,
-        hour: recurrenceId.hour,
-        minute: recurrenceId.minute,
-        second: recurrenceId.second || 0
-      },
-      { zone: paramTzid }
-    );
-    if (zoned.isValid) {
-      return zoned.toISO({ suppressMilliseconds: true }) || undefined;
-    }
-  }
-
-  const isExplicitUtc = recurrenceId.zone === ical.Timezone.utcTimezone;
-  return isExplicitUtc
-    ? dt.toISO({ suppressMilliseconds: true }) || undefined
-    : dt.toISO({ includeOffset: false, suppressMilliseconds: true }) || undefined;
-}
-
 function isCancelled(component: ical.Component): boolean {
   return String(component.getFirstPropertyValue('status') || '').toUpperCase() === 'CANCELLED';
 }
@@ -199,9 +157,7 @@ function getCancelledRecurrenceRaw(
   component: ical.Component
 ): { uid: string; recurrenceId: string } | null {
   if (!isCancelled(component)) return null;
-  const recurrenceIdProp = component.getFirstProperty('recurrence-id');
-  if (!recurrenceIdProp) return null;
-  const recurrenceId = recurrenceIdToString(recurrenceIdProp.getFirstValue(), recurrenceIdProp);
+  const recurrenceId = readICalRecurrenceId(component);
   const uid = String(component.getFirstPropertyValue('uid') || '');
   return uid && recurrenceId ? { uid, recurrenceId } : null;
 }
@@ -292,10 +248,7 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
   const rruleProp = input.component.getFirstProperty('rrule');
   const rruleVal = rruleProp ? String(rruleProp.getFirstValue()) : null;
   const rruleStr = rruleVal ? String(rruleVal) : '';
-  const recurrenceId = recurrenceIdToString(
-    input.recurrenceId,
-    input.component.getFirstProperty('recurrence-id')
-  );
+  const recurrenceId = readICalRecurrenceId(input.component) ?? undefined;
 
   // Simplified: just use the title directly
   const eventData = { title: summary };
@@ -353,27 +306,8 @@ function icsToOFC(input: ical.Event): OFCEvent | null {
   }
 
   const isAllDay = input.startDate.isDate;
-
-  // The Luxon DateTime object now holds the correct zone from the ICS file.
-  // Coalesce null to undefined to match the schema.
   const dtstartProperty = input.component.getFirstProperty('dtstart');
-
-  const hasTzid = Boolean(
-    (
-      dtstartProperty as unknown as {
-        getParameter(name: string): string | null;
-      } | null
-    )?.getParameter('tzid')
-  );
-
-  const isUtc =
-    input.startDate.timezone === 'Z' ||
-    input.startDate.zone === ical.Timezone.utcTimezone ||
-    input.startDate.zone?.tzid === 'UTC';
-
-  const isFloating = !isAllDay && !hasTzid && !isUtc;
-
-  const timezone = isAllDay || isFloating ? undefined : startDate.zoneName || undefined;
+  const timezone = extractICalPropertyTimezone(dtstartProperty, input.startDate, startDate);
 
   if (input.isRecurring()) {
     const rrule = rrulestr(rruleStr);
@@ -524,8 +458,9 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
     return null;
   }
 
+  const baseProp = hasValidDtstart ? dtstartProp : dueProp;
   const isAllDay = baseTime ? baseTime.isDate : true;
-  const timezone = isAllDay ? undefined : startDate.zoneName || undefined;
+  const timezone = extractICalPropertyTimezone(baseProp, baseTime, startDate);
 
   const conferenceProp = todo.getFirstProperty('conference');
   const conferenceUrl = conferenceProp ? String(conferenceProp.getFirstValue()) : '';
@@ -552,10 +487,7 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
 
   const url = String(todo.getFirstPropertyValue('url') || '');
   const alarms = extractProviderAlarms(todo);
-  const recurrenceIdProp = todo.getFirstProperty('recurrence-id');
-  const recurrenceId = recurrenceIdProp
-    ? recurrenceIdToString(recurrenceIdProp.getFirstValue())
-    : undefined;
+  const recurrenceId = readICalRecurrenceId(todo) ?? undefined;
 
   // Handle completed status
   const status = todo.getFirstPropertyValue('status');
@@ -740,7 +672,9 @@ function preprocessICSText(text: string): string {
   // Handle RECURRENCE-ID:YYYYMMDD (date only, missing VALUE=DATE)
   correctedText = correctedText.replace(/RECURRENCE-ID[^:]*:(\d{8})(\r?\n|$)/gm, (match, date) => {
     const prefix = match.substring(0, match.indexOf(':'));
-    return `${prefix};VALUE=DATE:${date}${match.endsWith('\r\n') ? '\r\n' : match.endsWith('\n') ? '\n' : ''}`;
+    const eol = match.endsWith('\r\n') ? '\r\n' : match.endsWith('\n') ? '\n' : '';
+    const valueParam = /;VALUE=/i.test(prefix) ? '' : ';VALUE=DATE';
+    return `${prefix}${valueParam}:${date}${eol}`;
   });
 
   // Note: YYYYMMDDTHHMMSSZ format should be handled correctly by ical.js,

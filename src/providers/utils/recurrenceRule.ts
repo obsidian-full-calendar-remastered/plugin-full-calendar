@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import { OFCEvent } from '../../types';
+import { toLuxonZoneName } from '../../utils/timezoneUtils';
 
 export function getRecurringEventRule(event: Extract<OFCEvent, { type: 'recurring' }>): string {
   const parts: string[] = [];
@@ -51,8 +52,10 @@ export function getRecurringEventRule(event: Extract<OFCEvent, { type: 'recurrin
         event.timezone,
         Intl.DateTimeFormat().resolvedOptions().timeZone,
         'UTC'
-      ].filter((z): z is string => Boolean(z));
-      for (const zone of candidateZones) {
+      ];
+      for (const candidate of candidateZones) {
+        const zone = toLuxonZoneName(candidate);
+        if (!zone) continue;
         const until = DateTime.fromISO(event.endRecur, { zone }).endOf('day').toUTC();
         if (until.isValid) {
           parts.push(`UNTIL=${until.toFormat("yyyyMMdd'T'HHmmss'Z'")}`);
@@ -73,8 +76,16 @@ export function getRecurringEventRule(event: Extract<OFCEvent, { type: 'recurrin
  * - Timed (`DATE-TIME` start): `UNTIL=YYYYMMDDTHHMMSSZ` (converting DATE or floating DATE-TIME
  *   to UTC using `timeZone` when provided, defaulting deterministically to UTC)
  */
-export function normalizeRRuleUntil(rrule: string, allDay: boolean, timeZone?: string): string {
-  const resolvedZone = timeZone && DateTime.now().setZone(timeZone).isValid ? timeZone : 'UTC';
+export function normalizeRRuleUntil(
+  rrule: string,
+  allDay: boolean,
+  timeZone?: string,
+  floating: boolean = false
+): string {
+  const isFloatingTimed =
+    !allDay &&
+    (floating || (typeof timeZone === 'string' && /^['"\s]*floating['"\s]*$/i.test(timeZone)));
+  const resolvedZone = toLuxonZoneName(timeZone) ?? 'UTC';
 
   if (allDay) {
     return rrule.replace(
@@ -99,6 +110,15 @@ export function normalizeRRuleUntil(rrule: string, allDay: boolean, timeZone?: s
         }
         return `${sep}UNTIL=${utcDt.setZone(resolvedZone).toFormat('yyyyMMdd')}`;
       }
+    );
+  }
+
+  // RFC 5545 §3.3.10: when DTSTART is floating local time, UNTIL must also be floating local time (no Z).
+  if (isFloatingTimed) {
+    const withoutZ = rrule.replace(/(^|[;:])UNTIL=(\d{8}T\d{6})Z(?=;|\r|\n|$)/i, '$1UNTIL=$2');
+    return withoutZ.replace(
+      /(^|[;:])UNTIL=(\d{4})(\d{2})(\d{2})(?=;|\r|\n|$)/i,
+      '$1UNTIL=$2$3$4T235959'
     );
   }
 

@@ -1,4 +1,5 @@
 import ical from 'ical.js';
+import { parseVCalendar, serializeICalendar } from '../../utils/icalendar';
 import { obsidianFetch } from '../obsidian-fetch_caldav';
 import { createBasicAuthHeader } from '../auth/auth_caldav';
 import { canonCollection } from './helper_caldav';
@@ -537,7 +538,7 @@ export async function fetchVCalendar(
   if (res.status >= 300) {
     throw new Error(`Failed to fetch original event: ${res.status}`);
   }
-  return new ical.Component(ical.parse(await res.text()));
+  return parseVCalendar(await res.text());
 }
 
 export async function putVCalendar(
@@ -553,7 +554,7 @@ export async function putVCalendar(
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8'
       },
-      body: (vcalendar as unknown as { toString(): string }).toString()
+      body: serializeICalendar(vcalendar)
     },
     username,
     password

@@ -9,8 +9,9 @@ Corresponds to
 
 ## v0.13.8
 
-<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.8.mp4">
-    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.8.mp4">Open the v0.13.8 release video</a>
+<video controls playsinline preload="metadata" width="100%">
+    <source src="../assets/changlogs/v0.13.8.mp4" type="video/mp4">
+    <a href="../assets/changlogs/v0.13.8.mp4">Open the v0.13.8 release video</a>
 </video>
 
 ### Notice
@@ -63,8 +64,9 @@ Corresponds to
 
 ## v0.13.7
 
-<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.7.mp4">
-    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.7.mp4">Open the v0.13.7 release video</a>
+<video controls playsinline preload="metadata" width="100%">
+    <source src="../assets/changlogs/v0.13.7.mp4" type="video/mp4">
+    <a href="../assets/changlogs/v0.13.7.mp4">Open the v0.13.7 release video</a>
 </video>
 
 -   **[Calendar Cockpit (Left Panel)](user/views/calendar-cockpit.md)** ([#430](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/430))
@@ -168,8 +170,9 @@ Corresponds to
 
 ## v0.13.5
 
-<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.5.mp4">
-    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.5.mp4">Open the v0.13.5 release video</a>
+<video controls playsinline preload="metadata" width="100%">
+    <source src="../assets/changlogs/v0.13.5.mp4" type="video/mp4">
+    <a href="../assets/changlogs/v0.13.5.mp4">Open the v0.13.5 release video</a>
 </video>
 
 -   **[Availability Sharing](user/features/availability.md)** ([#330](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/330), [#337](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/337))
@@ -203,8 +206,9 @@ Corresponds to
 
 ## v0.13.4
 
-<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.4.mp4">
-    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.4.mp4">Open the v0.13.4 release video</a>
+<video controls playsinline preload="metadata" width="100%">
+    <source src="../assets/changlogs/v0.13.4.mp4" type="video/mp4">
+    <a href="../assets/changlogs/v0.13.4.mp4">Open the v0.13.4 release video</a>
 </video>
 
 -   **[Unified Task Backlog Across Providers](user/features/tasks-backlog.md)** ([#275](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/275), [#290](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/290))
@@ -334,8 +338,9 @@ Corresponds to
 
 ## v0.13.1
 
-<video controls playsinline preload="metadata" width="100%" src="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.1.mp4">
-    <a href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/changlogs/v0.13.1.mp4">Open the v0.13.1 release video</a>
+<video controls playsinline preload="metadata" width="100%">
+    <source src="../assets/changlogs/v0.13.1.mp4" type="video/mp4">
+    <a href="../assets/changlogs/v0.13.1.mp4">Open the v0.13.1 release video</a>
 </video>
 
 ---

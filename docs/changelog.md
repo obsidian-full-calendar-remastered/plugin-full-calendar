@@ -4,7 +4,8 @@ This page provides a detailed breakdown of every version of the Full Calendar pl
 
 Corresponds to  
 -   **For Users**: [Releases](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/releases)  
--   **For Dev**: `git tags` of the `main` branch
+-   **For Dev**: `git tags` of the `main` branch  
+-   **Bundle Sizes**: [Build Metrics & Bundle Sizes](architecture/system/build-metrics.md)
 
 
 ## v0.13.8

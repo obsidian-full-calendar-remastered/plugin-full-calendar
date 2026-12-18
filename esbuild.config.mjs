@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
 import { execSync } from 'child_process';
+import { recordBuildMetrics } from './tools/record-build-metrics.mjs';
 
 const require = createRequire(import.meta.url);
 const builtins = [...new Set([...builtinModules, ...builtinModules.map((moduleName) => `node:${moduleName}`)])];
@@ -362,6 +363,15 @@ export function createEsbuildOptions({
               }
             } catch (err) {
               console.warn("⚠️ Could not create production zip:", err);
+            }
+
+            try {
+              recordBuildMetrics({
+                variant: leanBuild ? "lean" : "prod",
+                rootDir,
+              });
+            } catch (err) {
+              console.warn("⚠️ Could not update build metrics docs:", err);
             }
           }
         });

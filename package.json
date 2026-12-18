@@ -12,6 +12,7 @@
         "build:lean": "node esbuild.config.mjs production lean",
         "prod": "pnpm run compile && node esbuild.config.mjs production",
         "prod:lean": "pnpm run compile && node esbuild.config.mjs production lean",
+        "benchmark": "node tools/run-benchmark.mjs",
         "version": "node version-bump.mjs && git add manifest.json versions.json",
         "lint": "eslint \"src/**/*.{ts,tsx}\" \"test_helpers/**/*.{ts,tsx}\" \"__mocks__/**/*.ts\" && eslint -c eslint.css.config.mjs \"src/**/*.css\"",
         "lint:eslint": "eslint \"src/**/*.{ts,tsx}\" \"test_helpers/**/*.{ts,tsx}\" \"__mocks__/**/*.ts\" -o lint_report.txt --no-color && eslint -c eslint.css.config.mjs \"src/**/*.css\" --no-color",

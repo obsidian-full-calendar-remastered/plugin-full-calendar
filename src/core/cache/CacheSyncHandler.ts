@@ -1,3 +1,4 @@
+import { TFile } from 'obsidian';
 import { OFCEvent, EventLocation } from '../../types';
 import EventStore, { StoredEvent } from '../EventStore';
 import { EventEnhancer } from '../EventEnhancer';
@@ -19,6 +20,8 @@ export interface CacheContext {
   flushUpdateQueue: (toRemove: string[], toAdd: CacheEntry[], affectedCalendars?: string[]) => void;
   generateId: () => string;
   computeSyncKey: (event: OFCEvent, calendarId: string) => string | null;
+  getSessionIdSync?: (globalIdentifier: string) => string | null;
+  fileExists?: (path: string) => boolean;
   resolveSessionId?: (
     calendarId: string,
     persistentId: string,
@@ -29,6 +32,7 @@ export interface CacheContext {
     calendarId: string;
     event: OFCEvent;
     location: EventLocation | null;
+    skipMapping?: boolean;
   }) => void;
   deleteStoredEvent: (id: string) => boolean;
   reassertMapping: (event: OFCEvent, calendarId: string, id: string) => void;
@@ -451,6 +455,14 @@ export class CacheSyncHandler {
     const opGeneration = this.generation;
     return this.enqueueSync(async () => {
       if (opGeneration !== this.generation) {
+        return;
+      }
+
+      if (
+        !(file instanceof TFile) &&
+        newEventsWithDetails.length === 0 &&
+        this.ctx.fileExists?.(file.path)
+      ) {
         return;
       }
 

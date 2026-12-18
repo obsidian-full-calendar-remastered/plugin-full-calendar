@@ -56,7 +56,10 @@ The Event Creation and Editing Modal has been redesigned to offer a modern, clea
 
 ## Moving between calendars
 
-- Currently, moving events is supported between Full Note calendars only. Moving to or from a Daily Note calendar is not supported.
+You can move an event or task to another writable calendar by changing **In Calendar** in the Edit Event modal:
+
+- **Between [Full Note calendars](../calendars/local.md)**: Relocates the existing `.md` note file in place to the destination calendar folder via Obsidian's file manager — preserving note body text, custom frontmatter properties/comments, custom filenames (when title, date, and recurrence are unchanged), vault backlinks, and recurring series override links without overwriting content with the destination template.
+- **Across different calendar types**: Creates the event in the destination calendar (automatically adapting task or recurrence fields if the destination calendar has narrower capabilities) and deletes it from the source calendar.
 
 ---
 

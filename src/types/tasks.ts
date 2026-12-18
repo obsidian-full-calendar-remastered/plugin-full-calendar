@@ -16,7 +16,7 @@ import { OFCEvent } from '../types';
 
 export const isTask = (e: OFCEvent) => {
   if (e.type === 'single') {
-    return e.completed !== undefined && e.completed !== null;
+    return Boolean(e.isTask || (e.completed !== undefined && e.completed !== null));
   }
   if (e.type === 'recurring' || e.type === 'rrule') {
     return !!e.isTask;

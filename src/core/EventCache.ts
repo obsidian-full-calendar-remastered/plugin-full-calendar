@@ -15,6 +15,7 @@
  * @license See LICENSE.md
  */
 
+import { TFile } from 'obsidian';
 import { PluginState } from './PluginState';
 import { FullCalendarSettings } from '../types/settings';
 
@@ -92,6 +93,15 @@ export default class EventCache {
       generateId: this.generateId.bind(this),
       computeSyncKey: (event, calendarId) =>
         PluginState.getProviderRegistry().computeSyncKeyForEvent(event, calendarId),
+      getSessionIdSync: globalIdentifier =>
+        PluginState.getProviderRegistry().getSessionIdSync?.(globalIdentifier) ?? null,
+      fileExists: targetPath => {
+        const vault = this._plugin?.app?.vault;
+        return (
+          typeof vault?.getAbstractFileByPath === 'function' &&
+          vault.getAbstractFileByPath(targetPath) instanceof TFile
+        );
+      },
       resolveSessionId: async (calendarId, persistentId, eventHint) => {
         const registry = PluginState.getProviderRegistry();
         if (typeof registry.resolveSessionIdForUpdate === 'function') {
@@ -102,14 +112,16 @@ export default class EventCache {
         }
         return null;
       },
-      putStoredEvent: ({ id, calendarId, event, location }) => {
+      putStoredEvent: ({ id, calendarId, event, location, skipMapping }) => {
         const registry = PluginState.getProviderRegistry();
         if (this._store.getEventById(id)) {
           registry.removeMapping(id);
           this._store.delete(id);
         }
         this._store.add({ calendarId, location, id, event });
-        registry.addMapping(event, calendarId, id);
+        if (!skipMapping) {
+          registry.addMapping(event, calendarId, id);
+        }
       },
       deleteStoredEvent: (id: string) => {
         PluginState.getProviderRegistry().removeMapping(id);
@@ -492,6 +504,15 @@ export default class EventCache {
     newEventData?: OFCEvent
   ): Promise<void> {
     return this.mutationHandler.moveEventToCalendar(eventId, newCalendarId, newEventData);
+  }
+
+  relocateEventWithId(
+    eventId: string,
+    newCalendarId: string,
+    newEventData?: OFCEvent,
+    options?: MilestoneRecordOptions & import('../providers/Provider').RelocateEventOptions
+  ): Promise<string | null> {
+    return this.mutationHandler.relocateEventWithId(eventId, newCalendarId, newEventData, options);
   }
 
   scheduleTask(taskId: string, date: Date, allDay = true): Promise<void> {

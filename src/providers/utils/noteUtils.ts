@@ -19,6 +19,10 @@ export function sanitizeTitleForFilename(title: string): string {
 export const SUFFIX_PATTERN = '-_-_-';
 const UNIQUE_SUFFIX_REGEX = new RegExp(`${SUFFIX_PATTERN}(\\d+)$`);
 
+export function stripUniqueSuffix(basename: string): string {
+  return basename ? basename.replace(UNIQUE_SUFFIX_REGEX, '') : '';
+}
+
 /**
  * Normalizes a configured linked-notes directory path consistently across
  * settings reads, file creation, and index matching.
@@ -104,8 +108,20 @@ export const basenameFromEvent = (event: OFCEvent, settings: TitleSettingsLike):
       }
       return `(Recurring) ${sanitizedTitle}`;
     }
-    case 'rrule':
-      return `(${rrulestr(event.rrule).toText()}) ${sanitizedTitle}`;
+    case 'rrule': {
+      let ruleLabel = 'Recurring';
+      if (event.rrule && event.rrule.trim()) {
+        try {
+          const sanitizedRule = sanitizeTitleForFilename(rrulestr(event.rrule).toText());
+          if (sanitizedRule) {
+            ruleLabel = sanitizedRule;
+          }
+        } catch {
+          ruleLabel = 'Recurring';
+        }
+      }
+      return `(${ruleLabel}) ${sanitizedTitle}`;
+    }
   }
 };
 
@@ -144,9 +160,10 @@ export const waitForFileAtPath = async (
   attempts = 20,
   delayMs = 25
 ): Promise<TFile | null> => {
+  const normalizedExpected = normalizePath(path);
   for (let i = 0; i < attempts; i++) {
     const file = app.getFileByPath(path);
-    if (file && file.path === path) {
+    if (file && normalizePath(file.path) === normalizedExpected) {
       return file;
     }
     await sleep(delayMs);

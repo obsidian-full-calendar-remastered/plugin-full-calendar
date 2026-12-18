@@ -186,7 +186,7 @@ function getInitialRecurrenceType(event?: Partial<OFCEvent>): RecurrenceType {
   if (event.month) {
     return 'yearly';
   }
-  if (event.dayOfMonth) {
+  if (event.dayOfMonth || event.repeatOn) {
     return 'monthly';
   }
   return 'none';
@@ -260,8 +260,8 @@ export const EditEvent = ({
   const calendarOptions = getEventCalendarOptions(calendars);
   const initialWasTask = Boolean(
     (initialEvent?.type === 'single' &&
-      initialEvent.completed !== undefined &&
-      initialEvent.completed !== null) ||
+      ((initialEvent.completed !== undefined && initialEvent.completed !== null) ||
+        initialEvent.isTask)) ||
     (initialEvent?.type === 'recurring' && initialEvent.isTask) ||
     (initialEvent?.type === 'rrule' && initialEvent.isTask)
   );
@@ -304,11 +304,8 @@ export const EditEvent = ({
     initialEvent?.type === 'recurring' ? initialEvent.repeatOn?.weekday || 0 : 0
   );
   // END ADDITION
-  const initialDisplay =
-    initialEvent?.display === 'inverse-background' ? 'auto' : (initialEvent?.display ?? 'auto');
-  const [display, setDisplay] = useState<'auto' | 'block' | 'list-item' | 'background' | 'none'>(
-    initialDisplay
-  );
+  const initialDisplay: NonNullable<OFCEvent['display']> = initialEvent?.display ?? 'auto';
+  const [display, setDisplay] = useState<NonNullable<OFCEvent['display']>>(initialDisplay);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const endDateRef = useRef<HTMLInputElement>(null);
@@ -332,6 +329,7 @@ export const EditEvent = ({
   const selectedCalendar = calendars[calendarIndex];
   const isSameCalendarEdit =
     mode === 'edit' && selectedCalendar.id === calendars[defaultCalendarIndex]?.id;
+  const isInheritedFieldLocked = isChildOverride && (mode !== 'edit' || isSameCalendarEdit);
   const isDailyNoteCalendar =
     selectedCalendar.type === 'dailynote' || selectedCalendar.type === 'journals';
   const isCalDAVTaskCalendar = selectedCalendar.type === 'caldavtasks';
@@ -621,9 +619,16 @@ export const EditEvent = ({
         ? effectiveEndDate
         : null
       : preservedUnsupportedEndDate;
+    const normalizedComplete = complete
+      ? useBooleanTaskCompletion
+        ? true
+        : typeof complete === 'string'
+          ? complete
+          : DateTime.now().toISO() || true
+      : false;
     const completedValue: string | boolean | null | undefined = effectiveIsTask
-      ? complete || false
-      : initialWasTask && isSameCalendarEdit
+      ? normalizedComplete
+      : initialWasTask && (isSameCalendarEdit || selectedCalendar.type === 'local')
         ? null
         : undefined;
 
@@ -663,29 +668,50 @@ export const EditEvent = ({
         endDate: normalizedEndDate,
         endRecur: endRecur,
         isTask: effectiveIsTask,
-        skipDates: initialEvent?.type === 'recurring' ? initialEvent.skipDates : [],
+        skipDates:
+          initialEvent?.type === 'recurring' || initialEvent?.type === 'rrule'
+            ? initialEvent.skipDates || []
+            : [],
         repeatInterval: repeatInterval > 1 ? repeatInterval : undefined
       };
 
+      const startDateUnchanged = date === (initialStartDate || '');
       if (effectiveRecurrenceType === 'daily') {
         recurringData.fcrDaily = true;
       } else if (effectiveRecurrenceType === 'weekly') {
         const resolvedDays = daysOfWeek.length > 0 ? daysOfWeek : [getDefaultWeekdayCode(date)];
         recurringData.daysOfWeek = resolvedDays as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
-      } else if (effectiveRecurrenceType === 'monthly' && date) {
+      } else if (effectiveRecurrenceType === 'monthly') {
         // START MODIFICATION
         if (monthlyMode === 'onThe') {
           recurringData.repeatOn = { week: repeatOnWeek, weekday: repeatOnWeekday };
           recurringData.dayOfMonth = undefined; // Ensure mutual exclusivity
-        } else {
+        } else if (
+          startDateUnchanged &&
+          initialEvent?.type === 'recurring' &&
+          initialEvent.dayOfMonth !== undefined
+        ) {
+          recurringData.dayOfMonth = initialEvent.dayOfMonth;
+          recurringData.repeatOn = undefined;
+        } else if (date) {
           recurringData.dayOfMonth = DateTime.fromISO(date).day;
           recurringData.repeatOn = undefined; // Ensure mutual exclusivity
         }
         // END MODIFICATION
-      } else if (effectiveRecurrenceType === 'yearly' && date) {
-        const dt = DateTime.fromISO(date);
-        recurringData.month = dt.month;
-        recurringData.dayOfMonth = dt.day;
+      } else if (effectiveRecurrenceType === 'yearly') {
+        if (
+          startDateUnchanged &&
+          initialEvent?.type === 'recurring' &&
+          initialEvent.month !== undefined &&
+          initialEvent.dayOfMonth !== undefined
+        ) {
+          recurringData.month = initialEvent.month;
+          recurringData.dayOfMonth = initialEvent.dayOfMonth;
+        } else if (date) {
+          const dt = DateTime.fromISO(date);
+          recurringData.month = dt.month;
+          recurringData.dayOfMonth = dt.day;
+        }
       }
       eventData = recurringData;
     }
@@ -694,24 +720,42 @@ export const EditEvent = ({
     let parsedTitle: string;
 
     if (enableCategory) {
-      // When advanced categorization is enabled, the title input contains "SubCategory - Title"
-      // and the category is managed separately in the category input field
-      const parsed = parseSubcategoryTitle(title);
-      parsedSubCategory = parsed.subCategory;
-      parsedTitle = parsed.title;
+      const keepUncategorizedHyphenTitle =
+        !category.trim() ||
+        (mode === 'edit' &&
+          Boolean(initialEvent) &&
+          !initialEvent?.subCategory &&
+          title === (initialEvent?.title || ''));
+      if (keepUncategorizedHyphenTitle) {
+        parsedSubCategory = undefined;
+        parsedTitle = title;
+      } else {
+        // When advanced categorization is enabled, the title input contains "SubCategory - Title"
+        // and the category is managed separately in the category input field
+        const parsed = parseSubcategoryTitle(title);
+        parsedSubCategory = parsed.subCategory;
+        parsedTitle = parsed.title;
+      }
     } else {
-      // When advanced categorization is disabled, keep user input literal.
-      parsedSubCategory = undefined;
+      // When advanced categorization is disabled, preserve existing subCategory on edit.
+      parsedSubCategory = mode === 'edit' ? initialEvent?.subCategory : undefined;
       parsedTitle = title;
     }
 
     const finalEvent = {
       title: parsedTitle,
       category: category || undefined,
-      display: display !== 'auto' ? display : undefined,
+      display: display !== 'auto' ? display : initialEvent?.display === 'auto' ? 'auto' : undefined,
       subCategory: parsedSubCategory,
       location: location || undefined,
       description: description || undefined,
+      ...(mode === 'edit' && initialEvent?.url !== undefined ? { url: initialEvent.url } : {}),
+      ...(mode === 'edit' && initialEvent?.endReminder !== undefined
+        ? { endReminder: initialEvent.endReminder }
+        : {}),
+      ...(mode === 'edit' && effectiveIsTask && initialEvent?.icalTask !== undefined
+        ? { icalTask: initialEvent.icalTask }
+        : {}),
 
       notify: notifyValue !== '' ? { value: Number(notifyValue) } : undefined,
       alarms: computeSubmittedAlarms(
@@ -746,9 +790,9 @@ export const EditEvent = ({
 
         <div className="premium-title-item">
           <div
-            className={`ofc-premium-title-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
-            onClick={isChildOverride ? onAttemptEditInherited : undefined}
-            title={isChildOverride ? disabledTooltip : ''}
+            className={`ofc-premium-title-wrap ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+            onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+            title={isInheritedFieldLocked ? disabledTooltip : ''}
           >
             <input
               ref={titleRef}
@@ -757,7 +801,7 @@ export const EditEvent = ({
               placeholder={t('modals.editEvent.fields.title.placeholder') || 'Event Title'}
               required
               onChange={e => setTitle(e.target.value)}
-              readOnly={isChildOverride}
+              readOnly={isInheritedFieldLocked}
               className="ofc-premium-title-input"
             />
           </div>
@@ -767,9 +811,9 @@ export const EditEvent = ({
           {enableCategory && (
             <div className="premium-field-col">
               <div
-                className={`ofc-premium-input-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
-                onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                title={isChildOverride ? disabledTooltip : ''}
+                className={`ofc-premium-input-wrap ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+                onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+                title={isInheritedFieldLocked ? disabledTooltip : ''}
               >
                 <Icon name="tag" />
                 <AutocompleteInput
@@ -780,7 +824,7 @@ export const EditEvent = ({
                   placeholder={
                     t('modals.editEvent.fields.category.placeholder') || 'Category (optional)'
                   }
-                  readOnly={isChildOverride}
+                  readOnly={isInheritedFieldLocked}
                 />
               </div>
             </div>
@@ -843,7 +887,21 @@ export const EditEvent = ({
               <input
                 type="date"
                 value={date}
-                required
+                required={
+                  !isRecurring ||
+                  (!date &&
+                    ((recurrenceType === 'monthly' &&
+                      monthlyMode === 'dayOfMonth' &&
+                      !(
+                        initialEvent?.type === 'recurring' && initialEvent.dayOfMonth !== undefined
+                      )) ||
+                      (recurrenceType === 'yearly' &&
+                        !(
+                          initialEvent?.type === 'recurring' &&
+                          initialEvent.month !== undefined &&
+                          initialEvent.dayOfMonth !== undefined
+                        ))))
+                }
                 aria-label={t('modals.editEvent.fields.date.startLabel')}
                 onChange={e => handleStartDateChange(e.target.value)}
               />
@@ -895,13 +953,13 @@ export const EditEvent = ({
             </div>
             <label
               className={`all-day-toggle-label ${effectiveAllDay ? 'is-checked' : ''}`}
-              title={isChildOverride ? disabledTooltip : ''}
+              title={isInheritedFieldLocked ? disabledTooltip : ''}
             >
               <input
                 type="checkbox"
                 checked={effectiveAllDay}
                 onChange={e => handleAllDayChange(e.target.checked)}
-                disabled={isChildOverride || !effectiveSupportsTimedEvents}
+                disabled={isInheritedFieldLocked || !effectiveSupportsTimedEvents}
               />
               <span>{t('modals.editEvent.fields.options.allDay')}</span>
             </label>
@@ -1056,14 +1114,14 @@ export const EditEvent = ({
                   </div>
                 </div>
                 <div
-                  className={`setting-item-control ${isChildOverride ? 'is-override-disabled' : ''}`}
-                  onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                  title={isChildOverride ? disabledTooltip : ''}
+                  className={`setting-item-control ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+                  onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+                  title={isInheritedFieldLocked ? disabledTooltip : ''}
                 >
                   <select
                     value={display}
                     onChange={e => setDisplay(e.target.value as typeof display)}
-                    disabled={isChildOverride}
+                    disabled={isInheritedFieldLocked}
                   >
                     <option value="auto">
                       {t('modals.editEvent.fields.display.options.auto')}
@@ -1074,6 +1132,9 @@ export const EditEvent = ({
                     <option value="none">
                       {t('modals.editEvent.fields.display.options.none')}
                     </option>
+                    {display !== 'auto' && display !== 'background' && display !== 'none' && (
+                      <option value={display}>{display}</option>
+                    )}
                   </select>
                 </div>
               </div>

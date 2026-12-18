@@ -105,6 +105,12 @@ export interface ObsidianInterface {
   rename(file: TFile, newPath: string): Promise<void>;
 
   /**
+   * Ensure a folder path (and any missing parent segments) exists in the vault.
+   * @param folderPath vault-relative folder path.
+   */
+  ensureFolderExists?(folderPath: string): Promise<void>;
+
+  /**
    * Delete a file.
    * @param file file to delete
    * @param system set to true to send to system trash, otherwise Vault trash.
@@ -137,6 +143,29 @@ export class ObsidianIO implements ObsidianInterface {
     return this.fileManager.renameFile(file, newPath);
   }
 
+  async ensureFolderExists(folderPath: string): Promise<void> {
+    const normalized = folderPath
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '');
+    if (!normalized || typeof this.vault.createFolder !== 'function') {
+      return;
+    }
+
+    const parts = normalized.split('/').filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      if (!this.vault.getAbstractFileByPath(current)) {
+        try {
+          await this.vault.createFolder(current);
+        } catch {
+          // Ignore already-exists race when folder metadata lags.
+        }
+      }
+    }
+  }
+
   async rewrite<T>(
     file: TFile,
     rewriteFunc: (contents: string) => string | [string, T] | Promise<string> | Promise<[string, T]>
@@ -149,10 +178,14 @@ export class ObsidianIO implements ObsidianInterface {
     }
 
     if (Array.isArray(result)) {
-      await this.vault.modify(file, result[0]);
+      if (result[0] !== page) {
+        await this.vault.modify(file, result[0]);
+      }
       return result[1];
     }
-    await this.vault.modify(file, result);
+    if (result !== page) {
+      await this.vault.modify(file, result);
+    }
     return;
   }
 

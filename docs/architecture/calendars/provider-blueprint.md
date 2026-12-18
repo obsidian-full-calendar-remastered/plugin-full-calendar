@@ -20,6 +20,7 @@ Implement the `CalendarProvider` interface with clear source capability boundari
 - Set `CalendarProviderCapabilities.ownsRecurringInstanceOverrides` when single-instance recurrence edits are provider-native and shared recurrence code should not create local child notes or infer behavior from provider type strings.
 - Providers that serialize ICS must preserve recurrence semantics for both `type: rrule` and `type: recurring`; UI-created recurring events must leave the app as real provider recurrence rules, not as single events that only look recurring locally.
 - Optional hooks (`initialize`, `toggleComplete`, `canBeScheduledAt`) are allowed only when needed.
+- Implement the optional `InPlaceRelocatableProvider` (`canRelocateFrom` / `relocateEventFrom`) contract in `src/providers/Provider.ts` when each event is backed by a discrete, movable storage artifact (such as a dedicated vault `.md` file) that can be relocated in place without destructive recreate-and-delete or provider-type branching in `core/`.
 
 If recurring instance complete/skip semantics are provider-owned, implement the normalized recurring-instance hooks described in [Provider Implementations and Patches](provider-implementations.md#provider-agnostic-recurring-instance-semantics).
 

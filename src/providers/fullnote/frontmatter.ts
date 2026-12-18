@@ -17,7 +17,7 @@
 import { parseYaml } from 'obsidian';
 import { OFCEvent } from '../../types';
 
-const FRONTMATTER_REGEX = /^---(\r?\n[\s\S]*?\r?\n|\r?\n)---(?=\r?\n|$)/;
+const FRONTMATTER_REGEX = /^\uFEFF?---[ \t]*(\r?\n[\s\S]*?\r?\n|\r?\n)---[ \t]*(?=\r?\n|$)/;
 
 /**
  * Return only frontmatter from a page.
@@ -53,11 +53,32 @@ export function replaceFrontmatter(page: string, newFrontmatter: string): string
 export type PrintableAtom =
   Record<string, unknown> | (number | string)[] | number | string | boolean | null;
 
+function isCleanlyDoubleQuoted(value: string): boolean {
+  if (value.length < 2 || !value.startsWith('"') || !value.endsWith('"')) {
+    return false;
+  }
+  for (let i = 1; i < value.length - 1; i++) {
+    if (value[i] === '\\') {
+      i++;
+      if (i >= value.length - 1) {
+        return false;
+      }
+    } else if (value[i] === '"') {
+      return false;
+    }
+  }
+  return true;
+}
+
+function isCleanlySingleQuoted(value: string): boolean {
+  if (value.length < 2 || !value.startsWith("'") || !value.endsWith("'")) {
+    return false;
+  }
+  return !value.slice(1, -1).replace(/''/g, '').includes("'");
+}
+
 export function escapeYamlString(value: string): string {
-  if (
-    (value.startsWith('"') && value.endsWith('"') && value.length >= 2) ||
-    (value.startsWith("'") && value.endsWith("'") && value.length >= 2)
-  ) {
+  if (isCleanlyDoubleQuoted(value) || isCleanlySingleQuoted(value)) {
     return value;
   }
   return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
@@ -204,7 +225,8 @@ export function modifyFrontmatterString(
   page: string,
   modifications: Record<string, unknown>
 ): string {
-  const frontmatter = extractFrontmatter(page);
+  const match = page.match(FRONTMATTER_REGEX);
+  const frontmatter = match ? match[1] : null;
   const sourceLines = frontmatter ? frontmatter.split(/\r?\n/) : [];
 
   if (sourceLines[0] === '') {
@@ -266,6 +288,14 @@ export function modifyFrontmatterString(
     } else {
       lines.push(...replacementLines);
     }
+  }
+
+  if (match && lines.length > 0) {
+    const newline = page.includes('\r\n') ? '\r\n' : '\n';
+    const normalizedFm = lines.join('\n').trim().replace(/\r?\n/g, newline);
+    const bom = page.startsWith('\uFEFF') ? '\uFEFF' : '';
+    const tailAfterFence = page.slice(match[0].length);
+    return `${bom}---${newline}${normalizedFm}${newline}---${tailAfterFence}`;
   }
 
   return replaceFrontmatter(page, lines.join('\n'));

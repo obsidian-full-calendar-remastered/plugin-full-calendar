@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { showNotice } from '../../utils/showNotice';
 /**
  * @file RecurringEventManager.ts
@@ -190,11 +191,37 @@ export class RecurringEventManager {
     const masterLocalIdentifier = globalId.split('::').pop()?.split('/').pop();
     if (!masterLocalIdentifier) return [];
 
-    return this.cache.store.getAllEvents().filter(e => {
+    const allEvents = this.cache.store.getAllEvents();
+    const getParentDir = (p?: string): string | null => {
+      if (!p) return null;
+      const idx = p.lastIndexOf('/');
+      return idx >= 0 ? p.slice(0, idx) : '';
+    };
+    const masterDir = getParentDir(masterEventDetails.location?.path);
+    const hasSameBasenameMasterInOtherSubfolder =
+      masterDir !== null &&
+      allEvents.some(e => {
+        if (
+          e.calendarId !== calendarId ||
+          e.id === masterEventId ||
+          (e.event.type !== 'recurring' && e.event.type !== 'rrule')
+        ) {
+          return false;
+        }
+        const otherBasename = e.location?.path?.split('/').pop();
+        return (
+          otherBasename === masterLocalIdentifier && getParentDir(e.location?.path) !== masterDir
+        );
+      });
+
+    return allEvents.filter(e => {
       if (e.calendarId !== calendarId || e.event.type !== 'single') {
         return false;
       }
       if (e.event.recurringEventId === masterLocalIdentifier) {
+        if (hasSameBasenameMasterInOtherSubfolder && masterDir !== null) {
+          return getParentDir(e.location?.path) === masterDir;
+        }
         return true;
       }
       if (masterEvent.uid && e.event.recurringEventId === masterEvent.uid) {
@@ -310,6 +337,44 @@ export class RecurringEventManager {
     }
   }
 
+  private async detachChildrenInCalendar(
+    children: StoredEvent[],
+    calendarId?: string,
+    silent = true,
+    flush = true
+  ): Promise<StoredEvent[]> {
+    if (children.length === 0) {
+      return [];
+    }
+
+    const detached: StoredEvent[] = [];
+    this.beginBulk(calendarId);
+    try {
+      for (const child of children) {
+        const updated = await this.cache.processEvent(
+          child.id,
+          e => ({
+            ...e,
+            recurringEventId: undefined
+          }),
+          { silent }
+        );
+        if (!updated) {
+          const err = new Error('Failed to detach recurring child event.');
+          (err as Error & { detachedChildren?: StoredEvent[] }).detachedChildren = detached;
+          throw err;
+        }
+        detached.push(child);
+      }
+      if (silent && flush) {
+        this.cache.flushUpdateQueue([], [], calendarId ? [calendarId] : []);
+      }
+      return detached;
+    } finally {
+      this.endBulk(calendarId);
+    }
+  }
+
   public async promoteRecurringChildren(masterEventId: string): Promise<void> {
     const masterDetails = this.cache.store.getEventDetails(masterEventId);
     const calendarId = masterDetails?.calendarId;
@@ -323,16 +388,7 @@ export class RecurringEventManager {
     this.beginBulk(calendarId);
     try {
       showNotice(t('recurEvents.promotingChildren', { count: children.length }));
-      for (const child of children) {
-        await this.cache.processEvent(
-          child.id,
-          e => ({
-            ...e,
-            recurringEventId: undefined
-          }),
-          { silent: true }
-        );
-      }
+      await this.detachChildrenInCalendar(children, calendarId, true);
 
       // Now delete the original master event
       await this.cache.deleteEvent(masterEventId, { force: true, silent: true });
@@ -1016,6 +1072,204 @@ export class RecurringEventManager {
       this.cache.flushUpdateQueue([], [], [calendarId]);
     }
   }
+  private prepareMovedChildEvent(
+    childEvent: OFCEvent,
+    originalMaster: OFCEvent,
+    targetMaster: OFCEvent,
+    destSupportsTasks: boolean,
+    destTaskCompletionStyle?: 'boolean' | 'datetime'
+  ): OFCEvent {
+    let sanitizedChild =
+      !destSupportsTasks && isTask(childEvent) ? unmakeTask(childEvent) : childEvent;
+    if (sanitizedChild.type === 'single' && sanitizedChild.completed && destTaskCompletionStyle) {
+      const normalizedCompleted =
+        destTaskCompletionStyle === 'boolean'
+          ? true
+          : typeof sanitizedChild.completed === 'string'
+            ? sanitizedChild.completed
+            : DateTime.now().toISO() || true;
+      if (normalizedCompleted !== sanitizedChild.completed) {
+        sanitizedChild = { ...sanitizedChild, completed: normalizedCompleted };
+      }
+    }
+    const masterTitleChanged =
+      targetMaster.title !== originalMaster.title ||
+      targetMaster.category !== originalMaster.category ||
+      targetMaster.subCategory !== originalMaster.subCategory;
+    const childInheritsMasterTitle =
+      sanitizedChild.title === originalMaster.title &&
+      sanitizedChild.category === originalMaster.category &&
+      sanitizedChild.subCategory === originalMaster.subCategory;
+
+    if (!masterTitleChanged || !childInheritsMasterTitle) {
+      return sanitizedChild;
+    }
+
+    return {
+      ...sanitizedChild,
+      title: targetMaster.title,
+      category: targetMaster.category,
+      subCategory: targetMaster.subCategory
+    };
+  }
+
+  private resolveChildRecurringLinkId(
+    calendarId: string,
+    masterDetails: StoredEvent | null | undefined
+  ): string | undefined {
+    const config = PluginState.getProviderRegistry().getSource(calendarId);
+    if (config && config.type === 'local' && masterDetails?.location?.path) {
+      return masterDetails.location.path.split('/').pop();
+    }
+    return masterDetails?.event.uid || masterDetails?.event.id;
+  }
+
+  private async moveMasterWithChildrenInPlace(params: {
+    eventId: string;
+    sourceCalendarId: string;
+    newCalendarId: string;
+    originalEvent: OFCEvent;
+    cleanMasterToCreate: OFCEvent;
+    childEntries: { child: StoredEvent }[];
+    destSupportsTasks: boolean;
+  }): Promise<void> {
+    const {
+      eventId,
+      sourceCalendarId,
+      newCalendarId,
+      originalEvent,
+      cleanMasterToCreate,
+      childEntries,
+      destSupportsTasks
+    } = params;
+
+    this.beginBulk(sourceCalendarId);
+    this.beginBulk(newCalendarId);
+    let movedMasterId: string | null = null;
+    const relocatedChildren: {
+      movedId: string;
+      originalChildEvent: OFCEvent;
+      originalChildPersistentId?: string;
+    }[] = [];
+    const originalMasterDetails = this.cache.store.getEventDetails(eventId);
+    const originalMasterPersistentId = originalMasterDetails?.location?.path || originalEvent.uid;
+    const originalMasterFilename = originalMasterPersistentId?.split('/').pop();
+    const destProvider = PluginState.getProviderRegistry().getInstance?.(newCalendarId);
+    const destTaskCompletionStyle =
+      destProvider && 'taskCompletionStyle' in destProvider
+        ? (destProvider as { taskCompletionStyle?: 'boolean' | 'datetime' }).taskCompletionStyle
+        : undefined;
+
+    try {
+      const newMasterId = await this.cache.relocateEventWithId(
+        eventId,
+        newCalendarId,
+        cleanMasterToCreate,
+        { silent: true, trackMilestone: false }
+      );
+      if (!newMasterId) {
+        throw new Error('Failed to create new master event in destination.');
+      }
+      movedMasterId = newMasterId;
+
+      if (childEntries.length > 0) {
+        const newMasterDetails = this.cache.store.getEventDetails(newMasterId);
+        const newLinkId = this.resolveChildRecurringLinkId(newCalendarId, newMasterDetails);
+        if (!newLinkId) {
+          throw new Error(
+            'Could not determine destination master identifier for recurring child overrides.'
+          );
+        }
+
+        showNotice(t('recurEvents.movingChildren', { count: childEntries.length }));
+
+        for (const { child } of childEntries) {
+          const originalChildPersistentId = child.location?.path || child.event.uid;
+          const preparedChild = this.prepareMovedChildEvent(
+            child.event,
+            originalEvent,
+            cleanMasterToCreate,
+            destSupportsTasks,
+            destTaskCompletionStyle
+          );
+          const newChildEvent: OFCEvent = {
+            ...stripCrossCalendarIdentity(preparedChild),
+            recurringEventId: newLinkId
+          };
+          const relocatedChildId = await this.cache.relocateEventWithId(
+            child.id,
+            newCalendarId,
+            newChildEvent,
+            { silent: true, trackMilestone: false }
+          );
+          if (!relocatedChildId) {
+            throw new Error(
+              'Failed to move recurring child event into destination calendar. Rolled back source series.'
+            );
+          }
+          relocatedChildren.push({
+            movedId: relocatedChildId,
+            originalChildEvent: child.event,
+            originalChildPersistentId
+          });
+        }
+      }
+
+      await recordMilestoneAction('moved', newCalendarId);
+    } catch (err) {
+      let rolledBackMasterFilename = originalMasterFilename;
+      if (movedMasterId) {
+        try {
+          const rolledBackMasterId = await this.cache.relocateEventWithId(
+            movedMasterId,
+            sourceCalendarId,
+            stripCrossCalendarIdentity(originalEvent),
+            {
+              silent: true,
+              trackMilestone: false,
+              ...(originalMasterPersistentId
+                ? { exactTargetPersistentId: originalMasterPersistentId }
+                : {})
+            }
+          );
+          if (rolledBackMasterId) {
+            rolledBackMasterFilename =
+              this.cache.store
+                .getEventDetails(rolledBackMasterId)
+                ?.location?.path?.split('/')
+                .pop() || rolledBackMasterFilename;
+          }
+        } catch {
+          // Best-effort rollback of already-relocated master in the series.
+        }
+      }
+
+      for (let i = relocatedChildren.length - 1; i >= 0; i--) {
+        const entry = relocatedChildren[i];
+        try {
+          const restoreChild: OFCEvent = {
+            ...stripCrossCalendarIdentity(entry.originalChildEvent),
+            ...(rolledBackMasterFilename ? { recurringEventId: rolledBackMasterFilename } : {})
+          };
+          await this.cache.relocateEventWithId(entry.movedId, sourceCalendarId, restoreChild, {
+            silent: true,
+            trackMilestone: false,
+            ...(entry.originalChildPersistentId
+              ? { exactTargetPersistentId: entry.originalChildPersistentId }
+              : {})
+          });
+        } catch {
+          // Best-effort rollback of already-relocated child in the series.
+        }
+      }
+      throw err;
+    } finally {
+      this.endBulk(newCalendarId);
+      this.endBulk(sourceCalendarId);
+      this.cache.flushUpdateQueue([], [], [sourceCalendarId, newCalendarId]);
+    }
+  }
+
   /**
    * Moves a recurring event (either a master or a specific instance) to a new calendar.
    * - If moving a Master: Moves the master and all its children (overrides), updating links.
@@ -1029,9 +1283,18 @@ export class RecurringEventManager {
   ): Promise<boolean> {
     const originalDetails = this.cache.store.getEventDetails(eventId);
     if (!originalDetails) return false;
-    const { event: originalEvent } = originalDetails;
+    const { event: originalEvent, calendarId: sourceCalendarId } = originalDetails;
 
     const eventToCreate = newEventData || originalEvent;
+    const canRelocateInPlace =
+      sourceCalendarId !== newCalendarId &&
+      typeof this.cache.relocateEventWithId === 'function' &&
+      Boolean(
+        PluginState.getProviderRegistry().canRelocateBetweenProviders?.(
+          sourceCalendarId,
+          newCalendarId
+        )
+      );
 
     // === CASE 1: Moving a Child Instance (Override) ===
     if (
@@ -1040,6 +1303,22 @@ export class RecurringEventManager {
     ) {
       // 1. Create event in new calendar as a standalone event (remove recurring & source-specific linkage)
       const standaloneEvent = stripCrossCalendarIdentity(eventToCreate);
+
+      if (canRelocateInPlace) {
+        const relocatedId = await this.cache.relocateEventWithId(
+          eventId,
+          newCalendarId,
+          standaloneEvent,
+          { trackMilestone: false }
+        );
+        if (!relocatedId) {
+          throw new Error(
+            'Failed to move recurring instance: Could not create event in destination calendar.'
+          );
+        }
+        await recordMilestoneAction('moved', newCalendarId);
+        return true;
+      }
 
       const created = await this.cache.addEvent(newCalendarId, standaloneEvent, {
         trackMilestone: false,
@@ -1066,6 +1345,77 @@ export class RecurringEventManager {
       // Never delete existing child overrides when moving a downgraded master.
       if (eventToCreate.type === 'single') {
         const cleanSingle = stripCrossCalendarIdentity(eventToCreate);
+        if (canRelocateInPlace) {
+          const originalMasterPersistentId = originalDetails.location?.path || originalEvent.uid;
+          this.beginBulk(sourceCalendarId);
+          this.beginBulk(newCalendarId);
+          let relocatedId: string | null = null;
+          try {
+            relocatedId = await this.cache.relocateEventWithId(
+              eventId,
+              newCalendarId,
+              cleanSingle,
+              { silent: true, trackMilestone: false }
+            );
+            if (!relocatedId) {
+              throw new Error('Failed to create downgraded event in destination.');
+            }
+            if (existingChildren.length > 0) {
+              showNotice(t('recurEvents.promotingChildren', { count: existingChildren.length }));
+              await this.detachChildrenInCalendar(existingChildren, sourceCalendarId, true, false);
+            }
+            await recordMilestoneAction('moved', newCalendarId);
+            return true;
+          } catch (err) {
+            let rolledBackMasterFilename = originalMasterPersistentId?.split('/').pop();
+            if (relocatedId) {
+              try {
+                const rolledBackMasterId = await this.cache.relocateEventWithId(
+                  relocatedId,
+                  sourceCalendarId,
+                  stripCrossCalendarIdentity(originalEvent),
+                  {
+                    silent: true,
+                    trackMilestone: false,
+                    ...(originalMasterPersistentId
+                      ? { exactTargetPersistentId: originalMasterPersistentId }
+                      : {})
+                  }
+                );
+                if (rolledBackMasterId) {
+                  rolledBackMasterFilename =
+                    this.cache.store
+                      .getEventDetails(rolledBackMasterId)
+                      ?.location?.path?.split('/')
+                      .pop() || rolledBackMasterFilename;
+                }
+              } catch {
+                // Best-effort rollback of downgraded master.
+              }
+            }
+            const detachedChildren = (err as Error & { detachedChildren?: StoredEvent[] })
+              ?.detachedChildren;
+            if (detachedChildren && rolledBackMasterFilename) {
+              for (const child of detachedChildren) {
+                try {
+                  await this.cache.processEvent(
+                    child.id,
+                    e => ({ ...e, recurringEventId: rolledBackMasterFilename }),
+                    { silent: true }
+                  );
+                } catch {
+                  // Best-effort re-link of already-detached child.
+                }
+              }
+            }
+            throw err;
+          } finally {
+            this.endBulk(newCalendarId);
+            this.endBulk(sourceCalendarId);
+            this.cache.flushUpdateQueue([], [], [sourceCalendarId, newCalendarId]);
+          }
+        }
+
         const created = await this.cache.addEvent(newCalendarId, cleanSingle, {
           trackMilestone: false,
           rejectDelegated: true
@@ -1140,6 +1490,19 @@ export class RecurringEventManager {
         };
       }
 
+      if (canRelocateInPlace && !destOwnsOverrides) {
+        await this.moveMasterWithChildrenInPlace({
+          eventId,
+          sourceCalendarId,
+          newCalendarId,
+          originalEvent,
+          cleanMasterToCreate,
+          childEntries,
+          destSupportsTasks
+        });
+        return true;
+      }
+
       // 1. Create New Master in Destination (single atomic write via cache)
       let newMasterId: string | null = null;
       if (typeof this.cache.addEventWithId === 'function') {
@@ -1190,9 +1553,13 @@ export class RecurringEventManager {
         showNotice(t('recurEvents.movingChildren', { count: childEntries.length }));
         if (destOwnsOverrides && newMasterId) {
           for (const { child, origDate } of childEntries) {
-            const sanitizedChild =
-              !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
-            const cleanChild = stripCrossCalendarIdentity(sanitizedChild);
+            const preparedChild = this.prepareMovedChildEvent(
+              child.event,
+              originalEvent,
+              cleanMasterToCreate,
+              destSupportsTasks
+            );
+            const cleanChild = stripCrossCalendarIdentity(preparedChild);
             if (origDate && cleanChild.type === 'single') {
               if (typeof this.cache.modifyRecurringInstance === 'function') {
                 await this.cache.modifyRecurringInstance(newMasterId, origDate, cleanChild);
@@ -1214,21 +1581,28 @@ export class RecurringEventManager {
             }
           }
         } else {
-          const config = PluginState.getProviderRegistry().getSource(newCalendarId);
-          const newLinkId =
-            config && config.type === 'local' && newMasterDetails?.location?.path
-              ? newMasterDetails.location.path.split('/').pop()
-              : newMasterDetails?.event.uid || newMasterDetails?.event.id;
+          const newLinkId = this.resolveChildRecurringLinkId(newCalendarId, newMasterDetails);
           if (!newLinkId) {
             throw new Error(
               'Could not determine destination master identifier for recurring child overrides.'
             );
           }
+          const destProvider = PluginState.getProviderRegistry().getInstance?.(newCalendarId);
+          const destTaskCompletionStyle =
+            destProvider && 'taskCompletionStyle' in destProvider
+              ? (destProvider as { taskCompletionStyle?: 'boolean' | 'datetime' })
+                  .taskCompletionStyle
+              : undefined;
           for (const { child } of childEntries) {
-            const sanitizedChild =
-              !destSupportsTasks && isTask(child.event) ? unmakeTask(child.event) : child.event;
+            const preparedChild = this.prepareMovedChildEvent(
+              child.event,
+              originalEvent,
+              cleanMasterToCreate,
+              destSupportsTasks,
+              destTaskCompletionStyle
+            );
             const newChildEvent = {
-              ...stripCrossCalendarIdentity(sanitizedChild),
+              ...stripCrossCalendarIdentity(preparedChild),
               recurringEventId: newLinkId
             };
             const childCreated = await this.cache.addEvent(newCalendarId, newChildEvent, {

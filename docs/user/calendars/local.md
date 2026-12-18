@@ -122,8 +122,8 @@ This ensures each event belongs to exactly one calendar, even if multiple calend
 
 ## Moving events between calendars
 
-- Moving events between calendars is currently supported only between Full Note calendars.
-- Moving to or from a Daily Note calendar is not supported.
+- **Full Note ↔ Full Note (In-Place File Relocation)**: Moving a single event, task, recurring series (including child overrides), or detached occurrence to another Full Note calendar relocates the existing `.md` file via Obsidian's file manager (`FileManager.renameFile`) and patches only changed frontmatter fields — preserving your Markdown body (including leading blank lines), custom frontmatter properties and YAML comments, custom filename (when title, date, and recurrence pattern are unchanged), and vault backlinks (`[[wikilinks]]`) without re-applying the destination calendar's template.
+- **Full Note ↔ Other Writable Calendars**: Moving an event between a Full Note calendar and another writable source (such as Daily Note, Journals, Google Calendar, Outlook, CalDAV, Google Tasks, or CalDAV Tasks) creates the event in the destination calendar (adapting recurrence or task fields to destination capabilities) and removes it from the source calendar.
 
 ---
 

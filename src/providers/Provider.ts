@@ -377,6 +377,55 @@ export interface AuxiliaryFileProvider {
   watchesAuxiliaryFolder?(folderPath: string): boolean;
 }
 
+export interface RelocateEventOptions {
+  /**
+   * Exact destination storage identifier/path requested during deterministic rollback
+   * so custom filenames and non-contiguous collision suffixes are restored verbatim.
+   */
+  exactTargetPersistentId?: string;
+}
+
+export class RelocationRollbackFailedError extends Error {
+  readonly strandedEvent: OFCEvent;
+  readonly strandedLocation: EventLocation;
+
+  constructor(cause: unknown, strandedEvent: OFCEvent, strandedLocation: EventLocation) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'RelocationRollbackFailedError';
+    this.strandedEvent = strandedEvent;
+    this.strandedLocation = strandedLocation;
+  }
+}
+
+/**
+ * Optional interface for providers backed by a discrete, movable storage artifact
+ * (e.g. a dedicated vault note file) that can relocate an existing event in-place
+ * from a compatible source provider without destructive recreate-and-delete.
+ */
+export interface InPlaceRelocatableProvider {
+  canRelocateFrom(sourceProvider: CalendarProvider<unknown>): boolean;
+  relocateEventFrom(
+    sourceHandle: EventHandle,
+    oldEventData: OFCEvent,
+    newEventData: OFCEvent,
+    sourceProvider?: CalendarProvider<unknown>,
+    options?: RelocateEventOptions
+  ): Promise<[OFCEvent, EventLocation | null]>;
+}
+
+export function isInPlaceRelocatableProvider(
+  p: unknown
+): p is CalendarProvider<unknown> & InPlaceRelocatableProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'canRelocateFrom' in p &&
+    typeof (p as InPlaceRelocatableProvider).canRelocateFrom === 'function' &&
+    'relocateEventFrom' in p &&
+    typeof (p as InPlaceRelocatableProvider).relocateEventFrom === 'function'
+  );
+}
+
 export function isAuxiliaryFileProvider(p: unknown): p is AuxiliaryFileProvider {
   return (
     typeof p === 'object' &&

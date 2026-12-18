@@ -5,12 +5,15 @@ import {
   CalendarProvider,
   CalendarProviderCapabilities,
   ProviderLoadRetryPolicy,
+  RelocateEventOptions,
   TaskBacklogProvider,
   isAuxiliaryFileProvider,
   isFileSyncableProvider,
+  isInPlaceRelocatableProvider,
   isLinkedNoteCapableProvider
 } from '../providers/Provider';
 import { CalendarInfo, EventLocation, OFCEvent } from '../types';
+import { EventHandle } from '../providers/typesProvider';
 import EventCache from '../core/EventCache';
 import FullCalendarPlugin from '../main';
 import { ObsidianIO, ObsidianInterface } from '../ObsidianAdapter';
@@ -186,6 +189,10 @@ export class ProviderRegistry {
   }
 
   // Method to link cache
+  public getSessionIdSync(globalIdentifier: string): string | null {
+    return this.identifierMapManager.getSessionIdSync(globalIdentifier);
+  }
+
   public setCache(cache: EventCache): void {
     this.cache = cache;
   }
@@ -895,6 +902,18 @@ export class ProviderRegistry {
     return instance.createEvent(event);
   }
 
+  private resolveHydratedHandle(
+    instance: CalendarProvider<unknown>,
+    event: OFCEvent,
+    locationHint?: { path: string; lineNumber: number | undefined } | null
+  ): EventHandle | null {
+    const handle = instance.getEventHandle(event);
+    if (handle && locationHint && !handle.location) {
+      handle.location = locationHint;
+    }
+    return handle;
+  }
+
   public async updateEventInProvider(
     sessionId: string,
     calendarId: string,
@@ -905,17 +924,61 @@ export class ProviderRegistry {
     if (!instance) {
       throw new Error(`Provider instance with ID ${calendarId} not found.`);
     }
-    const handle = instance.getEventHandle(oldEventData);
+    const details = this.cache?.store.getEventDetails(sessionId);
+    const handle = this.resolveHydratedHandle(instance, oldEventData, details?.location);
     if (!handle) {
       throw new Error(`Could not generate a persistent handle for the event being modified.`);
     }
 
-    const details = this.cache?.store.getEventDetails(sessionId);
-    if (details?.location && !handle.location) {
-      handle.location = details.location;
+    return instance.updateEvent(handle, oldEventData, newEventData);
+  }
+
+  public canRelocateBetweenProviders(sourceCalendarId: string, targetCalendarId: string): boolean {
+    const sourceInstance = this.instances.get(sourceCalendarId);
+    const targetInstance = this.instances.get(targetCalendarId);
+    if (!sourceInstance || !targetInstance || !isInPlaceRelocatableProvider(targetInstance)) {
+      return false;
+    }
+    return targetInstance.canRelocateFrom(sourceInstance);
+  }
+
+  public async relocateEventInProvider(
+    sourceCalendarId: string,
+    targetCalendarId: string,
+    oldEventData: OFCEvent,
+    newEventData: OFCEvent,
+    sourceLocation?: { path: string; lineNumber: number | undefined } | null,
+    options?: RelocateEventOptions
+  ): Promise<[OFCEvent, EventLocation | null]> {
+    const sourceInstance = this.instances.get(sourceCalendarId);
+    if (!sourceInstance) {
+      throw new Error(`Provider instance with ID ${sourceCalendarId} not found.`);
+    }
+    const targetInstance = this.instances.get(targetCalendarId);
+    if (!targetInstance) {
+      throw new Error(`Provider instance with ID ${targetCalendarId} not found.`);
+    }
+    if (
+      !isInPlaceRelocatableProvider(targetInstance) ||
+      !targetInstance.canRelocateFrom(sourceInstance)
+    ) {
+      throw new Error(
+        `In-place relocation from "${sourceCalendarId}" to "${targetCalendarId}" is not supported.`
+      );
     }
 
-    return instance.updateEvent(handle, oldEventData, newEventData);
+    const handle = this.resolveHydratedHandle(sourceInstance, oldEventData, sourceLocation);
+    if (!handle) {
+      throw new Error(`Could not generate a persistent handle for the event being relocated.`);
+    }
+
+    return targetInstance.relocateEventFrom(
+      handle,
+      oldEventData,
+      newEventData,
+      sourceInstance,
+      options
+    );
   }
 
   public async deleteEventInProvider(
@@ -927,13 +990,10 @@ export class ProviderRegistry {
     if (!instance) {
       throw new Error(`Provider instance with ID ${calendarId} not found.`);
     }
-    const handle = instance.getEventHandle(event);
+    const details = this.cache?.store.getEventDetails(sessionId);
+    const handle = this.resolveHydratedHandle(instance, event, details?.location);
 
     if (handle) {
-      const details = this.cache?.store.getEventDetails(sessionId);
-      if (details?.location && !handle.location) {
-        handle.location = details.location;
-      }
       await instance.deleteEvent(handle);
     } else {
       console.warn(
@@ -1095,8 +1155,46 @@ export class ProviderRegistry {
       this.fileUpdateCoalescer.cancel(key);
       await this.fileUpdateCoalescer.run(key, async () => {
         if (!this.cache || (this.cache.initialized === false && !this.cache.isPopulating)) return;
+        const vault = this.plugin?.app?.vault;
+        if (
+          typeof vault?.getAbstractFileByPath === 'function' &&
+          vault.getAbstractFileByPath(targetPath) instanceof TFile
+        ) {
+          return;
+        }
+        const getEventsInFile = this.cache.store?.getEventsInFile?.bind(this.cache.store);
+        const ownerIds = getEventsInFile
+          ? new Set(getEventsInFile({ path: targetPath }).map(e => e.calendarId))
+          : null;
+        const fileName = targetPath.split('/').pop() || targetPath;
+        const dotIdx = fileName.lastIndexOf('.');
+        const probeCandidate: unknown = Object.assign(Object.create(TFile.prototype), {
+          path: targetPath,
+          name: fileName,
+          extension: dotIdx > 0 ? fileName.slice(dotIdx + 1) : '',
+          stat: { ctime: 0, mtime: 0, size: 0 }
+        });
+        const probeFile = probeCandidate instanceof TFile ? probeCandidate : null;
+        if (probeFile && !('basename' in probeFile)) {
+          Object.defineProperty(probeFile, 'basename', {
+            value: dotIdx > 0 ? fileName.slice(0, dotIdx) : fileName,
+            configurable: true
+          });
+        }
         for (const calId of managedCalendarIds) {
-          this.cache.bumpCalendarMutationEpoch?.(calId);
+          const inst = this.instances.get(calId);
+          let isFileRelevant = false;
+          if (probeFile && inst && isFileSyncableProvider(inst)) {
+            try {
+              isFileRelevant = Boolean(inst.isFileRelevant?.(probeFile));
+            } catch {
+              isFileRelevant = true;
+            }
+          }
+          const isRelevant = !ownerIds || ownerIds.has(calId) || isFileRelevant;
+          if (isRelevant) {
+            this.cache.bumpCalendarMutationEpoch?.(calId);
+          }
         }
         await this.cache.syncFile({ path: targetPath }, [], managedCalendarIds);
       });

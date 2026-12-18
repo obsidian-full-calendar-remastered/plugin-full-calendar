@@ -101,8 +101,12 @@ export class IdentifierMapManager {
     return `${this.pkCounter++}`;
   }
 
+  public getSessionIdSync(globalIdentifier: string): string | null {
+    return this.identifierToSessionIdMap.get(globalIdentifier) || null;
+  }
+
   public getSessionId(globalIdentifier: string): Promise<string | null> {
-    return Promise.resolve(this.identifierToSessionIdMap.get(globalIdentifier) || null);
+    return Promise.resolve(this.getSessionIdSync(globalIdentifier));
   }
 
   public getGlobalIdentifier(event: OFCEvent, calendarId: string): string | null {

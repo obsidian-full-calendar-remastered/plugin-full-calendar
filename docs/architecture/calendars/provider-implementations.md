@@ -46,6 +46,8 @@ Creates one-note-per-event records, supports full CRUD, and uses robust filename
 
 **`basenameFromEvent` / `filenameForEvent`**: These remain in use for *creating* new event notes and for deciding if a file should be renamed when a user edits title or date via the modal. They are intentionally **not** used for reading.
 
+**In-place cross-calendar relocation (`InPlaceRelocatableProvider`)**: `FullNoteProvider` implements the segregated `InPlaceRelocatableProvider` contract (`src/providers/Provider.ts`) so moves between Full Note calendars relocate the existing `.md` file via `ObsidianInterface.rename` (`fileManager.renameFile`) and apply only a surgical `getChangedFrontmatterFields` diff via `modifyFrontmatterString` — preserving note bodies (including leading blank lines), custom/non-event frontmatter properties (`id`, `url`, comments), custom filenames (when title/date/recurrence are unchanged), `TFile` identity, and vault backlinks across single events, recurring masters, and child overrides without re-applying the destination template. Exact-path rollback (`exactTargetPersistentId`) restores custom or gap-suffixed master/child filenames verbatim on mid-series failure, and `pendingDiskReadPaths` prevents stale `MetadataCache` entries from reverting just-rewritten frontmatter during delayed file-watcher retries.
+
 **Location & Description Mapping**: Parses and writes `location` (geographic/logical address) and `description` (multiline text) dynamically inside the note's YAML frontmatter block.
 
 **Frontmatter Serialization & Colon Safety**: All string properties in frontmatter are escaped and double-quoted by default when serialized (`escapeYamlString` in `frontmatter.ts` and `noteUtils.ts`). This prevents unquoted colons (`title: Super: Event`) from breaking Obsidian's YAML metadata parser. When reading note files, `getEventsInFile` utilizes `parseFrontmatterWithFallback` if Obsidian's `metadataCache` fails or returns unparsed metadata due to unquoted colons in historical or manually-edited notes.
@@ -300,7 +302,7 @@ User docs: [Obsidian Bases calendar](../../user/calendars/bases.md)
 ## Cross-provider orchestration constraints
 
 - Registry is the only runtime router for provider read/write operations.
-- Providers expose capabilities (`canCreate`, `canEdit`, `canDelete`) and optional custom hooks (`toggleComplete`, `canBeScheduledAt`).
+- Providers expose capabilities (`canCreate`, `canEdit`, `canDelete`) and optional segregated contracts (`InPlaceRelocatableProvider`, `SyncKeyProvider`, `AuxiliaryFileProvider`, `toggleComplete`, `canBeScheduledAt`) so core orchestration never branches on provider `type` strings.
 - Persistent event identity must be surfaced through `getEventHandle()` so global identifier mapping remains stable.
 
 Provider contract and registration rules are specified in [Provider Architecture](architecture.md) and [Provider Blueprint](provider-blueprint.md).

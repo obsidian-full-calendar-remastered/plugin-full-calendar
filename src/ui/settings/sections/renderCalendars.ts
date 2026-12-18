@@ -23,7 +23,35 @@ export function renderCalendarManagement(
 ): void {
   const plugin = tab.plugin;
 
-  // Card 1: Manage calendars (hero card at the very top)
+  // Card 1: Default calendar for new events (compact, always visible at the top)
+  const defaultCalendarCard = createSettingsCard(containerEl, {
+    heading: t('settings.calendars.defaultSectionTitle')
+  });
+
+  new Setting(defaultCalendarCard.itemsEl)
+    .setName(t('settings.calendars.defaultCalendar.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.calendars.defaultCalendar.description'), [
+        {
+          text: t('global.docs.calendarSourcesSettings'),
+          path: 'user/settings/sources/#global-source-settings'
+        }
+      ])
+    )
+    .addDropdown(dropdown => {
+      dropdown.addOption('', t('settings.calendars.defaultCalendar.firstAvailable'));
+      listWritableCalendars().forEach(calendar => {
+        dropdown.addOption(calendar.id, calendar.name || calendar.id);
+      });
+
+      dropdown.setValue(PluginState.getSettings().defaultCalendarId ?? '');
+      dropdown.onChange(async value => {
+        PluginState.getSettings().defaultCalendarId = value || null;
+        await PluginState.saveSettings();
+      });
+    });
+
+  // Card 2: Manage calendars (can grow tall, placed below compact default selector)
   const sourcesCard = createSettingsCard(containerEl, {
     heading: t('settings.calendars.title'),
     desc: createDocsLinksFragment([
@@ -88,32 +116,4 @@ export function renderCalendarManagement(
       t('settings.calendars.docs.providerGuides')
     )
   );
-
-  // Card 2: Default calendar for new events
-  const defaultCalendarCard = createSettingsCard(containerEl, {
-    heading: t('settings.calendars.defaultSectionTitle')
-  });
-
-  new Setting(defaultCalendarCard.itemsEl)
-    .setName(t('settings.calendars.defaultCalendar.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.calendars.defaultCalendar.description'), [
-        {
-          text: t('global.docs.calendarSourcesSettings'),
-          path: 'user/settings/sources/#global-source-settings'
-        }
-      ])
-    )
-    .addDropdown(dropdown => {
-      dropdown.addOption('', t('settings.calendars.defaultCalendar.firstAvailable'));
-      listWritableCalendars().forEach(calendar => {
-        dropdown.addOption(calendar.id, calendar.name || calendar.id);
-      });
-
-      dropdown.setValue(PluginState.getSettings().defaultCalendarId ?? '');
-      dropdown.onChange(async value => {
-        PluginState.getSettings().defaultCalendarId = value || null;
-        await PluginState.saveSettings();
-      });
-    });
 }

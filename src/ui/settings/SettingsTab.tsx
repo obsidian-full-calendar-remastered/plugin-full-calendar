@@ -928,10 +928,10 @@ export class FullCalendarSettingTab {
         renderWorkspaceSettings(containerEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderCategorizationSettings(containerEl, this, () => {
+        renderLinkedNotesSection(containerEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderLinkedNotesSection(containerEl, this.plugin, () => {
+        renderCategorizationSettings(containerEl, this, () => {
           this.renderSettings();
         });
         break;

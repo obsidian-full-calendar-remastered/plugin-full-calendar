@@ -18,7 +18,7 @@ export const changelogData: Version[] = [
     changes: [
       {
         type: 'notice',
-        title: 'BETA: Overhauled AI Calendar Agent',
+        title: 'BETA: Overhauled LLM Calendar Agent',
         description:
           'Start instantly with a signup-free 1,000,000-credit trial (or optional Pro/Power plans (**Use code `BETAFCR` for 50% off**)) via our stateless GDPR & Zero Data Retention EU endpoints, or stay 100% free with BYOK. Includes real-time SSE streaming, collapsible step traces, docked live activity bar, and instant sync across the [Cockpit HUD and Right Sidebar](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/).'
       },
@@ -30,9 +30,9 @@ export const changelogData: Version[] = [
       },
       {
         type: 'new',
-        title: '[Agent] Visual Ghost Cards & On-Grid AI Proposal Review',
+        title: '[Agent] Visual Ghost Cards & On-Grid LLM Proposal Review',
         description:
-          'Preview AI schedule additions, reschedules, metadata edits, and deletions directly on the calendar grid as interactive [Ghost Cards](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#visual-ghost-cards-on-grid-reviews) with linked move highlights, hover approve/reject buttons, diff popovers, and a floating bottom-center Review HUD bar.'
+          'Preview LLM schedule additions, reschedules, metadata edits, and deletions directly on the calendar grid as interactive [Ghost Cards](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#visual-ghost-cards-on-grid-reviews) with linked move highlights, hover approve/reject buttons, diff popovers, and a floating bottom-center Review HUD bar.'
       },
       {
         type: 'new',

@@ -403,7 +403,7 @@ export function renderAgentSettings(
     statusTone = hasKey || ag.endpointUrl.includes('localhost') ? 'success' : 'muted';
   } else {
     const tier = ag.managed?.planTier;
-    statusText = tier ? `Managed AI · ${tier}` : 'Managed AI';
+    statusText = tier ? `Managed LLM · ${tier}` : 'Managed LLM';
     statusTone = ag.managed?.activationId ? 'success' : 'muted';
   }
 
@@ -422,6 +422,8 @@ export function renderAgentSettings(
   appendStatusBadge(setting, statusText, statusTone);
   attachSearchKeywords(setting, [
     'agent',
+    'llm',
+    'chatbot',
     'ai',
     'byok',
     'managed',

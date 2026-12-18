@@ -170,7 +170,7 @@ export class TrialManager implements IManagedAccountService {
         kind: 'transient',
         error: new NormalizedAgentError({
           code: 'provider_unavailable',
-          message: err instanceof Error ? err.message : 'Unable to reach Managed AI gateway.',
+          message: err instanceof Error ? err.message : 'Unable to reach Managed LLM gateway.',
           cause: err
         })
       };

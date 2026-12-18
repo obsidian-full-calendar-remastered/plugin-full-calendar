@@ -35,7 +35,7 @@ export function mapGatewayError(
       code: 'invalid_request',
       status: 426,
       retryable: false,
-      message: 'Please update Full Calendar Remastered to continue using Managed AI.'
+      message: 'Please update Full Calendar Remastered to continue using Managed LLM.'
     });
   }
 

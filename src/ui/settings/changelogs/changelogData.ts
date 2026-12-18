@@ -50,7 +50,7 @@ export const changelogData: Version[] = [
         type: 'improvement',
         title: 'Mobile & Narrow Calendar Layouts',
         description:
-          'Overhauled [narrow and mobile views](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/interactions/#mobile-navigation) with colored per-day month dots, DST-safe day-by-day agenda browsing with a `+` create button, two-row top toolbar, safe-area bottom clearance, and auto-collapsed dismissible [Cockpit overlays](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#responsive-device-tier-strategy).'
+          'Overhauled [narrow and mobile views](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/interactions/#mobile-navigation-gesture-handling) with colored per-day month dots, DST-safe day-by-day agenda browsing with a `+` create button, two-row top toolbar, safe-area bottom clearance, and auto-collapsed dismissible [Cockpit overlays](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#responsive-device-tier-strategy).'
       },
       {
         type: 'improvement',
@@ -73,7 +73,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Calendar Cockpit Left Panel',
         description:
-          'Introduced an integrated, collapsible [Calendar Cockpit](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/) featuring a persistent mini-month navigator with heatmap indicators, chronological upcoming event stream with hourly weather forecasts, and [drag-and-drop task backlog timeblocking](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#3-task-backlog--drag-to-schedule-taskbacklogmodule) onto the grid.'
+          'Introduced an integrated, collapsible [Calendar Cockpit](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/) featuring a persistent mini-month navigator with heatmap indicators, chronological upcoming event stream with hourly weather forecasts, and [drag-and-drop task backlog timeblocking](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#3-task-backlog-drag-to-schedule-taskbacklogmodule) onto the grid.'
       },
       {
         type: 'new',
@@ -109,7 +109,7 @@ export const changelogData: Version[] = [
         type: 'improvement',
         title: 'Startup & Render Performance Optimizations',
         description:
-          'Eliminated O(N x V) daily notes identity bottleneck in IdentifierMapManager removing a 12.4s startup freeze, added [atomic Stage 1 rendering](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/architecture/system/performance/#single-atomic-render-pass--intermediate-emission-suppression), and supportsSecondStage provider contracts.'
+          'Eliminated O(N x V) daily notes identity bottleneck in IdentifierMapManager removing a 12.4s startup freeze, added [atomic Stage 1 rendering](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/architecture/system/performance/#single-atomic-render-pass-intermediate-emission-suppression), and supportsSecondStage provider contracts.'
       },
       {
         type: 'fix',
@@ -238,7 +238,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Embedded Widgets + Dashboard Showcases',
         description:
-          'Added unified [embedded widget](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/embeds/index/) architecture for weather/backlog/analytics-style calendar codeblocks and dashboards.'
+          'Added unified [embedded widget](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/embeds/) architecture for weather/backlog/analytics-style calendar codeblocks and dashboards.'
       },
       {
         type: 'new',

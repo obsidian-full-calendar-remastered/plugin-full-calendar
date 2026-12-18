@@ -11,7 +11,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -35,7 +34,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "chrono": {
@@ -272,7 +279,8 @@
       "createViaPlugin": "Use a interface do plugin Tasks para criar novas tarefas.",
       "defaultValidation": "Esta tarefa não pode ser agendada nesta data.",
       "scheduledNoModal": "Tarefa agendada, mas não foi possível abrir a janela de edição do Tasks.",
-      "apiUnavailable": "API do plugin Obsidian Tasks não disponível."
+      "apiUnavailable": "API do plugin Obsidian Tasks não disponível.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Adicione primeiro uma fonte de calendário TaskNotes e depois volte aqui para configurar a integração.",
@@ -401,10 +409,12 @@
         "addDesc": "Selecione um arquivo de modelo do seu cofre para adicionar à lista de predefinições.",
         "addPlaceholder": "Escolha uma nota de modelo para adicionar...",
         "removeButton": "Remover"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "Lembretes",
       "enableDefault": {
         "label": "Ativar lembrete padrão",
         "description": "Adiciona automaticamente um lembrete aos novos eventos."
@@ -412,10 +422,10 @@
       "defaultTime": {
         "label": "Antecedência do lembrete padrão",
         "description": "Minutos antes do evento para lembrar (padrão: 10)"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "breakTimer": {
-      "title": "Temporizador de pausa",
       "enable": {
         "label": "Ativar temporizador de pausa",
         "description": "Exibe periodicamente um lembrete de pausa, com sobreposição em tela cheia e notificação do desktop."
@@ -431,7 +441,8 @@
       "duration": {
         "label": "Duração da pausa (segundos)",
         "description": "Por quanto tempo a sobreposição de pausa permanece na tela."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "weather": {
       "label": "Previsão do tempo",
@@ -593,21 +604,11 @@
           "label": "Mostrar fins de semana",
           "description": "Define se os dias de fim de semana (sábado e domingo) são exibidos no calendário"
         },
-        "hiddenDays": {
-          "label": "Dias ocultos",
-          "description": "Selecione os dias da semana a ocultar do calendário",
-          "options": {
-            "showAll": "Mostrar todos os dias",
-            "hideWeekends": "Ocultar fins de semana (dom, sáb)",
-            "hideSunday": "Ocultar somente domingo",
-            "hideSaturday": "Ocultar somente sábado",
-            "hideMonday": "Ocultar segunda-feira",
-            "hideTuesday": "Ocultar terça-feira",
-            "hideWednesday": "Ocultar quarta-feira",
-            "hideThursday": "Ocultar quinta-feira",
-            "hideFriday": "Ocultar sexta-feira"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Máximo de eventos por dia (visualização de mês)",
@@ -858,7 +859,14 @@
             "description": "Alcance 1.000.000 de operações bem-sucedidas no total.",
             "target": "Meta: 1.000.000 de operações bem-sucedidas"
           }
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -869,7 +877,11 @@
         "title": "Configurações de notas vinculadas",
         "description": "Defina as configurações para criar notas locais do Obsidian vinculadas a eventos de calendários remotos.",
         "learnMore": "Guia de notas vinculadas",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "defaultCalendar": {
         "label": "Calendário padrão para novos eventos",
@@ -1108,12 +1120,15 @@
         "outlook": "Calendário do Outlook",
         "tasks": "Integração com o Tasks",
         "bases": "Calendário do Bases",
-        "taskNotes": "Integração com o TaskNotes"
-      }
+        "taskNotes": "Integração com o TaskNotes",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "Categorização avançada e linha do tempo",
-      "learnMoreLink": "aqui",
       "enable": {
         "label": "Ativar categorização avançada (baseada no título)",
         "description": "Ativa a coloração por categoria e libera as visualizações de linha do tempo. Isso modificará os títulos das notas de evento e permitirá a visualização da linha do tempo por categoria."
@@ -1145,7 +1160,9 @@
       "copyName": "Cópia de {{name}}"
     },
     "quickStart": {
-      "description": "Para começar, adicione uma fonte de calendário usando o botão \"+\" na seção \"Gerenciar calendários\"."
+      "description": "Para começar, adicione uma fonte de calendário usando o botão \"+\" na seção \"Gerenciar calendários\".",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "Dia",
@@ -1278,7 +1295,8 @@
         "description": "Escolha como o Full Calendar grava o horário nas linhas do Tasks.",
         "standard": "Formato padrão",
         "dayPlanner": "Formato DayPlanner"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "tasknotesIntegration": {
       "title": "Integração com o TaskNotes",
@@ -1339,7 +1357,37 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "AI and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -2092,7 +2140,8 @@
       "patSuccessCopy": "Copiar",
       "patSuccessCopied": "Copiado!",
       "patSuccessClose": "Já copiei o token",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2169,7 +2218,10 @@
       "startTimeDesc": "Hora inicial dos horários diários calculados ao compartilhar a disponibilidade.",
       "endTime": "Horário final diário padrão",
       "endTimeDesc": "Hora final dos horários diários calculados ao compartilhar a disponibilidade.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Compartilhar disponibilidade",

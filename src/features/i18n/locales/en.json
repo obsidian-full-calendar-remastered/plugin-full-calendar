@@ -11,7 +11,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -35,7 +34,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "chrono": {
@@ -272,7 +279,8 @@
       "createViaPlugin": "Use the Tasks plugin interface to create new tasks.",
       "defaultValidation": "This task cannot be scheduled on this date.",
       "scheduledNoModal": "Task scheduled, but could not open Tasks edit modal.",
-      "apiUnavailable": "Obsidian Tasks plugin API not available."
+      "apiUnavailable": "Obsidian Tasks plugin API not available.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Add a TaskNotes calendar source first, then return here to configure integration.",
@@ -328,29 +336,37 @@
     "openCalendar": "Open Full Calendar"
   },
   "settings": {
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
     "categories": {
       "general": {
         "label": "General",
-        "description": "General behavior, reminders, and recent updates."
+        "description": "Core calendar behavior: default views, time and regional formats, click interactions, and personal reminders."
       },
       "appearance": {
         "label": "Appearance",
-        "description": "Customize calendar appearance, time formats, and visibility."
+        "description": "Customize how the calendar grid, visible hours, weekdays, event highlights, weather, and note decorations look."
       },
       "calendars": {
         "label": "Calendars",
-        "description": "Manage calendar sources and provider-specific configuration."
+        "description": "Add and manage local vault, daily note, cloud, and task calendar sources, and choose where new events save by default."
       },
       "organization": {
         "label": "Organization",
-        "description": "Organize views with workspaces and event categorization."
+        "description": "Structure your schedule across saved workspace views, color-coded event categories, and vault linked notes."
       },
       "integrations": {
         "label": "Integrations",
-        "description": "Connect external services like Google, Outlook, and ActivityWatch."
+        "description": "Connect cloud accounts, Calendar Agent AI, Obsidian task plugins, companion apps, and developer APIs."
       }
     },
     "general": {
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics",
       "desktopInitialView": {
         "label": "Desktop initial view",
         "description": "Choose the initial view range on desktop devices."
@@ -404,7 +420,7 @@
       }
     },
     "reminders": {
-      "title": "Reminders",
+      "summary": "{{minutes}} min before event",
       "enableDefault": {
         "label": "Enable default reminder",
         "description": "Automatically add a reminder to new events."
@@ -415,7 +431,7 @@
       }
     },
     "breakTimer": {
-      "title": "Break Timer",
+      "summary": "Every {{interval}}m · {{duration}}s break",
       "enable": {
         "label": "Enable break timer",
         "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
@@ -522,6 +538,12 @@
       }
     },
     "appearance": {
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
+      },
       "highlightCurrentOrNextEvent": "Highlight current or next event",
       "highlightCurrentOrNextEventDesc": "Highlights the current timed event, or the immediate next timed event if none is active.",
       "enableLivePreview": {
@@ -588,26 +610,16 @@
         }
       },
       "dayVisibility": {
-        "title": "Day Visibility",
+        "title": "Day visibility",
         "weekends": {
           "label": "Show weekends",
           "description": "Whether to display weekend days (Saturday and Sunday) in the calendar"
         },
-        "hiddenDays": {
-          "label": "Hidden days",
-          "description": "Select days of the week to hide from the calendar",
-          "options": {
-            "showAll": "Show all days",
-            "hideWeekends": "Hide weekends (Sun, Sat)",
-            "hideSunday": "Hide Sunday only",
-            "hideSaturday": "Hide Saturday only",
-            "hideMonday": "Hide Monday",
-            "hideTuesday": "Hide Tuesday",
-            "hideWednesday": "Hide Wednesday",
-            "hideThursday": "Hide Thursday",
-            "hideFriday": "Hide Friday"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Max events per day (month view)",
@@ -635,6 +647,7 @@
         "label": "Milestones",
         "description": "Read-only local milestones that track successful event activity across calendars.",
         "openButton": "Open milestones",
+        "statusSummary": "{{unlocked}} of {{total}} unlocked",
         "modal": {
           "title": "Milestones",
           "description": "Milestones are anonymous, local, and read-only. They unlock as successful actions are completed.",
@@ -864,12 +877,18 @@
     "calendars": {
       "title": "Manage calendars",
       "addCalendar": "Add calendar",
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
       "addCalendarTooltip": "Add Calendar",
+      "defaultSectionTitle": "Default calendar",
       "linkedNotes": {
-        "title": "Linked Note Settings",
+        "title": "Event linked notes",
         "description": "Configure settings for creating local Obsidian notes linked to remote calendar events.",
         "learnMore": "Linked Notes Guide",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "defaultCalendar": {
         "label": "Default calendar for new events",
@@ -1105,15 +1124,16 @@
         "caldav": "CalDAV calendars",
         "caldavTasks": "CalDAV Tasks",
         "google": "Google calendar",
+        "googleTasks": "Google Tasks",
         "outlook": "Outlook calendar",
         "tasks": "Tasks integration",
         "bases": "Bases calendar",
-        "taskNotes": "TaskNote integration"
+        "taskNotes": "TaskNote integration",
+        "holidays": "Holidays calendar"
       }
     },
     "categorization": {
       "title": "Advanced categorization and Timeline",
-      "learnMoreLink": "here",
       "enable": {
         "label": "Enable advanced categorization (Title-based)",
         "description": "Enable category-based coloring and unlock timeline views. This will modify event note titles and allow timeline visualization by category."
@@ -1145,7 +1165,24 @@
       "copyName": "{{name}} Copy"
     },
     "quickStart": {
-      "description": "To begin, add a calendar source using the \"+\" button in the \"Manage calendars\" section."
+      "title": "Quick start",
+      "description": "No calendars are configured yet. Add a calendar source in Calendars to get started.",
+      "addCalendarButton": "Add calendar"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "AI and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
     },
     "viewOptions": {
       "day": "Day",
@@ -1159,6 +1196,15 @@
       "timelineWeek": "Timeline Week",
       "timelineDay": "Timeline Day",
       "timelineMulti": "Timeline (multi-week / multi-day)"
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     },
     "weekdays": {
       "sunday": "Sunday",
@@ -1245,6 +1291,7 @@
     "tasksIntegration": {
       "title": "Obsidian Tasks Integration",
       "description": "Configure how Full Calendar schedules tasks from the Tasks backlog.",
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it.",
       "configButton": "Configure Tasks integration",
       "modal": {
         "title": "Tasks Integration"
@@ -1339,7 +1386,8 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
     }
   },
   "modals": {
@@ -2062,6 +2110,7 @@
     },
     "settings": {
       "title": "API access",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions.",
       "managePermissions": "Manage permissions for \"{{pluginId}}\".",
       "noAuthorizedPlugins": "No external plugins are authorized.",
       "editAccess": "Edit access",
@@ -2169,7 +2218,10 @@
       "startTimeDesc": "Start hour for calculated daily slots when sharing availability.",
       "endTime": "Default Daily End Time",
       "endTimeDesc": "End hour for calculated daily slots when sharing availability.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Share Availability",

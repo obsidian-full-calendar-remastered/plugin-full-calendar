@@ -2,6 +2,7 @@ import { PluginState } from '../../core/PluginState';
 import { Modal, Setting } from 'obsidian';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
+import { createDescWithDocs } from '../../ui/settings/docsLinks';
 
 type TaskNotesDispatchMode = 'search' | 'create';
 
@@ -67,7 +68,14 @@ export class TaskNotesIntegrationSettingsModal extends Modal {
 
     new Setting(this.contentEl)
       .setName(t('settings.tasknotesIntegration.dispatchMode.label'))
-      .setDesc(t('settings.tasknotesIntegration.dispatchMode.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.tasknotesIntegration.dispatchMode.description'), [
+          {
+            text: t('settings.tasknotesIntegration.docsLink'),
+            path: 'user/calendars/tasknotes/#nlp-endpoint-modes'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown
           .addOption('search', t('settings.tasknotesIntegration.dispatchMode.options.search'))
@@ -90,6 +98,7 @@ export class TaskNotesIntegrationSettingsModal extends Modal {
   }
 
   onClose(): void {
+    void PluginState.flushDebouncedSave();
     this.contentEl.empty();
   }
 }

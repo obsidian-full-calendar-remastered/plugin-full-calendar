@@ -13,6 +13,11 @@ import { CredentialStore } from '../../../features/credentials/CredentialStore';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
+import {
+  appendStatusBadge,
+  attachSearchKeywords,
+  type StatusTone
+} from '../../../ui/settings/settingUiHelpers';
 
 /**
  * Renders the internal Outlook settings controls (used inside the common SettingsModal).
@@ -26,7 +31,15 @@ export function renderOutlookSettingsContent(
 
   new Setting(containerEl)
     .setName(t('outlook.customCredentials.enable.label'))
-    .setDesc(t('outlook.customCredentials.enable.description'))
+    .setDesc(
+      createDescWithDocs(t('outlook.customCredentials.enable.description'), [
+        { text: t('outlook.docs.setupGuide'), path: 'user/calendars/outlook/#setup' },
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#outlook-calendar'
+        }
+      ])
+    )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().useCustomMicrosoftClient).onChange(async value => {
         PluginState.getSettings().useCustomMicrosoftClient = value;
@@ -114,13 +127,35 @@ export function renderOutlookSettings(
   plugin: FullCalendarPlugin,
   rerender: () => void
 ): void {
-  new Setting(containerEl)
+  const accounts = PluginState.getSettings().microsoftAccounts || [];
+  const hasMissingToken = accounts.some(acc => !CredentialStore.hasMicrosoftRefreshToken(acc.id));
+
+  let statusText: string;
+  let statusTone: StatusTone;
+  if (accounts.length === 0) {
+    statusText = t('settings.integrations.status.notConnected');
+    statusTone = 'muted';
+  } else if (hasMissingToken) {
+    statusText = t('settings.integrations.status.missingTokenWarning');
+    statusTone = 'warning';
+  } else {
+    statusText = t('settings.integrations.status.accountsConnected', { count: accounts.length });
+    statusTone = 'success';
+  }
+
+  const setting = new Setting(containerEl)
     .setName(t('outlook.title'))
     .setDesc(
       createDescWithDocs(t('outlook.description'), [
-        { text: t('outlook.docs.setupGuide'), path: 'user/calendars/outlook' },
-        { text: t('outlook.misc.settingsSourcesLink'), path: 'user/settings/sources' },
-        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+        { text: t('outlook.docs.setupGuide'), path: 'user/calendars/outlook/' },
+        {
+          text: t('outlook.misc.settingsSourcesLink'),
+          path: 'user/settings/sources/#remote-cloud-sources'
+        },
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#outlook-calendar'
+        }
       ])
     )
     .addExtraButton(button => {
@@ -135,13 +170,16 @@ export function renderOutlookSettings(
               docsLinks: [
                 {
                   text: t('outlook.docs.setupGuide'),
-                  path: 'user/calendars/outlook'
+                  path: 'user/calendars/outlook/'
                 },
                 {
                   text: t('outlook.misc.settingsSourcesLink'),
-                  path: 'user/settings/sources'
+                  path: 'user/settings/sources/#remote-cloud-sources'
                 },
-                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+                {
+                  text: t('global.docs.troubleshooting'),
+                  path: 'user/guides/troubleshooting/#outlook-calendar'
+                }
               ]
             },
             (contentEl, rerenderModal) => {
@@ -153,4 +191,7 @@ export function renderOutlookSettings(
           );
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, ['outlook', 'microsoft', 'oauth', 'client id', 'proxy']);
 }

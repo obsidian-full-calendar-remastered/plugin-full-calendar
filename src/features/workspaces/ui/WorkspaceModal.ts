@@ -13,6 +13,7 @@ import { CalendarInfo } from '../../../types/calendar_settings';
 import { t } from '../../i18n/i18n';
 import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
+import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import {
   DEFAULT_LIST_SPAN,
   DEFAULT_MULTI_DAY_COUNT,
@@ -437,7 +438,14 @@ export class WorkspaceModal extends Modal {
     // Visible calendars
     new Setting(section)
       .setName(t('modals.workspace.fields.visibleCalendars.label'))
-      .setDesc(t('modals.workspace.fields.visibleCalendars.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.visibleCalendars.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/settings/workspaces/#workspace-configuration-overrides'
+          }
+        ])
+      )
       .setClass('ofc-workspace-calendar-filter');
 
     this.visibleCalendarsContainer = section.createDiv({
@@ -448,7 +456,14 @@ export class WorkspaceModal extends Modal {
     // Default calendar for new events, overriding the global setting.
     new Setting(section)
       .setName(t('modals.workspace.fields.defaultCalendar.label'))
-      .setDesc(t('modals.workspace.fields.defaultCalendar.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.defaultCalendar.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/views/workspaces/#workspace-default-calendar'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown.addOption('', t('modals.workspace.fields.defaultCalendar.options.useDefault'));
         listWritableCalendars().forEach(calendar => {
@@ -610,7 +625,14 @@ export class WorkspaceModal extends Modal {
 
     new Setting(section)
       .setName(t('modals.workspace.fields.basisQueryPath.label'))
-      .setDesc(t('modals.workspace.fields.basisQueryPath.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.basisQueryPath.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/views/workspaces/#advanced-bases-filtering'
+          }
+        ])
+      )
       .addText(text => {
         text
           .setPlaceholder(t('modals.workspace.baseFilePlaceholder'))
@@ -658,7 +680,14 @@ export class WorkspaceModal extends Modal {
     if (PluginState.getSettings().enableAdvancedCategorization) {
       new Setting(section)
         .setName(t('modals.workspace.fields.timelineCategories.label'))
-        .setDesc(t('modals.workspace.fields.timelineCategories.description'))
+        .setDesc(
+          createDescWithDocs(t('modals.workspace.fields.timelineCategories.description'), [
+            {
+              text: t('global.docs.timelineView'),
+              path: 'user/views/timeline_view/#how-to-use-timeline-view'
+            }
+          ])
+        )
         .addDropdown(dropdown => {
           dropdown.addOption(
             '',

@@ -21,6 +21,7 @@ export function parseMarkdownLinks(text?: string): LinkTextSegment[] {
   const segments: LinkTextSegment[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
+  MARKDOWN_LINK_REGEX.lastIndex = 0;
 
   while ((match = MARKDOWN_LINK_REGEX.exec(text)) !== null) {
     const [fullMatch, linkText, href] = match;
@@ -48,7 +49,8 @@ export function createLinksFragment(
   segments: LinkTextSegment[],
   options?: { betweenLinksText?: string }
 ): DocumentFragment {
-  const fragment = createFragment();
+  const fragment =
+    typeof createFragment === 'function' ? createFragment() : document.createDocumentFragment();
   const betweenLinksText = options?.betweenLinksText;
   let previousSegmentWasLink = false;
 
@@ -64,17 +66,30 @@ export function createLinksFragment(
     }
 
     const isExternal = /^(?:https?:)?\/\//i.test(segment.href);
-    const linkEl = createEl('a', {
-      text: segment.text,
-      href: segment.href,
-      cls: isExternal ? 'external-link ofc-doc-link' : 'internal-link ofc-doc-link',
-      attr: isExternal
-        ? {
-            target: '_blank',
-            rel: 'noopener noreferrer'
-          }
-        : undefined
-    });
+    const cls = isExternal ? 'external-link ofc-doc-link' : 'internal-link ofc-doc-link';
+    let linkEl: HTMLAnchorElement;
+    if (typeof createEl === 'function') {
+      linkEl = createEl('a', {
+        text: segment.text,
+        href: segment.href,
+        cls,
+        attr: isExternal
+          ? {
+              target: '_blank',
+              rel: 'noopener noreferrer'
+            }
+          : undefined
+      });
+    } else {
+      linkEl = document.createElement('a');
+      linkEl.textContent = segment.text;
+      linkEl.setAttribute('href', segment.href);
+      linkEl.className = cls;
+      if (isExternal) {
+        linkEl.setAttribute('target', '_blank');
+        linkEl.setAttribute('rel', 'noopener noreferrer');
+      }
+    }
     fragment.append(linkEl);
 
     previousSegmentWasLink = true;

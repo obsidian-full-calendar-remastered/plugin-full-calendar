@@ -10,6 +10,11 @@ import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
+import {
+  appendStatusBadge,
+  attachSearchKeywords,
+  type StatusTone
+} from '../../../ui/settings/settingUiHelpers';
 
 /**
  * Renders the internal FCR Reminder settings controls (used inside the common SettingsModal).
@@ -33,7 +38,14 @@ export function renderFcrReminderSettingsContent(
   // 1. Enable/Disable Toggle
   new Setting(containerEl)
     .setName(t('settings.fcrReminder.enable.label'))
-    .setDesc(t('settings.fcrReminder.enable.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.fcrReminder.enable.description'), [
+        {
+          text: t('settings.fcrReminder.learnMore'),
+          path: 'user/features/fcr-reminder/#configuration'
+        }
+      ])
+    )
     .addToggle(toggle => {
       toggle.setValue(companionSettings.enabled);
       toggle.onChange(async val => {
@@ -92,12 +104,20 @@ export function renderFcrReminderSettings(
     ? manager.getCompanionSettings()
     : PluginState.getSettings().fcrReminderCompanion;
 
-  new Setting(containerEl)
+  const statusText = companionSettings.enabled
+    ? `Enabled · ${companionSettings.apiUrl || 'http://127.0.0.1:45677'}`
+    : t('settings.common.off');
+  const statusTone: StatusTone = companionSettings.enabled ? 'success' : 'muted';
+
+  const setting = new Setting(containerEl)
     .setName(t('settings.fcrReminder.title'))
     .setDesc(
       createDescWithDocs(t('settings.fcrReminder.description'), [
-        { text: t('settings.fcrReminder.learnMore'), path: 'user/features/fcr-reminder' },
-        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+        { text: t('settings.fcrReminder.learnMore'), path: 'user/features/fcr-reminder/' },
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#why-are-my-reminders-not-firing'
+        }
       ])
     )
     .addToggle(toggle => {
@@ -121,9 +141,12 @@ export function renderFcrReminderSettings(
               docsLinks: [
                 {
                   text: t('settings.fcrReminder.learnMore'),
-                  path: 'user/features/fcr-reminder'
+                  path: 'user/features/fcr-reminder/'
                 },
-                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+                {
+                  text: t('global.docs.troubleshooting'),
+                  path: 'user/guides/troubleshooting/#why-are-my-reminders-not-firing'
+                }
               ]
             },
             (contentEl, rerenderModal) => {
@@ -135,4 +158,14 @@ export function renderFcrReminderSettings(
           );
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, [
+    'fcr reminder',
+    'companion',
+    'daemon',
+    'toast',
+    'offline notifications',
+    '45677'
+  ]);
 }

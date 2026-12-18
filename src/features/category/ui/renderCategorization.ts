@@ -11,8 +11,9 @@ import * as ReactDOM from 'react-dom/client';
 import { CategorySettingsManager } from './CategorySetting';
 import { bulkUpdateCategories, bulkRemoveCategories } from '../bulkCategorization';
 import { t } from '../../i18n/i18n';
-import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { createDescWithDocs, createDocsLinksFragment } from '../../../ui/settings/docsLinks';
 import { FullCalendarSettingTab } from '../../../ui/settings/SettingsTab';
+import { createSettingsCard } from '../../../ui/settings/settingUiHelpers';
 
 export function renderCategorizationSettings(
   containerEl: HTMLElement,
@@ -20,27 +21,34 @@ export function renderCategorizationSettings(
   rerender: () => void
 ): void {
   const plugin = tab.plugin;
-  new Setting(containerEl)
-    .setName(t('settings.categorization.title'))
-    .setHeading()
-    .setDesc(
-      createDescWithDocs(t('global.learnMore'), [
-        { text: t('settings.categorization.learnMoreLink'), path: 'user/events/categories' },
-        { text: t('global.docs.eventManagement'), path: 'user/events/manage' },
-        { text: t('global.docs.tasksAndCategories'), path: 'user/events/tasks' }
-      ])
-    );
+  const card = createSettingsCard(containerEl, {
+    heading: t('settings.categorization.title'),
+    desc: createDocsLinksFragment([
+      { text: t('global.docs.categoryColoring'), path: 'user/events/categories/' },
+      { text: t('global.docs.categorizationSettings'), path: 'user/settings/categories/' },
+      { text: t('global.docs.timelineView'), path: 'user/views/timeline_view/' }
+    ])
+  });
 
-  new Setting(containerEl)
+  new Setting(card.itemsEl)
     .setName(t('settings.categorization.enable.label'))
-    .setDesc(t('settings.categorization.enable.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.categorization.enable.description'), [
+        {
+          text: t('global.docs.categoryColoring'),
+          path: 'user/events/categories/#enabling-advanced-categories'
+        },
+        {
+          text: t('global.docs.categorizationSettings'),
+          path: 'user/reference/data_integrity/#enablingdisabling-advanced-categories'
+        }
+      ])
+    )
     .addToggle(toggle => {
       toggle
         .setValue(PluginState.getSettings().enableAdvancedCategorization)
         .onChange(async value => {
           if (value) {
-            // Logic for turning ON
-            // LAZY LOAD MODAL
             const { BulkCategorizeModal } = await import('./BulkCategorizeModal');
             new BulkCategorizeModal(plugin.app, (choice, defaultCategory) => {
               void (async () => {
@@ -51,7 +59,6 @@ export function renderCategorizationSettings(
               })();
             }).open();
           } else {
-            // Logic for turning OFF
             const confirmModal = new Modal(plugin.app);
             confirmModal.modalEl.addClass('full-calendar-confirm-modal');
             const { contentEl } = confirmModal;
@@ -85,7 +92,7 @@ export function renderCategorizationSettings(
               )
               .addButton(btn =>
                 btn.setButtonText(t('settings.categorization.disable.buttonCancel')).onClick(() => {
-                  toggle.setValue(true); // Revert toggle state if cancelled
+                  toggle.setValue(true);
                   confirmModal.close();
                 })
               );
@@ -95,7 +102,7 @@ export function renderCategorizationSettings(
     });
 
   if (PluginState.getSettings().enableAdvancedCategorization) {
-    const categoryDiv = containerEl.createDiv();
+    const categoryDiv = card.itemsEl.createDiv();
     const categoryRoot = ReactDOM.createRoot(categoryDiv);
     tab.registerReactRoot(categoryRoot);
 

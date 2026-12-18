@@ -11,7 +11,7 @@
 
 import { App, PluginSettingTab, SettingDefinitionItem } from 'obsidian';
 import type FullCalendarPlugin from '../../main';
-import type { FullCalendarSettingTab } from './SettingsTab';
+import type { FullCalendarSettingTab, SettingsCategoryId } from './SettingsTab';
 import type { ProviderRegistry } from '../../providers/ProviderRegistry';
 
 export class LazySettingsTab extends PluginSettingTab {
@@ -61,7 +61,6 @@ export class LazySettingsTab extends PluginSettingTab {
 
   hide(): void {
     // Only call hide if the tab has been loaded
-    this.actualTab?.unmountReactRoots();
     this.actualTab?.hide();
   }
 
@@ -74,6 +73,12 @@ export class LazySettingsTab extends PluginSettingTab {
   showMilestones(): void {
     this.runWithActualTab(tab => {
       tab.showMilestones();
+    });
+  }
+
+  openCategory(category: SettingsCategoryId): void {
+    this.runWithActualTab(tab => {
+      tab.openCategory(category);
     });
   }
 }

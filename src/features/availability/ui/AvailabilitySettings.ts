@@ -11,6 +11,11 @@ import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
 import { openExternalUrl } from '../../../utils/openExternalUrl';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import {
+  appendStatusBadge,
+  attachSearchKeywords,
+  type StatusTone
+} from '../../../ui/settings/settingUiHelpers';
 
 export class AvailabilitySettingsModal extends Modal {
   private plugin: FullCalendarPlugin;
@@ -34,7 +39,14 @@ export class AvailabilitySettingsModal extends Modal {
       .setName(t('availability.settings.githubPat'))
       .setDesc(
         createDescWithDocs(t('availability.settings.githubPatDesc'), [
-          { text: t('availability.settings.links.security'), path: 'user/settings/api' }
+          {
+            text: t('availability.settings.links.guide'),
+            path: 'user/features/availability/#setting-up-web-sharing'
+          },
+          {
+            text: t('availability.settings.links.security'),
+            path: 'user/settings/api/#secure-credential-storage'
+          }
         ])
       )
       .addText(text => {
@@ -63,7 +75,14 @@ export class AvailabilitySettingsModal extends Modal {
     // Data Privacy & Cleanup Info Section
     const privacySetting = new Setting(contentEl)
       .setName(t('availability.settings.privacyCleanupTitle'))
-      .setDesc(t('availability.settings.privacyCleanupDesc'));
+      .setDesc(
+        createDescWithDocs(t('availability.settings.privacyCleanupDesc'), [
+          {
+            text: t('availability.settings.links.guide'),
+            path: 'user/features/availability/#safety-invariants-warnings'
+          }
+        ])
+      );
 
     const privacyDescEl = privacySetting.descEl;
     const privacyLinksDiv = privacyDescEl.createDiv({ cls: 'ofc-availability-desc-link' });
@@ -87,7 +106,10 @@ export class AvailabilitySettingsModal extends Modal {
       .setName(t('availability.settings.exportPath'))
       .setDesc(
         createDescWithDocs(t('availability.settings.exportPathDesc'), [
-          { text: t('availability.settings.links.guide'), path: 'user/features/availability' }
+          {
+            text: t('availability.settings.links.guide'),
+            path: 'user/features/availability/#configuration-settings'
+          }
         ])
       )
       .addText(text => {
@@ -105,7 +127,10 @@ export class AvailabilitySettingsModal extends Modal {
       .setName(t('availability.settings.startTime'))
       .setDesc(
         createDescWithDocs(t('availability.settings.startTimeDesc'), [
-          { text: t('availability.settings.links.guide'), path: 'user/features/availability' }
+          {
+            text: t('availability.settings.links.guide'),
+            path: 'user/features/availability/#configuration-settings'
+          }
         ])
       )
       .addText(text => {
@@ -129,7 +154,10 @@ export class AvailabilitySettingsModal extends Modal {
       .setName(t('availability.settings.endTime'))
       .setDesc(
         createDescWithDocs(t('availability.settings.endTimeDesc'), [
-          { text: t('availability.settings.links.guide'), path: 'user/features/availability' }
+          {
+            text: t('availability.settings.links.guide'),
+            path: 'user/features/availability/#configuration-settings'
+          }
         ])
       )
       .addText(text => {
@@ -161,21 +189,45 @@ export function renderAvailabilitySettings(
   plugin: FullCalendarPlugin,
   rerender: () => void
 ): void {
-  new Setting(containerEl)
+  const hasToken = Boolean(CredentialStore.getGitHubToken());
+  const range = PluginState.getSettings().availabilityDefaultTimeRange;
+  const rangeText = `${range?.startTime || '09:00'} - ${range?.endTime || '17:00'}`;
+  const statusText = hasToken
+    ? t('availability.settings.statusGist', { range: rangeText })
+    : t('availability.settings.statusLocal', { range: rangeText });
+  const statusTone: StatusTone = hasToken ? 'success' : 'muted';
+
+  const setting = new Setting(containerEl)
     .setName(t('availability.settings.header'))
     .setDesc(
       createDescWithDocs(t('availability.settings.headerDesc'), [
-        { text: t('availability.settings.links.guide'), path: 'user/features/availability' },
-        { text: t('availability.settings.links.security'), path: 'user/settings/api' },
-        { text: t('availability.settings.links.privacy'), path: 'user/legal/privacy-policy' }
+        { text: t('availability.settings.links.guide'), path: 'user/features/availability/' },
+        {
+          text: t('availability.settings.links.security'),
+          path: 'user/settings/api/#secure-credential-storage'
+        },
+        {
+          text: t('availability.settings.links.privacy'),
+          path: 'user/legal/privacy-policy/#outbound-network-requests'
+        }
       ])
     )
     .addExtraButton(button => {
       button
         .setIcon('gear')
-        .setTooltip(t('availability.settings.githubPatLink')) // Reuses existing translation key for tooltip or placeholder
+        .setTooltip(t('availability.settings.configureTooltip'))
         .onClick(() => {
           new AvailabilitySettingsModal(plugin, rerender).open();
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, [
+    'availability',
+    'share',
+    'gist',
+    'github',
+    'booking',
+    'free busy'
+  ]);
 }

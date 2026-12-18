@@ -3,6 +3,7 @@ import { Modal, Setting } from 'obsidian';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
 import { TasksBacklogDateTarget, TasksDateTarget, TasksDisplayFormat } from '../../types/settings';
+import { createDescWithDocs } from '../../ui/settings/docsLinks';
 
 export class TasksIntegrationSettingsModal extends Modal {
   constructor(
@@ -20,7 +21,14 @@ export class TasksIntegrationSettingsModal extends Modal {
 
     new Setting(this.contentEl)
       .setName(t('settings.tasksIntegration.backlogDateTarget.label'))
-      .setDesc(t('settings.tasksIntegration.backlogDateTarget.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.tasksIntegration.backlogDateTarget.description'), [
+          {
+            text: t('global.docs.tasksIntegration'),
+            path: 'user/calendars/tasks-plugin-integration/#integration-settings'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown
           .addOption('scheduledDate', t('settings.tasksIntegration.backlogDateTarget.scheduled'))
@@ -88,7 +96,14 @@ export class TasksIntegrationSettingsModal extends Modal {
 
     new Setting(this.contentEl)
       .setName(t('settings.tasksIntegration.includeGlobalQueryInBacklog.label'))
-      .setDesc(t('settings.tasksIntegration.includeGlobalQueryInBacklog.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.tasksIntegration.includeGlobalQueryInBacklog.description'), [
+          {
+            text: t('global.docs.tasksIntegration'),
+            path: 'user/calendars/tasks-plugin-integration/#supported-global-query-syntax'
+          }
+        ])
+      )
       .addToggle(toggle => {
         toggle.setValue(settings.includeGlobalQueryInBacklog ?? false).onChange(async value => {
           PluginState.getSettings().tasksIntegration.includeGlobalQueryInBacklog = value;
@@ -120,7 +135,14 @@ export class TasksIntegrationSettingsModal extends Modal {
 
     new Setting(this.contentEl)
       .setName(t('settings.tasksIntegration.taskDisplayFormat.label'))
-      .setDesc(t('settings.tasksIntegration.taskDisplayFormat.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.tasksIntegration.taskDisplayFormat.description'), [
+          {
+            text: t('global.docs.tasksIntegration'),
+            path: 'user/calendars/tasks-plugin-integration/#time-blocking-syntax'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown
           .addOption('standard', t('settings.tasksIntegration.taskDisplayFormat.standard'))

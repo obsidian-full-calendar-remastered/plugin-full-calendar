@@ -27,6 +27,7 @@ import { showNotice } from '../../../utils/showNotice';
 
 import { App, Modal, Setting, TextComponent } from 'obsidian';
 import { t } from '../../i18n/i18n';
+import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 
 // This modal presents the 3 bulk-update choices to the user.
 export class BulkCategorizeModal extends Modal {
@@ -47,6 +48,15 @@ export class BulkCategorizeModal extends Modal {
     contentEl.createEl('p', {
       text: t('modals.bulkCategorize.description')
     });
+    const docsEl = contentEl.createEl('p', { cls: 'setting-item-description' });
+    docsEl.append(
+      createDescWithDocs('', [
+        {
+          text: t('global.docs.categoryColoring'),
+          path: 'user/events/categories/#enabling-advanced-categories'
+        }
+      ])
+    );
 
     // Option 1: Smart Folder Update
     new Setting(contentEl)

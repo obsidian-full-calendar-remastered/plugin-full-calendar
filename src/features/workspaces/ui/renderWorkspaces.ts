@@ -11,31 +11,30 @@ import { WorkspaceSettings, createDefaultWorkspace } from '../../../types/settin
 import { WorkspaceModal } from './WorkspaceModal';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { createSettingsCard } from '../../../ui/settings/settingUiHelpers';
 
 export function renderWorkspaceSettings(
   containerEl: HTMLElement,
   plugin: FullCalendarPlugin,
   rerender: () => void
 ): void {
-  // Header section
-  const workspaceSection = containerEl.createDiv();
-
-  new Setting(workspaceSection)
-    .setName(t('settings.workspaces.title'))
-    .setDesc(
-      createDescWithDocs(t('settings.workspaces.description'), [
-        { text: t('global.docs.workspacesGuide'), path: 'user/views/workspaces' },
-        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
-      ])
-    )
-    .setHeading();
+  const card = createSettingsCard(containerEl, {
+    heading: t('settings.workspaces.title'),
+    desc: createDescWithDocs(t('settings.workspaces.description'), [
+      { text: t('global.docs.workspacesGuide'), path: 'user/views/workspaces/' },
+      { text: t('global.docs.viewsGuide'), path: 'user/settings/workspaces/' }
+    ])
+  });
 
   // Add workspace button
-  new Setting(workspaceSection)
+  new Setting(card.itemsEl)
     .setName(t('settings.workspaces.addNew.label'))
     .setDesc(
       createDescWithDocs(t('settings.workspaces.addNew.description'), [
-        { text: t('global.docs.workspacesGuide'), path: 'user/views/workspaces' }
+        {
+          text: t('global.docs.workspacesGuide'),
+          path: 'user/views/workspaces/#creating-and-managing-workspaces'
+        }
       ])
     )
     .addButton(button => {
@@ -54,7 +53,7 @@ export function renderWorkspaceSettings(
 
   // Workspace list
   if (PluginState.getSettings().workspaces.length > 0) {
-    const workspaceList = workspaceSection.createDiv({ cls: 'ofc-workspace-list' });
+    const workspaceList = card.itemsEl.createDiv({ cls: 'ofc-workspace-list' });
 
     PluginState.getSettings().workspaces.forEach((workspace, index) => {
       const workspaceItem = workspaceList.createDiv({ cls: 'ofc-workspace-item' });
@@ -82,7 +81,6 @@ export function renderWorkspaceSettings(
               const duplicatedWorkspace = createDefaultWorkspace(
                 t('settings.workspaces.copyName', { name: workspace.name })
               );
-              // Copy all settings from original workspace
               Object.assign(duplicatedWorkspace, {
                 ...workspace,
                 id: duplicatedWorkspace.id,
@@ -118,7 +116,6 @@ export function renderWorkspaceSettings(
             .setIcon('trash-2')
             .setClass('mod-warning')
             .onClick(async () => {
-              // If this workspace is currently active, clear the active workspace
               if (PluginState.getSettings().activeWorkspace === workspace.id) {
                 PluginState.getSettings().activeWorkspace = null;
               }
@@ -130,7 +127,6 @@ export function renderWorkspaceSettings(
         });
     });
   }
-  // Note: Empty state removed as requested - only show workspace list if there are workspaces
 }
 
 function getWorkspaceDescription(workspace: WorkspaceSettings): string {

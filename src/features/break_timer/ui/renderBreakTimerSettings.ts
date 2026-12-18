@@ -8,70 +8,106 @@ import { PluginState } from '../../../core/PluginState';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
+import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { createFoldableSetting } from '../../../ui/settings/settingUiHelpers';
 
 export function renderBreakTimerSettings(
   containerEl: HTMLElement,
   _plugin: FullCalendarPlugin,
-  rerender: () => void
+  _rerender: () => void,
+  expandedState: Map<string, boolean> = new Map()
 ): void {
-  new Setting(containerEl).setName(t('settings.breakTimer.title')).setHeading();
-
-  new Setting(containerEl)
-    .setName(t('settings.breakTimer.enable.label'))
-    .setDesc(t('settings.breakTimer.enable.description'))
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().breakTimer.enabled);
-      toggle.onChange(async val => {
-        PluginState.getSettings().breakTimer.enabled = val;
-        await PluginState.saveSettings();
-        rerender();
-      });
-    });
-
-  if (PluginState.getSettings().breakTimer.enabled) {
-    new Setting(containerEl)
-      .setName(t('settings.breakTimer.interval.label'))
-      .setDesc(t('settings.breakTimer.interval.description'))
-      .addText(text => {
-        text.inputEl.type = 'number';
-        text.setValue(String(PluginState.getSettings().breakTimer.intervalMins));
-        text.onChange(val => {
-          const parsed = parseInt(val, 10);
-          if (!isNaN(parsed) && parsed > 0) {
-            PluginState.getSettings().breakTimer.intervalMins = parsed;
-            void PluginState.saveSettings(false);
-          }
+  createFoldableSetting(containerEl, {
+    id: 'breakTimer',
+    expandedState,
+    name: t('settings.breakTimer.enable.label'),
+    desc: createDescWithDocs(t('settings.breakTimer.enable.description'), [
+      {
+        text: t('global.docs.breakTimerGuide'),
+        path: 'user/features/break-timer/#settings-defaults'
+      }
+    ]),
+    isEnabled: () => PluginState.getSettings().breakTimer.enabled,
+    getSummary: () =>
+      PluginState.getSettings().breakTimer.enabled
+        ? t('settings.breakTimer.summary', {
+            interval: PluginState.getSettings().breakTimer.intervalMins,
+            duration: PluginState.getSettings().breakTimer.breakDurationSecs
+          })
+        : t('settings.common.off'),
+    onToggle: async val => {
+      PluginState.getSettings().breakTimer.enabled = val;
+      await PluginState.saveSettings();
+    },
+    searchKeywords: ['break', 'timer', 'wellness', 'idle', 'overlay', 'cat'],
+    renderChildren: (drawerEl, refreshSummary) => {
+      new Setting(drawerEl)
+        .setName(t('settings.breakTimer.interval.label'))
+        .setDesc(
+          createDescWithDocs(t('settings.breakTimer.interval.description'), [
+            {
+              text: t('global.docs.breakTimerGuide'),
+              path: 'user/features/break-timer/#settings-defaults'
+            }
+          ])
+        )
+        .addText(text => {
+          text.inputEl.type = 'number';
+          text.setValue(String(PluginState.getSettings().breakTimer.intervalMins));
+          text.onChange(val => {
+            const parsed = parseInt(val, 10);
+            if (!isNaN(parsed) && parsed > 0) {
+              PluginState.getSettings().breakTimer.intervalMins = parsed;
+              refreshSummary();
+              void PluginState.saveSettings(false);
+            }
+          });
         });
-      });
 
-    new Setting(containerEl)
-      .setName(t('settings.breakTimer.idleThreshold.label'))
-      .setDesc(t('settings.breakTimer.idleThreshold.description'))
-      .addText(text => {
-        text.inputEl.type = 'number';
-        text.setValue(String(PluginState.getSettings().breakTimer.idleThresholdMins));
-        text.onChange(val => {
-          const parsed = parseInt(val, 10);
-          if (!isNaN(parsed) && parsed >= 0) {
-            PluginState.getSettings().breakTimer.idleThresholdMins = parsed;
-            void PluginState.saveSettings(false);
-          }
+      new Setting(drawerEl)
+        .setName(t('settings.breakTimer.idleThreshold.label'))
+        .setDesc(
+          createDescWithDocs(t('settings.breakTimer.idleThreshold.description'), [
+            {
+              text: t('global.docs.breakTimerGuide'),
+              path: 'user/features/break-timer/#runtime-behavior'
+            }
+          ])
+        )
+        .addText(text => {
+          text.inputEl.type = 'number';
+          text.setValue(String(PluginState.getSettings().breakTimer.idleThresholdMins));
+          text.onChange(val => {
+            const parsed = parseInt(val, 10);
+            if (!isNaN(parsed) && parsed >= 0) {
+              PluginState.getSettings().breakTimer.idleThresholdMins = parsed;
+              void PluginState.saveSettings(false);
+            }
+          });
         });
-      });
 
-    new Setting(containerEl)
-      .setName(t('settings.breakTimer.duration.label'))
-      .setDesc(t('settings.breakTimer.duration.description'))
-      .addText(text => {
-        text.inputEl.type = 'number';
-        text.setValue(String(PluginState.getSettings().breakTimer.breakDurationSecs));
-        text.onChange(val => {
-          const parsed = parseInt(val, 10);
-          if (!isNaN(parsed) && parsed > 0) {
-            PluginState.getSettings().breakTimer.breakDurationSecs = parsed;
-            void PluginState.saveSettings(false);
-          }
+      new Setting(drawerEl)
+        .setName(t('settings.breakTimer.duration.label'))
+        .setDesc(
+          createDescWithDocs(t('settings.breakTimer.duration.description'), [
+            {
+              text: t('global.docs.breakTimerGuide'),
+              path: 'user/features/break-timer/#settings-defaults'
+            }
+          ])
+        )
+        .addText(text => {
+          text.inputEl.type = 'number';
+          text.setValue(String(PluginState.getSettings().breakTimer.breakDurationSecs));
+          text.onChange(val => {
+            const parsed = parseInt(val, 10);
+            if (!isNaN(parsed) && parsed > 0) {
+              PluginState.getSettings().breakTimer.breakDurationSecs = parsed;
+              refreshSummary();
+              void PluginState.saveSettings(false);
+            }
+          });
         });
-      });
-  }
+    }
+  });
 }

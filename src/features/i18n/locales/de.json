@@ -223,7 +223,8 @@
       "createViaPlugin": "Verwenden Sie die Benutzeroberfläche des Tasks-Plugins, um neue Aufgaben zu erstellen.",
       "defaultValidation": "Diese Aufgabe kann an diesem Datum nicht geplant werden.",
       "scheduledNoModal": "Aufgabe geplant, aber Tasks-Bearbeitungsmodal konnte nicht geöffnet werden.",
-      "apiUnavailable": "Obsidian Tasks Plugin API nicht verfügbar."
+      "apiUnavailable": "Obsidian Tasks Plugin API nicht verfügbar.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Bitte fügen Sie zuerst eine TaskNotes-Kalenderquelle hinzu und kehren Sie dann hierher zurück, um die Integration zu konfigurieren.",
@@ -362,10 +363,12 @@
         "label": "Enable load debug timing",
         "description": "Measure and log detailed execution timing breakdown for initial plugin startup, stage loading, and each calendar provider.",
         "viewLog": "View Load Debug Log"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "Erinnerungen",
       "enableDefault": {
         "label": "Standarderinnerung aktivieren",
         "description": "Fügen Sie neuen Ereignissen automatisch eine Erinnerung hinzu."
@@ -373,7 +376,8 @@
       "defaultTime": {
         "label": "Standarderinnerungszeit",
         "description": "Minuten vor dem Ereignis zur Erinnerung (Standard: 10)"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "appearance": {
       "enableLivePreview": {
@@ -445,21 +449,11 @@
           "label": "Wochenenden anzeigen",
           "description": "Ob Wochenendtage (Samstag und Sonntag) im Kalender angezeigt werden"
         },
-        "hiddenDays": {
-          "label": "Versteckte Tage",
-          "description": "Wählen Sie die Tage der Woche aus, die im Kalender ausgeblendet werden sollen",
-          "options": {
-            "showAll": "Alle Tage anzeigen",
-            "hideWeekends": "Wochenenden ausblenden (So, Sa)",
-            "hideSunday": "Nur Sonntag ausblenden",
-            "hideSaturday": "Nur Samstag ausblenden",
-            "hideMonday": "Montag ausblenden",
-            "hideTuesday": "Dienstag ausblenden",
-            "hideWednesday": "Mittwoch ausblenden",
-            "hideThursday": "Donnerstag ausblenden",
-            "hideFriday": "Freitag ausblenden"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Maximale Ereignisse pro Tag (Monatsansicht)",
@@ -712,7 +706,14 @@
             "description": "Reach 1,000,000 total successful operations.",
             "target": "Target: 1,000,000 successful operations"
           }
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -888,13 +889,19 @@
         "taskNotes": "TaskNote-Integration",
         "outlook": "Outlook-Kalender",
         "journals": "Journals calendar",
-        "caldavTasks": "CalDAV Tasks"
+        "caldavTasks": "CalDAV Tasks",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
       },
       "linkedNotes": {
         "title": "Einstellungen für verknüpfte Notizen",
         "description": "Konfigurieren Sie Einstellungen zum Erstellen lokaler Obsidian-Notizen, die mit Remote-Kalendereinträgen verknüpft sind.",
         "learnMore": "Anleitung zu verknüpften Notizen",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "holidays": {
         "calendarName": {
@@ -963,7 +970,9 @@
         "label": "Default calendar for new events",
         "description": "Calendar pre-selected when you create an event. Workspaces can override this.",
         "firstAvailable": "First available calendar"
-      }
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "Erweiterte Kategorisierung und Zeitachse",
@@ -977,8 +986,7 @@
         "buttonDisableWithoutCleanup": "Ohne Bereinigung deaktivieren",
         "buttonDisable": "Deaktivieren und Notizen bereinigen",
         "buttonCancel": "Abbrechen"
-      },
-      "learnMoreLink": "hier"
+      }
     },
     "workspaces": {
       "title": "Arbeitsbereiche",
@@ -999,7 +1007,9 @@
       "copyName": "{{name}} Kopie"
     },
     "quickStart": {
-      "description": "Fügen Sie eine Kalenderquelle mit der \"+\"-Schaltfläche im Bereich 'Kalender verwalten' hinzu."
+      "description": "Fügen Sie eine Kalenderquelle mit der \"+\"-Schaltfläche im Bereich 'Kalender verwalten' hinzu.",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "Tag",
@@ -1102,7 +1112,8 @@
         "description": "Wählen Sie aus, wie Full Calendar die Zeit in Tasks-Zeilen schreibt.",
         "standard": "Standardformat",
         "dayPlanner": "Day Planner Format"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "footer": {
       "message": "Gefällt dir, was du siehst?",
@@ -1279,7 +1290,6 @@
       "keychainMissing": "Keychain credentials missing on this device"
     },
     "breakTimer": {
-      "title": "Break Timer",
       "enable": {
         "label": "Enable break timer",
         "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
@@ -1295,12 +1305,43 @@
       "duration": {
         "label": "Break duration (seconds)",
         "description": "How long the break overlay stays on screen."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "AI and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -1956,7 +1997,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -1980,7 +2020,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "api": {
@@ -2024,7 +2072,8 @@
       "patSuccessCopy": "Copy",
       "patSuccessCopied": "Copied!",
       "patSuccessClose": "I have copied the token",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2172,7 +2221,10 @@
       "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
       "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
       "cleanupGistLink": "GitHub Gists Dashboard.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Share Availability",

@@ -62,19 +62,6 @@
     display: none;
 }
 
-.full-calendar-version-container summary:hover {
-    background-color: var(--background-modifier-hover);
-}
-
-.full-calendar-version-container[open] summary {
-    margin-bottom: var(--size-4-2);
-}
-
-.full-calendar-version-container summary h3 {
-    display: inline-block;
-    margin: 0;
-}
-
 .full-calendar-change-item {
     display: flex;
     gap: var(--size-4-3);
@@ -131,43 +118,6 @@
 .full-calendar-whats-new-header h2 {
     margin-bottom: 0;
 }
-
-.full-calendar-whats-new-version {
-    font-size: var(--font-ui-small);
-    color: var(--text-muted);
-    margin-top: -1.0em;
-    margin-bottom: var(--size-4-4);
-}
-
-.full-calendar-whats-new-list .setting-item {
-    border: none;
-    padding-left: var(--size-4-8); /* Indent the changes */
-}
-
-.full-calendar-whats-new-list .setting-item-info {
-    width: 100%;
-}
-
-.full-calendar-whats-new-list .setting-item-name {
-    display: flex;
-    align-items: center;
-    gap: var(--size-4-2);
-}
-
-.full-calendar-whats-new-list .setting-item-description {
-    padding-left: calc(var(--icon-size) + var(--size-4-2)); /* Align description with title */
-}
-
-.full-calendar-whats-new-list .change-icon-settings {
-    font-size: var(--font-ui-medium);
-    font-weight: bold;
-    color: var(--text-muted);
-}
-
-.full-calendar-whats-new-list .change-icon-settings.change-type-notice { color: var(--color-purple); }
-.full-calendar-whats-new-list .change-icon-settings.change-type-new { color: var(--color-green); }
-.full-calendar-whats-new-list .change-icon-settings.change-type-improvement { color: var(--color-blue); }
-.full-calendar-whats-new-list .change-icon-settings.change-type-fix { color: var(--color-orange); }
 
 .settings-view-new-divider {
     margin-block-start: var(--size-4-2);  /* Reduce space above */
@@ -381,5 +331,15 @@
     border: 1px solid var(--background-modifier-border);
     border-radius: var(--radius-m);
     background: var(--background-secondary);
+}
+
+.full-calendar-changelog-load-older {
+    text-align: center;
+    margin: 20px 0;
+}
+
+.full-calendar-changelog-load-error {
+    color: var(--text-error);
+    margin-bottom: 10px;
 }
 

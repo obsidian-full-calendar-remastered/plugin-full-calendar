@@ -30,19 +30,19 @@ export const AGENT_DOCS_LINKS = [
     get text() {
       return t('agent.settings.docs.agentGuide');
     },
-    path: 'user/features/agent'
+    path: 'user/features/agent/'
   },
   {
     get text() {
       return t('agent.settings.docs.architectureSpec');
     },
-    path: 'architecture/api/agent-spec'
+    path: 'architecture/api/agent-spec/'
   },
   {
     get text() {
       return t('global.docs.troubleshooting');
     },
-    path: 'user/guides/troubleshooting'
+    path: 'user/guides/troubleshooting/'
   }
 ];
 

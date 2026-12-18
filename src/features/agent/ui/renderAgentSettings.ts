@@ -29,6 +29,11 @@ import { renderManagedSettingsSection } from '../infrastructure/managed';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
+import {
+  appendStatusBadge,
+  attachSearchKeywords,
+  type StatusTone
+} from '../../../ui/settings/settingUiHelpers';
 
 const ENDPOINT_PRESETS: Record<string, { endpoint: string; defaultModel: string }> = {
   OpenAI: { endpoint: 'https://api.openai.com/v1', defaultModel: 'gpt-4o-mini' },
@@ -153,9 +158,17 @@ function renderByokSettingsSection(
   new Setting(targetEl)
     .setName(t('agent.settings.apiKeyName'))
     .setDesc(
-      CredentialStore.isSecretStorageSupported()
-        ? t('agent.settings.apiKeySecretDesc')
-        : t('agent.settings.apiKeyPlainDesc')
+      createDescWithDocs(
+        CredentialStore.isSecretStorageSupported()
+          ? t('agent.settings.apiKeySecretDesc')
+          : t('agent.settings.apiKeyPlainDesc'),
+        [
+          {
+            text: t('global.docs.secureCredentialStorage'),
+            path: 'user/settings/api/#secure-credential-storage'
+          }
+        ]
+      )
     )
     .addText(text => {
       text.inputEl.type = 'password';
@@ -224,7 +237,11 @@ function renderSharedDiagnosticsSection(
   // Remote Spec URL & Refresh
   new Setting(containerEl)
     .setName(t('agent.settings.specName'))
-    .setDesc(t('agent.settings.specDesc'))
+    .setDesc(
+      createDescWithDocs(t('agent.settings.specDesc'), [
+        { text: t('agent.settings.docs.architectureSpec'), path: 'architecture/api/agent-spec/' }
+      ])
+    )
     .addText(text => {
       text
         .setPlaceholder(t('agent.settings.specPlaceholder'))
@@ -272,7 +289,14 @@ function renderSharedDiagnosticsSection(
   // Audit Trail & Clear History
   new Setting(containerEl)
     .setName(t('agent.settings.diagnosticsName'))
-    .setDesc(t('agent.settings.diagnosticsDesc'))
+    .setDesc(
+      createDescWithDocs(t('agent.settings.diagnosticsDesc'), [
+        {
+          text: t('agent.settings.docs.agentGuide'),
+          path: 'user/features/agent/#privacy-audit-trail'
+        }
+      ])
+    )
     .addButton(btn => {
       btn.setButtonText(t('agent.settings.viewAuditTrailBtn'));
       btn.onClick(() => {
@@ -312,7 +336,14 @@ export function renderAgentSettingsContent(
 
   new Setting(containerEl)
     .setName(t('agent.settings.providerMode.name'))
-    .setDesc(t('agent.settings.providerMode.desc'))
+    .setDesc(
+      createDescWithDocs(t('agent.settings.providerMode.desc'), [
+        {
+          text: t('agent.settings.docs.agentGuide'),
+          path: 'user/features/agent/#setup-managed-ai-or-byok'
+        }
+      ])
+    )
     .addDropdown(dropdown => {
       dropdown.addOption('managed', t('agent.settings.providerMode.managed'));
       dropdown.addOption('byok', t('agent.settings.providerMode.byok'));
@@ -361,9 +392,22 @@ export function renderAgentSettings(
   logger: AgentAuditLogger,
   bridge: AgentCalendarBridge
 ): void {
-  ensureAgentSettings();
+  const ag = ensureAgentSettings();
+  const mode = ag.mode ?? 'managed';
+  let statusText: string;
+  let statusTone: StatusTone;
 
-  new Setting(containerEl)
+  if (mode === 'byok') {
+    const hasKey = Boolean(CredentialStore.getAgentApiKey() || ag.apiKey);
+    statusText = `BYOK · ${ag.model || 'custom'}`;
+    statusTone = hasKey || ag.endpointUrl.includes('localhost') ? 'success' : 'muted';
+  } else {
+    const tier = ag.managed?.planTier;
+    statusText = tier ? `Managed AI · ${tier}` : 'Managed AI';
+    statusTone = ag.managed?.activationId ? 'success' : 'muted';
+  }
+
+  const setting = new Setting(containerEl)
     .setName(t('agent.settings.title'))
     .setDesc(createDescWithDocs(t('agent.settings.description'), AGENT_DOCS_LINKS))
     .addExtraButton(button => {
@@ -374,4 +418,21 @@ export function renderAgentSettings(
           openAgentSettingsModal(plugin, storage, logger, bridge);
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, [
+    'agent',
+    'ai',
+    'byok',
+    'managed',
+    'openai',
+    'openrouter',
+    'ollama',
+    'groq',
+    'deepseek',
+    'lm studio',
+    'license',
+    'trial',
+    'audit'
+  ]);
 }

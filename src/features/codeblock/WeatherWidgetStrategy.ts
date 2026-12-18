@@ -84,6 +84,12 @@ export class EmbeddedWeather extends Component {
       const warnEl = this.containerEl.createDiv({ cls: 'ofc-weather-unconfigured' });
       warnEl.setText(t('ui.weather.notConfigured'));
       warnEl.addEventListener('click', () => {
+        try {
+          PluginState.openSettingsCategory('appearance');
+          return;
+        } catch {
+          // Fallback when PluginState settings callback is not registered
+        }
         interface AppWithSetting {
           setting?: {
             open: () => void;

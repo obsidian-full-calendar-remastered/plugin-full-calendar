@@ -11,7 +11,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -35,7 +34,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "chrono": {
@@ -272,7 +279,8 @@
       "createViaPlugin": "Используйте интерфейс плагина Tasks для создания новых задач.",
       "defaultValidation": "Эту задачу нельзя запланировать на эту дату.",
       "scheduledNoModal": "Задача запланирована, но не удалось открыть модальное окно редактирования Tasks.",
-      "apiUnavailable": "API плагина Obsidian Tasks недоступен."
+      "apiUnavailable": "API плагина Obsidian Tasks недоступен.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Сначала добавьте источник календаря TaskNotes, затем вернитесь сюда для настройки интеграции.",
@@ -401,10 +409,12 @@
         "addDesc": "Выберите файл шаблона из хранилища, чтобы добавить его в список предустановок.",
         "addPlaceholder": "Выберите заметку-шаблон для добавления...",
         "removeButton": "Удалить"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "Напоминания",
       "enableDefault": {
         "label": "Включить напоминание по умолчанию",
         "description": "Автоматически добавлять напоминание к новым событиям."
@@ -412,10 +422,10 @@
       "defaultTime": {
         "label": "Время напоминания по умолчанию",
         "description": "За сколько минут до события напоминать (по умолчанию: 10)"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "breakTimer": {
-      "title": "Таймер перерывов",
       "enable": {
         "label": "Включить таймер перерывов",
         "description": "Периодически напоминайте себе сделать перерыв с полноэкранным оверлеем и уведомлением рабочего стола."
@@ -431,7 +441,8 @@
       "duration": {
         "label": "Длительность перерыва (секунды)",
         "description": "Как долго оверлей перерыва остаётся на экране."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "weather": {
       "label": "Прогноз погоды",
@@ -593,21 +604,11 @@
           "label": "Показывать выходные",
           "description": "Показывать ли дни выходных (субботу и воскресенье) в календаре"
         },
-        "hiddenDays": {
-          "label": "Скрытые дни",
-          "description": "Выберите дни недели, которые нужно скрыть из календаря",
-          "options": {
-            "showAll": "Показывать все дни",
-            "hideWeekends": "Скрыть выходные (вс, сб)",
-            "hideSunday": "Скрыть только воскресенье",
-            "hideSaturday": "Скрыть только субботу",
-            "hideMonday": "Скрыть понедельник",
-            "hideTuesday": "Скрыть вторник",
-            "hideWednesday": "Скрыть среду",
-            "hideThursday": "Скрыть четверг",
-            "hideFriday": "Скрыть пятницу"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Макс. событий в день (месяц)",
@@ -858,7 +859,14 @@
             "description": "Достигните 1 000 000 успешных операций всего.",
             "target": "Цель: 1 000 000 успешных операций"
           }
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -869,7 +877,11 @@
         "title": "Настройки связанных заметок",
         "description": "Настройте параметры создания локальных заметок Obsidian, связанных с удалёнными событиями календаря.",
         "learnMore": "Руководство по связанным заметкам",
-        "configButton": "Настроить связанные заметки"
+        "configButton": "Настроить связанные заметки",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "defaultCalendar": {
         "label": "Календарь по умолчанию для новых событий",
@@ -1108,12 +1120,15 @@
         "outlook": "Outlook Календарь",
         "tasks": "Интеграция Tasks",
         "bases": "Календарь Bases",
-        "taskNotes": "Интеграция TaskNotes"
-      }
+        "taskNotes": "Интеграция TaskNotes",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "Расширенная категоризация и Timeline",
-      "learnMoreLink": "здесь",
       "enable": {
         "label": "Включить расширенную категоризацию (на основе заголовка)",
         "description": "Включите окрашивание по категориям и разблокируйте представления Timeline. Это изменит заголовки заметок событий и позволит визуализировать Timeline по категориям."
@@ -1145,7 +1160,9 @@
       "copyName": "{{name}} Копия"
     },
     "quickStart": {
-      "description": "Чтобы начать, добавьте источник календаря с помощью кнопки \"+\" в разделе \"Управление календарями\"."
+      "description": "Чтобы начать, добавьте источник календаря с помощью кнопки \"+\" в разделе \"Управление календарями\".",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "День",
@@ -1278,7 +1295,8 @@
         "description": "Выберите, как Full Calendar записывает время в строки Tasks.",
         "standard": "Стандартный формат",
         "dayPlanner": "Формат Day Planner"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "tasknotesIntegration": {
       "title": "Интеграция TaskNotes",
@@ -1339,7 +1357,37 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "AI and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -2092,7 +2140,8 @@
       "patSuccessCopy": "Копировать",
       "patSuccessCopied": "Скопировано!",
       "patSuccessClose": "Я скопировал токен",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2169,7 +2218,10 @@
       "startTimeDesc": "Начальный час для вычисляемых дневных слотов при публикации доступности.",
       "endTime": "Время окончания дня по умолчанию",
       "endTimeDesc": "Конечный час для вычисляемых дневных слотов при публикации доступности.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Поделиться доступностью",

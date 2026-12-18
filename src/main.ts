@@ -171,6 +171,11 @@ export default class FullCalendarPlugin extends Plugin {
         this.#settingsTab?.renderSettings();
       }
     });
+    PluginState.setOpenSettingsCategory(category =>
+      openPluginSettingsSubview(tab => {
+        tab.openCategory(category);
+      })
+    );
     PluginState.setShowChangelog(() =>
       openPluginSettingsSubview(tab => {
         tab.showChangelog();

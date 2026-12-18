@@ -142,5 +142,6 @@ The split-pane layout uses native CSS Flexbox with custom properties:
 }
 ```
 
-* **Dynamic Reflow:** As the user drags the splitter, [`SidebarResizer`](file:///d:/Codes/plugin-full-calendar/src/features/calendar-sidebar/SidebarResizer.ts) updates `--sidebar-width` on the container element in real-time. On pointer release, it executes `context.triggerResize()`, invoking `fullCalendarView.updateSize()`.
+* **Dynamic Reflow & Clamping:** As the user drags the splitter, [`SidebarResizer`](file:///d:/Codes/plugin-full-calendar/src/features/calendar-sidebar/SidebarResizer.ts) dynamically clamps `--sidebar-width` to `Math.min(maxWidth, shellWidth - 310)` (preventing narrow shells from auto-collapsing into compact mode during drag), cleans up on both `pointerup` and `pointercancel`, and invokes `context.triggerResize()` (`fullCalendarView.updateSize()`) on release.
+* **Up Next Live Updates:** [`UpNextWeatherModule`](file:///d:/Codes/plugin-full-calendar/src/features/calendar-sidebar/modules/UpNextWeatherModule.ts) subscribes/unsubscribes cleanly to `EventCache` `time-tick` events and matches hourly weather forecasts against `"HH:mm"` / `"YYYY-MM-DDTHH:mm"` timestamps.
 * **Zero Mobile Interference:** Mobile clients (`.is-phone`) completely omit `.ofc-calendar-sidebar` and `.ofc-calendar-sidebar-resizer` via `display: none`, giving the calendar canvas 100% viewport width without runtime overhead.

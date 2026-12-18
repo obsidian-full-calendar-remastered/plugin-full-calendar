@@ -36,8 +36,18 @@ import {
   createToolbarSearchController,
   getToolbarLayout,
   MOBILE_BREAKPOINT,
+  syncRollingTodayButtonState,
+  triggerCoarseJump,
+  updateNavigationButtonTooltips,
   type ToolbarMode
 } from './calendarToolbar';
+import {
+  isDayGridView,
+  isResourceTimelineView,
+  pickViewSpans,
+  sanitizeViewForCategorization,
+  type ViewSpanSettings
+} from '../../../calendar/views/ViewRegistry';
 import {
   attachTaskCheckbox,
   createCalendarChildElement,
@@ -47,10 +57,14 @@ import {
   getEventInstanceKey,
   setupCalendarNavigationGestures
 } from './calendarInteractions';
+import { attachListEventLocation } from './calendarEventLocation';
 import { createWeatherDecorator } from './calendarWeather';
-import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorResolver';
+import {
+  getNowInTimezone,
+  resolveDateAnchor
+} from '../../../../features/common/date/DateAnchorResolver';
 
-export interface ExtraRenderProps {
+export interface ExtraRenderProps extends ViewSpanSettings {
   eventClick?: (info: EventClickArg) => void;
   customButtons?: {
     [key: string]: {
@@ -271,26 +285,40 @@ export async function renderCalendar(
     showResourceViews
   });
   let currentToolbarMode: ToolbarMode = initialToolbarLayout.mode;
+  containerEl.classList.toggle(
+    'ofc-is-compact-desktop',
+    initialToolbarLayout.mode === 'compact-desktop'
+  );
+
+  const getShowResourceViews = (): boolean => !!settings?.enableAdvancedCategorization;
+  const getSpans = (): ViewSpanSettings => pickViewSpans(settings);
+  const getInitialView = () => settings?.initialView;
 
   const views = buildCalendarViews({
     isNarrow,
     showResourceViews,
-    timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat
+    timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
+    spans: getSpans()
   });
 
   const customButtonConfig = buildCustomButtons({
     customButtons,
-    showResourceViews,
+    showResourceViews: getShowResourceViews,
     getToolbarMode: () => currentToolbarMode,
     getCalendar: () => cal,
     getDateNavigation: () => dateNavigation,
-    containerEl
+    containerEl,
+    getSpans,
+    getInitialView
   });
 
   const gestures = setupCalendarNavigationGestures({
     containerEl,
     getCalendar: () => cal,
-    interactionDocument
+    interactionDocument,
+    onCoarseNavigate: direction => {
+      triggerCoarseJump(cal, direction, getSpans());
+    }
   });
 
   const CalendarCtor = (core as { Calendar: typeof Calendar }).Calendar;
@@ -315,7 +343,7 @@ export async function renderCalendar(
       return;
     }
     const activeView = viewInfo ?? cal.view;
-    if (isNarrow && activeView?.type === 'dayGridMonth') {
+    if (isNarrow && isDayGridView(activeView?.type)) {
       const monthStart = activeView.currentStart ?? activeView.activeStart ?? new Date();
       const monthEnd =
         activeView.currentEnd ??
@@ -341,6 +369,39 @@ export async function renderCalendar(
     }
   };
 
+  let navUiRafId: number | null = null;
+  let hasSyncedNavUi = false;
+
+  const syncNavigationUiForActiveView = (
+    viewInfo?: { currentStart?: Date; activeStart?: Date; type?: string } | null
+  ): void => {
+    hasSyncedNavUi = true;
+    if (navUiRafId !== null) {
+      window.cancelAnimationFrame(navUiRafId);
+      navUiRafId = null;
+    }
+    const activeView = viewInfo ?? cal?.view;
+    const apply = () => {
+      if (isDestroyed) return;
+      updateNavigationButtonTooltips(containerEl, activeView?.type, getSpans());
+      syncRollingTodayButtonState({
+        containerEl,
+        viewType: activeView?.type,
+        currentStart: activeView?.currentStart ?? activeView?.activeStart,
+        spans: getSpans(),
+        timeZone: settings?.timeZone,
+        firstDay: settings?.firstDay ?? 0,
+        weekends: settings?.weekends,
+        hiddenDays: settings?.hiddenDays
+      });
+    };
+    apply();
+    navUiRafId = window.requestAnimationFrame(() => {
+      navUiRafId = null;
+      apply();
+    });
+  };
+
   const syncResponsiveLayout = (shouldUpdateSize: boolean): void => {
     if (isDestroyed || !cal) {
       return;
@@ -357,16 +418,21 @@ export async function renderCalendar(
     const nextToolbarLayout = getToolbarLayout(responsiveWidth, {
       forceNarrow: settings?.forceNarrow,
       customButtons,
-      showResourceViews
+      showResourceViews: getShowResourceViews()
     });
     if (nextToolbarLayout.mode !== currentToolbarMode) {
       currentToolbarMode = nextToolbarLayout.mode;
+      containerEl.classList.toggle(
+        'ofc-is-compact-desktop',
+        nextToolbarLayout.mode === 'compact-desktop'
+      );
       if (settings?.headerToolbar === undefined && typeof cal.setOption === 'function') {
         cal.setOption('headerToolbar', nextToolbarLayout.headerToolbar);
       }
       if (settings?.footerToolbar === undefined && typeof cal.setOption === 'function') {
         cal.setOption('footerToolbar', nextToolbarLayout.footerToolbar);
       }
+      syncNavigationUiForActiveView(cal.view);
       window.requestAnimationFrame(() => {
         if (!isDestroyed) {
           searchController.ensureToolbarSearchControl();
@@ -399,6 +465,7 @@ export async function renderCalendar(
       highlightManager.updateCurrentOrNextEventHighlight();
       onDatesSet?.(info.view.activeStart, info.view.activeEnd);
       syncMobileAgendaForView(info.view);
+      syncNavigationUiForActiveView(info.view);
     },
     ...(showResourceViews && resourceTimelinePlugin
       ? { schedulerLicenseKey: 'GPL-My-Project-Is-Open-Source' }
@@ -419,10 +486,19 @@ export async function renderCalendar(
       luxonPlugin
     ],
     initialView:
-      settings?.initialView?.[isNarrow ? 'mobile' : 'desktop'] ||
-      (isNarrow ? 'timeGrid3Days' : 'timeGridWeek'),
+      sanitizeViewForCategorization(
+        settings?.initialView?.[isNarrow ? 'mobile' : 'desktop'],
+        showResourceViews,
+        isNarrow
+      ) || (isNarrow ? 'timeGrid3Days' : 'timeGridWeek'),
     ...(() => {
-      const resolved = resolveDateAnchor(settings?.defaultDate);
+      const nowInZone = getNowInTimezone(resolveEffectiveTimezone(settings?.timeZone));
+      const resolved = resolveDateAnchor(
+        settings?.defaultDate,
+        nowInZone,
+        false,
+        settings?.firstDay ?? 0
+      );
       return resolved ? { initialDate: resolved } : {};
     })(),
     nowIndicator: true,
@@ -493,7 +569,7 @@ export async function renderCalendar(
           info.allDay && Math.abs(info.end.getTime() - info.start.getTime()) <= 25 * 60 * 60 * 1000;
         if (
           isNarrow &&
-          info.view.type === 'dayGridMonth' &&
+          isDayGridView(info.view.type) &&
           isSingleDaySelection &&
           info.jsEvent !== undefined &&
           info.jsEvent !== null
@@ -514,7 +590,7 @@ export async function renderCalendar(
         return;
       }
 
-      if (isNarrow && info.view.type === 'dayGridMonth') {
+      if (isNarrow && isDayGridView(info.view.type)) {
         mobileAgendaManager.updateMobileAgenda(info.dateStr || info.date, cal, wrappedEventClick);
       }
     },
@@ -539,7 +615,7 @@ export async function renderCalendar(
     eventDrop: modifyEventCallback,
     eventResize: modifyEventCallback,
 
-    eventDidMount: ({ event, el }) => {
+    eventDidMount: ({ event, el, view }) => {
       if (event.extendedProps.isShadow) {
         el.addClass('fc-event-shadow');
         return;
@@ -550,6 +626,12 @@ export async function renderCalendar(
         if (ghostColor) {
           el.style.setProperty('--event-color', ghostColor);
         }
+        attachListEventLocation({
+          event,
+          el,
+          viewType: view?.type,
+          interactiveLinks: false
+        });
         onEventDidMount?.(event, el);
         return;
       }
@@ -590,6 +672,8 @@ export async function renderCalendar(
         getRecurringInstanceState
       });
 
+      attachListEventLocation({ event, el, viewType: view?.type });
+
       onEventDidMount?.(event, el);
     },
 
@@ -602,7 +686,7 @@ export async function renderCalendar(
     eventsSet: (events?: EventApi[]) => {
       highlightManager.updateCurrentOrNextEventHighlight(events);
       onEventsSet?.();
-      if (isNarrow && cal?.view?.type === 'dayGridMonth') {
+      if (isNarrow && isDayGridView(cal?.view?.type)) {
         mobileAgendaManager.refreshIfOpen(cal, wrappedEventClick);
       }
 
@@ -652,6 +736,9 @@ export async function renderCalendar(
 
   cal.render();
   searchController.ensureToolbarSearchControl();
+  if (!hasSyncedNavUi) {
+    syncNavigationUiForActiveView(cal.view);
+  }
 
   if (!containerEl.hasAttribute('tabindex')) {
     containerEl.setAttribute('tabindex', '0');
@@ -659,9 +746,20 @@ export async function renderCalendar(
 
   highlightManager.updateCurrentOrNextEventHighlight();
 
+  const handleContextMenu = (event: MouseEvent) => {
+    if (!event.defaultPrevented && viewRightClick) {
+      event.preventDefault();
+      viewRightClick(event, cal);
+    }
+  };
+
   const originalDestroy = cal.destroy.bind(cal);
   cal.destroy = () => {
     isDestroyed = true;
+    if (navUiRafId !== null) {
+      window.cancelAnimationFrame(navUiRafId);
+      navUiRafId = null;
+    }
     if (blankViewTimer !== null) {
       window.clearTimeout(blankViewTimer);
       blankViewTimer = null;
@@ -670,44 +768,90 @@ export async function renderCalendar(
     gestures.teardown();
     highlightManager.destroy();
     mobileAgendaManager.destroy();
+    searchController.destroy();
+    dateNavigation?.destroy();
+    if (viewRightClick) {
+      containerEl.removeEventListener('contextmenu', handleContextMenu);
+    }
     originalDestroy();
     fcMountEl.remove();
     containerEl.classList.remove(
       'ofc-calendar-render-host',
       'ofc-calendar-height-auto',
       'ofc-is-narrow',
+      'ofc-is-compact-desktop',
       'ofc-mobile-agenda-open'
     );
   };
 
   dateNavigation = createDateNavigation(cal, containerEl);
 
-  const navigateButton = containerEl.querySelector('.fc-navigate-button') as HTMLButtonElement;
-  if (navigateButton) {
-    navigateButton.addEventListener('click', (ev: MouseEvent) => {
-      dateNavigation.showNavigationMenu(ev);
-    });
-  }
-
   if (viewRightClick) {
-    containerEl.addEventListener('contextmenu', (event: MouseEvent) => {
-      if (!event.defaultPrevented) {
-        event.preventDefault();
-        viewRightClick(event, cal);
-      }
-    });
+    containerEl.addEventListener('contextmenu', handleContextMenu);
   }
 
   const calWithHelpers = cal as unknown as {
     updateCurrentOrNextEventHighlight?: () => void;
     refreshMobileAgenda?: () => void;
+    refreshDynamicViewsAndToolbar?: () => void;
   };
   calWithHelpers.updateCurrentOrNextEventHighlight =
     highlightManager.updateCurrentOrNextEventHighlight;
   calWithHelpers.refreshMobileAgenda = () => {
-    if (isNarrow && cal?.view?.type === 'dayGridMonth') {
+    if (isNarrow && isDayGridView(cal?.view?.type)) {
       mobileAgendaManager.refreshIfOpen(cal, wrappedEventClick);
     }
+  };
+  calWithHelpers.refreshDynamicViewsAndToolbar = () => {
+    if (isDestroyed || !cal) return;
+    const nextShowResourceViews = getShowResourceViews();
+    if (
+      !nextShowResourceViews &&
+      isResourceTimelineView(cal.view?.type) &&
+      typeof cal.changeView === 'function'
+    ) {
+      cal.changeView(isNarrow ? 'timeGrid3Days' : 'timeGridWeek');
+    }
+    const nextViews = buildCalendarViews({
+      isNarrow,
+      showResourceViews: nextShowResourceViews,
+      timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
+      spans: getSpans()
+    });
+    const resetOptions = (
+      cal as unknown as {
+        resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
+      }
+    ).resetOptions;
+    if (typeof resetOptions === 'function') {
+      resetOptions.call(cal, { views: nextViews }, ['views']);
+    } else if (typeof cal.setOption === 'function') {
+      cal.setOption('views', nextViews);
+    }
+
+    const nextToolbarLayout = getToolbarLayout(getResponsiveWidth(), {
+      forceNarrow: settings?.forceNarrow,
+      customButtons,
+      showResourceViews: nextShowResourceViews
+    });
+    currentToolbarMode = nextToolbarLayout.mode;
+    containerEl.classList.toggle(
+      'ofc-is-compact-desktop',
+      nextToolbarLayout.mode === 'compact-desktop'
+    );
+    if (settings?.headerToolbar === undefined && typeof cal.setOption === 'function') {
+      cal.setOption('headerToolbar', nextToolbarLayout.headerToolbar);
+    }
+    if (settings?.footerToolbar === undefined && typeof cal.setOption === 'function') {
+      cal.setOption('footerToolbar', nextToolbarLayout.footerToolbar);
+    }
+
+    syncNavigationUiForActiveView(cal.view);
+    window.requestAnimationFrame(() => {
+      if (!isDestroyed) {
+        searchController.ensureToolbarSearchControl();
+      }
+    });
   };
 
   return cal;

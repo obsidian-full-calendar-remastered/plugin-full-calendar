@@ -1,4 +1,5 @@
 import ical from 'ical.js';
+import { icalUtcNow, luxonZoneFor, serializeICalendar } from '../../utils/icalendar';
 import { DateTime } from 'luxon';
 import FullCalendarPlugin from '../../../main';
 import { PluginState } from '../../../core/PluginState';
@@ -7,7 +8,10 @@ import { TasksDateTarget } from '../../../types/settings';
 import { TaskBacklogInfo, TaskBacklogItem } from '../../Provider';
 import { LinkedNoteIndex } from '../../utils/LinkedNoteIndex';
 import { openOrCreateLinkedNote } from '../../../features/linked-notes/linkedNotes';
-import { parseTimezoneAwareString } from '../../../features/timezone/Timezone';
+import {
+  parseTimezoneAwareString,
+  resolveEffectiveTimezone
+} from '../../../features/timezone/Timezone';
 import {
   CalDAVProviderConfig,
   CalDAVTaskCalendarInfo,
@@ -106,6 +110,10 @@ export class CalDAVTaskService {
     return this.undatedTaskLoadPromise;
   }
 
+  public invalidateUndatedCache(): void {
+    this.hasLoadedUndatedTasks = false;
+  }
+
   async refreshTaskBacklogItems(): Promise<TaskBacklogItem[]> {
     const tasks = await this.refreshUndatedTasks();
     return tasks.map(task => this.toTaskBacklogItem(task));
@@ -175,11 +183,11 @@ export class CalDAVTaskService {
       todo.updatePropertyWithValue('status', isDone ? 'COMPLETED' : 'NEEDS-ACTION');
       todo.updatePropertyWithValue('percent-complete', isDone ? 100 : 0);
       if (isDone) {
-        todo.updatePropertyWithValue('completed', ical.Time.now());
+        todo.updatePropertyWithValue('completed', icalUtcNow());
       } else {
         todo.removeAllProperties('completed');
       }
-      todo.updatePropertyWithValue('last-modified', ical.Time.now());
+      todo.updatePropertyWithValue('last-modified', icalUtcNow());
 
       const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
       await doRequest(
@@ -190,7 +198,7 @@ export class CalDAVTaskService {
             'Content-Type': 'text/calendar; charset=utf-8',
             ...(object.etag ? { 'If-Match': object.etag } : {})
           },
-          body: (vcalendar as unknown as { toString(): string }).toString()
+          body: serializeICalendar(vcalendar)
         },
         this.source.username,
         this.getPassword() ?? undefined
@@ -369,21 +377,16 @@ export class CalDAVTaskService {
       );
       const targetProps = Array.from(new Set(planningTargets.map(mapTargetToVTodoProperty)));
 
-      let displayTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      try {
-        displayTimezone = PluginState.getSettings()?.displayTimezone || displayTimezone;
-      } catch {
-        // Fallback for isolated test environments
-      }
+      const displayTimezone = resolveEffectiveTimezone();
 
       if (targetProps.includes('dtstart') && targetProps.includes('due')) {
         if (allDay) {
-          replaceAllDayTaskDate(todo, 'dtstart', date);
+          replaceAllDayTaskDate(todo, 'dtstart', date, displayTimezone);
           const targetDueDate =
             preservedDurationMs !== null && preservedDurationMs > 0
               ? new Date(date.getTime() + preservedDurationMs)
               : date;
-          replaceAllDayTaskDate(todo, 'due', targetDueDate);
+          replaceAllDayTaskDate(todo, 'due', targetDueDate, displayTimezone);
         } else {
           replaceTimedTaskDate(todo, 'dtstart', date, displayTimezone);
           const targetDueDate =
@@ -394,9 +397,14 @@ export class CalDAVTaskService {
         }
       } else if (targetProps.includes('dtstart')) {
         if (allDay) {
-          replaceAllDayTaskDate(todo, 'dtstart', date);
+          replaceAllDayTaskDate(todo, 'dtstart', date, displayTimezone);
           if (preservedDurationMs !== null && preservedDurationMs > 0) {
-            replaceAllDayTaskDate(todo, 'due', new Date(date.getTime() + preservedDurationMs));
+            replaceAllDayTaskDate(
+              todo,
+              'due',
+              new Date(date.getTime() + preservedDurationMs),
+              displayTimezone
+            );
           }
         } else {
           replaceTimedTaskDate(todo, 'dtstart', date, displayTimezone);
@@ -411,9 +419,14 @@ export class CalDAVTaskService {
         }
       } else if (targetProps.includes('due')) {
         if (allDay) {
-          replaceAllDayTaskDate(todo, 'due', date);
+          replaceAllDayTaskDate(todo, 'due', date, displayTimezone);
           if (preservedDurationMs !== null && preservedDurationMs > 0) {
-            replaceAllDayTaskDate(todo, 'dtstart', new Date(date.getTime() - preservedDurationMs));
+            replaceAllDayTaskDate(
+              todo,
+              'dtstart',
+              new Date(date.getTime() - preservedDurationMs),
+              displayTimezone
+            );
           }
         } else {
           replaceTimedTaskDate(todo, 'due', date, displayTimezone);
@@ -428,7 +441,7 @@ export class CalDAVTaskService {
         }
       }
 
-      todo.updatePropertyWithValue('last-modified', ical.Time.now());
+      todo.updatePropertyWithValue('last-modified', icalUtcNow());
 
       const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
       await doRequest(
@@ -439,7 +452,7 @@ export class CalDAVTaskService {
             'Content-Type': 'text/calendar; charset=utf-8',
             ...(object.etag ? { 'If-Match': object.etag } : {})
           },
-          body: (vcalendar as unknown as { toString(): string }).toString()
+          body: serializeICalendar(vcalendar)
         },
         this.source.username,
         this.getPassword() ?? undefined
@@ -447,7 +460,9 @@ export class CalDAVTaskService {
 
       this.undatedTaskCache = this.undatedTaskCache.filter(task => task.uid !== taskUid);
       this.hasLoadedUndatedTasks = true;
-      const scheduledDate = DateTime.fromJSDate(date).toISODate() || '';
+      const effectiveZone = displayTimezone?.trim() ? luxonZoneFor(displayTimezone) : 'local';
+      const zonedStart = DateTime.fromJSDate(date, { zone: effectiveZone });
+      const scheduledDate = zonedStart.toISODate() || '';
       let scheduledEndDate: string | null = null;
       if (hasValidTaskDate(todo, 'due') && hasValidTaskDate(todo, 'dtstart')) {
         const dueProp = todo.getFirstProperty('due');
@@ -455,7 +470,7 @@ export class CalDAVTaskService {
         if (dueVal instanceof ical.Time) {
           const dueLuxon = parseTimezoneAwareString(dueVal);
           if (dueLuxon.isValid) {
-            const dueISODate = dueLuxon.toISODate();
+            const dueISODate = (allDay ? dueLuxon : dueLuxon.setZone(effectiveZone)).toISODate();
             if (dueISODate && dueISODate !== scheduledDate) {
               scheduledEndDate = dueISODate;
             }
@@ -463,6 +478,10 @@ export class CalDAVTaskService {
         }
       }
 
+      const zonedEnd =
+        preservedDurationMs !== null && preservedDurationMs > 0
+          ? zonedStart.plus({ milliseconds: preservedDurationMs })
+          : zonedStart.plus({ hours: 1 });
       const scheduledTask: OFCEvent = {
         type: 'single',
         uid: taskUid,
@@ -474,13 +493,9 @@ export class CalDAVTaskService {
           ? { allDay: true }
           : {
               allDay: false,
-              startTime: DateTime.fromJSDate(date).toFormat('HH:mm'),
-              endTime:
-                preservedDurationMs !== null && preservedDurationMs > 0
-                  ? DateTime.fromJSDate(new Date(date.getTime() + preservedDurationMs)).toFormat(
-                      'HH:mm'
-                    )
-                  : DateTime.fromJSDate(date).plus({ hours: 1 }).toFormat('HH:mm')
+              startTime: zonedStart.toFormat('HH:mm'),
+              endTime: zonedEnd.toFormat('HH:mm'),
+              ...(displayTimezone?.trim() ? { timezone: displayTimezone } : {})
             })
       };
       await updateLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, scheduledTask);
@@ -511,9 +526,10 @@ export class CalDAVTaskService {
 
       todo.removeAllProperties('dtstart');
       todo.removeAllProperties('due');
-      todo.updatePropertyWithValue('last-modified', ical.Time.now());
+      todo.updatePropertyWithValue('last-modified', icalUtcNow());
 
       const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
+      const updatedIcs = serializeICalendar(vcalendar);
       await doRequest(
         url,
         {
@@ -522,13 +538,12 @@ export class CalDAVTaskService {
             'Content-Type': 'text/calendar; charset=utf-8',
             ...(object.etag ? { 'If-Match': object.etag } : {})
           },
-          body: (vcalendar as unknown as { toString(): string }).toString()
+          body: updatedIcs
         },
         this.source.username,
         this.getPassword() ?? undefined
       );
 
-      const updatedIcs = (vcalendar as unknown as { toString(): string }).toString();
       const unscheduledTasks = parseUnscheduledTasksFromObject(
         { ...object, ics: updatedIcs },
         this.source.id,

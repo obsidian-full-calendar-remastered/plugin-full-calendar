@@ -5,194 +5,95 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
-import { Setting } from 'obsidian';
+import { Setting, ToggleComponent } from 'obsidian';
 import { showNotice } from '../../../utils/showNotice';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs, createDocsLinksFragment } from '../docsLinks';
+import { renderWeatherSettings } from '../../../features/weather/WeatherSettings';
+import {
+  WEEKDAY_SHORT_KEYS,
+  createFoldableSetting,
+  createSettingsCard,
+  renderWeekdayPills
+} from '../settingUiHelpers';
 
-const WEEKDAYS_KEYS = [
-  'settings.weekdays.sunday',
-  'settings.weekdays.monday',
-  'settings.weekdays.tuesday',
-  'settings.weekdays.wednesday',
-  'settings.weekdays.thursday',
-  'settings.weekdays.friday',
-  'settings.weekdays.saturday'
-];
+function toMinutes(hhmm: string): number {
+  const [h, m] = hhmm.split(':').map(Number);
+  return h * 60 + m;
+}
+
+function computeVisibleDays(
+  weekends: boolean | undefined,
+  hiddenDays: number[] | undefined
+): Set<number> {
+  const hidden = new Set<number>(hiddenDays ?? []);
+  const visible = new Set<number>();
+  for (let d = 0; d < 7; d++) {
+    if (weekends === false && (d === 0 || d === 6)) {
+      continue;
+    }
+    if (!hidden.has(d)) {
+      visible.add(d);
+    }
+  }
+  return visible;
+}
+
+function formatBusinessHoursSummary(): string {
+  const bh = PluginState.getSettings().businessHours;
+  if (!bh.enabled) {
+    return t('settings.common.off');
+  }
+  const days = [...(bh.daysOfWeek || [])].sort((a, b) => a - b);
+  let daysLabel: string;
+  if (days.join(',') === '1,2,3,4,5') {
+    daysLabel = t('settings.appearance.businessHours.options.mondayFriday');
+  } else if (days.join(',') === '0,1,2,3,4,5,6') {
+    daysLabel = t('settings.appearance.businessHours.options.everyDay');
+  } else {
+    daysLabel = days.map(d => t(WEEKDAY_SHORT_KEYS[d] || 'settings.weekdaysShort.mon')).join(', ');
+  }
+  return `${daysLabel} · ${bh.startTime} - ${bh.endTime}`;
+}
 
 export function renderAppearanceSettings(
   containerEl: HTMLElement,
-  _plugin: FullCalendarPlugin,
-  rerender: () => void
+  plugin: FullCalendarPlugin,
+  rerender: () => void,
+  expandedState: Map<string, boolean> = new Map()
 ): void {
-  new Setting(containerEl)
-    .setName(t('settings.appearance.firstDay.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.appearance.firstDay.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
-      ])
-    )
-    .addDropdown(dropdown => {
-      WEEKDAYS_KEYS.forEach((dayKey, code) => {
-        dropdown.addOption(code.toString(), t(dayKey));
-      });
-      dropdown.setValue(PluginState.getSettings().firstDay.toString());
-      dropdown.onChange(async codeAsString => {
-        PluginState.getSettings().firstDay = Number(codeAsString);
-        await PluginState.saveSettings();
-      });
-    });
+  const settings = PluginState.getSettings();
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.timeFormat24h.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.appearance.timeFormat24h.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
-      ])
-    )
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().timeFormat24h);
-      toggle.onChange(async val => {
-        PluginState.getSettings().timeFormat24h = val;
-        await PluginState.saveSettings();
-      });
-    });
+  // Card 1: View time range & Business hours
+  const timeRangeCard = createSettingsCard(containerEl, {
+    heading: t('settings.appearance.viewTimeRange.title'),
+    desc: createDocsLinksFragment([
+      {
+        text: t('global.docs.displayAndBehavior'),
+        path: 'user/settings/fc_config/#view-constraints-limits'
+      }
+    ])
+  });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.enableLivePreview.label'))
-    .setDesc(t('settings.appearance.enableLivePreview.description'))
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().enableLivePreview ?? true);
-      toggle.onChange(async val => {
-        PluginState.getSettings().enableLivePreview = val;
-        await PluginState.saveSettings();
-        _plugin.app.workspace.updateOptions();
-      });
-    });
-
-  new Setting(containerEl)
-    .setName(t('settings.appearance.milestones.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.appearance.milestones.description'), [
-        { text: t('global.docs.milestonesGuide'), path: 'user/features/milestones/' }
-      ])
-    )
-    .addExtraButton(button => {
-      button
-        .setIcon('gear')
-        .setTooltip(t('settings.appearance.milestones.openButton'))
-        .onClick(() => {
-          PluginState.showMilestones();
-        });
-    });
-
-  /* Commented out as monthly report is not ready for production runs yet
-  new Setting(containerEl)
-    .setName('Enable monthly milestones report')
-    .setDesc(
-      'Periodically generate a beautiful usage statistics and milestones note at the start of each month.'
-    )
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().enableMonthlyStatsReport);
-      toggle.onChange(async val => {
-        PluginState.getSettings().enableMonthlyStatsReport = val;
-        await PluginState.saveSettings();
-      });
-    });
-  */
-
-  // Business Hours Settings
-  new Setting(containerEl)
-    .setName(t('settings.appearance.businessHours.enable.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.appearance.businessHours.enable.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
-      ])
-    )
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().businessHours.enabled);
-      toggle.onChange(async val => {
-        PluginState.getSettings().businessHours.enabled = val;
-        await PluginState.saveSettings();
-        rerender(); // This will show/hide the indented settings
-      });
-    });
-
-  if (PluginState.getSettings().businessHours.enabled) {
-    new Setting(containerEl)
-      .setName(t('settings.appearance.businessHours.days.label'))
-      .setDesc(t('settings.appearance.businessHours.days.description'))
-      .addDropdown(dropdown => {
-        dropdown
-          .addOption('1,2,3,4,5', t('settings.appearance.businessHours.options.mondayFriday'))
-          .addOption('0,1,2,3,4,5,6', t('settings.appearance.businessHours.options.everyDay'))
-          .addOption('1,2,3,4', t('settings.appearance.businessHours.options.mondayThursday'))
-          .addOption('2,3,4,5,6', t('settings.appearance.businessHours.options.tuesdaySaturday'));
-
-        const currentDays = PluginState.getSettings().businessHours.daysOfWeek.join(',');
-        dropdown.setValue(currentDays);
-        dropdown.onChange(async value => {
-          PluginState.getSettings().businessHours.daysOfWeek = value.split(',').map(Number);
-          await PluginState.saveSettings();
-        });
-      })
-      .settingEl.addClass('ofc-indented-setting');
-
-    new Setting(containerEl)
-      .setName(t('settings.appearance.businessHours.startTime.label'))
-      .setDesc(t('settings.appearance.businessHours.startTime.description'))
-      .addText(text => {
-        text.setValue(PluginState.getSettings().businessHours.startTime);
-        text.onChange(async value => {
-          // Basic validation for time format
-          if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
-            PluginState.getSettings().businessHours.startTime = value;
-            await PluginState.saveSettings();
-          }
-        });
-      })
-      .settingEl.addClass('ofc-indented-setting');
-
-    new Setting(containerEl)
-      .setName(t('settings.appearance.businessHours.endTime.label'))
-      .setDesc(t('settings.appearance.businessHours.endTime.description'))
-      .addText(text => {
-        text.setValue(PluginState.getSettings().businessHours.endTime);
-        text.onChange(async value => {
-          // Basic validation for time format
-          if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
-            PluginState.getSettings().businessHours.endTime = value;
-            await PluginState.saveSettings();
-          }
-        });
-      })
-      .settingEl.addClass('ofc-indented-setting');
-  }
-
-  // New granular view configuration section
-  new Setting(containerEl)
-    .setName(t('settings.appearance.viewTimeRange.title'))
-    .setHeading()
-    .setDesc(
-      createDocsLinksFragment([
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
-      ])
-    );
-
-  new Setting(containerEl)
+  new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.slotMinTime.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.slotMinTime.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.slotMinTime.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addText(text => {
-      text.setValue(PluginState.getSettings().slotMinTime || '00:00');
+      text.setValue(settings.slotMinTime || '00:00');
       text.onChange(async value => {
-        // Basic syntax validation for time format
         if (!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
           return;
         }
-        // Cross-field invariant: earliest must be strictly before latest
         const currentMax = PluginState.getSettings().slotMaxTime || '24:00';
-        if (value >= currentMax) {
+        if (toMinutes(value) >= toMinutes(currentMax)) {
           console.warn(
             `[FCR] slotMinTime (${value}) must be earlier than slotMaxTime (${currentMax}). Value not saved.`
           );
@@ -207,19 +108,24 @@ export function renderAppearanceSettings(
       });
     });
 
-  new Setting(containerEl)
+  new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.slotMaxTime.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.slotMaxTime.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.slotMaxTime.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addText(text => {
-      text.setValue(PluginState.getSettings().slotMaxTime || '24:00');
+      text.setValue(settings.slotMaxTime || '24:00');
       text.onChange(async value => {
-        // Basic syntax validation for time format (allow 24:00)
         if (!/^([01]?[0-9]|2[0-4]):[0-5][0-9]$/.test(value)) {
           return;
         }
-        // Cross-field invariant: latest must be strictly after earliest
         const currentMin = PluginState.getSettings().slotMinTime || '00:00';
-        if (value <= currentMin) {
+        if (toMinutes(value) <= toMinutes(currentMin)) {
           console.warn(
             `[FCR] slotMaxTime (${value}) must be later than slotMinTime (${currentMin}). Value not saved.`
           );
@@ -234,128 +140,175 @@ export function renderAppearanceSettings(
       });
     });
 
-  new Setting(containerEl)
+  new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.allDaySlot.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.allDaySlot.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.allDaySlot.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().allDaySlot ?? true);
+      toggle.setValue(settings.allDaySlot ?? true);
       toggle.onChange(async val => {
         PluginState.getSettings().allDaySlot = val;
         await PluginState.saveSettings();
       });
     });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.description'))
-    .addDropdown(dropdown => {
-      dropdown.addOption(
-        'ddmm-day',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.ddmmDay')
-      );
-      dropdown.addOption(
-        'mmdd-day',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.mmddDay')
-      );
-      dropdown.addOption(
-        'day-ddmm',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.dayDdmm')
-      );
-      dropdown.addOption(
-        'day-mmdd',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.dayMmdd')
-      );
-      dropdown.addOption(
-        'ddmmyyyy-day',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.ddmmyyyyDay')
-      );
-      dropdown.addOption(
-        'mmddyyyy-day',
-        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.mmddyyyyDay')
-      );
+  createFoldableSetting(timeRangeCard.itemsEl, {
+    id: 'businessHours',
+    expandedState,
+    name: t('settings.appearance.businessHours.enable.label'),
+    desc: createDescWithDocs(t('settings.appearance.businessHours.enable.description'), [
+      {
+        text: t('global.docs.displayAndBehavior'),
+        path: 'user/settings/fc_config/#global-overrides'
+      }
+    ]),
+    isEnabled: () => PluginState.getSettings().businessHours.enabled,
+    getSummary: formatBusinessHoursSummary,
+    onToggle: async val => {
+      PluginState.getSettings().businessHours.enabled = val;
+      await PluginState.saveSettings();
+    },
+    searchKeywords: ['business hours', 'working hours', 'workweek', 'business days'],
+    renderChildren: (drawerEl, refreshSummary) => {
+      const daysSetting = new Setting(drawerEl)
+        .setName(t('settings.appearance.businessHours.days.label'))
+        .setDesc(t('settings.appearance.businessHours.days.description'));
 
-      dropdown.setValue(PluginState.getSettings().timeGridDayHeaderFormat || 'day-mmdd');
-      dropdown.onChange(async value => {
-        PluginState.getSettings().timeGridDayHeaderFormat = value;
+      renderWeekdayPills(daysSetting.controlEl, {
+        firstDay: PluginState.getSettings().firstDay,
+        selectedDays: new Set(
+          PluginState.getSettings().businessHours.daysOfWeek || [1, 2, 3, 4, 5]
+        ),
+        minSelected: 1,
+        onChange: async nextDays => {
+          PluginState.getSettings().businessHours.daysOfWeek = nextDays;
+          refreshSummary();
+          await PluginState.saveSettings();
+        }
+      });
+
+      new Setting(drawerEl)
+        .setName(t('settings.appearance.businessHours.startTime.label'))
+        .setDesc(t('settings.appearance.businessHours.startTime.description'))
+        .addText(text => {
+          text.setValue(PluginState.getSettings().businessHours.startTime);
+          text.onChange(async value => {
+            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
+              PluginState.getSettings().businessHours.startTime = value;
+              refreshSummary();
+              await PluginState.saveSettings();
+            }
+          });
+        });
+
+      new Setting(drawerEl)
+        .setName(t('settings.appearance.businessHours.endTime.label'))
+        .setDesc(t('settings.appearance.businessHours.endTime.description'))
+        .addText(text => {
+          text.setValue(PluginState.getSettings().businessHours.endTime);
+          text.onChange(async value => {
+            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
+              PluginState.getSettings().businessHours.endTime = value;
+              refreshSummary();
+              await PluginState.saveSettings();
+            }
+          });
+        });
+    }
+  });
+
+  // Card 2: Day visibility & month density
+  const dayVisibilityCard = createSettingsCard(containerEl, {
+    heading: t('settings.appearance.dayVisibility.title'),
+    desc: createDocsLinksFragment([
+      {
+        text: t('global.docs.displayAndBehavior'),
+        path: 'user/settings/fc_config/#view-constraints-limits'
+      }
+    ])
+  });
+
+  let weekendsToggleRef: ToggleComponent | null = null;
+  let visibleDaysPillsRef: { refresh: (nextSelected: Set<number>) => void } | null = null;
+
+  new Setting(dayVisibilityCard.itemsEl)
+    .setName(t('settings.appearance.dayVisibility.weekends.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.dayVisibility.weekends.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
+    .addToggle(toggle => {
+      weekendsToggleRef = toggle;
+      const initialVisible = computeVisibleDays(settings.weekends, settings.hiddenDays);
+      toggle.setValue(initialVisible.has(0) || initialVisible.has(6));
+      toggle.onChange(async val => {
+        const current = PluginState.getSettings();
+        const cleanedHidden = (current.hiddenDays || []).filter(d => d !== 0 && d !== 6);
+        if (!val) {
+          current.weekends = false;
+          // Ensure at least Monday remains visible if all weekdays were hidden
+          const remainingWorkdays = [1, 2, 3, 4, 5].filter(d => !cleanedHidden.includes(d));
+          current.hiddenDays =
+            remainingWorkdays.length === 0 ? cleanedHidden.filter(d => d !== 1) : cleanedHidden;
+        } else {
+          current.weekends = true;
+          current.hiddenDays = cleanedHidden;
+        }
+        visibleDaysPillsRef?.refresh(computeVisibleDays(current.weekends, current.hiddenDays));
         await PluginState.saveSettings();
       });
     });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.dayVisibility.title'))
-    .setHeading()
+  const visibleDaysSetting = new Setting(dayVisibilityCard.itemsEl)
+    .setName(t('settings.appearance.dayVisibility.visibleDays.label'))
     .setDesc(
-      createDocsLinksFragment([
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      createDescWithDocs(t('settings.appearance.dayVisibility.visibleDays.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
       ])
     );
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.dayVisibility.weekends.label'))
-    .setDesc(t('settings.appearance.dayVisibility.weekends.description'))
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().weekends ?? true);
-      toggle.onChange(async val => {
-        PluginState.getSettings().weekends = val;
-        await PluginState.saveSettings();
-      });
-    });
+  visibleDaysPillsRef = renderWeekdayPills(visibleDaysSetting.controlEl, {
+    firstDay: settings.firstDay,
+    selectedDays: computeVisibleDays(settings.weekends, settings.hiddenDays),
+    minSelected: 1,
+    onChange: async nextSelectedSorted => {
+      const selectedSet = new Set(nextSelectedSorted);
+      const hidden = [0, 1, 2, 3, 4, 5, 6].filter(d => !selectedSet.has(d));
+      const current = PluginState.getSettings();
+      if (hidden.includes(0) && hidden.includes(6)) {
+        current.weekends = false;
+        current.hiddenDays = hidden.filter(d => d !== 0 && d !== 6);
+        weekendsToggleRef?.setValue(false);
+      } else {
+        current.weekends = true;
+        current.hiddenDays = hidden;
+        weekendsToggleRef?.setValue(true);
+      }
+      await PluginState.saveSettings();
+    }
+  });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.dayVisibility.hiddenDays.label'))
-    .setDesc(t('settings.appearance.dayVisibility.hiddenDays.description'))
-    .addDropdown(dropdown => {
-      dropdown.addOption('[]', t('settings.appearance.dayVisibility.hiddenDays.options.showAll'));
-      dropdown.addOption(
-        '[0,6]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideWeekends')
-      );
-      dropdown.addOption(
-        '[0]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideSunday')
-      );
-      dropdown.addOption(
-        '[6]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideSaturday')
-      );
-      dropdown.addOption(
-        '[1]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideMonday')
-      );
-      dropdown.addOption(
-        '[2]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideTuesday')
-      );
-      dropdown.addOption(
-        '[3]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideWednesday')
-      );
-      dropdown.addOption(
-        '[4]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideThursday')
-      );
-      dropdown.addOption(
-        '[5]',
-        t('settings.appearance.dayVisibility.hiddenDays.options.hideFriday')
-      );
-
-      const currentValue = JSON.stringify(PluginState.getSettings().hiddenDays || []);
-      dropdown.setValue(currentValue);
-      dropdown.onChange(async value => {
-        try {
-          PluginState.getSettings().hiddenDays = JSON.parse(value) as number[];
-          await PluginState.saveSettings();
-        } catch {
-          // Invalid JSON, keep current value
-        }
-      });
-    });
-
-  new Setting(containerEl)
+  new Setting(dayVisibilityCard.itemsEl)
     .setName(t('settings.appearance.dayMaxEvents.label'))
     .setDesc(
       createDescWithDocs(t('settings.appearance.dayMaxEvents.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
       ])
     )
     .addDropdown(dropdown => {
@@ -368,7 +321,7 @@ export function renderAppearanceSettings(
       dropdown.addOption('5', t('settings.appearance.dayMaxEvents.options.five'));
       dropdown.addOption('10', t('settings.appearance.dayMaxEvents.options.ten'));
 
-      const currentValue = (PluginState.getSettings().dayMaxEvents ?? false).toString();
+      const currentValue = (settings.dayMaxEvents ?? false).toString();
       dropdown.setValue(currentValue);
       dropdown.onChange(async value => {
         if (value === 'true') {
@@ -376,54 +329,87 @@ export function renderAppearanceSettings(
         } else if (value === 'false') {
           PluginState.getSettings().dayMaxEvents = false;
         } else {
-          PluginState.getSettings().dayMaxEvents = parseInt(value);
+          PluginState.getSettings().dayMaxEvents = parseInt(value, 10);
         }
         await PluginState.saveSettings();
       });
     });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.enableBackgroundEvents.label'))
+  // Card 3: Event and header overlays
+  const overlaysCard = createSettingsCard(containerEl, {
+    heading: t('settings.appearance.overlays.title')
+  });
+
+  new Setting(overlaysCard.itemsEl)
+    .setName(t('settings.appearance.highlightCurrentOrNextEvent'))
     .setDesc(
-      createDescWithDocs(t('settings.appearance.enableBackgroundEvents.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      createDescWithDocs(t('settings.appearance.highlightCurrentOrNextEventDesc'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#interaction-ui'
+        }
       ])
     )
     .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().enableBackgroundEvents);
+      toggle.setValue(settings.highlightCurrentOrNextEvent ?? true);
+      toggle.onChange(async val => {
+        PluginState.getSettings().highlightCurrentOrNextEvent = val;
+        await PluginState.saveSettings();
+      });
+    });
+
+  new Setting(overlaysCard.itemsEl)
+    .setName(t('settings.appearance.enableBackgroundEvents.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.enableBackgroundEvents.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#global-overrides'
+        }
+      ])
+    )
+    .addToggle(toggle => {
+      toggle.setValue(settings.enableBackgroundEvents);
       toggle.onChange(async val => {
         PluginState.getSettings().enableBackgroundEvents = val;
         await PluginState.saveSettings();
       });
     });
 
-  // Show current event in status bar toggle
-  new Setting(containerEl)
-    .setName(t('settings.appearance.showEventInStatusBar.label'))
+  renderWeatherSettings(overlaysCard.itemsEl, plugin, rerender);
+
+  // Card 4: Editor and status bar
+  const editorChromeCard = createSettingsCard(containerEl, {
+    heading: t('settings.appearance.editorAndChrome.title')
+  });
+
+  new Setting(editorChromeCard.itemsEl)
+    .setName(t('settings.appearance.enableLivePreview.label'))
     .setDesc(
-      createDescWithDocs(t('settings.appearance.showEventInStatusBar.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      createDescWithDocs(t('settings.appearance.enableLivePreview.description'), [
+        { text: t('global.docs.livePreviewGuide'), path: 'user/features/live-preview/' }
       ])
     )
     .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().showEventInStatusBar);
+      toggle.setValue(settings.enableLivePreview ?? true);
       toggle.onChange(async val => {
-        PluginState.getSettings().showEventInStatusBar = val;
+        PluginState.getSettings().enableLivePreview = val;
         await PluginState.saveSettings();
+        plugin.app.workspace.updateOptions();
       });
     });
 
-  new Setting(containerEl)
-    .setName(t('settings.appearance.highlightCurrentOrNextEvent'))
+  new Setting(editorChromeCard.itemsEl)
+    .setName(t('settings.appearance.showEventInStatusBar.label'))
     .setDesc(
-      createDescWithDocs(t('settings.appearance.highlightCurrentOrNextEventDesc'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' }
+      createDescWithDocs(t('settings.appearance.showEventInStatusBar.description'), [
+        { text: t('global.docs.statusBarGuide'), path: 'user/features/statusbar/' }
       ])
     )
     .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().highlightCurrentOrNextEvent ?? true);
+      toggle.setValue(settings.showEventInStatusBar);
       toggle.onChange(async val => {
-        PluginState.getSettings().highlightCurrentOrNextEvent = val;
+        PluginState.getSettings().showEventInStatusBar = val;
         await PluginState.saveSettings();
       });
     });

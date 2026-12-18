@@ -15,6 +15,7 @@ import * as ReactDOM from 'react-dom/client';
 import { createElement } from 'react';
 import { VersionSection } from './Changelog';
 import { FullCalendarSettingTab } from '../SettingsTab';
+import { createDescWithDocs } from '../docsLinks';
 
 /**
  * Checks if the plugin version has changed and displays the "What's New" modal if necessary.
@@ -69,7 +70,15 @@ export function renderWhatsNew(
   new Setting(headerEl)
     .setName(t('settings.changelog.whatsNew'))
     .setHeading()
-    .setDesc(t('settings.changelog.versionWithNumber', { version: latestVersion.version }));
+    .setDesc(
+      createDescWithDocs(
+        t('settings.changelog.versionWithNumber', { version: latestVersion.version }),
+        [
+          { text: t('settings.changelog.whatsNewPageLink'), path: 'whats_new/' },
+          { text: t('settings.changelog.changelogPageLink'), path: 'changelog/' }
+        ]
+      )
+    );
   new Setting(headerEl).addExtraButton(button => {
     button
       .setIcon('ellipsis')

@@ -15,6 +15,7 @@
  * @license See LICENSE.md
  */
 
+import { TFile } from 'obsidian';
 import { PluginState } from './PluginState';
 import { FullCalendarSettings } from '../types/settings';
 
@@ -53,13 +54,24 @@ export default class EventCache {
 
   calendars = new Map<string, CalendarProvider<unknown>>();
   initialized = false;
-  public isBulkUpdating = false;
+  private manualBulkUpdating = false;
+  private activeBulkUpdateCount = 0;
   public enhancer: EventEnhancer;
+
+  public get isBulkUpdating(): boolean {
+    return this.manualBulkUpdating || this.activeBulkUpdateCount > 0;
+  }
+
+  public set isBulkUpdating(val: boolean) {
+    this.manualBulkUpdating = val;
+  }
 
   // Internal Handlers
   private subscriptionManager: CacheSubscriptionManager;
   private syncHandler: CacheSyncHandler;
   private mutationHandler: CacheMutationHandler;
+  private activeCalendarMutations = new Map<string, number>();
+  private calendarMutationEpoch = new Map<string, number>();
 
   constructor(plugin: FullCalendarPlugin) {
     this._plugin = plugin;
@@ -74,9 +86,50 @@ export default class EventCache {
       enhancer: this.enhancer,
       timeEngine: this.timeEngine,
       isBulkUpdating: () => this.isBulkUpdating,
-      setBulkUpdating: (val: boolean) => (this.isBulkUpdating = val),
+      setBulkUpdating: (val: boolean) => (this.manualBulkUpdating = val),
+      beginBulkUpdate: this.beginBulkUpdate.bind(this),
+      endBulkUpdate: this.endBulkUpdate.bind(this),
       flushUpdateQueue: this.flushUpdateQueue.bind(this),
       generateId: this.generateId.bind(this),
+      computeSyncKey: (event, calendarId) =>
+        PluginState.getProviderRegistry().computeSyncKeyForEvent(event, calendarId),
+      getSessionIdSync: globalIdentifier =>
+        PluginState.getProviderRegistry().getSessionIdSync?.(globalIdentifier) ?? null,
+      fileExists: targetPath => {
+        const vault = this._plugin?.app?.vault;
+        return (
+          typeof vault?.getAbstractFileByPath === 'function' &&
+          vault.getAbstractFileByPath(targetPath) instanceof TFile
+        );
+      },
+      resolveSessionId: async (calendarId, persistentId, eventHint) => {
+        const registry = PluginState.getProviderRegistry();
+        if (typeof registry.resolveSessionIdForUpdate === 'function') {
+          return registry.resolveSessionIdForUpdate(calendarId, persistentId, eventHint);
+        }
+        if (typeof registry.getSessionId === 'function') {
+          return registry.getSessionId(`${calendarId}::${persistentId}`);
+        }
+        return null;
+      },
+      putStoredEvent: ({ id, calendarId, event, location, skipMapping }) => {
+        const registry = PluginState.getProviderRegistry();
+        if (this._store.getEventById(id)) {
+          registry.removeMapping(id);
+          this._store.delete(id);
+        }
+        this._store.add({ calendarId, location, id, event });
+        if (!skipMapping) {
+          registry.addMapping(event, calendarId, id);
+        }
+      },
+      deleteStoredEvent: (id: string) => {
+        PluginState.getProviderRegistry().removeMapping(id);
+        return this._store.delete(id) !== null;
+      },
+      reassertMapping: (event, calendarId, id) => {
+        PluginState.getProviderRegistry().addMapping(event, calendarId, id);
+      },
       updateQueue: this.subscriptionManager.updateQueue
     };
 
@@ -86,7 +139,10 @@ export default class EventCache {
       ...context,
       calendars: this.calendars,
       getRecurringEventManager: this.getRecurringEventManager.bind(this),
-      getProviderForEvent: this.getProviderForEvent.bind(this)
+      getProviderForEvent: this.getProviderForEvent.bind(this),
+      beginCalendarMutation: this.beginCalendarMutation.bind(this),
+      endCalendarMutation: this.endCalendarMutation.bind(this),
+      getResetGeneration: () => this.populateGeneration
     };
     this.mutationHandler = new CacheMutationHandler(mutationContext);
   }
@@ -118,6 +174,9 @@ export default class EventCache {
   }
 
   private async onSettingsChanged(): Promise<void> {
+    if (this.isPopulating) {
+      this.reset();
+    }
     await this.populate();
     this.resync();
   }
@@ -132,10 +191,18 @@ export default class EventCache {
 
   reset(): void {
     this.initialized = false;
+    this.populateGeneration++;
     this.timeEngine.stop();
-    const infos = PluginState.getProviderRegistry().getAllSources();
+    const registry = PluginState.getProviderRegistry();
+    const infos = registry.getAllSources();
     this.calendars.clear();
     this._store.clear();
+    this.syncHandler.reset();
+    this.manualBulkUpdating = false;
+    this.activeBulkUpdateCount = 0;
+    this.activeCalendarMutations.clear();
+    this.calendarMutationEpoch.clear();
+    registry.clearIdentifierMap?.();
     this.subscriptionManager.clearUpdateQueue();
     this.populatePromise = null;
 
@@ -148,6 +215,7 @@ export default class EventCache {
       // CORRECTED: Get the pre-initialized INSTANCE for this source ID.
       const instance = PluginState.getProviderRegistry().getInstance(settingsId);
       if (instance) {
+        instance.onCacheReset?.();
         this.calendars.set(settingsId, instance);
       } else {
         console.warn(
@@ -155,9 +223,83 @@ export default class EventCache {
         );
       }
     });
+
+    this.subscriptionManager.resync();
+  }
+
+  public getResetGeneration(): number {
+    return this.populateGeneration;
+  }
+
+  public beginBulkUpdate(): () => void {
+    this.activeBulkUpdateCount++;
+    const gen = this.populateGeneration;
+    let released = false;
+    return () => {
+      if (!released && this.populateGeneration === gen) {
+        released = true;
+        this.endBulkUpdate();
+      }
+    };
+  }
+
+  public endBulkUpdate(): void {
+    this.activeBulkUpdateCount = Math.max(0, this.activeBulkUpdateCount - 1);
+  }
+
+  public beginCalendarMutation(calendarId: string): () => void {
+    this.activeCalendarMutations.set(
+      calendarId,
+      (this.activeCalendarMutations.get(calendarId) ?? 0) + 1
+    );
+    this.calendarMutationEpoch.set(
+      calendarId,
+      (this.calendarMutationEpoch.get(calendarId) ?? 0) + 1
+    );
+    const gen = this.populateGeneration;
+    let released = false;
+    return () => {
+      if (!released && this.populateGeneration === gen) {
+        released = true;
+        this.endCalendarMutation(calendarId);
+      }
+    };
+  }
+
+  public endCalendarMutation(calendarId: string): void {
+    const next = (this.activeCalendarMutations.get(calendarId) ?? 0) - 1;
+    if (next <= 0) {
+      this.activeCalendarMutations.delete(calendarId);
+    } else {
+      this.activeCalendarMutations.set(calendarId, next);
+    }
+  }
+
+  public hasActiveCalendarMutation(calendarId: string): boolean {
+    return (this.activeCalendarMutations.get(calendarId) ?? 0) > 0;
+  }
+
+  public getCalendarMutationEpoch(calendarId: string): number {
+    return this.calendarMutationEpoch.get(calendarId) ?? 0;
+  }
+
+  public bumpCalendarMutationEpoch(calendarId: string): void {
+    this.calendarMutationEpoch.set(
+      calendarId,
+      (this.calendarMutationEpoch.get(calendarId) ?? 0) + 1
+    );
   }
 
   private populatePromise: Promise<void> | null = null;
+  private populateGeneration = 0;
+
+  public get isPopulating(): boolean {
+    return this.populatePromise !== null;
+  }
+
+  public get storeRevision(): number {
+    return this._store.revision;
+  }
 
   /**
    * Populate the cache with events from all sources.
@@ -166,30 +308,40 @@ export default class EventCache {
     if (this.populatePromise) {
       return this.populatePromise;
     }
+    const gen = this.populateGeneration;
     this.populatePromise = (async () => {
       LoadDebugProfiler.startPopulate();
       try {
         await PluginState.getProviderRegistry().fetchAllByPriority(
           async (calendarId, eventsForSync) => {
+            if (gen !== this.populateGeneration) return;
             await this.syncCalendar(calendarId, eventsForSync);
           },
           async () => {
+            await this.syncHandler.whenIdle();
+            if (gen !== this.populateGeneration) return;
             // This callback runs when STAGE 1 is complete.
             // Trigger initial sync/render and map building.
             LoadDebugProfiler.startPhase('TimeEngine Setup & Map Building');
             try {
+              this.subscriptionManager.clearUpdateQueue();
               this.initialized = true;
-              PluginState.getProviderRegistry().buildMap(this._store);
               this.resync();
               await this.timeEngine.start();
             } finally {
               LoadDebugProfiler.endPhase('TimeEngine Setup & Map Building');
             }
-          }
+          },
+          () => gen !== this.populateGeneration
         );
+        if (gen === this.populateGeneration) {
+          await this.syncHandler.whenIdle();
+        }
       } finally {
-        LoadDebugProfiler.endPopulate();
-        this.populatePromise = null;
+        if (gen === this.populateGeneration) {
+          LoadDebugProfiler.endPopulate();
+          this.populatePromise = null;
+        }
       }
     })();
     return this.populatePromise;
@@ -208,7 +360,7 @@ export default class EventCache {
   }
 
   public async getSessionId(globalIdentifier: string): Promise<string | null> {
-    return PluginState.getProviderRegistry().getSessionId(globalIdentifier);
+    return PluginState.getProviderRegistry().getSessionId?.(globalIdentifier) ?? null;
   }
 
   // ====================================================================
@@ -236,10 +388,15 @@ export default class EventCache {
    * @returns EventSourceInputs for FullCalendar.
    */
   getAllEvents(): OFCEventSource[] {
+    return this.getEventsForCalendars(Array.from(this.calendars.keys()));
+  }
+
+  getEventsForCalendars(calendarIds: string[]): OFCEventSource[] {
     const result: OFCEventSource[] = [];
-    const eventsByCalendar = this._store.eventsByCalendar;
-    for (const [calId, provider] of this.calendars.entries()) {
-      const events = eventsByCalendar.get(calId) || [];
+    for (const calId of calendarIds) {
+      const provider = this.calendars.get(calId);
+      if (!provider) continue;
+      const events = this._store.getEventsInCalendar(calId) || [];
       const calendarInfo = PluginState.getProviderRegistry().getSource(calId);
       if (!calendarInfo) continue;
       const capabilities = provider.getCapabilities();
@@ -291,9 +448,17 @@ export default class EventCache {
   addEvent(
     calendarId: string,
     event: OFCEvent,
-    options?: MilestoneRecordOptions
+    options?: import('./cache/CacheMutationHandler').AddEventOptions
   ): Promise<boolean> {
     return this.mutationHandler.addEvent(calendarId, event, options);
+  }
+
+  addEventWithId(
+    calendarId: string,
+    event: OFCEvent,
+    options?: import('./cache/CacheMutationHandler').AddEventOptions
+  ): Promise<string | null> {
+    return this.mutationHandler.addEventWithId(calendarId, event, options);
   }
 
   deleteEvent(
@@ -339,6 +504,15 @@ export default class EventCache {
     newEventData?: OFCEvent
   ): Promise<void> {
     return this.mutationHandler.moveEventToCalendar(eventId, newCalendarId, newEventData);
+  }
+
+  relocateEventWithId(
+    eventId: string,
+    newCalendarId: string,
+    newEventData?: OFCEvent,
+    options?: MilestoneRecordOptions & import('../providers/Provider').RelocateEventOptions
+  ): Promise<string | null> {
+    return this.mutationHandler.relocateEventWithId(eventId, newCalendarId, newEventData, options);
   }
 
   scheduleTask(taskId: string, date: Date, allDay = true): Promise<void> {
@@ -403,12 +577,10 @@ export default class EventCache {
     affectedCalendars: string[] = []
   ): void {
     if (!this.initialized) {
-      this.isBulkUpdating = false;
+      this.subscriptionManager.clearUpdateQueue();
       return;
     }
-    this.subscriptionManager.flushUpdateQueue(toRemove, toAdd, affectedCalendars, () => {
-      this.isBulkUpdating = false;
-    });
+    this.subscriptionManager.flushUpdateQueue(toRemove, toAdd, affectedCalendars);
   }
 
   // VIEW SYNCHRONIZATION
@@ -438,8 +610,14 @@ export default class EventCache {
     calendarId: string,
     updates: {
       additions: { event: OFCEvent; location: EventLocation | null }[];
-      updates: { sessionId: string; event: OFCEvent; location: EventLocation | null }[];
+      updates: {
+        sessionId?: string;
+        persistentId?: string;
+        event: OFCEvent;
+        location: EventLocation | null;
+      }[];
       deletions: string[];
+      persistentDeletions?: string[];
     }
   ): Promise<void> {
     return this.syncHandler.processProviderUpdates(calendarId, updates);
@@ -447,9 +625,10 @@ export default class EventCache {
 
   public syncFile(
     file: { path: string },
-    newEventsWithDetails: { event: OFCEvent; location: EventLocation | null; calendarId: string }[]
+    newEventsWithDetails: { event: OFCEvent; location: EventLocation | null; calendarId: string }[],
+    managedCalendarIds?: string[]
   ): Promise<void> {
-    return this.syncHandler.syncFile(file, newEventsWithDetails);
+    return this.syncHandler.syncFile(file, newEventsWithDetails, managedCalendarIds);
   }
 
   // ====================================================================
@@ -488,15 +667,18 @@ export default class EventCache {
    * Centralized filtering and sorting of stored events.
    */
   public queryEvents(criteria: EventFilterCriteria, sorts?: EventSortCriteria[]): StoredEvent[] {
-    const allQueryable = this._store.getAllEvents().map(stored =>
+    const allStored = this._store.getAllEvents();
+    const storeById = new Map(allStored.map(s => [s.id, s]));
+    const allQueryable = allStored.map(stored =>
       EventFilterSortEngine.fromStoredEvent(stored, calId => {
         const source = PluginState.getProviderRegistry().getSource(calId);
         return source?.name || '';
       })
     );
     const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
-    const resultMap = new Map(queryResults.map(q => [q.id, q]));
-    return this._store.getAllEvents().filter(stored => resultMap.has(stored.id));
+    return queryResults
+      .map(q => storeById.get(q.id))
+      .filter((stored): stored is StoredEvent => stored !== undefined);
   }
 
   /**
@@ -507,15 +689,18 @@ export default class EventCache {
     sorts?: EventSortCriteria[]
   ): EnrichedOFCEvent[] {
     const occurrences = this.getOccurrenceCache();
-    const allQueryable = occurrences.map(occ =>
-      EventFilterSortEngine.fromEnrichedEvent(occ, calId => {
+    const allQueryable = occurrences.map(occ => {
+      const q = EventFilterSortEngine.fromEnrichedEvent(occ, calId => {
         const source = PluginState.getProviderRegistry().getSource(calId);
         return source?.name || '';
-      })
-    );
+      });
+      q.rawEvent = occ;
+      return q;
+    });
     const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
-    const resultMap = new Map(queryResults.map(q => [q.id, q]));
-    return occurrences.filter(occ => resultMap.has(occ.id));
+    return queryResults
+      .map(q => q.rawEvent as EnrichedOFCEvent | undefined)
+      .filter((occ): occ is EnrichedOFCEvent => occ !== undefined);
   }
 
   public getOccurrenceCache(): EnrichedOFCEvent[] {

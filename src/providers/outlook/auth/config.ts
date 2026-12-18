@@ -1,7 +1,8 @@
 import { FullCalendarSettings } from '../../../types/settings';
+import { DEFAULT_AUTH_PROXY_BASE_URL } from '../../utils/oauthProxyNotice';
 
 export const DEFAULT_MICROSOFT_CLIENT_ID = '611089cd-328a-4eff-8884-8b941c9e8860';
-export const DEFAULT_MICROSOFT_PROXY_BASE_URL = 'https://gcal-proxy-server.plugin-fcr.workers.dev';
+export const DEFAULT_MICROSOFT_PROXY_BASE_URL = DEFAULT_AUTH_PROXY_BASE_URL;
 
 function normalizeProxyBaseUrl(value: string): string {
   return value.trim().replace(/\/$/, '');

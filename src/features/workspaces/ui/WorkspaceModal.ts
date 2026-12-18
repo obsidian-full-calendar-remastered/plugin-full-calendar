@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { deepClone } from '../../../core/SettingsPersistence';
 import { Modal, Setting, DropdownComponent, TextComponent, ToggleComponent } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { WorkspaceSettings, generateWorkspaceId } from '../../../types/settings';
@@ -12,6 +13,24 @@ import { CalendarInfo } from '../../../types/calendar_settings';
 import { t } from '../../i18n/i18n';
 import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
+import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import {
+  DEFAULT_LIST_SPAN,
+  DEFAULT_MULTI_DAY_COUNT,
+  DEFAULT_MULTI_WEEK_COUNT,
+  DEFAULT_TIMELINE_SPAN,
+  VIEW_SPAN_KEYS,
+  clampMultiDayCount,
+  clampMultiWeekCount,
+  MAX_MULTI_DAY_COUNT,
+  MAX_MULTI_WEEK_COUNT,
+  MIN_MULTI_DAY_COUNT,
+  MIN_MULTI_WEEK_COUNT,
+  normalizeListSpan,
+  normalizeTimelineSpan,
+  type CustomUnitSpan,
+  type ViewSpanKey
+} from '../../../ui/calendar/views/ViewRegistry';
 
 export class WorkspaceModal extends Modal {
   plugin: FullCalendarPlugin;
@@ -28,6 +47,7 @@ export class WorkspaceModal extends Modal {
   private businessHoursToggle!: ToggleComponent;
   private businessHoursContainer!: HTMLElement;
   private timelineExpandedToggle!: ToggleComponent;
+  private finalizeViewSpansBeforeSave: () => void = () => {};
 
   constructor(
     plugin: FullCalendarPlugin,
@@ -37,7 +57,7 @@ export class WorkspaceModal extends Modal {
   ) {
     super(plugin.app);
     this.plugin = plugin;
-    this.workspace = { ...workspace }; // Create a copy to avoid mutating original
+    this.workspace = deepClone(workspace); // Deep copy to avoid mutating original nested objects on cancel
     this.isNew = isNew;
     this.onSave = onSave;
   }
@@ -101,19 +121,151 @@ export class WorkspaceModal extends Modal {
     const section = containerEl.createDiv({ cls: 'ofc-workspace-modal-section' });
     section.createEl('h3', { text: t('modals.workspace.sections.viewConfiguration') });
 
+    const showTimelineOptions =
+      this.workspace.enableAdvancedCategorization ??
+      PluginState.getSettings().enableAdvancedCategorization;
+
     // Desktop view
     const desktopViewOptions: { [key: string]: string } = {
-      '': t('modals.workspace.fields.desktopView.label'),
+      '': t('modals.workspace.fields.defaultCalendar.options.useDefault'),
       timeGridDay: t('settings.viewOptions.day'),
       timeGridWeek: t('settings.viewOptions.week'),
+      timeGridMultiDay: t('settings.viewOptions.multiDay'),
       dayGridMonth: t('settings.viewOptions.month'),
-      listWeek: t('settings.viewOptions.list')
+      dayGridMultiWeek: t('settings.viewOptions.multiWeek'),
+      listWeek: t('settings.viewOptions.list'),
+      listMulti: t('settings.viewOptions.multiList')
     };
 
-    if (PluginState.getSettings().enableAdvancedCategorization) {
+    if (showTimelineOptions) {
       desktopViewOptions['resourceTimelineWeek'] = t('settings.viewOptions.timelineWeek');
       desktopViewOptions['resourceTimelineDay'] = t('settings.viewOptions.timelineDay');
+      desktopViewOptions['resourceTimelineMulti'] = t('settings.viewOptions.timelineMulti');
     }
+
+    const preservedSpans = new Set<ViewSpanKey>(
+      VIEW_SPAN_KEYS.filter(key => this.workspace[key] !== undefined)
+    );
+
+    const spanTargets: {
+      view: string;
+      key: ViewSpanKey;
+      defaultVal: () => number | CustomUnitSpan;
+    }[] = [
+      {
+        view: 'dayGridMultiWeek',
+        key: 'multiWeekCount',
+        defaultVal: () => DEFAULT_MULTI_WEEK_COUNT
+      },
+      { view: 'timeGridMultiDay', key: 'multiDayCount', defaultVal: () => DEFAULT_MULTI_DAY_COUNT },
+      { view: 'listMulti', key: 'listSpan', defaultVal: () => ({ ...DEFAULT_LIST_SPAN }) },
+      {
+        view: 'resourceTimelineMulti',
+        key: 'timelineSpan',
+        defaultVal: () => ({ ...DEFAULT_TIMELINE_SPAN })
+      }
+    ];
+
+    this.finalizeViewSpansBeforeSave = () => {
+      const desktop = this.workspace.defaultView?.desktop;
+      const mobile = this.workspace.defaultView?.mobile;
+      for (const { view, key, defaultVal } of spanTargets) {
+        if (desktop === view || mobile === view) {
+          if (this.workspace[key] === undefined) {
+            (this.workspace as unknown as Record<ViewSpanKey, unknown>)[key] = defaultVal();
+          }
+        } else if (!preservedSpans.has(key)) {
+          delete this.workspace[key];
+        }
+      }
+    };
+
+    const renderCountDropdownSpan = (
+      container: HTMLElement,
+      opts: {
+        labelKey: string;
+        descKey: string;
+        optionKey: string;
+        min: number;
+        max: number;
+        value: number;
+        isViewSelected: boolean;
+        onChange: (n: number) => void;
+        onClear: () => void;
+      }
+    ) => {
+      const setting = new Setting(container)
+        .setName(t(opts.labelKey))
+        .setDesc(t(opts.descKey))
+        .addDropdown(dropdown => {
+          for (let n = opts.min; n <= opts.max; n++) {
+            dropdown.addOption(String(n), t(opts.optionKey, { count: n }));
+          }
+          dropdown.setValue(String(opts.value));
+          dropdown.onChange(val => {
+            opts.onChange(parseInt(val, 10));
+          });
+        });
+      if (!opts.isViewSelected) {
+        setting.addExtraButton(btn => {
+          btn
+            .setIcon('cross')
+            .setTooltip(t('modals.workspace.fields.spanResetTooltip'))
+            .onClick(opts.onClear);
+        });
+      }
+    };
+
+    const renderUnitCountSpan = (
+      container: HTMLElement,
+      opts: {
+        labelKey: string;
+        descKey: string;
+        span: CustomUnitSpan;
+        normalize: (s?: CustomUnitSpan) => CustomUnitSpan;
+        isViewSelected: boolean;
+        onChange: (next: CustomUnitSpan) => void;
+        onClear: () => void;
+      }
+    ) => {
+      let currentSpan = opts.span;
+      let countInput!: TextComponent;
+      const setting = new Setting(container)
+        .setName(t(opts.labelKey))
+        .setDesc(t(opts.descKey))
+        .addDropdown(dropdown => {
+          dropdown.addOption('week', t('modals.workspace.fields.listSpan.weeksOption'));
+          dropdown.addOption('day', t('modals.workspace.fields.listSpan.daysOption'));
+          dropdown.setValue(currentSpan.unit);
+          dropdown.onChange(value => {
+            const unit = value === 'day' ? 'day' : 'week';
+            currentSpan = opts.normalize({ unit, count: currentSpan.count });
+            opts.onChange(currentSpan);
+            countInput.setValue(String(currentSpan.count));
+          });
+        })
+        .addText(text => {
+          countInput = text;
+          text.setValue(String(currentSpan.count)).onChange(value => {
+            const parsed = parseInt(value, 10);
+            if (Number.isFinite(parsed)) {
+              currentSpan = opts.normalize({ unit: currentSpan.unit, count: parsed });
+              opts.onChange(currentSpan);
+            }
+          });
+          text.inputEl.addEventListener('blur', () => {
+            text.setValue(String(currentSpan.count));
+          });
+        });
+      if (!opts.isViewSelected) {
+        setting.addExtraButton(btn => {
+          btn
+            .setIcon('cross')
+            .setTooltip(t('modals.workspace.fields.spanResetTooltip'))
+            .onClick(opts.onClear);
+        });
+      }
+    };
 
     new Setting(section)
       .setName(t('modals.workspace.fields.desktopView.label'))
@@ -127,17 +279,28 @@ export class WorkspaceModal extends Modal {
         dropdown.onChange(value => {
           if (!this.workspace.defaultView) this.workspace.defaultView = {};
           this.workspace.defaultView.desktop = value || undefined;
+          renderContextualSpanControls();
         });
       });
 
     // Mobile view
     const mobileViewOptions: { [key: string]: string } = {
-      '': t('modals.workspace.fields.desktopView.label'),
+      '': t('modals.workspace.fields.defaultCalendar.options.useDefault'),
       dayGridMonth: t('settings.viewOptions.month'),
+      dayGridMultiWeek: t('settings.viewOptions.multiWeek'),
       timeGrid3Days: t('settings.viewOptions.threeDays'),
+      timeGridMultiDay: t('settings.viewOptions.multiDay'),
+      timeGridWeek: t('settings.viewOptions.week'),
       timeGridDay: t('settings.viewOptions.day'),
-      listWeek: t('settings.viewOptions.list')
+      listWeek: t('settings.viewOptions.list'),
+      listMulti: t('settings.viewOptions.multiList')
     };
+
+    if (showTimelineOptions) {
+      mobileViewOptions['resourceTimelineWeek'] = t('settings.viewOptions.timelineWeek');
+      mobileViewOptions['resourceTimelineDay'] = t('settings.viewOptions.timelineDay');
+      mobileViewOptions['resourceTimelineMulti'] = t('settings.viewOptions.timelineMulti');
+    }
 
     new Setting(section)
       .setName(t('modals.workspace.fields.mobileView.label'))
@@ -151,8 +314,99 @@ export class WorkspaceModal extends Modal {
         dropdown.onChange(value => {
           if (!this.workspace.defaultView) this.workspace.defaultView = {};
           this.workspace.defaultView.mobile = value || undefined;
+          renderContextualSpanControls();
         });
       });
+
+    const spanConfigContainer = section.createDiv({ cls: 'ofc-workspace-span-settings' });
+    const renderContextualSpanControls = () => {
+      spanConfigContainer.empty();
+
+      const desktopView = this.workspace.defaultView?.desktop;
+      const mobileView = this.workspace.defaultView?.mobile;
+      const isSelected = (viewName: string) => desktopView === viewName || mobileView === viewName;
+
+      if (isSelected('dayGridMultiWeek') || this.workspace.multiWeekCount !== undefined) {
+        renderCountDropdownSpan(spanConfigContainer, {
+          labelKey: 'modals.workspace.fields.multiWeekCount.label',
+          descKey: 'modals.workspace.fields.multiWeekCount.description',
+          optionKey: 'modals.workspace.fields.multiWeekCount.weeksOption',
+          min: MIN_MULTI_WEEK_COUNT,
+          max: MAX_MULTI_WEEK_COUNT,
+          value: clampMultiWeekCount(this.workspace.multiWeekCount),
+          isViewSelected: isSelected('dayGridMultiWeek'),
+          onChange: n => {
+            preservedSpans.add('multiWeekCount');
+            this.workspace.multiWeekCount = clampMultiWeekCount(n);
+          },
+          onClear: () => {
+            preservedSpans.delete('multiWeekCount');
+            this.workspace.multiWeekCount = undefined;
+            renderContextualSpanControls();
+          }
+        });
+      }
+
+      if (isSelected('timeGridMultiDay') || this.workspace.multiDayCount !== undefined) {
+        renderCountDropdownSpan(spanConfigContainer, {
+          labelKey: 'modals.workspace.fields.multiDayCount.label',
+          descKey: 'modals.workspace.fields.multiDayCount.description',
+          optionKey: 'modals.workspace.fields.multiDayCount.daysOption',
+          min: MIN_MULTI_DAY_COUNT,
+          max: MAX_MULTI_DAY_COUNT,
+          value: clampMultiDayCount(this.workspace.multiDayCount),
+          isViewSelected: isSelected('timeGridMultiDay'),
+          onChange: n => {
+            preservedSpans.add('multiDayCount');
+            this.workspace.multiDayCount = clampMultiDayCount(n);
+          },
+          onClear: () => {
+            preservedSpans.delete('multiDayCount');
+            this.workspace.multiDayCount = undefined;
+            renderContextualSpanControls();
+          }
+        });
+      }
+
+      if (isSelected('listMulti') || this.workspace.listSpan !== undefined) {
+        renderUnitCountSpan(spanConfigContainer, {
+          labelKey: 'modals.workspace.fields.listSpan.label',
+          descKey: 'modals.workspace.fields.listSpan.description',
+          span: normalizeListSpan(this.workspace.listSpan),
+          normalize: normalizeListSpan,
+          isViewSelected: isSelected('listMulti'),
+          onChange: next => {
+            preservedSpans.add('listSpan');
+            this.workspace.listSpan = next;
+          },
+          onClear: () => {
+            preservedSpans.delete('listSpan');
+            this.workspace.listSpan = undefined;
+            renderContextualSpanControls();
+          }
+        });
+      }
+
+      if (isSelected('resourceTimelineMulti') || this.workspace.timelineSpan !== undefined) {
+        renderUnitCountSpan(spanConfigContainer, {
+          labelKey: 'modals.workspace.fields.timelineSpan.label',
+          descKey: 'modals.workspace.fields.timelineSpan.description',
+          span: normalizeTimelineSpan(this.workspace.timelineSpan),
+          normalize: normalizeTimelineSpan,
+          isViewSelected: isSelected('resourceTimelineMulti'),
+          onChange: next => {
+            preservedSpans.add('timelineSpan');
+            this.workspace.timelineSpan = next;
+          },
+          onClear: () => {
+            preservedSpans.delete('timelineSpan');
+            this.workspace.timelineSpan = undefined;
+            renderContextualSpanControls();
+          }
+        });
+      }
+    };
+    renderContextualSpanControls();
 
     // Default date
     createDateAnchorSetting(section, {
@@ -184,7 +438,14 @@ export class WorkspaceModal extends Modal {
     // Visible calendars
     new Setting(section)
       .setName(t('modals.workspace.fields.visibleCalendars.label'))
-      .setDesc(t('modals.workspace.fields.visibleCalendars.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.visibleCalendars.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/settings/workspaces/#workspace-configuration-overrides'
+          }
+        ])
+      )
       .setClass('ofc-workspace-calendar-filter');
 
     this.visibleCalendarsContainer = section.createDiv({
@@ -195,7 +456,14 @@ export class WorkspaceModal extends Modal {
     // Default calendar for new events, overriding the global setting.
     new Setting(section)
       .setName(t('modals.workspace.fields.defaultCalendar.label'))
-      .setDesc(t('modals.workspace.fields.defaultCalendar.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.defaultCalendar.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/views/workspaces/#workspace-default-calendar'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown.addOption('', t('modals.workspace.fields.defaultCalendar.options.useDefault'));
         listWritableCalendars().forEach(calendar => {
@@ -357,7 +625,14 @@ export class WorkspaceModal extends Modal {
 
     new Setting(section)
       .setName(t('modals.workspace.fields.basisQueryPath.label'))
-      .setDesc(t('modals.workspace.fields.basisQueryPath.description'))
+      .setDesc(
+        createDescWithDocs(t('modals.workspace.fields.basisQueryPath.description'), [
+          {
+            text: t('global.docs.workspacesGuide'),
+            path: 'user/views/workspaces/#advanced-bases-filtering'
+          }
+        ])
+      )
       .addText(text => {
         text
           .setPlaceholder(t('modals.workspace.baseFilePlaceholder'))
@@ -405,7 +680,14 @@ export class WorkspaceModal extends Modal {
     if (PluginState.getSettings().enableAdvancedCategorization) {
       new Setting(section)
         .setName(t('modals.workspace.fields.timelineCategories.label'))
-        .setDesc(t('modals.workspace.fields.timelineCategories.description'))
+        .setDesc(
+          createDescWithDocs(t('modals.workspace.fields.timelineCategories.description'), [
+            {
+              text: t('global.docs.timelineView'),
+              path: 'user/views/timeline_view/#how-to-use-timeline-view'
+            }
+          ])
+        )
         .addDropdown(dropdown => {
           dropdown.addOption(
             '',
@@ -667,6 +949,7 @@ export class WorkspaceModal extends Modal {
       button => {
         button.addEventListener('click', () => {
           if (this.validateWorkspace()) {
+            this.finalizeViewSpansBeforeSave();
             // Normalization to runtime IDs is no longer needed.
             if (this.workspace.categoryFilter) {
               const deduped = Array.from(new Set(this.workspace.categoryFilter.categories || []));

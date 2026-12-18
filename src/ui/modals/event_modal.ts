@@ -27,6 +27,7 @@ import { TFile } from 'obsidian';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { EditEvent } from './EditEvent';
 import { EventDetails } from './EventDetails';
+import { findRecurringMasterSessionIdInEntries } from '../../features/recur_events/recurringMasterLookup';
 import FullCalendarPlugin from '../../main';
 import { ConfirmModal } from './ConfirmModal';
 import { openOrCreateLinkedNote } from '../../utils/eventActions';
@@ -65,14 +66,16 @@ export function launchCreateModal(
           try {
             // Note: The data source layer is now responsible for constructing the full title.
             // The `data` object here has a clean title and category.
-            await PluginState.getCache().addEvent(calendarId, data);
+            const created = await PluginState.getCache().addEvent(calendarId, data);
+            if (created) {
+              closeModal();
+            }
           } catch (e) {
             if (e instanceof Error) {
               showNotice(t('modals.editEvent.errors.createError', { message: e.message }));
               console.error(e);
             }
           }
-          closeModal();
         },
         mode: 'create'
       })
@@ -123,7 +126,11 @@ export function launchEditModal(
       const instance = PluginState.getProviderRegistry().getInstance(info.id);
       if (!instance) return null;
       const capabilities = instance.getCapabilities();
-      if (!capabilities.canEdit && !capabilities.canCreate) return null;
+      if (info.id === calId) {
+        if (!capabilities.canEdit) return null;
+      } else if (!capabilities.canCreate || capabilities.hasCustomEditUI) {
+        return null;
+      }
 
       return {
         id: info.id,
@@ -134,6 +141,10 @@ export function launchEditModal(
     .filter((c): c is NonNullable<typeof c> => !!c);
 
   const calIdx = calendars.findIndex(({ id }) => id === calId);
+  if (calIdx === -1) {
+    launchEventDetailsModal(plugin, eventId, instanceDate);
+    return;
+  }
   const availableCategories = PluginState.getCache().getAllCategories();
 
   new ReactModal(plugin.app, closeModal => {
@@ -144,10 +155,55 @@ export function launchEditModal(
         t('modals.editEvent.confirmations.editParentMessage'),
         () => {
           void (async () => {
-            if (eventToEdit.type === 'single' && eventToEdit.recurringEventId) {
-              const parentLocalId = eventToEdit.recurringEventId;
-              const parentGlobalId = `${calId}::${parentLocalId}`; // <-- CHANGE calendarId to calId
-              const parentSessionId = await PluginState.getCache().getSessionId(parentGlobalId);
+            if (
+              eventToEdit.type === 'single' &&
+              (eventToEdit.recurringEventId || eventToEdit.recurrenceId)
+            ) {
+              const cache = PluginState.getCache();
+              const source = PluginState.getProviderRegistry().getSource(calId);
+              const candidateLocalIds = new Set<string>();
+              if (eventToEdit.recurringEventId) {
+                candidateLocalIds.add(eventToEdit.recurringEventId);
+                if (
+                  source &&
+                  'directory' in source &&
+                  typeof source.directory === 'string' &&
+                  source.directory
+                ) {
+                  const normalizedDir = source.directory.replace(/\/+$/, '');
+                  candidateLocalIds.add(`${normalizedDir}/${eventToEdit.recurringEventId}`);
+                }
+              }
+              if (eventToEdit.uid) {
+                candidateLocalIds.add(eventToEdit.uid);
+              }
+
+              let parentSessionId: string | null = null;
+              for (const localId of candidateLocalIds) {
+                const candidateSessionId = await cache.getSessionId(`${calId}::${localId}`);
+                if (candidateSessionId && candidateSessionId !== eventId) {
+                  parentSessionId = candidateSessionId;
+                  break;
+                }
+              }
+
+              if (!parentSessionId) {
+                const calendarEntries = (
+                  cache.getAllEvents().find(entry => entry.id === calId)?.events ?? []
+                ).map(entry => ({
+                  id: entry.id,
+                  calendarId: calId,
+                  event: entry.event,
+                  location: cache.store.getEventDetails?.(entry.id)?.location ?? null
+                }));
+                parentSessionId = findRecurringMasterSessionIdInEntries(
+                  calendarEntries,
+                  calId,
+                  eventToEdit,
+                  eventId
+                );
+              }
+
               if (parentSessionId) {
                 closeModal();
                 launchEditModal(plugin, parentSessionId);
@@ -180,8 +236,12 @@ export function launchEditModal(
                 newCalendarSettingsId,
                 data
               );
+              closeModal();
             } else {
-              await PluginState.getCache().updateEventWithId(eventId, data);
+              const updated = await PluginState.getCache().updateEventWithId(eventId, data);
+              if (updated) {
+                closeModal();
+              }
             }
           } catch (e) {
             if (e instanceof Error) {
@@ -189,7 +249,6 @@ export function launchEditModal(
               console.error(e);
             }
           }
-          closeModal();
         },
         open: async () => {
           if (location) {

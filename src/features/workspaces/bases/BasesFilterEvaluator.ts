@@ -5,15 +5,16 @@
  */
 
 import { TFile, MetadataCache } from 'obsidian';
+import { isMarkdownFile, isPathInFolder } from '../../../utils/vaultPathUtils';
 
 export interface BaseFilter {
   or?: (BaseFilter | string)[];
   and?: (BaseFilter | string)[];
-  not?: (BaseFilter | string)[];
+  not?: BaseFilter | string | (BaseFilter | string)[];
 }
 
 export interface BaseFile {
-  filters?: BaseFilter | (BaseFilter | string)[];
+  filters?: BaseFilter | string | (BaseFilter | string)[];
   views?: unknown[];
   properties?: unknown;
 }
@@ -89,14 +90,23 @@ export function evaluateBaseFilter(
     return evaluateBaseFilterString(filter, file, metadataCache, context);
   }
 
-  if (filter.or) {
-    return filter.or.some(f => evaluateBaseFilter(f, file, metadataCache, context));
+  if (
+    Array.isArray(filter.or) &&
+    !filter.or.some(f => evaluateBaseFilter(f, file, metadataCache, context))
+  ) {
+    return false;
   }
-  if (filter.and) {
-    return filter.and.every(f => evaluateBaseFilter(f, file, metadataCache, context));
+  if (
+    Array.isArray(filter.and) &&
+    !filter.and.every(f => evaluateBaseFilter(f, file, metadataCache, context))
+  ) {
+    return false;
   }
-  if (filter.not) {
-    return !filter.not.some(f => evaluateBaseFilter(f, file, metadataCache, context));
+  if (filter.not !== undefined) {
+    const notList = Array.isArray(filter.not) ? filter.not : [filter.not];
+    if (notList.some(f => evaluateBaseFilter(f, file, metadataCache, context))) {
+      return false;
+    }
   }
   return true; // Default to true for empty filter object
 }
@@ -105,91 +115,118 @@ export function evaluateBaseFilter(
  * Evaluates a single string-based filter statement.
  */
 export function evaluateBaseFilterString(
-  statement: string,
+  rawStatement: string,
   file: TFile,
   metadataCache: MetadataCache,
   context?: FilterContext
 ): boolean {
+  const trimmed = rawStatement.trim();
+  if (!trimmed) {
+    return true;
+  }
+  if (trimmed.startsWith('!') && !trimmed.startsWith('!=')) {
+    return !evaluateBaseFilterString(trimmed.slice(1), file, metadataCache, context);
+  }
+  const statement = trimmed;
   const cache = metadataCache.getFileCache(file);
   const tags = getTagsFromCache(cache || {});
 
-  // 1. Tag checks: file.hasTag("tag")
+  // 1. Tag checks: file.hasTag("tag") or file.hasTag('tag')
   if (statement.includes('file.hasTag')) {
-    const match = statement.match(/file\.hasTag\("([^"]+)"\)/);
+    const match = statement.match(/file\.hasTag\(\s*["']([^"']+)["']\s*\)/);
     if (match) {
-      const tag = match[1];
-      return tags.some(t => t === tag || t === `#${tag}`);
+      const rawTag = match[1].replace(/^#/, '');
+      return tags.some(t => {
+        const norm = t.replace(/^#/, '');
+        return norm === rawTag || norm.startsWith(`${rawTag}/`);
+      });
     }
   }
 
-  // 2. Folder checks: file.inFolder("folder")
+  // 2. Folder checks: file.inFolder("folder") or file.inFolder('folder')
   if (statement.includes('file.inFolder')) {
-    const match = statement.match(/file\.inFolder\("([^"]+)"\)/);
+    const match = statement.match(/file\.inFolder\(\s*["']([^"']+)["']\s*\)/);
     if (match) {
-      const folder = match[1];
-      return file.path.startsWith(folder);
+      return isPathInFolder(file.path, match[1]);
     }
   }
 
-  // 3. Extension checks: file.ext == "md"
+  // 3. Extension checks: file.ext == "md" or file.ext != "md"
   if (statement.includes('file.ext')) {
-    if (statement.includes('"md"')) {
-      return file.extension === 'md';
+    const extMatch = statement.match(/file\.ext\s*(!==?|===?)\s*["']([^"']+)["']/);
+    if (extMatch) {
+      const op = extMatch[1];
+      const expectedExt = extMatch[2];
+      const isMatch = expectedExt === 'md' ? isMarkdownFile(file) : file.extension === expectedExt;
+      return op.startsWith('!') ? !isMatch : isMatch;
     }
   }
 
   // 4. Context variables checks (e.g. file.calendarId, file.calendarName, file.category, file.subCategory)
   if (context) {
     if (statement.includes('file.calendarId')) {
-      const match = statement.match(/file\.calendarId\s*==?\s*"([^"]+)"/);
-      if (match) return context.calendarId === match[1];
+      const match = statement.match(/file\.calendarId\s*(!==?|===?)\s*["']([^"']+)["']/);
+      if (match) {
+        const isMatch = context.calendarId === match[2];
+        return match[1].startsWith('!') ? !isMatch : isMatch;
+      }
     }
     if (statement.includes('file.calendarName')) {
-      const match = statement.match(/file\.calendarName\s*==?\s*"([^"]+)"/);
-      if (match) return context.calendarName === match[1];
+      const match = statement.match(/file\.calendarName\s*(!==?|===?)\s*["']([^"']+)["']/);
+      if (match) {
+        const isMatch = context.calendarName === match[2];
+        return match[1].startsWith('!') ? !isMatch : isMatch;
+      }
     }
     if (statement.includes('file.category')) {
-      const match = statement.match(/file\.category\s*==?\s*"([^"]+)"/);
-      if (match) return context.category === match[1];
+      const match = statement.match(/file\.category\s*(!==?|===?)\s*["']([^"']+)["']/);
+      if (match) {
+        const isMatch = context.category === match[2];
+        return match[1].startsWith('!') ? !isMatch : isMatch;
+      }
     }
     if (statement.includes('file.subCategory')) {
-      const match = statement.match(/file\.subCategory\s*==?\s*"([^"]+)"/);
-      if (match) return context.subCategory === match[1];
+      const match = statement.match(/file\.subCategory\s*(!==?|===?)\s*["']([^"']+)["']/);
+      if (match) {
+        const isMatch = context.subCategory === match[2];
+        return match[1].startsWith('!') ? !isMatch : isMatch;
+      }
     }
   }
 
-  // 5. Property comparisons (e.g. status == "done", isTask == true, priority > 3)
+  // 5. Property comparisons (e.g. status == "done", status != "done", isTask == true, priority > 3)
   const frontmatter = (cache?.frontmatter || {}) as Record<string, unknown>;
 
-  // Equals comparison (handles strings, booleans, and numbers)
-  const eqMatch = statement.match(/^([a-zA-Z0-9_.-]+)\s*==?\s*(?:"([^"]+)"|([a-zA-Z0-9_-]+))$/);
+  const eqMatch = statement.match(
+    /^([a-zA-Z0-9_.-]+)\s*(!==?|===?)\s*(?:"([^"]+)"|'([^']+)'|([a-zA-Z0-9_-]+))$/
+  );
   if (eqMatch) {
     const propName = eqMatch[1];
-    const stringVal = eqMatch[2];
-    const rawVal = eqMatch[3];
+    const op = eqMatch[2];
+    const isNegated = op.startsWith('!');
+    const stringVal = eqMatch[3] ?? eqMatch[4];
+    const rawVal = eqMatch[5];
 
     const expectedVal = stringVal !== undefined ? stringVal : rawVal;
     const actualVal = frontmatter[propName];
 
-    if (actualVal === undefined || actualVal === null) {
-      return false;
+    let isMatch = false;
+    if (actualVal !== undefined && actualVal !== null) {
+      if (expectedVal === 'true') {
+        isMatch = actualVal === true;
+      } else if (expectedVal === 'false') {
+        isMatch = actualVal === false;
+      } else if (!isNaN(Number(expectedVal)) && typeof actualVal === 'number') {
+        isMatch = actualVal === Number(expectedVal);
+      } else if (
+        typeof actualVal === 'string' ||
+        typeof actualVal === 'number' ||
+        typeof actualVal === 'boolean'
+      ) {
+        isMatch = String(actualVal) === expectedVal;
+      }
     }
-
-    if (expectedVal === 'true') return actualVal === true;
-    if (expectedVal === 'false') return actualVal === false;
-
-    if (!isNaN(Number(expectedVal)) && typeof actualVal === 'number') {
-      return actualVal === Number(expectedVal);
-    }
-
-    if (
-      typeof actualVal === 'string' ||
-      typeof actualVal === 'number' ||
-      typeof actualVal === 'boolean'
-    ) {
-      return String(actualVal) === expectedVal;
-    }
-    return false;
+    return isNegated ? !isMatch : isMatch;
   }
 
   // Inequality comparisons (e.g. priority > 3, priority <= 5)
@@ -198,9 +235,18 @@ export function evaluateBaseFilterString(
     const propName = ineqMatch[1];
     const operator = ineqMatch[2];
     const expectedNum = Number(ineqMatch[3]);
-    const actualVal = Number(frontmatter[propName]);
+    const rawProp = frontmatter[propName];
+    if (
+      rawProp === undefined ||
+      rawProp === null ||
+      rawProp === '' ||
+      typeof rawProp === 'boolean'
+    ) {
+      return false;
+    }
+    const actualVal = Number(rawProp);
 
-    if (isNaN(actualVal) || frontmatter[propName] === undefined) {
+    if (isNaN(actualVal)) {
       return false;
     }
 

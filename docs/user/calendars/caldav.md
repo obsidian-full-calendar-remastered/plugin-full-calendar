@@ -18,7 +18,7 @@ Calendars are automatically re-fetched from their source at most every five minu
 - **Locations:** The event modal's location field maps to the iCalendar `LOCATION` property. Locations imported from the server remain attached after drag, resize, or edit operations; locations entered in Full Calendar are written back for both events and tasks.
 - **Video Conferencing & Links:** Automatically parses the RFC 7986 `CONFERENCE` property and Microsoft Teams/Skype meeting URLs, mapping them into the event's location or description. All meeting links and general URLs are rendered as clickable hyperlinks in the [Event Details modal](../events/manage.md#video-conference--linkification-support). For details, see [Video Conference & Linkification Support](../events/manage.md#video-conference--linkification-support).
 - **Task Support (VTODO):** Mixed CalDAV sources read both events and tasks. Turning a single event into a task writes a `VTODO`; removing task status changes it back to a `VEVENT`. Editing, moving, or renaming an imported task keeps it a `VTODO`, including date-only and scheduled tasks, while preserving server-specific task properties. For isolated task/reminder collections, completion controls, and stricter task-only validation, use the dedicated [CalDAV Tasks](caldav-tasks.md) source.
-- **Timezones:** Events and tasks are parsed with their source timezone and converted to your Display Timezone for viewing.
+- **Timezones:** Events and tasks are parsed with their source timezone and converted to your Display Timezone for viewing. Outgoing CalDAV event (`VEVENT`) and task (`VTODO`) writes embed matching RFC 5545 `VTIMEZONE` components alongside `TZID` parameters for compatibility with strict CalDAV servers (including Synology Calendar, DAViCal, Nextcloud, Fastmail, and iCloud).
 - **Cancellations:** Cancellations/exceptions present on the server are respected.
 - **Display Mode Persistence (`X-OFC-DISPLAY`)**: Custom display modes (`background`, `inverse-background`, `list-item`, `block`) are stored on `VEVENT` components using the standard `X-OFC-DISPLAY` property, preserving background styling through CalDAV synchronizations.
 - **Recurring exceptions & Identity Retention:** Moving an occurrence creates an exception in the original CalDAV resource with canonical `RECURRENCE-ID` TZID parameters and shared server `href` attributes. Exceptions can be moved repeatedly without decoupling from the parent series.
@@ -98,7 +98,7 @@ caldav.fastmail.com
 
 or `https://caldav.fastmail.com/`.
 
-Full Calendar will automatically discover your principal and query your calendar home set using standard CalDAV auto-discovery (RFC 5397 / RFC 4791). Both your event calendars and all your Apple Reminders / task categories (*Habits*, *Work*, *Personal*, etc.) will be found and presented for selection.
+Full Calendar will automatically discover your principal and query your calendar home set using standard CalDAV auto-discovery (RFC 5397 / RFC 4791). Both your event calendars and all your task lists (*Habits*, *Work*, *Personal*, etc.) will be found and presented for selection.
 
 If you prefer to connect directly to a specific collection without discovery, check **Manual collection URL** and provide the direct collection URL.
 

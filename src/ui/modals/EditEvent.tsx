@@ -20,6 +20,23 @@ import { parseSubcategoryTitle } from '../../features/category/categoryParser';
 import { t } from '../../features/i18n/i18n';
 import { setIcon } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
+import {
+  resolveProviderSupportsMultiDay,
+  resolveProviderSupportsRecurrence,
+  resolveProviderSupportsTimedEvents,
+  resolveProviderTaskSupport
+} from '../../providers/Provider';
+import { showNotice } from '../../utils/showNotice';
+import {
+  DEFAULT_TIMED_END_TIME,
+  DEFAULT_TIMED_START_TIME,
+  computeDefaultTimedEnd,
+  isEndBeforeStart,
+  normalizeTimeString,
+  shiftEndDatePreservingSpan,
+  toHtmlTimeInputValue
+} from '../../utils/eventTimeUtils';
+import { normalizeRRuleUntil } from '../../providers/utils/recurrenceRule';
 
 const Icon = ({ name }: { name: string }) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -73,16 +90,31 @@ const DaySelect = ({
           code={code}
           label={label}
           isSelected={days.includes(code)}
-          onClick={() =>
-            days.includes(code) ? onChange(days.filter(c => c !== code)) : onChange([code, ...days])
-          }
+          onClick={() => {
+            if (days.includes(code)) {
+              if (days.length > 1) {
+                onChange(days.filter(c => c !== code));
+              }
+            } else {
+              onChange([code, ...days]);
+            }
+          }}
         />
       ))}
     </div>
   );
 };
 
-type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly';
+const WEEKDAY_CODES = ['U', 'M', 'T', 'W', 'R', 'F', 'S'] as const;
+type WeekdayCode = (typeof WEEKDAY_CODES)[number];
+
+function getDefaultWeekdayCode(isoDate: string): WeekdayCode {
+  const dt = isoDate ? DateTime.fromISO(isoDate, { zone: 'utc' }) : DateTime.now();
+  const validDt = dt.isValid ? dt : DateTime.now();
+  return WEEKDAY_CODES[validDt.weekday % 7];
+}
+
+type RecurrenceType = 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'rrule';
 
 interface EditEventProps {
   submit: (frontmatter: OFCEvent, calendarIndex: number) => Promise<void>;
@@ -139,6 +171,9 @@ export function computeSubmittedAlarms(
 }
 
 function getInitialRecurrenceType(event?: Partial<OFCEvent>): RecurrenceType {
+  if (event?.type === 'rrule') {
+    return 'rrule';
+  }
   if (event?.type !== 'recurring') {
     return 'none';
   }
@@ -151,7 +186,7 @@ function getInitialRecurrenceType(event?: Partial<OFCEvent>): RecurrenceType {
   if (event.month) {
     return 'yearly';
   }
-  if (event.dayOfMonth) {
+  if (event.dayOfMonth || event.repeatOn) {
     return 'monthly';
   }
   return 'none';
@@ -171,50 +206,66 @@ export const EditEvent = ({
   onAttemptEditInherited,
   mode
 }: EditEventProps) => {
-  const isChildOverride = !!initialEvent?.recurringEventId;
+  const isChildOverride = Boolean(initialEvent?.recurringEventId || initialEvent?.recurrenceId);
 
   const disabledTooltip = t('modals.editEvent.tooltips.inheritedProperty'); // Update tooltip
 
-  const [date, setDate] = useState(
-    initialEvent
-      ? initialEvent.type === 'single'
-        ? initialEvent.date
-        : initialEvent.type === 'recurring'
-          ? initialEvent.startRecur
-          : initialEvent.type === 'rrule'
-            ? initialEvent.startDate
-            : ''
-      : ''
-  );
-  const [endDate] = useState(
-    initialEvent && initialEvent.type === 'single' ? initialEvent.endDate : undefined
-  );
-  const [startTime, setStartTime] = useState(
-    initialEvent?.allDay === false ? initialEvent.startTime || '' : ''
-  );
-  const [endTime, setEndTime] = useState(
-    initialEvent?.allDay === false ? initialEvent.endTime || '' : ''
-  );
+  const initialStartDate = initialEvent
+    ? initialEvent.type === 'single'
+      ? initialEvent.date
+      : initialEvent.type === 'recurring'
+        ? initialEvent.startRecur
+        : initialEvent.type === 'rrule'
+          ? initialEvent.startDate
+          : ''
+    : '';
+  const initialStartTime =
+    initialEvent?.allDay === false ? toHtmlTimeInputValue(initialEvent.startTime) : '';
+  const initialEndTime =
+    initialEvent?.allDay === false ? toHtmlTimeInputValue(initialEvent.endTime) : '';
+  const rawInitialEndDate =
+    (initialEvent && 'endDate' in initialEvent && initialEvent.endDate) || initialStartDate || '';
+  // Normalize legacy overnight/midnight-ended events (e.g., dragged 22:00 -> 00:00 with endDate: null)
+  // so opening and saving them in the modal does not fail endBeforeStart validation.
+  const initialEndDate =
+    initialEvent?.allDay === false &&
+    initialStartDate &&
+    !(initialEvent && 'endDate' in initialEvent && initialEvent.endDate) &&
+    initialStartTime &&
+    initialEndTime &&
+    isEndBeforeStart({
+      startDate: initialStartDate,
+      endDate: initialStartDate,
+      allDay: false,
+      startTime: initialStartTime,
+      endTime: initialEndTime
+    })
+      ? DateTime.fromISO(initialStartDate, { zone: 'utc' }).plus({ days: 1 }).toISODate() ||
+        rawInitialEndDate
+      : rawInitialEndDate;
+  const [date, setDate] = useState(initialStartDate || '');
+  const [endDate, setEndDate] = useState(initialEndDate);
+  const [startTime, setStartTime] = useState(initialStartTime);
+  const [endTime, setEndTime] = useState(initialEndTime);
   const [title, setTitle] = useState(initialEvent?.title || '');
   const [category, setCategory] = useState(initialEvent?.category || '');
   const [location, setLocation] = useState(initialEvent?.location || '');
   const [description, setDescription] = useState(initialEvent?.description || '');
-  // const [isRecurring, setIsRecurring] = useState(initialEvent?.type === 'recurring' || false);
+  const isRruleEvent = initialEvent?.type === 'rrule';
   const [recurrenceType, setRecurrenceType] = useState<RecurrenceType>(
     getInitialRecurrenceType(initialEvent)
   );
-  const isRecurring = recurrenceType !== 'none';
   const [allDay, setAllDay] = useState(initialEvent?.allDay || false);
   const [calendarIndex, setCalendarIndex] = useState(defaultCalendarIndex);
   const calendarOptions = getEventCalendarOptions(calendars);
-  const [isTask, setIsTask] = useState(
+  const initialWasTask = Boolean(
     (initialEvent?.type === 'single' &&
-      initialEvent.completed !== undefined &&
-      initialEvent.completed !== null) ||
-      (initialEvent?.type === 'recurring' && initialEvent.isTask) ||
-      (initialEvent?.type === 'rrule' && initialEvent.isTask) ||
-      false
+      ((initialEvent.completed !== undefined && initialEvent.completed !== null) ||
+        initialEvent.isTask)) ||
+    (initialEvent?.type === 'recurring' && initialEvent.isTask) ||
+    (initialEvent?.type === 'rrule' && initialEvent.isTask)
   );
+  const [isTask, setIsTask] = useState(initialWasTask);
   const [complete, setComplete] = useState(
     initialEvent?.type === 'single' && initialEvent.completed
   );
@@ -253,13 +304,22 @@ export const EditEvent = ({
     initialEvent?.type === 'recurring' ? initialEvent.repeatOn?.weekday || 0 : 0
   );
   // END ADDITION
-  const initialDisplay =
-    initialEvent?.display === 'inverse-background' ? 'auto' : (initialEvent?.display ?? 'auto');
-  const [display, setDisplay] = useState<'auto' | 'block' | 'list-item' | 'background' | 'none'>(
-    initialDisplay
-  );
+  const initialDisplay: NonNullable<OFCEvent['display']> = initialEvent?.display ?? 'auto';
+  const [display, setDisplay] = useState<NonNullable<OFCEvent['display']>>(initialDisplay);
 
   const titleRef = useRef<HTMLInputElement>(null);
+  const endDateRef = useRef<HTMLInputElement>(null);
+  const startTimeRef = useRef<HTMLInputElement>(null);
+  const endTimeRef = useRef<HTMLInputElement>(null);
+  // Tracks whether the user intentionally cleared endTime (or opened an existing open-ended timed event)
+  // so we never fight them by fabricating an endTime on tab/blur.
+  const endTimeManuallyClearedRef = useRef<boolean>(
+    Boolean(mode === 'edit' && initialEvent?.allDay === false && !initialEndTime)
+  );
+  // Tracks an endDate that was auto-rolled across midnight so toggling All day ON -> OFF
+  // cleanly reverts to the pre-roll date and restores the rolled date without invalid state.
+  const endDateBeforeAutoRollRef = useRef<string | null>(null);
+  const rolledEndDateBeforeAllDayRef = useRef<string | null>(null);
   useEffect(() => {
     if (titleRef.current) {
       titleRef.current.focus();
@@ -267,86 +327,391 @@ export const EditEvent = ({
   }, [titleRef]);
 
   const selectedCalendar = calendars[calendarIndex];
+  const isSameCalendarEdit =
+    mode === 'edit' && selectedCalendar.id === calendars[defaultCalendarIndex]?.id;
+  const isInheritedFieldLocked = isChildOverride && (mode !== 'edit' || isSameCalendarEdit);
   const isDailyNoteCalendar =
     selectedCalendar.type === 'dailynote' || selectedCalendar.type === 'journals';
   const isCalDAVTaskCalendar = selectedCalendar.type === 'caldavtasks';
+  const isGoogleTasksCalendar = selectedCalendar.type === 'googletasks';
   const provider = PluginState.getProviderRegistry().getInstance(selectedCalendar.id);
+  const providerCapabilities = provider?.getCapabilities();
+  const taskSupport = resolveProviderTaskSupport(providerCapabilities);
+  const supportsTasks = taskSupport !== 'none';
+  const isTaskOnlyCalendar = taskSupport === 'task-only';
+  const effectiveIsTask =
+    taskSupport === 'none' ? false : taskSupport === 'task-only' ? true : isTask;
+  const isCalDAVEventTask = selectedCalendar.type === 'caldav' && effectiveIsTask;
+  const providerSupportsRecurrence = resolveProviderSupportsRecurrence(
+    providerCapabilities,
+    effectiveIsTask
+  );
+  // Preserve an existing imported RRULE VTODO when editing on the same CalDAV Tasks calendar,
+  // while keeping interactive recurrence selection disabled on non-recurring task providers.
+  const canPreserveImportedCalDAVTaskRRule =
+    isCalDAVTaskCalendar && isSameCalendarEdit && recurrenceType === 'rrule';
+  const calendarSupportsRecurrence =
+    (providerSupportsRecurrence &&
+      !isDailyNoteCalendar &&
+      !isGoogleTasksCalendar &&
+      !isCalDAVTaskCalendar &&
+      !isCalDAVEventTask &&
+      selectedCalendar.type !== 'tasknotes' &&
+      selectedCalendar.type !== 'tasks') ||
+    canPreserveImportedCalDAVTaskRRule;
+  const repeatsSelectDisabled =
+    isChildOverride || isCalDAVTaskCalendar || !calendarSupportsRecurrence;
+  const effectiveRecurrenceType: RecurrenceType = calendarSupportsRecurrence
+    ? recurrenceType
+    : 'none';
+  const isRecurringSeries = effectiveRecurrenceType !== 'none';
+  const isRecurring = isRecurringSeries && effectiveRecurrenceType !== 'rrule';
+  const supportsRecurringTasksOnCalendar = resolveProviderSupportsRecurrence(
+    providerCapabilities,
+    true
+  );
+  const isRecurringOrOverrideContext =
+    isRecurringSeries ||
+    isChildOverride ||
+    (isSameCalendarEdit && (initialEvent?.type === 'recurring' || initialEvent?.type === 'rrule'));
+  const taskToggleDisabledByRecurrence =
+    isRecurringOrOverrideContext && !supportsRecurringTasksOnCalendar;
+  const effectiveSupportsMultiDay = resolveProviderSupportsMultiDay(
+    providerCapabilities,
+    effectiveIsTask
+  );
+  const effectiveSupportsTimedEvents = resolveProviderSupportsTimedEvents(providerCapabilities);
+  const effectiveAllDay = !effectiveSupportsTimedEvents ? true : allDay;
   const useBooleanTaskCompletion = Boolean(
     provider &&
     'taskCompletionStyle' in provider &&
     (provider as { taskCompletionStyle: string }).taskCompletionStyle === 'boolean'
   );
-  const supportsProviderNotifications = Boolean(
-    PluginState.getProviderRegistry().getInstance(selectedCalendar.id)?.getCapabilities()
-      .supportsAlarms
-  );
+  const supportsProviderNotifications = Boolean(providerCapabilities?.supportsAlarms);
   const recurringTooltip = isDailyNoteCalendar
     ? t('modals.editEvent.tooltips.dailyNoteRecurring')
-    : '';
+    : isGoogleTasksCalendar
+      ? t('modals.editEvent.tooltips.googleTaskRecurrence')
+      : '';
 
-  useEffect(() => {
-    // If user switches to a daily note calendar, force recurrence off.
-    if (isDailyNoteCalendar) {
-      setRecurrenceType('none');
+  const revertAutoRolledEndDateIfSameDay = (nextStart: string, nextEnd: string) => {
+    if (
+      endDateBeforeAutoRollRef.current !== null &&
+      nextStart.trim() &&
+      nextEnd.trim() &&
+      normalizeTimeString(nextEnd) >= normalizeTimeString(nextStart)
+    ) {
+      setEndDate(endDateBeforeAutoRollRef.current);
+      endDateBeforeAutoRollRef.current = null;
     }
-  }, [isDailyNoteCalendar]);
+  };
 
-  useEffect(() => {
-    if (isCalDAVTaskCalendar) {
-      setIsTask(true);
-      if (mode === 'create') setRecurrenceType('none');
+  const applyDefaultEndTimeIfEmpty = (currentStartTime: string) => {
+    if (!currentStartTime.trim() || endTime.trim() || endTimeManuallyClearedRef.current) {
+      return;
     }
-  }, [isCalDAVTaskCalendar, mode]);
+    const computed = computeDefaultTimedEnd(date, currentStartTime);
+    if (!computed || (computed.crossedMidnight && !effectiveSupportsMultiDay)) {
+      return;
+    }
+    setEndTime(computed.endTime);
+    if (effectiveSupportsMultiDay && computed.endDate && (!endDate || endDate === date)) {
+      endDateBeforeAutoRollRef.current = endDate || date;
+      setEndDate(computed.endDate);
+    }
+  };
+
+  const handleStartDateChange = (nextDate: string) => {
+    const hadAutoRolledEndDate = endDateBeforeAutoRollRef.current !== null;
+    if (hadAutoRolledEndDate && endDateBeforeAutoRollRef.current !== null) {
+      endDateBeforeAutoRollRef.current = shiftEndDatePreservingSpan(
+        date,
+        endDateBeforeAutoRollRef.current,
+        nextDate
+      );
+    }
+    if (rolledEndDateBeforeAllDayRef.current !== null) {
+      rolledEndDateBeforeAllDayRef.current = shiftEndDatePreservingSpan(
+        date,
+        rolledEndDateBeforeAllDayRef.current,
+        nextDate
+      );
+    }
+
+    // If startTime was entered before date and auto-rolled past midnight (e.g., 23:30 -> 00:30),
+    // advance endDate to nextDate + 1 day once the user picks a start date.
+    if (
+      !date &&
+      !endDate &&
+      nextDate &&
+      !effectiveAllDay &&
+      effectiveSupportsMultiDay &&
+      startTime.trim() &&
+      endTime.trim() &&
+      normalizeTimeString(endTime) < normalizeTimeString(startTime)
+    ) {
+      const nextDay = DateTime.fromISO(nextDate, { zone: 'utc' }).plus({ days: 1 }).toISODate();
+      if (nextDay) {
+        endDateBeforeAutoRollRef.current = nextDate;
+        setEndDate(nextDay);
+        setDate(nextDate);
+        return;
+      }
+    }
+
+    setEndDate(prevEndDate => {
+      if (hadAutoRolledEndDate) {
+        return shiftEndDatePreservingSpan(date, prevEndDate, nextDate);
+      }
+      if (!prevEndDate || prevEndDate === date) {
+        return nextDate;
+      }
+      // Preserve an existing, explicit multi-day end date rather than overwriting it.
+      return prevEndDate;
+    });
+    setDate(nextDate);
+  };
+
+  const handleEndDateChange = (nextEndDate: string) => {
+    endDateBeforeAutoRollRef.current = null;
+    rolledEndDateBeforeAllDayRef.current = null;
+    setEndDate(nextEndDate);
+  };
+
+  const handleStartTimeChange = (nextStartTime: string) => {
+    rolledEndDateBeforeAllDayRef.current = null;
+    // Never overwrite an existing endTime or endDate when the user edits startTime.
+    setStartTime(nextStartTime);
+  };
+
+  const handleStartTimeBlur = () => {
+    if (effectiveAllDay) {
+      return;
+    }
+    revertAutoRolledEndDateIfSameDay(startTime, endTime);
+    applyDefaultEndTimeIfEmpty(startTime);
+  };
+
+  const handleEndTimeChange = (nextEndTime: string) => {
+    rolledEndDateBeforeAllDayRef.current = null;
+    endTimeManuallyClearedRef.current = nextEndTime.trim() === '';
+    setEndTime(nextEndTime);
+  };
+
+  const handleEndTimeBlur = () => {
+    if (effectiveAllDay) {
+      return;
+    }
+    revertAutoRolledEndDateIfSameDay(startTime, endTime);
+  };
+
+  const handleAllDayChange = (checked: boolean) => {
+    if (!effectiveSupportsTimedEvents) {
+      return;
+    }
+    setAllDay(checked);
+    if (checked) {
+      if (endDateBeforeAutoRollRef.current !== null) {
+        rolledEndDateBeforeAllDayRef.current = endDate || date;
+        setEndDate(endDateBeforeAutoRollRef.current);
+        endDateBeforeAutoRollRef.current = null;
+      }
+      return;
+    }
+
+    if (!startTime.trim()) {
+      rolledEndDateBeforeAllDayRef.current = null;
+      setStartTime(DEFAULT_TIMED_START_TIME);
+      if (!endTime.trim() && !endTimeManuallyClearedRef.current) {
+        setEndTime(DEFAULT_TIMED_END_TIME);
+      }
+    } else if (!endTime.trim()) {
+      rolledEndDateBeforeAllDayRef.current = null;
+      applyDefaultEndTimeIfEmpty(startTime);
+    } else if (effectiveSupportsMultiDay && rolledEndDateBeforeAllDayRef.current !== null) {
+      endDateBeforeAutoRollRef.current = endDate || date;
+      setEndDate(rolledEndDateBeforeAllDayRef.current);
+      rolledEndDateBeforeAllDayRef.current = null;
+    }
+  };
 
   const handleSubmit = async (e: React.SyntheticEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    let completedValue: string | boolean | null = null;
-    if (isTask) {
-      completedValue = complete || false;
+    if (!effectiveAllDay && !startTime.trim()) {
+      showNotice(t('modals.editEvent.errors.startTimeRequired'));
+      startTimeRef.current?.focus();
+      return;
     }
 
-    const timeInfo = allDay
+    // Ensure pressing Enter without blurring behaves identically to clicking Save (which blurs first).
+    let resolvedEndTime = endTime;
+    let resolvedEndDate = endDate;
+    if (
+      !effectiveAllDay &&
+      endDateBeforeAutoRollRef.current !== null &&
+      startTime.trim() &&
+      resolvedEndTime.trim() &&
+      normalizeTimeString(resolvedEndTime) >= normalizeTimeString(startTime)
+    ) {
+      resolvedEndDate = endDateBeforeAutoRollRef.current;
+    }
+    if (
+      !effectiveAllDay &&
+      startTime.trim() &&
+      !resolvedEndTime.trim() &&
+      !endTimeManuallyClearedRef.current
+    ) {
+      const computed = computeDefaultTimedEnd(date, startTime);
+      if (computed && (!computed.crossedMidnight || effectiveSupportsMultiDay)) {
+        resolvedEndTime = computed.endTime;
+        if (
+          effectiveSupportsMultiDay &&
+          computed.endDate &&
+          (!resolvedEndDate || resolvedEndDate === date)
+        ) {
+          resolvedEndDate = computed.endDate;
+        }
+      }
+    }
+
+    const preservedUnsupportedEndDate =
+      !effectiveSupportsMultiDay &&
+      isSameCalendarEdit &&
+      initialWasTask === effectiveIsTask &&
+      initialEvent &&
+      'endDate' in initialEvent &&
+      initialEvent.endDate
+        ? (() => {
+            const shifted = shiftEndDatePreservingSpan(
+              initialStartDate || '',
+              initialEvent.endDate,
+              date
+            );
+            return shifted && date && shifted > date ? shifted : null;
+          })()
+        : null;
+
+    const effectiveEndDate = effectiveSupportsMultiDay
+      ? resolvedEndDate || date
+      : preservedUnsupportedEndDate || date;
+
+    if (
+      isEndBeforeStart({
+        startDate: date,
+        endDate: effectiveEndDate,
+        allDay: effectiveAllDay,
+        startTime: effectiveAllDay ? undefined : startTime,
+        endTime: effectiveAllDay ? undefined : resolvedEndTime
+      })
+    ) {
+      showNotice(t('modals.editEvent.errors.endBeforeStart'));
+      if (effectiveSupportsMultiDay && date && effectiveEndDate && effectiveEndDate < date) {
+        endDateRef.current?.focus();
+      } else {
+        endTimeRef.current?.focus();
+      }
+      return;
+    }
+
+    const normalizedEndDate = effectiveSupportsMultiDay
+      ? effectiveEndDate && effectiveEndDate !== date
+        ? effectiveEndDate
+        : null
+      : preservedUnsupportedEndDate;
+    const normalizedComplete = complete
+      ? useBooleanTaskCompletion
+        ? true
+        : typeof complete === 'string'
+          ? complete
+          : DateTime.now().toISO() || true
+      : false;
+    const completedValue: string | boolean | null | undefined = effectiveIsTask
+      ? normalizedComplete
+      : initialWasTask && (isSameCalendarEdit || selectedCalendar.type === 'local')
+        ? null
+        : undefined;
+
+    const timeInfo = effectiveAllDay
       ? { allDay: true as const }
-      : { allDay: false as const, startTime: startTime || '', endTime: endTime || null };
+      : { allDay: false as const, startTime: startTime || '', endTime: resolvedEndTime || null };
+
+    const effectiveTimezone =
+      initialEvent?.timezone ||
+      PluginState.getSettings().displayTimezone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     let eventData: Partial<OFCEvent>;
 
-    if (recurrenceType === 'none') {
+    if (effectiveRecurrenceType === 'rrule' && initialEvent?.type === 'rrule') {
+      eventData = {
+        type: 'rrule',
+        startDate: date || initialEvent.startDate || '',
+        endDate: normalizedEndDate,
+        rrule: initialEvent.rrule
+          ? normalizeRRuleUntil(initialEvent.rrule, effectiveAllDay, effectiveTimezone)
+          : '',
+        skipDates: initialEvent.skipDates || [],
+        isTask: effectiveIsTask
+      };
+    } else if (effectiveRecurrenceType === 'none') {
       eventData = {
         type: 'single',
         date: date || '',
-        endDate: endDate || null,
-        completed: completedValue
+        endDate: normalizedEndDate,
+        ...(completedValue !== undefined ? { completed: completedValue } : {})
       };
     } else {
       const recurringData: Partial<OFCEvent> & { type: 'recurring' } = {
         type: 'recurring',
         startRecur: date || undefined,
+        endDate: normalizedEndDate,
         endRecur: endRecur,
-        isTask: isTask,
-        skipDates: initialEvent?.type === 'recurring' ? initialEvent.skipDates : [],
+        isTask: effectiveIsTask,
+        skipDates:
+          initialEvent?.type === 'recurring' || initialEvent?.type === 'rrule'
+            ? initialEvent.skipDates || []
+            : [],
         repeatInterval: repeatInterval > 1 ? repeatInterval : undefined
       };
 
-      if (recurrenceType === 'daily') {
+      const startDateUnchanged = date === (initialStartDate || '');
+      if (effectiveRecurrenceType === 'daily') {
         recurringData.fcrDaily = true;
-      } else if (recurrenceType === 'weekly') {
-        recurringData.daysOfWeek = daysOfWeek as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
-      } else if (recurrenceType === 'monthly' && date) {
+      } else if (effectiveRecurrenceType === 'weekly') {
+        const resolvedDays = daysOfWeek.length > 0 ? daysOfWeek : [getDefaultWeekdayCode(date)];
+        recurringData.daysOfWeek = resolvedDays as ('U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S')[];
+      } else if (effectiveRecurrenceType === 'monthly') {
         // START MODIFICATION
         if (monthlyMode === 'onThe') {
           recurringData.repeatOn = { week: repeatOnWeek, weekday: repeatOnWeekday };
           recurringData.dayOfMonth = undefined; // Ensure mutual exclusivity
-        } else {
+        } else if (
+          startDateUnchanged &&
+          initialEvent?.type === 'recurring' &&
+          initialEvent.dayOfMonth !== undefined
+        ) {
+          recurringData.dayOfMonth = initialEvent.dayOfMonth;
+          recurringData.repeatOn = undefined;
+        } else if (date) {
           recurringData.dayOfMonth = DateTime.fromISO(date).day;
           recurringData.repeatOn = undefined; // Ensure mutual exclusivity
         }
         // END MODIFICATION
-      } else if (recurrenceType === 'yearly' && date) {
-        const dt = DateTime.fromISO(date);
-        recurringData.month = dt.month;
-        recurringData.dayOfMonth = dt.day;
+      } else if (effectiveRecurrenceType === 'yearly') {
+        if (
+          startDateUnchanged &&
+          initialEvent?.type === 'recurring' &&
+          initialEvent.month !== undefined &&
+          initialEvent.dayOfMonth !== undefined
+        ) {
+          recurringData.month = initialEvent.month;
+          recurringData.dayOfMonth = initialEvent.dayOfMonth;
+        } else if (date) {
+          const dt = DateTime.fromISO(date);
+          recurringData.month = dt.month;
+          recurringData.dayOfMonth = dt.day;
+        }
       }
       eventData = recurringData;
     }
@@ -355,24 +720,42 @@ export const EditEvent = ({
     let parsedTitle: string;
 
     if (enableCategory) {
-      // When advanced categorization is enabled, the title input contains "SubCategory - Title"
-      // and the category is managed separately in the category input field
-      const parsed = parseSubcategoryTitle(title);
-      parsedSubCategory = parsed.subCategory;
-      parsedTitle = parsed.title;
+      const keepUncategorizedHyphenTitle =
+        !category.trim() ||
+        (mode === 'edit' &&
+          Boolean(initialEvent) &&
+          !initialEvent?.subCategory &&
+          title === (initialEvent?.title || ''));
+      if (keepUncategorizedHyphenTitle) {
+        parsedSubCategory = undefined;
+        parsedTitle = title;
+      } else {
+        // When advanced categorization is enabled, the title input contains "SubCategory - Title"
+        // and the category is managed separately in the category input field
+        const parsed = parseSubcategoryTitle(title);
+        parsedSubCategory = parsed.subCategory;
+        parsedTitle = parsed.title;
+      }
     } else {
-      // When advanced categorization is disabled, keep user input literal.
-      parsedSubCategory = undefined;
+      // When advanced categorization is disabled, preserve existing subCategory on edit.
+      parsedSubCategory = mode === 'edit' ? initialEvent?.subCategory : undefined;
       parsedTitle = title;
     }
 
     const finalEvent = {
       title: parsedTitle,
       category: category || undefined,
-      display: display !== 'auto' ? display : undefined,
+      display: display !== 'auto' ? display : initialEvent?.display === 'auto' ? 'auto' : undefined,
       subCategory: parsedSubCategory,
       location: location || undefined,
       description: description || undefined,
+      ...(mode === 'edit' && initialEvent?.url !== undefined ? { url: initialEvent.url } : {}),
+      ...(mode === 'edit' && initialEvent?.endReminder !== undefined
+        ? { endReminder: initialEvent.endReminder }
+        : {}),
+      ...(mode === 'edit' && effectiveIsTask && initialEvent?.icalTask !== undefined
+        ? { icalTask: initialEvent.icalTask }
+        : {}),
 
       notify: notifyValue !== '' ? { value: Number(notifyValue) } : undefined,
       alarms: computeSubmittedAlarms(
@@ -383,13 +766,8 @@ export const EditEvent = ({
       ),
       ...timeInfo,
       ...eventData,
-      ...(!allDay && (initialEvent?.timezone || PluginState.getSettings().displayTimezone)
-        ? {
-            timezone:
-              initialEvent?.timezone ||
-              PluginState.getSettings().displayTimezone ||
-              Intl.DateTimeFormat().resolvedOptions().timeZone
-          }
+      ...(!effectiveAllDay && (initialEvent?.timezone || PluginState.getSettings().displayTimezone)
+        ? { timezone: effectiveTimezone }
         : {})
     } as OFCEvent;
 
@@ -412,9 +790,9 @@ export const EditEvent = ({
 
         <div className="premium-title-item">
           <div
-            className={`ofc-premium-title-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
-            onClick={isChildOverride ? onAttemptEditInherited : undefined}
-            title={isChildOverride ? disabledTooltip : ''}
+            className={`ofc-premium-title-wrap ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+            onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+            title={isInheritedFieldLocked ? disabledTooltip : ''}
           >
             <input
               ref={titleRef}
@@ -423,7 +801,7 @@ export const EditEvent = ({
               placeholder={t('modals.editEvent.fields.title.placeholder') || 'Event Title'}
               required
               onChange={e => setTitle(e.target.value)}
-              readOnly={isChildOverride}
+              readOnly={isInheritedFieldLocked}
               className="ofc-premium-title-input"
             />
           </div>
@@ -433,9 +811,9 @@ export const EditEvent = ({
           {enableCategory && (
             <div className="premium-field-col">
               <div
-                className={`ofc-premium-input-wrap ${isChildOverride ? 'is-override-disabled' : ''}`}
-                onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                title={isChildOverride ? disabledTooltip : ''}
+                className={`ofc-premium-input-wrap ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+                onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+                title={isInheritedFieldLocked ? disabledTooltip : ''}
               >
                 <Icon name="tag" />
                 <AutocompleteInput
@@ -446,7 +824,7 @@ export const EditEvent = ({
                   placeholder={
                     t('modals.editEvent.fields.category.placeholder') || 'Category (optional)'
                   }
-                  readOnly={isChildOverride}
+                  readOnly={isInheritedFieldLocked}
                 />
               </div>
             </div>
@@ -505,84 +883,154 @@ export const EditEvent = ({
             <div className="setting-item-name">{t('modals.editEvent.fields.date.label')}</div>
           </div>
           <div className="setting-item-control">
-            <input type="date" value={date} required onChange={e => setDate(e.target.value)} />
+            <div className="ofc-date-inputs-wrap">
+              <input
+                type="date"
+                value={date}
+                required={
+                  !isRecurring ||
+                  (!date &&
+                    ((recurrenceType === 'monthly' &&
+                      monthlyMode === 'dayOfMonth' &&
+                      !(
+                        initialEvent?.type === 'recurring' && initialEvent.dayOfMonth !== undefined
+                      )) ||
+                      (recurrenceType === 'yearly' &&
+                        !(
+                          initialEvent?.type === 'recurring' &&
+                          initialEvent.month !== undefined &&
+                          initialEvent.dayOfMonth !== undefined
+                        ))))
+                }
+                aria-label={t('modals.editEvent.fields.date.startLabel')}
+                onChange={e => handleStartDateChange(e.target.value)}
+              />
+              {effectiveSupportsMultiDay && (
+                <>
+                  <span>➔</span>
+                  <input
+                    ref={endDateRef}
+                    type="date"
+                    value={endDate || date}
+                    aria-label={t('modals.editEvent.fields.date.endLabel')}
+                    title={
+                      isRecurringSeries
+                        ? t('modals.editEvent.tooltips.recurringEndDate')
+                        : t('modals.editEvent.tooltips.endDate')
+                    }
+                    onChange={e => handleEndDateChange(e.target.value)}
+                  />
+                </>
+              )}
+            </div>
           </div>
         </div>
 
-        <div className={`setting-item time-setting-item ${allDay ? 'is-disabled' : ''}`}>
+        <div className={`setting-item time-setting-item ${effectiveAllDay ? 'is-disabled' : ''}`}>
           <div className="setting-item-info">
             <div className="setting-item-name">{t('modals.editEvent.fields.time.label')}</div>
           </div>
           <div className="setting-item-control time-group">
             <div className="ofc-time-inputs-wrap">
               <input
+                ref={startTimeRef}
                 type="time"
-                value={startTime}
-                required={!allDay}
-                disabled={allDay}
-                onChange={e => setStartTime(e.target.value)}
+                value={effectiveAllDay ? '' : startTime}
+                required={!effectiveAllDay}
+                disabled={effectiveAllDay || !effectiveSupportsTimedEvents}
+                onChange={e => handleStartTimeChange(e.target.value)}
+                onBlur={handleStartTimeBlur}
               />
               <span>➔</span>
               <input
+                ref={endTimeRef}
                 type="time"
-                value={endTime}
-                disabled={allDay}
-                onChange={e => setEndTime(e.target.value)}
+                value={effectiveAllDay ? '' : endTime}
+                disabled={effectiveAllDay || !effectiveSupportsTimedEvents}
+                onChange={e => handleEndTimeChange(e.target.value)}
+                onBlur={handleEndTimeBlur}
               />
             </div>
             <label
-              className={`all-day-toggle-label ${allDay ? 'is-checked' : ''}`}
-              title={isChildOverride ? disabledTooltip : ''}
+              className={`all-day-toggle-label ${effectiveAllDay ? 'is-checked' : ''}`}
+              title={isInheritedFieldLocked ? disabledTooltip : ''}
             >
               <input
                 type="checkbox"
-                checked={allDay}
-                onChange={e => setAllDay(e.target.checked)}
-                disabled={isChildOverride}
+                checked={effectiveAllDay}
+                onChange={e => handleAllDayChange(e.target.checked)}
+                disabled={isInheritedFieldLocked || !effectiveSupportsTimedEvents}
               />
               <span>{t('modals.editEvent.fields.options.allDay')}</span>
             </label>
           </div>
         </div>
 
-        <div className="setting-item">
-          <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
-          </div>
-          <div className="setting-item-control options-group">
-            <label>
-              <input
-                type="checkbox"
-                checked={isTask}
-                onChange={e => setIsTask(e.target.checked)}
-                disabled={isCalDAVTaskCalendar}
-              />
-              <span> {t('modals.editEvent.fields.options.isTask')}</span>
-            </label>
-            {isTask && (
+        {supportsTasks ? (
+          <div className="setting-item">
+            <div className="setting-item-info">
+              <div className="setting-item-name">{t('modals.editEvent.fields.options.label')}</div>
+            </div>
+            <div className="setting-item-control options-group">
               <label
-                title={isRecurring ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''}
+                title={
+                  isTaskOnlyCalendar
+                    ? t('modals.editEvent.tooltips.taskOnlyCalendar')
+                    : taskToggleDisabledByRecurrence
+                      ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
+                      : t('modals.editEvent.tooltips.task')
+                }
               >
                 <input
                   type="checkbox"
-                  checked={isRecurring ? false : !!complete}
-                  onChange={e =>
-                    !isRecurring &&
-                    setComplete(
-                      e.target.checked
-                        ? useBooleanTaskCompletion
-                          ? true
-                          : DateTime.now().toISO()
-                        : false
-                    )
-                  }
-                  disabled={isRecurring}
+                  checked={effectiveIsTask}
+                  onChange={e => setIsTask(e.target.checked)}
+                  disabled={isTaskOnlyCalendar || taskToggleDisabledByRecurrence}
                 />
-                <span> {t('modals.editEvent.fields.options.completed')}</span>
+                <span> {t('modals.editEvent.fields.options.isTask')}</span>
               </label>
-            )}
+              {effectiveIsTask && (
+                <label
+                  title={
+                    isRecurringSeries ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={isRecurringSeries ? false : !!complete}
+                    onChange={e =>
+                      !isRecurringSeries &&
+                      setComplete(
+                        e.target.checked
+                          ? useBooleanTaskCompletion
+                            ? true
+                            : DateTime.now().toISO()
+                          : false
+                      )
+                    }
+                    disabled={isRecurringSeries}
+                  />
+                  <span> {t('modals.editEvent.fields.options.completed')}</span>
+                </label>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          mode === 'edit' &&
+          initialWasTask &&
+          isTask && (
+            <div className="setting-item">
+              <div className="setting-item-info">
+                <div className="setting-item-name">
+                  {t('modals.editEvent.fields.options.label')}
+                </div>
+                <div className="setting-item-description">
+                  {t('modals.editEvent.tooltips.tasksUnsupportedOnCalendar')}
+                </div>
+              </div>
+            </div>
+          )
+        )}
 
         {enableReminders && (
           <div className="setting-item">
@@ -666,14 +1114,14 @@ export const EditEvent = ({
                   </div>
                 </div>
                 <div
-                  className={`setting-item-control ${isChildOverride ? 'is-override-disabled' : ''}`}
-                  onClick={isChildOverride ? onAttemptEditInherited : undefined}
-                  title={isChildOverride ? disabledTooltip : ''}
+                  className={`setting-item-control ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
+                  onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
+                  title={isInheritedFieldLocked ? disabledTooltip : ''}
                 >
                   <select
                     value={display}
                     onChange={e => setDisplay(e.target.value as typeof display)}
-                    disabled={isChildOverride}
+                    disabled={isInheritedFieldLocked}
                   >
                     <option value="auto">
                       {t('modals.editEvent.fields.display.options.auto')}
@@ -684,6 +1132,9 @@ export const EditEvent = ({
                     <option value="none">
                       {t('modals.editEvent.fields.display.options.none')}
                     </option>
+                    {display !== 'auto' && display !== 'background' && display !== 'none' && (
+                      <option value={display}>{display}</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -697,16 +1148,29 @@ export const EditEvent = ({
               </div>
               <div className="setting-item-control">
                 <select
-                  value={recurrenceType}
-                  onChange={e => setRecurrenceType(e.target.value as RecurrenceType)}
-                  disabled={isDailyNoteCalendar || isCalDAVTaskCalendar}
+                  value={effectiveRecurrenceType}
+                  onChange={e => {
+                    const nextRecurrence = e.target.value as RecurrenceType;
+                    setRecurrenceType(nextRecurrence);
+                    if (nextRecurrence === 'weekly' && daysOfWeek.length === 0) {
+                      setDaysOfWeek([getDefaultWeekdayCode(date)]);
+                    }
+                  }}
+                  disabled={repeatsSelectDisabled}
                   title={
-                    isCalDAVTaskCalendar
-                      ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
-                      : recurringTooltip
+                    isChildOverride
+                      ? disabledTooltip
+                      : isCalDAVTaskCalendar || isCalDAVEventTask
+                        ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
+                        : recurringTooltip
                   }
                 >
                   <option value="none">{t('modals.editEvent.fields.repeats.options.none')}</option>
+                  {isRruleEvent && (
+                    <option value="rrule">
+                      {t('modals.editEvent.fields.repeats.options.custom')}
+                    </option>
+                  )}
                   <option value="daily">
                     {t('modals.editEvent.fields.repeats.options.daily')}
                   </option>

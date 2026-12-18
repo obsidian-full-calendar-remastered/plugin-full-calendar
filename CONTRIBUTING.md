@@ -30,6 +30,28 @@ To maintain a premium, state-of-the-art codebase, all contributions must strictl
 
 ## 🚀 Getting Started
 
+### 0. Prerequisites (Git LFS)
+
+This repository uses [Git LFS](https://git-lfs.com/) for media and binary assets (such as `.gif`, `.mp4`, `.webm`, and `.png` files under `docs/assets/`).
+
+Install Git LFS and initialize it once on your machine before cloning:
+
+```bash
+git lfs install
+git clone https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar.git
+```
+
+If you already cloned the repository without Git LFS, install it and pull the tracked assets:
+
+```bash
+git lfs install
+git lfs pull
+```
+
+> ⚠️ **Always install Git LFS before committing or pushing assets**, so media files are uploaded as LFS objects rather than raw blobs.
+
+---
+
 ### 1. Build the Plugin
 
 There is no manual directory setup. `esbuild.config.mjs` creates the development vault and the

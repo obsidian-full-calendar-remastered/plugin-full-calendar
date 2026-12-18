@@ -228,23 +228,23 @@ export const ActivityWatchConfigComponent: React.FC<Props> = ({ plugin: _plugin,
           <div className="setting-item-info">
             <div className="setting-item-name">{t('settings.activityWatch.title')}</div>
             <div className="setting-item-description">
-              {t('settings.activityWatch.enable.description')} Learn more:{' '}
+              {t('settings.activityWatch.enable.description')} {t('global.learnMore')}
               <a
                 href={toDocsUrl('user/calendars/activitywatch/')}
                 className="ofc-doc-link external-link"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                ActivityWatch integration
+                {t('global.docs.activityWatchIntegration')}
               </a>
               {' | '}
               <a
-                href={toDocsUrl('user/guides/troubleshooting')}
+                href={toDocsUrl('user/calendars/activitywatch/#faq')}
                 className="ofc-doc-link external-link"
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Troubleshooting
+                {t('global.docs.troubleshooting')}
               </a>
             </div>
           </div>

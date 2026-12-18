@@ -10,18 +10,109 @@ import { LivePreviewDecorator } from '../features/livepreview/LivePreviewDecorat
 import type { TFile } from 'obsidian';
 import type { LinkedNoteIndex } from './utils/LinkedNoteIndex';
 
+/**
+ * Declares how a calendar provider persists task state (`isTask` / `completed`).
+ *
+ * - `'none'`: Plain events only; task fields cannot be persisted.
+ * - `'optional'`: Events can be toggled between plain events and tasks.
+ * - `'task-only'`: Every item is natively a task and cannot have its checkbox removed.
+ */
+export type ProviderTaskSupport = 'none' | 'optional' | 'task-only';
+
 export interface CalendarProviderCapabilities {
   canCreate: boolean;
   canEdit: boolean;
   canDelete: boolean;
   hasCustomEditUI?: boolean; // This is the new capability
   supportsAlarms?: boolean;
+  supportsMultiDay?: boolean;
+  supportsTimedEvents?: boolean;
+  supportsRecurrence?: boolean;
+  supportsRecurringTasks?: boolean;
+  /**
+   * Optional override for providers where plain events support multi-day spans
+   * (`supportsMultiDay: true`) but tasks do not (e.g., CalDAV VTODOs).
+   */
+  supportsTaskMultiDay?: boolean;
   ownsRecurringInstanceOverrides?: boolean;
+  taskSupport?: ProviderTaskSupport;
   contextMenu?: {
     allowGenericTaskActions?: boolean;
     allowDisplayActions?: boolean;
     providesNativeTaskSemantics?: boolean;
   };
+}
+
+/**
+ * Resolves the effective task support mode from a provider's capabilities,
+ * preserving backwards-compatible defaults when `taskSupport` is omitted.
+ */
+export function resolveProviderTaskSupport(
+  capabilities?: CalendarProviderCapabilities | null
+): ProviderTaskSupport {
+  if (!capabilities) {
+    return 'none';
+  }
+  if (capabilities.taskSupport) {
+    return capabilities.taskSupport;
+  }
+  if (capabilities.contextMenu?.providesNativeTaskSemantics) {
+    return 'task-only';
+  }
+  if (!capabilities.canEdit && !capabilities.canCreate) {
+    return 'none';
+  }
+  return 'optional';
+}
+
+/**
+ * Resolves whether a provider can persist multi-day event spans (`endDate` distinct from start date),
+ * preserving backwards-compatible defaults when `supportsMultiDay` is omitted.
+ */
+export function resolveProviderSupportsMultiDay(
+  capabilities?: CalendarProviderCapabilities | null,
+  isTaskItem = false
+): boolean {
+  if (!capabilities) {
+    return false;
+  }
+  if (isTaskItem && capabilities.supportsTaskMultiDay !== undefined) {
+    return capabilities.supportsTaskMultiDay;
+  }
+  if (capabilities.supportsMultiDay !== undefined) {
+    return capabilities.supportsMultiDay;
+  }
+  return resolveProviderTaskSupport(capabilities) !== 'task-only';
+}
+
+/**
+ * Resolves whether a provider can persist start/end times (`allDay: false`),
+ * defaulting to `true` when omitted.
+ */
+export function resolveProviderSupportsTimedEvents(
+  capabilities?: CalendarProviderCapabilities | null
+): boolean {
+  return capabilities?.supportsTimedEvents ?? true;
+}
+
+/**
+ * Resolves whether a provider supports recurring series (with an optional override
+ * for task items, e.g. CalDAV VEVENTs vs VTODOs).
+ */
+export function resolveProviderSupportsRecurrence(
+  capabilities?: CalendarProviderCapabilities | null,
+  isTaskItem = false
+): boolean {
+  if (!capabilities) {
+    return true;
+  }
+  if (isTaskItem && capabilities.supportsRecurringTasks !== undefined) {
+    return capabilities.supportsRecurringTasks;
+  }
+  if (capabilities.supportsRecurrence !== undefined) {
+    return capabilities.supportsRecurrence;
+  }
+  return resolveProviderTaskSupport(capabilities) !== 'task-only';
 }
 
 export interface TaskBacklogInfo {
@@ -143,6 +234,18 @@ export interface CalendarProvider<TConfig> {
   initialize?(): void;
 
   /**
+   * Optional teardown hook called before a provider instance is replaced or unloaded.
+   * Use this to detach workspace listeners, cancel timers, and abort in-flight syncs.
+   */
+  teardown?(): void;
+
+  /**
+   * Optional hook called when EventCache.reset() clears cached events while keeping
+   * existing provider instances alive (e.g. "Reset cache" command).
+   */
+  onCacheReset?(): void;
+
+  /**
    * Optional retry policy for providers that may be temporarily unavailable during
    * Obsidian startup. The registry owns the delayed retry loop so views can render
    * while provider data catches up in the background.
@@ -262,4 +365,96 @@ export interface RecurringInstanceStateProvider {
     instanceDate: string,
     nextState: RecurringInstanceState
   ): Promise<boolean>;
+}
+
+/**
+ * Optional interface for providers backed by an auxiliary vault file (e.g. a `.base`
+ * definition or a local `.ics` file) so modifications/renames/deletes of that file
+ * trigger a provider reload without hardcoding provider types in main.ts.
+ */
+export interface AuxiliaryFileProvider {
+  watchesAuxiliaryFile(filePath: string): boolean;
+  watchesAuxiliaryFolder?(folderPath: string): boolean;
+}
+
+export interface RelocateEventOptions {
+  /**
+   * Exact destination storage identifier/path requested during deterministic rollback
+   * so custom filenames and non-contiguous collision suffixes are restored verbatim.
+   */
+  exactTargetPersistentId?: string;
+}
+
+export class RelocationRollbackFailedError extends Error {
+  readonly strandedEvent: OFCEvent;
+  readonly strandedLocation: EventLocation;
+
+  constructor(cause: unknown, strandedEvent: OFCEvent, strandedLocation: EventLocation) {
+    super(cause instanceof Error ? cause.message : String(cause));
+    this.name = 'RelocationRollbackFailedError';
+    this.strandedEvent = strandedEvent;
+    this.strandedLocation = strandedLocation;
+  }
+}
+
+/**
+ * Optional interface for providers backed by a discrete, movable storage artifact
+ * (e.g. a dedicated vault note file) that can relocate an existing event in-place
+ * from a compatible source provider without destructive recreate-and-delete.
+ */
+export interface InPlaceRelocatableProvider {
+  canRelocateFrom(sourceProvider: CalendarProvider<unknown>): boolean;
+  relocateEventFrom(
+    sourceHandle: EventHandle,
+    oldEventData: OFCEvent,
+    newEventData: OFCEvent,
+    sourceProvider?: CalendarProvider<unknown>,
+    options?: RelocateEventOptions
+  ): Promise<[OFCEvent, EventLocation | null]>;
+}
+
+export function isInPlaceRelocatableProvider(
+  p: unknown
+): p is CalendarProvider<unknown> & InPlaceRelocatableProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'canRelocateFrom' in p &&
+    typeof (p as InPlaceRelocatableProvider).canRelocateFrom === 'function' &&
+    'relocateEventFrom' in p &&
+    typeof (p as InPlaceRelocatableProvider).relocateEventFrom === 'function'
+  );
+}
+
+export function isAuxiliaryFileProvider(p: unknown): p is AuxiliaryFileProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'watchesAuxiliaryFile' in p &&
+    typeof (p as AuxiliaryFileProvider).watchesAuxiliaryFile === 'function'
+  );
+}
+
+export function isSyncKeyProvider(p: unknown): p is SyncKeyProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'computeSyncKey' in p &&
+    typeof (p as SyncKeyProvider).computeSyncKey === 'function'
+  );
+}
+
+export function isCanonicalTitleProvider(p: unknown): p is CanonicalTitleProvider {
+  return (
+    typeof p === 'object' &&
+    p !== null &&
+    'getCanonicalTitle' in p &&
+    typeof (p as CanonicalTitleProvider).getCanonicalTitle === 'function'
+  );
+}
+
+export function isFileSyncableProvider<T>(
+  p: CalendarProvider<T>
+): p is CalendarProvider<T> & Required<Pick<CalendarProvider<T>, 'getEventsInFile'>> {
+  return !p.isRemote && typeof p.getEventsInFile === 'function';
 }

@@ -129,7 +129,19 @@ export class GoogleTasksProvider
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true };
+    return {
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      supportsMultiDay: false,
+      supportsTimedEvents: false,
+      supportsRecurrence: false,
+      taskSupport: 'task-only',
+      contextMenu: {
+        allowGenericTaskActions: false,
+        providesNativeTaskSemantics: true
+      }
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {
@@ -160,50 +172,47 @@ export class GoogleTasksProvider
 
   async getEvents(range?: { start: Date; end: Date }): Promise<[OFCEvent, EventLocation | null][]> {
     const token = await this.getToken();
-    if (!token) return [];
-
-    try {
-      const url = `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(this.source.listId)}/tasks?showCompleted=true&showHidden=true&maxResults=100`;
-      const data = await makeAuthenticatedRequest<{ items?: GoogleTaskApiItem[] }>(token, url);
-      if (!data || !Array.isArray(data.items)) return [];
-
-      const parsed = data.items
-        .filter(task => !!task.due) // Dated tasks only
-        .map((task): [OFCEvent, EventLocation | null] | null => {
-          const due = task.due;
-          if (!due) return null;
-          const dateOnly = due.split('T')[0];
-          const completedStatus =
-            task.status === 'completed' ? task.completed || DateTime.now().toISO() : false;
-
-          const event: OFCEvent = {
-            type: 'single',
-            title: task.title || '(No Title)',
-            allDay: true,
-            date: dateOnly,
-            endDate: null,
-            completed: completedStatus,
-            uid: task.id,
-            description: task.notes || ''
-          };
-
-          const validated = validateEvent(event);
-          if (!validated) return null;
-
-          const linkedFile = this.linkedNoteIndex.resolveLinkedFile(validated);
-          const location = linkedFile
-            ? { file: { path: linkedFile.path }, lineNumber: undefined }
-            : null;
-
-          return [validated, location];
-        })
-        .filter((e): e is [OFCEvent, EventLocation | null] => e !== null);
-
-      return parsed;
-    } catch (e) {
-      console.error(`Error fetching tasks for Google Tasks list "${this.source.name}":`, e);
-      return [];
+    if (!token) {
+      throw new GoogleApiError('Cannot fetch Google Tasks: not authenticated.');
     }
+
+    const url = `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(this.source.listId)}/tasks?showCompleted=true&showHidden=true&maxResults=100`;
+    const data = await makeAuthenticatedRequest<{ items?: GoogleTaskApiItem[] }>(token, url);
+    if (!data || !Array.isArray(data.items)) return [];
+
+    const parsed = data.items
+      .filter(task => !!task.due) // Dated tasks only
+      .map((task): [OFCEvent, EventLocation | null] | null => {
+        const due = task.due;
+        if (!due) return null;
+        const dateOnly = due.split('T')[0];
+        const completedStatus =
+          task.status === 'completed' ? task.completed || DateTime.now().toISO() : false;
+
+        const event: OFCEvent = {
+          type: 'single',
+          title: task.title || '(No Title)',
+          allDay: true,
+          date: dateOnly,
+          endDate: null,
+          completed: completedStatus,
+          uid: task.id,
+          description: task.notes || ''
+        };
+
+        const validated = validateEvent(event);
+        if (!validated) return null;
+
+        const linkedFile = this.linkedNoteIndex.resolveLinkedFile(validated);
+        const location = linkedFile
+          ? { file: { path: linkedFile.path }, lineNumber: undefined }
+          : null;
+
+        return [validated, location];
+      })
+      .filter((e): e is [OFCEvent, EventLocation | null] => e !== null);
+
+    return parsed;
   }
 
   async createEvent(event: OFCEvent): Promise<[OFCEvent, EventLocation | null]> {
@@ -505,7 +514,10 @@ export class GoogleTasksProvider
     if (!token) throw new Error('Cannot schedule Google Task: not authenticated.');
 
     // Google Tasks due date requires YYYY-MM-DDThh:mm:ssZ (time is always 00:00:00)
-    const dueString = `${DateTime.fromJSDate(date).toFormat('yyyy-MM-dd')}T00:00:00.000Z`;
+    const zone = PluginState.getSettings?.()?.displayTimezone || DateTime.local().zoneName;
+    const zoned = DateTime.fromJSDate(date).setZone(zone);
+    const isoDate = (zoned.isValid ? zoned : DateTime.fromJSDate(date)).toFormat('yyyy-MM-dd');
+    const dueString = `${isoDate}T00:00:00.000Z`;
 
     const getUrl = `https://tasks.googleapis.com/tasks/v1/lists/${encodeURIComponent(this.source.listId)}/tasks/${encodeURIComponent(taskUid)}`;
     const task = await makeAuthenticatedRequest<GoogleTaskApiItem>(token, getUrl);

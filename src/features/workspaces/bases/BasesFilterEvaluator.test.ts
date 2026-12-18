@@ -154,5 +154,21 @@ describe('BasesFilterEvaluator', () => {
       };
       expect(evaluateBaseFilter(filterFalse, mockFile, mockMetadataCache)).toBe(false);
     });
+
+    it('does not coerce null, empty string, or boolean frontmatter values to 0 in inequalities', () => {
+      const metaNull = {
+        getFileCache: () => ({ frontmatter: { priority: null } })
+      } as unknown as MetadataCache;
+      const metaEmpty = {
+        getFileCache: () => ({ frontmatter: { priority: '' } })
+      } as unknown as MetadataCache;
+      const metaBool = {
+        getFileCache: () => ({ frontmatter: { priority: false } })
+      } as unknown as MetadataCache;
+
+      expect(evaluateBaseFilter({ and: ['priority < 3'] }, mockFile, metaNull)).toBe(false);
+      expect(evaluateBaseFilter({ and: ['priority < 3'] }, mockFile, metaEmpty)).toBe(false);
+      expect(evaluateBaseFilter({ and: ['priority < 3'] }, mockFile, metaBool)).toBe(false);
+    });
   });
 });

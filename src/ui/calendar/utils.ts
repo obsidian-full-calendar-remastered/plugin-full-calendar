@@ -1,5 +1,21 @@
 import Color from 'color';
 import { activeDocument } from 'obsidian';
+import type { Calendar, EventSourceInput } from '@fullcalendar/core';
+
+export function replaceAllEventSourcesBatched(
+  calendar: Calendar,
+  sources: EventSourceInput[]
+): void {
+  const apply = () => {
+    calendar.removeAllEventSources();
+    sources.forEach(source => calendar.addEventSource(source));
+  };
+  if (typeof calendar.batchRendering === 'function') {
+    calendar.batchRendering(apply);
+  } else {
+    apply();
+  }
+}
 
 /**
  * Normalizes a color string and determines whether it is light or dark.

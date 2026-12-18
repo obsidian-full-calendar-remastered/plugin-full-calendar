@@ -11,7 +11,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -35,7 +34,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "chrono": {
@@ -272,7 +279,8 @@
       "createViaPlugin": "Use the Tasks plugin interface to create new tasks.",
       "defaultValidation": "This task cannot be scheduled on this date.",
       "scheduledNoModal": "Task scheduled, but could not open Tasks edit modal.",
-      "apiUnavailable": "Obsidian Tasks plugin API not available."
+      "apiUnavailable": "Obsidian Tasks plugin API not available.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Add a TaskNotes calendar source first, then return here to configure integration.",
@@ -310,7 +318,8 @@
     "createFailed": "Failed to create event. Change has been reverted.",
     "deleteFailed": "Failed to delete event. Change has been reverted.",
     "updateFailed": "Failed to update event. Change has been reverted.",
-    "movePartialSuccess": "Event moved successfully, but some children may not have been moved."
+    "movePartialSuccess": "Event moved successfully, but some children may not have been moved.",
+    "tasksUnsupported": "This calendar does not support tasks."
   },
   "recurEvents": {
     "promotingChildren": "Promoting {{count}} child event(s).",
@@ -327,29 +336,37 @@
     "openCalendar": "Open Full Calendar"
   },
   "settings": {
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
     "categories": {
       "general": {
         "label": "General",
-        "description": "General behavior, reminders, and recent updates."
+        "description": "Core calendar behavior: default views, time and regional formats, click interactions, and personal reminders."
       },
       "appearance": {
         "label": "Appearance",
-        "description": "Customize calendar appearance, time formats, and visibility."
+        "description": "Customize how the calendar grid, visible hours, weekdays, event highlights, weather, and note decorations look."
       },
       "calendars": {
         "label": "Calendars",
-        "description": "Manage calendar sources and provider-specific configuration."
+        "description": "Add and manage local vault, daily note, cloud, and task calendar sources, and choose where new events save by default."
       },
       "organization": {
         "label": "Organization",
-        "description": "Organize views with workspaces and event categorization."
+        "description": "Structure your schedule across saved workspace views, color-coded event categories, and vault linked notes."
       },
       "integrations": {
         "label": "Integrations",
-        "description": "Connect external services like Google, Outlook, and ActivityWatch."
+        "description": "Connect cloud accounts, Calendar Agent LLM, Obsidian task plugins, companion apps, and developer APIs."
       }
     },
     "general": {
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics",
       "desktopInitialView": {
         "label": "Desktop initial view",
         "description": "Choose the initial view range on desktop devices."
@@ -403,7 +420,7 @@
       }
     },
     "reminders": {
-      "title": "Reminders",
+      "summary": "{{minutes}} min before event",
       "enableDefault": {
         "label": "Enable default reminder",
         "description": "Automatically add a reminder to new events."
@@ -414,7 +431,7 @@
       }
     },
     "breakTimer": {
-      "title": "Break Timer",
+      "summary": "Every {{interval}}m · {{duration}}s break",
       "enable": {
         "label": "Enable break timer",
         "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
@@ -521,6 +538,12 @@
       }
     },
     "appearance": {
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
+      },
       "highlightCurrentOrNextEvent": "Highlight current or next event",
       "highlightCurrentOrNextEventDesc": "Highlights the current timed event, or the immediate next timed event if none is active.",
       "enableLivePreview": {
@@ -587,26 +610,16 @@
         }
       },
       "dayVisibility": {
-        "title": "Day Visibility",
+        "title": "Day visibility",
         "weekends": {
           "label": "Show weekends",
           "description": "Whether to display weekend days (Saturday and Sunday) in the calendar"
         },
-        "hiddenDays": {
-          "label": "Hidden days",
-          "description": "Select days of the week to hide from the calendar",
-          "options": {
-            "showAll": "Show all days",
-            "hideWeekends": "Hide weekends (Sun, Sat)",
-            "hideSunday": "Hide Sunday only",
-            "hideSaturday": "Hide Saturday only",
-            "hideMonday": "Hide Monday",
-            "hideTuesday": "Hide Tuesday",
-            "hideWednesday": "Hide Wednesday",
-            "hideThursday": "Hide Thursday",
-            "hideFriday": "Hide Friday"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Max events per day (month view)",
@@ -634,6 +647,7 @@
         "label": "Milestones",
         "description": "Read-only local milestones that track successful event activity across calendars.",
         "openButton": "Open milestones",
+        "statusSummary": "{{unlocked}} of {{total}} unlocked",
         "modal": {
           "title": "Milestones",
           "description": "Milestones are anonymous, local, and read-only. They unlock as successful actions are completed.",
@@ -863,12 +877,18 @@
     "calendars": {
       "title": "Manage calendars",
       "addCalendar": "Add calendar",
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
       "addCalendarTooltip": "Add Calendar",
+      "defaultSectionTitle": "Default calendar",
       "linkedNotes": {
-        "title": "Linked Note Settings",
+        "title": "Event linked notes",
         "description": "Configure settings for creating local Obsidian notes linked to remote calendar events.",
         "learnMore": "Linked Notes Guide",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "defaultCalendar": {
         "label": "Default calendar for new events",
@@ -993,7 +1013,7 @@
       },
       "caldavTasks": {
         "title": "CalDAV Tasks",
-        "description": "Connect VTODO-compatible CalDAV task lists, including Apple Reminders.",
+        "description": "Connect VTODO-compatible CalDAV task lists (e.g. Fastmail, Nextcloud).",
         "backlogTitle": "CalDAV Tasks backlog",
         "untitledTask": "Untitled task",
         "importButton": "Add task list",
@@ -1104,15 +1124,16 @@
         "caldav": "CalDAV calendars",
         "caldavTasks": "CalDAV Tasks",
         "google": "Google calendar",
+        "googleTasks": "Google Tasks",
         "outlook": "Outlook calendar",
         "tasks": "Tasks integration",
         "bases": "Bases calendar",
-        "taskNotes": "TaskNote integration"
+        "taskNotes": "TaskNote integration",
+        "holidays": "Holidays calendar"
       }
     },
     "categorization": {
       "title": "Advanced categorization and Timeline",
-      "learnMoreLink": "here",
       "enable": {
         "label": "Enable advanced categorization (Title-based)",
         "description": "Enable category-based coloring and unlock timeline views. This will modify event note titles and allow timeline visualization by category."
@@ -1144,7 +1165,24 @@
       "copyName": "{{name}} Copy"
     },
     "quickStart": {
-      "description": "To begin, add a calendar source using the \"+\" button in the \"Manage calendars\" section."
+      "title": "Quick start",
+      "description": "No calendars are configured yet. Add a calendar source in Calendars to get started.",
+      "addCalendarButton": "Add calendar"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "LLM and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
     },
     "viewOptions": {
       "day": "Day",
@@ -1152,8 +1190,21 @@
       "month": "Month",
       "list": "List",
       "threeDays": "3 Days",
+      "multiWeek": "Multi-week (rolling grid)",
+      "multiDay": "Multi-day (rolling time grid)",
+      "multiList": "Multi-week / multi-day list",
       "timelineWeek": "Timeline Week",
-      "timelineDay": "Timeline Day"
+      "timelineDay": "Timeline Day",
+      "timelineMulti": "Timeline (multi-week / multi-day)"
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     },
     "weekdays": {
       "sunday": "Sunday",
@@ -1170,7 +1221,7 @@
       "modal": {
         "title": "What's New in FCR",
         "seeAllButton": "See all changelogs",
-        "donationMessage": "FCR is built at high velocity with AI-augmented engineering. If this has provided value to you, consider contributing to $25/month subsidy to help keep this pace sustainable.",
+        "donationMessage": "FCR is built at high velocity with LLM-augmented engineering. If this has provided value to you, consider contributing to $25/month subsidy to help keep this pace sustainable.",
         "donationButton": "Transparency Report & Donation"
       },
       "whatsNew": "What's New",
@@ -1240,6 +1291,7 @@
     "tasksIntegration": {
       "title": "Obsidian Tasks Integration",
       "description": "Configure how Full Calendar schedules tasks from the Tasks backlog.",
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it.",
       "configButton": "Configure Tasks integration",
       "modal": {
         "title": "Tasks Integration"
@@ -1334,7 +1386,8 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
     }
   },
   "modals": {
@@ -1376,7 +1429,9 @@
         "detailsNotFound": "Event details not found.",
         "parentNotFound": "Could not find the parent recurring event.",
         "updateError": "Error when updating event: {{message}}",
-        "deleteError": "Error when deleting event: {{message}}"
+        "deleteError": "Error when deleting event: {{message}}",
+        "startTimeRequired": "Please enter a start time for timed events.",
+        "endBeforeStart": "End date and time cannot be earlier than start date and time."
       },
       "confirmations": {
         "editParentTitle": "Edit Parent Event?",
@@ -1411,7 +1466,9 @@
           "label": "In Calendar"
         },
         "date": {
-          "label": "Date"
+          "label": "Date",
+          "startLabel": "Start date",
+          "endLabel": "End date"
         },
         "time": {
           "label": "Time"
@@ -1419,7 +1476,7 @@
         "options": {
           "label": "Options",
           "allDay": "All day",
-          "isTask": "Is a Task",
+          "isTask": "Task",
           "completed": "Completed"
         },
         "notification": {
@@ -1439,7 +1496,8 @@
             "daily": "Daily",
             "weekly": "Weekly",
             "monthly": "Monthly",
-            "yearly": "Yearly"
+            "yearly": "Yearly",
+            "custom": "Custom (RRULE)"
           },
           "repeatEvery": "Repeat every",
           "day": "day",
@@ -1465,10 +1523,16 @@
         }
       },
       "tooltips": {
+        "task": "Adds a checkbox to this event so you can track and complete it as a task.",
+        "taskOnlyCalendar": "Items in this calendar are always tasks and include a completion checkbox.",
+        "tasksUnsupportedOnCalendar": "This calendar does not support tasks. Moving this item here will remove its task checkbox and completion status.",
+        "googleTaskRecurrence": "Google Tasks only supports single (non-recurring) tasks.",
         "recurringTaskCompletion": "Completion for recurring tasks can be toggled on individual instances in the calendar view.",
         "dailyNoteRecurring": "Recurring events are not supported in Daily Notes. Please use a 'Full Note' calendar instead.",
         "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
-        "inheritedProperty": "This property is inherited. Click to edit the parent recurring event."
+        "inheritedProperty": "This property is inherited. Click to edit the parent recurring event.",
+        "endDate": "Date this event ends (defaults to the start date for single-day events).",
+        "recurringEndDate": "Date each occurrence ends (use \"End Repeat\" under Advanced Options to stop the recurring series)."
       }
     },
     "deleteRecurring": {
@@ -1535,6 +1599,27 @@
           "label": "Mobile view",
           "description": "Default view for mobile devices"
         },
+        "multiWeekCount": {
+          "label": "Weeks to display",
+          "description": "Number of consecutive weeks shown in multi-week view",
+          "weeksOption": "{{count}} weeks"
+        },
+        "multiDayCount": {
+          "label": "Rolling days to display",
+          "description": "Number of consecutive days shown in multi-day time grid",
+          "daysOption": "{{count}} days"
+        },
+        "listSpan": {
+          "label": "List span",
+          "description": "Duration shown in the rolling list view",
+          "weeksOption": "Weeks",
+          "daysOption": "Days"
+        },
+        "timelineSpan": {
+          "label": "Timeline span",
+          "description": "Duration shown in the rolling timeline view"
+        },
+        "spanResetTooltip": "Clear rolling span override",
         "defaultDate": {
           "label": "Default open date",
           "description": "Date the calendar opens to when this workspace is active (defaults to today)",
@@ -1747,6 +1832,8 @@
       "failed": "Failed to connect Google Account. Check the developer console for details.",
       "copyModalTitle": "Google Authorization Link",
       "copyModalDesc": "Please copy the link below, paste it into your browser of choice, complete the authorization, and then return to Obsidian.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates.",
       "copyModalCopyButton": "Copy Link",
       "copyModalCopiedButton": "Copied!",
       "copyModalCloseButton": "Close",
@@ -1821,7 +1908,9 @@
       "success": "Successfully connected Outlook account!",
       "failed": "Failed to connect Outlook account. Check the developer console for details.",
       "callbackSuccess": "Authentication successful! Please return to Obsidian.",
-      "callbackFailed": "Authentication failed. Check Obsidian console and try again."
+      "callbackFailed": "Authentication failed. Check Obsidian console and try again.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Outlook Accounts",
     "description": "Manage Microsoft Outlook accounts and custom OAuth credentials.",
@@ -1957,6 +2046,30 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
+      "timelineMultiWeeksOption": "Timeline ({{count}}w)",
+      "timelineMultiDaysOption": "Timeline ({{count}}d)",
+      "multiWeekOption": "{{count}} Weeks",
+      "multiDayOption": "{{count}} Days",
+      "multiListWeeksOption": "List ({{count}}w)",
+      "multiListDaysOption": "List ({{count}}d)",
+      "jumpBackward": "Jump backward",
+      "jumpForward": "Jump forward",
+      "units": {
+        "day": "day",
+        "days": "days",
+        "week": "week",
+        "weeks": "weeks",
+        "month": "month",
+        "months": "months",
+        "year": "year",
+        "years": "years"
+      },
+      "navHints": {
+        "prev": "Previous {{unit}}",
+        "next": "Next {{unit}}",
+        "jumpBack": "Jump back {{count}} {{unit}}",
+        "jumpForward": "Jump forward {{count}} {{unit}}"
+      },
       "searchEvents": "Search events"
     },
     "agenda": {
@@ -1997,6 +2110,7 @@
     },
     "settings": {
       "title": "API access",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions.",
       "managePermissions": "Manage permissions for \"{{pluginId}}\".",
       "noAuthorizedPlugins": "No external plugins are authorized.",
       "editAccess": "Edit access",
@@ -2104,7 +2218,10 @@
       "startTimeDesc": "Start hour for calculated daily slots when sharing availability.",
       "endTime": "Default Daily End Time",
       "endTimeDesc": "End hour for calculated daily slots when sharing availability.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Share Availability",
@@ -2311,8 +2428,8 @@
       "prevProposal": "Previous proposal",
       "nextProposal": "Next proposal",
       "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} AI proposals",
-      "pendingCountSingle": "1 AI proposal",
+      "pendingCount": "{{count}} LLM proposals",
+      "pendingCountSingle": "1 LLM proposal",
       "offScreenCount": "{{count}} off-screen",
       "rejectBatch": "Reject batch",
       "badgeNew": "+ New",
@@ -2398,7 +2515,7 @@
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",
       "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & AI plans",
+      "pricingPlans": "Pricing & LLM plans",
       "entitlementCtaOr": " or use ",
       "byok": "BYOK",
       "entitlementCtaSuffix": " (free forever).",
@@ -2423,11 +2540,14 @@
     },
     "managed": {
       "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.",
+      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
       "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
       "noActiveSessionStatus": "No active session yet. Click \"Start free trial\" below for {{credits}} free credits or paste a license key.",
+      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialClaimedOtherDeviceStatus": "This vault's free trial is already linked to another device or previous keychain (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device (or a reset keychain). Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
       "creditWeights": "Credit weights: 1 uncached input token = 1 credit · 1 cached input token = 0.1 credits · 1 output token = 4 credits.",
       "activePlanStatus": "Active plan: {{plan}} ({{status}}) · Remaining credits: {{remaining}} / {{total}}",
       "billingPeriodStatus": "Billing period: {{start}} to {{end}} · Tokens used — uncached input: {{uncached}}, cached input: {{cached}}, output: {{output}} (4x rate).",
@@ -2458,7 +2578,7 @@
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
         "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
-        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.",
+        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
         "activateAndContinue": "Activate key and continue",

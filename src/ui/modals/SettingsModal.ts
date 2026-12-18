@@ -12,6 +12,7 @@
  */
 
 import { App, Modal } from 'obsidian';
+import { PluginState } from '../../core/PluginState';
 import { DocsLink, createDescWithDocs, createDocsLinksFragment } from '../settings/docsLinks';
 
 export type SettingsModalRenderer = (
@@ -82,6 +83,7 @@ export class SettingsModal extends Modal {
   }
 
   onClose(): void {
+    void PluginState.flushDebouncedSave();
     this.contentEl.empty();
     this.options.onClose?.();
   }

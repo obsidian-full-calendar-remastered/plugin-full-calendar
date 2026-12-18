@@ -10,36 +10,42 @@ import type { InternalAPI } from '../../api/FullCalendarAPI';
 import type { FullCalendarSettings } from '../../types/settings';
 import { toEventInput } from '../../core/interop';
 import type { CachedEvent } from '../../core/EventCache';
+import {
+  applyRelativeOffset,
+  getNowInTimezone,
+  resolveDateAnchor
+} from '../common/date/DateAnchorResolver';
+import {
+  isResourceTimelineView,
+  pickViewSpans,
+  resolveEmbeddedViewAndSpans
+} from '../../ui/calendar/views/ViewRegistry';
+import { resolveEffectiveTimezone } from '../timezone/Timezone';
+import { projectSubcategoryShadowEvents } from '../../ui/calendar/ViewTimelineHandler';
 
 export function parseRelativeOffset(offsetStr: string, baseDate: DateTime): DateTime {
-  const match = offsetStr.trim().match(/^([+-]?\d+)\s*([dwmy])$/);
-  if (!match) return baseDate;
-
-  const value = parseInt(match[1], 10);
-  const unit = match[2];
-
-  switch (unit) {
-    case 'd':
-      return baseDate.plus({ days: value });
-    case 'w':
-      return baseDate.plus({ weeks: value });
-    case 'm':
-      return baseDate.plus({ months: value });
-    case 'y':
-      return baseDate.plus({ years: value });
-    default:
-      return baseDate;
-  }
+  return applyRelativeOffset(offsetStr, baseDate) ?? baseDate;
 }
 
 export function getEventSources(
   config: ViewConfig,
   sourcePath: string,
-  internalAPI: InternalAPI
+  internalAPI: InternalAPI,
+  options?: {
+    enhancer?: ViewEnhancer;
+    activeViewType?: string;
+    suppressUnavailableNotice?: boolean;
+  }
 ): { sources: EventSourceInput[]; initialDate?: string } {
-  const enhancer = new ViewEnhancer(PluginState.getSettings());
+  const enhancer = options?.enhancer ?? new ViewEnhancer(PluginState.getSettings());
   const allCachedSources = PluginState.getCache().getAllEvents();
-  const { sources } = enhancer.getEnhancedData(allCachedSources);
+  const { sources, config: calendarConfig } = enhancer.getEnhancedData(allCachedSources, {
+    suppressUnavailableNotice: options?.suppressUnavailableNotice ?? true
+  });
+  const settings: FullCalendarSettings = {
+    ...PluginState.getSettings(),
+    ...calendarConfig
+  };
 
   let filteredSources = sources;
   const resolvedCalendarIds: string[] = [];
@@ -70,22 +76,28 @@ export function getEventSources(
   }
 
   // Parse Date Range Offsets & initialDate
+  const nowInZone = getNowInTimezone(resolveEffectiveTimezone(settings.displayTimezone));
   let initialDate: string | undefined = undefined;
-  let baseDate: DateTime = DateTime.now().startOf('day');
-  if (config.defaultDate === 'today') {
-    initialDate = DateTime.now().toISODate() || '';
-    baseDate = DateTime.now().startOf('day');
-  } else if (config.defaultDate && config.defaultDate !== 'auto') {
-    initialDate = config.defaultDate;
-    const parsed = DateTime.fromISO(config.defaultDate);
-    if (parsed.isValid) baseDate = parsed.startOf('day');
+  let baseDate: DateTime = nowInZone.startOf('day');
+  if (config.defaultDate && config.defaultDate !== 'auto') {
+    const resolvedAnchor = resolveDateAnchor(
+      config.defaultDate,
+      nowInZone,
+      true,
+      settings.firstDay ?? 0
+    );
+    if (resolvedAnchor) {
+      initialDate = resolvedAnchor;
+      const parsed = DateTime.fromISO(resolvedAnchor, { zone: nowInZone.zone });
+      if (parsed.isValid) baseDate = parsed.startOf('day');
+    }
   } else {
     const file = PluginState.getPlugin().app.vault.getAbstractFileByPath(sourcePath);
     if (file instanceof TFile) {
       const dailyNoteDate = getDateFromFile(file, 'day');
       if (dailyNoteDate) {
         initialDate = dailyNoteDate.format('YYYY-MM-DD');
-        const parsed = DateTime.fromISO(initialDate);
+        const parsed = DateTime.fromISO(initialDate, { zone: nowInZone.zone });
         if (parsed.isValid) baseDate = parsed.startOf('day');
       }
     }
@@ -135,10 +147,18 @@ export function getEventSources(
     queried = queried.filter(q => q.title.toLowerCase().includes(titleFilter.toLowerCase()));
   }
 
-  const settings: FullCalendarSettings = {
-    ...PluginState.getSettings(),
-    ...enhancer.getCalendarConfig()
-  };
+  const { resolvedView } = resolveEmbeddedViewAndSpans(
+    config.view,
+    config.duration,
+    pickViewSpans(config)
+  );
+  const isTimelineView = options?.activeViewType
+    ? isResourceTimelineView(options.activeViewType)
+    : isResourceTimelineView(resolvedView);
+  const eventMappingSettings = isTimelineView
+    ? { ...settings, enableAdvancedCategorization: true }
+    : settings;
+
   // Map back to EventInput elements per source
   filteredSources = filteredSources.map(s => {
     if (typeof s === 'object' && s !== null && 'events' in s && Array.isArray(s.events)) {
@@ -150,7 +170,7 @@ export function getEventSources(
           if (cached) {
             const id = cached.id || q.id;
             const ofcEvent = cached.event;
-            return toEventInput(id, ofcEvent, settings);
+            return toEventInput(id, ofcEvent, eventMappingSettings);
           }
           return null;
         })
@@ -165,31 +185,10 @@ export function getEventSources(
   });
 
   // Add shadow events for subcategories if this is a timeline view so they show up on the parent category rows too.
-  const isTimelineView =
-    config.view?.includes('resourceTimeline') || config.view?.includes('Timeline') || false;
-  if (isTimelineView && PluginState.getSettings().enableAdvancedCategorization) {
+  if (isTimelineView) {
     filteredSources = filteredSources.map(s => {
       if (typeof s === 'object' && s !== null && 'events' in s && Array.isArray(s.events)) {
-        const shadowEvents: EventInput[] = [];
-        for (const event of s.events) {
-          if (typeof event.resourceId === 'string' && event.resourceId.includes('::')) {
-            const parentCategory = event.resourceId.split('::')[0];
-            shadowEvents.push({
-              ...event,
-              id: `${event.id}-shadow`,
-              resourceId: parentCategory,
-              extendedProps: {
-                ...event.extendedProps,
-                isShadow: true,
-                originalEventId: event.id
-              },
-              className: 'fc-event-shadow',
-              editable: false,
-              durationEditable: false,
-              startEditable: false
-            });
-          }
-        }
+        const shadowEvents = projectSubcategoryShadowEvents(s.events);
         return {
           ...s,
           events: [...s.events, ...shadowEvents]

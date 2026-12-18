@@ -27,16 +27,16 @@ export class TaskBacklogView extends ItemView {
 
   onOpen(): Promise<void> {
     return (async () => {
+      if (this.backlogWidget) {
+        this.removeChild(this.backlogWidget);
+        this.backlogWidget = null;
+      }
       this.contentEl.empty();
       this.backlogWidget = new EmbeddedTaskBacklog(this.plugin, this.contentEl, {}, callback => {
         interface AppWorkspaceEvents {
-          on(
-            name: 'full-calendar:backlog-changed' | 'full-calendar:settings-updated',
-            callback: () => void
-          ): EventRef;
+          on(name: 'full-calendar:settings-updated', callback: () => void): EventRef;
         }
         const workspace = this.app.workspace as unknown as AppWorkspaceEvents;
-        this.registerEvent(workspace.on('full-calendar:backlog-changed', callback));
         this.registerEvent(workspace.on('full-calendar:settings-updated', callback));
       });
       this.addChild(this.backlogWidget);
@@ -45,7 +45,7 @@ export class TaskBacklogView extends ItemView {
 
   onClose(): Promise<void> {
     if (this.backlogWidget) {
-      this.backlogWidget.unload();
+      this.removeChild(this.backlogWidget);
       this.backlogWidget = null;
     }
     return Promise.resolve();

@@ -14,18 +14,23 @@ import { GoogleAccount } from '../../../types/settings';
 import { t } from '../../../features/i18n/i18n';
 import { AccountMismatchError } from '../../utils/oauthSessionStore';
 import { CredentialStore } from '../../../features/credentials/CredentialStore';
+import {
+  DEFAULT_AUTH_PROXY_BASE_URL,
+  clearRefreshFailureTracker,
+  coalesceInFlightRefresh,
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse,
+  isOAuthPermanentRevocation,
+  parseValidRefreshTokenPayload,
+  recordRefreshFailure,
+  recordRefreshSuccess
+} from '../../utils/oauthProxyNotice';
 
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
-const PROXY_REFRESH_URL = 'https://gcal-proxy-server.plugin-fcr.workers.dev/api/google/refresh';
+const PROXY_REFRESH_URL = `${DEFAULT_AUTH_PROXY_BASE_URL}/api/google/refresh`;
 const PUBLIC_CLIENT_ID = '272284435724-ltjbog78np5lnbjhgecudaqhsfba9voi.apps.googleusercontent.com';
 const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
-
-interface GoogleTokenResponse {
-  access_token: string;
-  expires_in: number;
-  refresh_token?: string;
-  [key: string]: unknown;
-}
 
 // Type alias for a Google source from Zod schema
 type GoogleCalendarInfo = Extract<CalendarInfo, { type: 'google' }>;
@@ -90,77 +95,95 @@ export class GoogleAuthManager {
         refresh_token: refreshToken
       };
       requestBody = JSON.stringify(body);
-      requestHeaders = { 'Content-Type': 'application/json' };
+      requestHeaders = getProxyRequestHeaders(this.plugin?.manifest?.version);
     }
 
-    try {
-      const response = await requestUrl({
-        method: 'POST',
-        url: tokenUrl,
-        headers: requestHeaders,
-        body: requestBody,
-        throw: false
-      });
+    const accountKey = accountId || 'legacy';
 
-      if (response.status >= 200 && response.status < 300) {
-        const data = response.json as GoogleTokenResponse;
-        // Mutate the object that was passed in / save tokens
-        if (accountId) {
-          CredentialStore.setGoogleAccessToken(accountId, data.access_token);
-          if (data.refresh_token) {
-            CredentialStore.setGoogleRefreshToken(accountId, data.refresh_token);
-          }
-        } else {
-          authObj.accessToken = data.access_token;
-          if (data.refresh_token) {
-            authObj.refreshToken = data.refresh_token;
-          }
+    return coalesceInFlightRefresh('google', accountKey, async () => {
+      try {
+        const response = await requestUrl({
+          method: 'POST',
+          url: tokenUrl,
+          headers: requestHeaders,
+          body: requestBody,
+          throw: false
+        });
+
+        if (!settings.useCustomGoogleClient && handleUpgradeRequiredResponse('google', response)) {
+          return null;
         }
-        authObj.expiryDate = Date.now() + data.expires_in * 1000;
 
-        // Save settings to persist the new token expiry
-        await PluginState.saveSettings();
-        return data.access_token;
-      }
-
-      // If we get here, it's an error status from the token endpoint.
-      console.error(
-        `Failed to refresh Google access token. Status: ${response.status} Body: ${response.text}`
-      );
-
-      // Only permanently wipe credentials if the response body contains an explicit OAuth
-      // revocation error code. Generic 400/401 responses can be caused by transient proxy
-      // failures (e.g. cold-start timeouts on gcal-proxy-server.plugin-fcr.workers.dev), captive portals,
-      // or temporary Google service disruptions — none of which should log the user out.
-      const isPermanentRevocation = (() => {
-        try {
-          const body = response.json as { error?: string };
-          const errorCode = body?.error;
-          return errorCode === 'invalid_grant' || errorCode === 'invalid_client';
-        } catch {
-          return false;
+        if (!settings.useCustomGoogleClient) {
+          handleProxyServerNotice(response);
         }
-      })();
 
-      if (isPermanentRevocation && !isLegacy && accountId) {
-        const account = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        if (account) {
-          CredentialStore.setGoogleAccessToken(accountId, null);
-          CredentialStore.setGoogleRefreshToken(accountId, null);
-          account.expiryDate = null;
+        if (response.status >= 200 && response.status < 300) {
+          const data = parseValidRefreshTokenPayload(response);
+          if (!data) {
+            console.error(
+              'Google token refresh returned 2xx with invalid JSON payload:',
+              response.text
+            );
+            if (!settings.useCustomGoogleClient) {
+              recordRefreshFailure('google', accountKey);
+            }
+            return null;
+          }
+
+          recordRefreshSuccess('google', accountKey);
+          // Mutate the object that was passed in / save tokens
+          if (accountId) {
+            CredentialStore.setGoogleAccessToken(accountId, data.access_token);
+            if (data.refresh_token) {
+              CredentialStore.setGoogleRefreshToken(accountId, data.refresh_token);
+            }
+          } else {
+            authObj.accessToken = data.access_token;
+            if (data.refresh_token) {
+              authObj.refreshToken = data.refresh_token;
+            }
+          }
+          authObj.expiryDate = Date.now() + data.expires_in * 1000;
+
+          // Save settings to persist the new token expiry
           await PluginState.saveSettings();
-          showNotice(t('google.auth.expired'));
+          return data.access_token;
         }
-      }
 
-      return null;
-    } catch (e) {
-      // This catch block will now mostly catch network errors (offline),
-      // since we set throw: false for HTTP status errors.
-      console.error('Network error during Google token refresh:', e);
-      // Do NOT wipe credentials here. Just return null so the fetch fails gracefully for now.
-      return null;
-    }
+        // If we get here, it's an error status from the token endpoint.
+        console.error(
+          `Failed to refresh Google access token. Status: ${response.status} Body: ${response.text}`
+        );
+
+        // Only permanently wipe credentials if the response body contains an explicit OAuth
+        // revocation error code. Generic 400/401 responses can be caused by transient proxy
+        // failures, captive portals, or temporary Google service disruptions.
+        const isPermanentRevocation = isOAuthPermanentRevocation(response);
+
+        if (isPermanentRevocation && !isLegacy && accountId) {
+          recordRefreshSuccess('google', accountKey);
+          const account = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
+          if (account) {
+            CredentialStore.setGoogleAccessToken(accountId, null);
+            CredentialStore.setGoogleRefreshToken(accountId, null);
+            account.expiryDate = null;
+            await PluginState.saveSettings();
+            showNotice(t('google.auth.expired'));
+          }
+        } else if (!isPermanentRevocation && !settings.useCustomGoogleClient) {
+          recordRefreshFailure('google', accountKey);
+        }
+
+        return null;
+      } catch (e) {
+        // This catch block will now mostly catch network errors (offline),
+        // since we set throw: false for HTTP status errors.
+        console.error('Network error during Google token refresh:', e);
+        // Do NOT wipe credentials here. Just return null so the fetch fails gracefully for now.
+        return null;
+      }
+    });
   }
 
   /**
@@ -271,6 +294,7 @@ export class GoogleAuthManager {
     // Save tokens securely
     CredentialStore.setGoogleRefreshToken(newAccount.id, auth.refreshToken);
     CredentialStore.setGoogleAccessToken(newAccount.id, auth.accessToken);
+    recordRefreshSuccess('google', newAccount.id);
 
     await PluginState.saveSettings();
 
@@ -284,6 +308,7 @@ export class GoogleAuthManager {
    * Removes a Google Account and all its associated calendars.
    */
   public async removeAccount(accountId: string): Promise<void> {
+    clearRefreshFailureTracker('google', accountId);
     PluginState.getSettings().googleAccounts = (
       PluginState.getSettings().googleAccounts || []
     ).filter(a => a.id !== accountId);

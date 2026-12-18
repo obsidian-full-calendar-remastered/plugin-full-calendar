@@ -42,6 +42,10 @@ export class ViewEnhancer {
     await this.workspaceManager.loadBasesFilter();
   }
 
+  public async reloadBasesFilter(): Promise<void> {
+    await this.workspaceManager.reloadBasesFilter();
+  }
+
   /**
    * The main enhancement pipeline.
    * Takes raw sources from the cache and returns the final, filtered, and
@@ -50,11 +54,14 @@ export class ViewEnhancer {
    * @param allSources The complete, unfiltered list of sources from EventCache.
    * @returns An object containing the final event sources and calendar configuration.
    */
-  public getEnhancedData(allSources: OFCEventSource[]): {
+  public getEnhancedData(
+    allSources: OFCEventSource[],
+    options?: { suppressUnavailableNotice?: boolean }
+  ): {
     sources: EventSourceInput[];
     config: Partial<FullCalendarSettings>;
   } {
-    const sources = this.workspaceManager.getFilteredEventSources(allSources);
+    const sources = this.workspaceManager.getFilteredEventSources(allSources, options);
     const config = this.workspaceManager.getCalendarConfig();
     return { sources, config };
   }
@@ -67,8 +74,11 @@ export class ViewEnhancer {
    * @param allSources The complete, unfiltered list of sources from EventCache.
    * @returns A filtered array of OFCEventSource objects.
    */
-  public getFilteredSources(allSources: OFCEventSource[]): OFCEventSource[] {
-    return this.workspaceManager.filterCalendarSources(allSources);
+  public getFilteredSources(
+    allSources: OFCEventSource[],
+    options?: { suppressUnavailableNotice?: boolean }
+  ): OFCEventSource[] {
+    return this.workspaceManager.filterCalendarSources(allSources, options);
   }
 
   /**

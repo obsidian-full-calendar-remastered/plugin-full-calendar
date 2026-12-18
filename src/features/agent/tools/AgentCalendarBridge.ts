@@ -872,7 +872,7 @@ export class AgentCalendarBridge {
           );
           if (!ok) throw new Error('Cache refused to update event.');
         } else if (proposal.type === 'DELETE') {
-          await cache.deleteEvent(proposal.eventId);
+          await cache.deleteEvent(proposal.eventId, { force: true });
         } else if (proposal.type === 'BATCH_CREATE') {
           const selected = proposal.items.filter(i => i.selected);
           if (selected.length === 0) {
@@ -888,6 +888,7 @@ export class AgentCalendarBridge {
                 `Cache refused to add event: ${item.cleanTitle || item.eventData.title}`
               );
             }
+            item.selected = false;
           }
         }
 

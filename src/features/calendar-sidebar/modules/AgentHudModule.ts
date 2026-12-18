@@ -128,8 +128,17 @@ export class AgentHudModule implements ISidebarModule {
   }
 
   public onCacheUpdate(): void {
+    if (this.isDestroyed) return;
+    if (PluginState.getSettings().agent?.enabled === false) {
+      if (this.writeBar) {
+        this.writeBar.destroy();
+        this.writeBar = null;
+        this.renderContent();
+      }
+      return;
+    }
     // When cache or settings update, revalidate agent state if needed
-    if (!this.isDestroyed && !this.writeBar && this.context?.plugin?.agentManager) {
+    if (!this.writeBar && this.context?.plugin?.agentManager) {
       this.renderContent();
     }
   }

@@ -13,6 +13,7 @@
  */
 
 import { EventLocation, OFCEvent } from '../types';
+import { isPathInFolder, normalizeFolderPrefix, normalizeVaultPath } from '../utils/vaultPathUtils';
 
 interface Identifier {
   id: string;
@@ -21,7 +22,7 @@ interface Identifier {
 class Path implements Identifier {
   id: string;
   constructor(file: { path: string }) {
-    this.id = file.path;
+    this.id = normalizeVaultPath(file.path) || file.path;
   }
 }
 
@@ -126,6 +127,19 @@ class OneToMany<T extends Identifier, FK extends Identifier> {
     }
     return result;
   }
+
+  keysMatchingPrefix(prefix: string): string[] {
+    if (!normalizeFolderPrefix(prefix)) {
+      return [];
+    }
+    const matches: string[] = [];
+    for (const [key, values] of this.related.entries()) {
+      if (values.size > 0 && isPathInFolder(key, prefix)) {
+        matches.push(key);
+      }
+    }
+    return matches;
+  }
 }
 
 export type EventPathLocation = {
@@ -161,11 +175,16 @@ type FileObj = { path: string };
  */
 export default class EventStore {
   private store: Map<string, OFCEvent> = new Map();
+  private _revision = 0;
 
   private calendarIndex = new OneToMany<StringIdentifier, EventID>(); // Changed from Calendar to StringIdentifier
 
   private pathIndex = new OneToMany<Path, EventID>();
   private lineNumbers: Map<string, number> = new Map();
+
+  public get revision(): number {
+    return this._revision;
+  }
 
   clear() {
     const ids = [...this.store.keys()];
@@ -173,6 +192,7 @@ export default class EventStore {
     this.calendarIndex.clear();
     this.pathIndex.clear();
     this.lineNumbers.clear();
+    this._revision++;
     return ids;
   }
 
@@ -250,6 +270,7 @@ export default class EventStore {
     }
 
     this.store.set(id, event);
+    this._revision++;
     this.calendarIndex.add(new StringIdentifier(calendarId), new EventID(id));
     if (location) {
       const { file, lineNumber } = location;
@@ -276,6 +297,7 @@ export default class EventStore {
     this.pathIndex.delete(new EventID(id));
     this.lineNumbers.delete(id);
     this.store.delete(id);
+    this._revision++;
     return event;
   }
 
@@ -307,6 +329,10 @@ export default class EventStore {
     const inFile = this.pathIndex.getBy(new Path(file));
     const inCalendar = this.calendarIndex.getBy(new StringIdentifier(calendarId));
     return this.fetch([...inFile].filter(id => inCalendar.has(id)));
+  }
+
+  getIndexedPathsMatchingPrefix(pathOrPrefix: string): string[] {
+    return this.pathIndex.keysMatchingPrefix(pathOrPrefix);
   }
 
   get eventsByCalendar(): Map<string, StoredEvent[]> {

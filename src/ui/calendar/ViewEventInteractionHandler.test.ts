@@ -336,5 +336,87 @@ describe('ViewEventInteractionHandler - handleToggleTask', () => {
       expect(masterId).toBe('master-1');
       expect(updatedSequence.type).toBe('recurring');
     });
+
+    it('shifts and updates endDate when moving or resizing a multi-day / overnight recurring sequence (#9)', async () => {
+      const multiDayRrule: OFCEvent = {
+        type: 'rrule',
+        title: 'Overnight Ops',
+        startDate: '2026-05-04',
+        endDate: '2026-05-05',
+        allDay: false,
+        startTime: '23:30',
+        endTime: '00:30',
+        rrule: 'FREQ=WEEKLY;BYDAY=MO',
+        skipDates: [],
+        timezone: 'UTC'
+      };
+      mockCache.getEventById.mockReturnValue(multiDayRrule);
+
+      const oldEventApi = {
+        id: 'rrule-1',
+        title: 'Overnight Ops',
+        start: new Date('2026-05-11T23:30:00.000Z'),
+        end: new Date('2026-05-12T00:30:00.000Z'),
+        allDay: false
+      } as unknown as EventApi;
+
+      const newEventApi = {
+        id: 'rrule-1',
+        title: 'Overnight Ops',
+        start: new Date('2026-05-14T23:30:00.000Z'),
+        end: new Date('2026-05-15T00:30:00.000Z'),
+        allDay: false,
+        extendedProps: { ...multiDayRrule, sourceTimezone: 'UTC' }
+      } as unknown as EventApi;
+
+      await handler.handleModifyEvent(newEventApi, oldEventApi);
+      capturedOnRescheduleSequence!();
+
+      const [, updatedMaster] = mockCache.updateEventWithId.mock.calls[0];
+      expect(updatedMaster.type).toBe('rrule');
+      if (updatedMaster.type === 'rrule') {
+        expect(updatedMaster.startDate).toBe('2026-05-07');
+        expect(updatedMaster.endDate).toBe('2026-05-08');
+      }
+
+      // Also works for type: 'recurring' resized from 1 day to 3 days (#H1)
+      mockCache.updateEventWithId.mockClear();
+      const localRecurring: OFCEvent = {
+        type: 'recurring',
+        title: 'Local Sprint',
+        daysOfWeek: ['M'],
+        startRecur: '2026-05-04',
+        endDate: null,
+        allDay: true,
+        skipDates: []
+      };
+      mockCache.getEventById.mockReturnValue(localRecurring);
+      await handler.handleModifyEvent(
+        {
+          id: 'rec-local-1',
+          title: 'Local Sprint',
+          start: new Date('2026-05-11T00:00:00.000Z'),
+          end: new Date('2026-05-14T00:00:00.000Z'),
+          startStr: '2026-05-11',
+          endStr: '2026-05-14',
+          allDay: true,
+          extendedProps: { ...localRecurring }
+        } as unknown as EventApi,
+        {
+          id: 'rec-local-1',
+          title: 'Local Sprint',
+          start: new Date('2026-05-11T00:00:00.000Z'),
+          end: new Date('2026-05-12T00:00:00.000Z'),
+          allDay: true
+        } as unknown as EventApi
+      );
+      capturedOnRescheduleSequence!();
+      const [, resizedRecurring] = mockCache.updateEventWithId.mock.calls[0];
+      expect(resizedRecurring.type).toBe('recurring');
+      if (resizedRecurring.type === 'recurring') {
+        expect(resizedRecurring.startRecur).toBe('2026-05-04');
+        expect(resizedRecurring.endDate).toBe('2026-05-06');
+      }
+    });
   });
 });

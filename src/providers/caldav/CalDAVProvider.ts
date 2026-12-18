@@ -1,4 +1,4 @@
-import ical from 'ical.js';
+import { parseVCalendar, serializeICalendar } from '../utils/icalendar';
 import { TFile } from 'obsidian';
 import { OFCEvent, EventLocation } from '../../types';
 import { getEventsFromICS } from '../ics/ics';
@@ -18,6 +18,7 @@ import {
   CalDAVTaskInboxItem
 } from './types/typesCalDAV';
 import FullCalendarPlugin from '../../main';
+import { PluginState } from '../../core/PluginState';
 import { createBasicAuthHeader } from './auth/auth_caldav';
 import { LinkedNoteIndex } from '../utils/LinkedNoteIndex';
 import { CredentialStore } from '../../features/credentials/CredentialStore';
@@ -43,7 +44,8 @@ import {
 import {
   buildOverrideEventData,
   deleteRecurrenceOverrideInVCalendar,
-  updateRecurrenceOverrideInVCalendar
+  updateRecurrenceOverrideInVCalendar,
+  updateRecurringMasterInVCalendar
 } from './parser/recurrenceOverrides';
 import { updateLinkedTaskNoteDates } from './services/caldavLinkedNoteService';
 import { CalDAVTaskService } from './services/CalDAVTaskService';
@@ -73,6 +75,7 @@ export class CalDAVProvider
   protected source: CalDAVProviderConfig;
   public readonly linkedNoteIndex: LinkedNoteIndex;
   private taskService: CalDAVTaskService;
+  private supportsVTodo = true;
 
   readonly type: string = 'caldav';
   readonly displayName: string = 'CalDAV';
@@ -139,7 +142,12 @@ export class CalDAVProvider
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
-      ownsRecurringInstanceOverrides: true
+      supportsMultiDay: true,
+      supportsTaskMultiDay: false,
+      supportsRecurrence: true,
+      supportsRecurringTasks: false,
+      ownsRecurringInstanceOverrides: true,
+      taskSupport: this.supportsVTodo ? 'optional' : 'none'
     };
   }
 
@@ -166,16 +174,25 @@ export class CalDAVProvider
 
   async getEvents(range?: { start: Date; end: Date }): Promise<[OFCEvent, EventLocation | null][]> {
     // Validate collection URL using PROPFIND instead of regex
-    const { isCalendar: isValid } = await fetchCalendarInfo(this.source.homeUrl, {
-      username: this.source.username,
-      password: this.getPassword() ?? undefined
-    });
+    const { isCalendar: isValid, supportedComponents } = await fetchCalendarInfo(
+      this.source.homeUrl,
+      {
+        username: this.source.username,
+        password: this.getPassword() ?? undefined
+      }
+    );
 
     if (!isValid) {
       const message = `[CalDAVProvider] Invalid collection URL or not a calendar: ${this.source.homeUrl}`;
       console.error(message);
       throw new Error(message);
     }
+
+    // Per RFC 4791 §5.2.3, omitting supported-calendar-component-set means all components are supported.
+    this.supportsVTodo =
+      !supportedComponents ||
+      supportedComponents.length === 0 ||
+      supportedComponents.includes('VTODO');
 
     let start: Date;
     let end: Date;
@@ -278,6 +295,15 @@ export class CalDAVProvider
   }
 
   async createEvent(event: OFCEvent): Promise<[OFCEvent, EventLocation | null]> {
+    if (isTask(event)) {
+      if (!this.supportsVTodo) {
+        throw new Error('This CalDAV calendar does not support tasks (VTODO).');
+      }
+      if (event.type === 'recurring' || event.type === 'rrule') {
+        throw new Error('Recurring CalDAV tasks are not supported on event calendars.');
+      }
+    }
+
     // 1. Ensure event has a UID
     if (!event.uid) {
       event.uid = createRandomUid();
@@ -314,6 +340,11 @@ export class CalDAVProvider
 
     const url = this.resolveEventObjectUrl(href);
     if (oldEvent.recurrenceId && oldEvent.uid) {
+      if (isTask(newEvent) || isTask(oldEvent)) {
+        throw new Error(
+          'Converting or updating a single recurring CalDAV instance as a task is not supported.'
+        );
+      }
       const vcalendar = await fetchVCalendar(
         url,
         this.source.username,
@@ -321,38 +352,75 @@ export class CalDAVProvider
       );
       updateRecurrenceOverrideInVCalendar(vcalendar, oldEvent, newEvent);
       await putVCalendar(url, vcalendar, this.source.username, this.getPassword() ?? undefined);
-      if (isTask(newEvent)) {
-        await updateLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, newEvent);
-      }
+      delete newEvent.etag;
+      this.invalidateSiblingEtags(oldEvent.uid);
       return null;
     }
+
+    const extractFreshEtag = (response: Response | undefined): string | undefined => {
+      const rawEtag = response?.headers?.get?.('etag') || response?.headers?.get?.('ETag');
+      if (!rawEtag) return undefined;
+      const trimmed = rawEtag.trim();
+      // RFC 9110 §13.1.1: If-Match requires strong comparison; weak ETags (W/"...") fail with 412.
+      if (/^W\//i.test(trimmed)) return undefined;
+      const unquoted = trimmed.replace(/^"+|"+$/g, '');
+      return unquoted || undefined;
+    };
 
     // Preserve the component type of imported tasks. The generic event formatter emits
     // VEVENT even for tasks, which caused an edited VTODO to become an all-day event.
     let icsContent: string;
+    let effectiveEtag: string | undefined = oldEvent.etag;
     if (isTask(newEvent)) {
+      if (!this.supportsVTodo) {
+        throw new Error('This CalDAV calendar does not support tasks (VTODO).');
+      }
       if (isTask(oldEvent)) {
         const response = await this.doRequest(url, { method: 'GET' });
+        effectiveEtag = extractFreshEtag(response);
         const originalIcs = await response.text();
         icsContent = updateVTodoCalendar(originalIcs, newEvent.uid, oldEvent, newEvent);
       } else {
+        if (
+          oldEvent.type === 'recurring' ||
+          oldEvent.type === 'rrule' ||
+          newEvent.type === 'recurring' ||
+          newEvent.type === 'rrule'
+        ) {
+          throw new Error('Converting a recurring CalDAV event into a task is not supported.');
+        }
         // This is an explicit VEVENT → VTODO conversion, so there is no VTODO in
         // the original resource for updateVTodoCalendar() to patch.
         icsContent = createVTodoCalendar(newEvent, newEvent.uid);
       }
+    } else if (
+      (oldEvent.type === 'rrule' || oldEvent.type === 'recurring') &&
+      (newEvent.type === 'rrule' || newEvent.type === 'recurring')
+    ) {
+      const response = await this.doRequest(url, { method: 'GET' });
+      effectiveEtag = extractFreshEtag(response);
+      const originalIcs = await response.text();
+      icsContent = updateRecurringMasterInVCalendar(originalIcs, oldEvent, newEvent);
     } else {
       icsContent = eventToIcs(newEvent);
     }
 
-    // PUT to update
-    await this.doRequest(url, {
+    // PUT to update; refresh or clear cached ETag so consecutive edits never send a stale If-Match.
+    const putResponse = await this.doRequest(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8',
-        ...(oldEvent.etag ? { 'If-Match': `"${oldEvent.etag}"` } : {})
+        ...(effectiveEtag ? { 'If-Match': `"${effectiveEtag}"` } : {})
       },
       body: icsContent
     });
+    const updatedEtag = extractFreshEtag(putResponse);
+    if (updatedEtag) {
+      newEvent.etag = updatedEtag;
+    } else {
+      delete newEvent.etag;
+      this.invalidateSiblingEtags(newEvent.uid);
+    }
 
     if (isTask(newEvent)) {
       await updateLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, newEvent);
@@ -372,6 +440,7 @@ export class CalDAVProvider
       );
       deleteRecurrenceOverrideInVCalendar(vcalendar, handle.uid, handle.recurrenceId);
       await putVCalendar(url, vcalendar, this.source.username, this.getPassword() ?? undefined);
+      this.invalidateSiblingEtags(handle.uid);
       return;
     }
 
@@ -409,6 +478,10 @@ export class CalDAVProvider
     instanceDate: string,
     newEventData: OFCEvent
   ): Promise<[OFCEvent, EventLocation | null]> {
+    if (isTask(masterEvent) || isTask(newEventData)) {
+      // RFC 4791 §4.1 forbids mixing VEVENT overrides into a VTODO calendar object resource.
+      throw new Error('Single-instance overrides for recurring CalDAV tasks are not supported.');
+    }
     if (!masterEvent.uid) {
       throw new Error('Cannot create override: Master event has no UID.');
     }
@@ -430,8 +503,7 @@ export class CalDAVProvider
     }
     const originalIcs = await res.text();
 
-    const jcal = ical.parse(originalIcs);
-    const vcalendar = new ical.Component(jcal);
+    const vcalendar = parseVCalendar(originalIcs);
 
     const { overrideEventData, overrideVEvent } = buildOverrideEventData(
       masterEvent,
@@ -441,17 +513,36 @@ export class CalDAVProvider
 
     vcalendar.addSubcomponent(overrideVEvent);
 
-    const newIcsContent = (vcalendar as unknown as { toString(): string }).toString();
+    const newIcsContent = serializeICalendar(vcalendar);
 
-    await this.doRequest(url, {
+    const putResponse = await this.doRequest(url, {
       method: 'PUT',
       headers: {
         'Content-Type': 'text/calendar; charset=utf-8'
       },
       body: newIcsContent
     });
+    const rawPutEtag = putResponse?.headers?.get?.('etag') || putResponse?.headers?.get?.('ETag');
+    if (rawPutEtag && !/^W\//i.test(rawPutEtag.trim())) {
+      overrideEventData.etag = rawPutEtag.trim().replace(/^"+|"+$/g, '') || overrideEventData.etag;
+    }
+    this.invalidateSiblingEtags(masterEvent.uid);
 
     return [overrideEventData, null];
+  }
+
+  private invalidateSiblingEtags(uid: string | undefined): void {
+    if (!uid) return;
+    try {
+      const entries = PluginState.getCache()?.store?.getAllEvents?.() ?? [];
+      for (const entry of entries) {
+        if (entry.calendarId === this.source.id && entry.event.uid === uid && entry.event.etag) {
+          delete entry.event.etag;
+        }
+      }
+    } catch {
+      // Cache may not be initialized in standalone provider unit tests.
+    }
   }
 
   protected async doRequest(url: string, options: RequestInit): Promise<Response> {

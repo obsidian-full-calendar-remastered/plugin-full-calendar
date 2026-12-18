@@ -46,8 +46,30 @@ describe('DateAnchorResolver', () => {
       expect(resolveDateAnchor('thisWeek', fixedBase)).toBe('2026-06-15');
     });
 
+    test('resolves "thisWeek" respecting firstDay (Sunday, Monday, Saturday)', () => {
+      const wednesday = DateTime.fromISO('2026-06-17'); // Wednesday
+      const sunday = DateTime.fromISO('2026-06-14'); // Sunday
+
+      // firstDay = 0 (Sunday)
+      expect(resolveDateAnchor('thisWeek', wednesday, false, 0)).toBe('2026-06-14');
+      expect(resolveDateAnchor('thisWeek', sunday, false, 0)).toBe('2026-06-14');
+
+      // firstDay = 1 (Monday) on a Sunday -> previous Monday
+      expect(resolveDateAnchor('thisWeek', sunday, false, 1)).toBe('2026-06-08');
+
+      // firstDay = 6 (Saturday)
+      expect(resolveDateAnchor('thisWeek', wednesday, false, 6)).toBe('2026-06-13');
+    });
+
     test('resolves "thisMonth" to start of month', () => {
       expect(resolveDateAnchor('thisMonth', fixedBase)).toBe('2026-06-01');
+      expect(resolveDateAnchor('start-of-month', fixedBase)).toBe('2026-06-01');
+    });
+
+    test('resolves "next-week" respecting firstDay', () => {
+      const wednesday = DateTime.fromISO('2026-06-17');
+      expect(resolveDateAnchor('next-week', wednesday, false, 0)).toBe('2026-06-21');
+      expect(resolveDateAnchor('next-week', wednesday, false, 1)).toBe('2026-06-22');
     });
 
     test('resolves relative offset notations', () => {
@@ -67,6 +89,18 @@ describe('DateAnchorResolver', () => {
     test('returns undefined for invalid strings', () => {
       expect(resolveDateAnchor('invalid-date', fixedBase)).toBeUndefined();
       expect(resolveDateAnchor('not a date', fixedBase)).toBeUndefined();
+    });
+
+    it('handles YAML Date instances, non-string inputs, and symmetric week/month tokens', () => {
+      const fixedBase = DateTime.fromISO('2026-04-08T12:00:00'); // Wednesday
+      expect(resolveDateAnchor(new Date('2026-11-01T00:00:00.000Z'), fixedBase)).toBe('2026-11-01');
+      expect(resolveDateAnchor(new Date('invalid'), fixedBase)).toBeUndefined();
+      expect(resolveDateAnchor(123, fixedBase)).toBeUndefined();
+      expect(resolveDateAnchor({}, fixedBase)).toBeUndefined();
+
+      expect(resolveDateAnchor('this-week', fixedBase, true, 0)).toBe('2026-04-05');
+      expect(resolveDateAnchor('nextWeek', fixedBase, true, 0)).toBe('2026-04-12');
+      expect(resolveDateAnchor('this-month', fixedBase, true, 0)).toBe('2026-04-01');
     });
   });
 });

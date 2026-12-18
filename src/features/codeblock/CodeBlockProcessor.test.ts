@@ -263,6 +263,15 @@ describe('EmbeddedCalendar getSourcesAndConfig filtering by configured name', ()
     });
     expect(result.sources).toHaveLength(0);
   });
+
+  it('ignores unresolvable defaultDate tokens instead of passing invalid date strings', () => {
+    const result = (
+      EmbeddedCalendar.prototype as unknown as EmbeddedCalendarWithPrivate
+    ).getSourcesAndConfig.call(fakeContext as unknown as EmbeddedCalendar, {
+      defaultDate: 'not-a-valid-date-token'
+    });
+    expect(result.initialDate).toBeUndefined();
+  });
 });
 
 describe('sanitizeEmbeddedConfig', () => {
@@ -367,5 +376,89 @@ describe('EmbeddedCalendar multi-day all-day event rendering', () => {
     expect(eventInput.allDay).toBe(true);
 
     PluginState.clear();
+  });
+
+  test('sanitizeEmbeddedConfig preserves unquoted YAML Date instances as ISO YYYY-MM-DD', () => {
+    const sanitized = sanitizeEmbeddedConfig({
+      defaultDate: new Date('2026-11-01T00:00:00.000Z'),
+      invalidDate: new Date('invalid')
+    });
+
+    expect(sanitized.defaultDate).toBe('2026-11-01');
+    expect(sanitized.invalidDate).toBeUndefined();
+  });
+
+  test('renderSingleCalendar handles synchronous onViewChange during renderCalendar without TDZ ReferenceError', async () => {
+    const calendarMod = await import('../../ui/settings/sections/calendars/calendar');
+    const fakeCal = {
+      view: { type: 'dayGridMonth' },
+      setOption: jest.fn(),
+      updateSize: jest.fn(),
+      destroy: jest.fn(),
+      batchRendering: (fn: () => void) => fn(),
+      getEventSources: () => [],
+      addEventSource: jest.fn()
+    };
+    const renderSpy = jest
+      .spyOn(calendarMod, 'renderCalendar')
+      .mockImplementation(async (_el, _sources, props) => {
+        props?.onViewChange?.();
+        return fakeCal as unknown as import('@fullcalendar/core').Calendar;
+      });
+
+    const origResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+
+    PluginState.setSettings({
+      workspaces: [],
+      activeWorkspace: 'default',
+      calendarSources: [],
+      defaultView: 'dayGridMonth'
+    } as unknown as FullCalendarSettings);
+
+    try {
+      const fakeCtx = {
+        isUnloaded: false,
+        calendars: [],
+        resizeObservers: [],
+        enhancerInstance: {
+          getCalendarConfig: () => ({}),
+          updateSettings: jest.fn()
+        },
+        timelineHandler: {
+          buildTimelineResources: () => [],
+          addShadowEventsToView: jest.fn()
+        },
+        getSourcesAndConfig: () => ({ sources: [], initialDate: undefined })
+      };
+
+      const renderSingleCalendar = (
+        EmbeddedCalendar.prototype as unknown as {
+          renderSingleCalendar: (
+            el: HTMLElement,
+            config: ViewConfig,
+            viewType: string
+          ) => Promise<void>;
+        }
+      ).renderSingleCalendar;
+
+      await expect(
+        renderSingleCalendar.call(
+          fakeCtx as unknown as EmbeddedCalendar,
+          document.createElement('div'),
+          {},
+          'dayGridMonth'
+        )
+      ).resolves.toBeUndefined();
+      expect(fakeCtx.calendars).toHaveLength(1);
+    } finally {
+      renderSpy.mockRestore();
+      globalThis.ResizeObserver = origResizeObserver;
+      PluginState.clear();
+    }
   });
 });

@@ -13,6 +13,11 @@ import { CredentialStore } from '../../../features/credentials/CredentialStore';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
+import {
+  appendStatusBadge,
+  attachSearchKeywords,
+  type StatusTone
+} from '../../../ui/settings/settingUiHelpers';
 
 /**
  * Renders the internal Google settings controls (used inside the common SettingsModal).
@@ -27,7 +32,14 @@ export function renderGoogleSettingsContent(
   // Copy-paste Auth toggle
   new Setting(containerEl)
     .setName(t('google.copyPasteAuth.enable.label'))
-    .setDesc(t('google.copyPasteAuth.enable.description'))
+    .setDesc(
+      createDescWithDocs(t('google.copyPasteAuth.enable.description'), [
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#google-calendar-authentication-manual-flow'
+        }
+      ])
+    )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().googleUseCopyPasteAuth).onChange(async value => {
         PluginState.getSettings().googleUseCopyPasteAuth = value;
@@ -41,7 +53,10 @@ export function renderGoogleSettingsContent(
     .setName(t('google.customCredentials.enable.label'))
     .setDesc(
       createDescWithDocs(t('google.customCredentials.enable.description'), [
-        { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' }
+        {
+          text: t('global.docs.googleCalendarSetup'),
+          path: 'user/calendars/gcal/#advanced-custom-google-cloud-credentials-optional'
+        }
       ])
     )
     .addToggle(toggle => {
@@ -130,13 +145,35 @@ export function renderGoogleSettings(
   plugin: FullCalendarPlugin,
   rerender: () => void
 ): void {
-  new Setting(containerEl)
+  const accounts = PluginState.getSettings().googleAccounts || [];
+  const hasMissingToken = accounts.some(acc => !CredentialStore.hasGoogleRefreshToken(acc.id));
+
+  let statusText: string;
+  let statusTone: StatusTone;
+  if (accounts.length === 0) {
+    statusText = t('settings.integrations.status.notConnected');
+    statusTone = 'muted';
+  } else if (hasMissingToken) {
+    statusText = t('settings.integrations.status.missingTokenWarning');
+    statusTone = 'warning';
+  } else {
+    statusText = t('settings.integrations.status.accountsConnected', { count: accounts.length });
+    statusTone = 'success';
+  }
+
+  const setting = new Setting(containerEl)
     .setName(t('google.title'))
     .setDesc(
       createDescWithDocs(t('google.description'), [
-        { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' },
-        { text: t('global.docs.calendarSourcesSettings'), path: 'user/settings/sources' },
-        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+        { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal/' },
+        {
+          text: t('global.docs.calendarSourcesSettings'),
+          path: 'user/settings/sources/#remote-cloud-sources'
+        },
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#google-outlook-calendars'
+        }
       ])
     )
     .addExtraButton(button => {
@@ -149,9 +186,15 @@ export function renderGoogleSettings(
             {
               title: t('google.title') || 'Google Accounts',
               docsLinks: [
-                { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal' },
-                { text: t('global.docs.calendarSourcesSettings'), path: 'user/settings/sources' },
-                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.googleCalendarSetup'), path: 'user/calendars/gcal/' },
+                {
+                  text: t('global.docs.calendarSourcesSettings'),
+                  path: 'user/settings/sources/#remote-cloud-sources'
+                },
+                {
+                  text: t('global.docs.troubleshooting'),
+                  path: 'user/guides/troubleshooting/#google-outlook-calendars'
+                }
               ]
             },
             (contentEl, rerenderModal) => {
@@ -163,4 +206,15 @@ export function renderGoogleSettings(
           );
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, [
+    'google',
+    'oauth',
+    'gmail',
+    'google tasks',
+    'copy-paste',
+    'client id',
+    'client secret'
+  ]);
 }

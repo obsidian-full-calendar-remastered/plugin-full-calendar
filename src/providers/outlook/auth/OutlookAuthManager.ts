@@ -8,14 +8,19 @@ import { t } from '../../../features/i18n/i18n';
 import { resolveOutlookAuthConfig } from './config';
 import { AccountMismatchError } from '../../utils/oauthSessionStore';
 import { CredentialStore } from '../../../features/credentials/CredentialStore';
+import {
+  clearRefreshFailureTracker,
+  coalesceInFlightRefresh,
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse,
+  isOAuthPermanentRevocation,
+  parseValidRefreshTokenPayload,
+  recordRefreshFailure,
+  recordRefreshSuccess
+} from '../../utils/oauthProxyNotice';
 
 const ME_URL = 'https://graph.microsoft.com/v1.0/me';
-
-interface RefreshResponse {
-  access_token: string;
-  expires_in: number;
-  refresh_token?: string;
-}
 
 type OutlookCalendarInfo = Extract<CalendarInfo, { type: 'outlook' }>;
 
@@ -39,39 +44,72 @@ export class OutlookAuthManager {
       return null;
     }
 
-    try {
-      const response = await requestUrl({
-        method: 'POST',
-        url: `${proxyBaseUrl}/api/microsoft/refresh`,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-        throw: false
-      });
+    return coalesceInFlightRefresh('outlook', account.id, async () => {
+      try {
+        const headers = isCustom
+          ? { 'Content-Type': 'application/json' }
+          : getProxyRequestHeaders(this.plugin?.manifest?.version);
 
-      if (response.status >= 200 && response.status < 300) {
-        const data = response.json as RefreshResponse;
-        CredentialStore.setMicrosoftAccessToken(account.id, data.access_token);
-        account.expiryDate = Date.now() + data.expires_in * 1000;
-        if (data.refresh_token) {
-          CredentialStore.setMicrosoftRefreshToken(account.id, data.refresh_token);
+        const response = await requestUrl({
+          method: 'POST',
+          url: `${proxyBaseUrl}/api/microsoft/refresh`,
+          headers,
+          body: JSON.stringify({ refresh_token: refreshToken }),
+          throw: false
+        });
+
+        if (!isCustom && handleUpgradeRequiredResponse('outlook', response)) {
+          return null;
         }
-        await PluginState.saveSettings();
-        return data.access_token;
-      }
 
-      console.error('Failed to refresh Outlook access token:', response.status, response.text);
-      if (response.status === 400 || response.status === 401) {
-        CredentialStore.setMicrosoftAccessToken(account.id, null);
-        CredentialStore.setMicrosoftRefreshToken(account.id, null);
-        account.expiryDate = null;
-        await PluginState.saveSettings();
-        showNotice(t('outlook.auth.expired'));
+        if (!isCustom) {
+          handleProxyServerNotice(response);
+        }
+
+        if (response.status >= 200 && response.status < 300) {
+          const data = parseValidRefreshTokenPayload(response);
+          if (!data) {
+            console.error(
+              'Outlook token refresh returned 2xx with invalid JSON payload:',
+              response.text
+            );
+            if (!isCustom) {
+              recordRefreshFailure('outlook', account.id);
+            }
+            return null;
+          }
+
+          recordRefreshSuccess('outlook', account.id);
+          CredentialStore.setMicrosoftAccessToken(account.id, data.access_token);
+          account.expiryDate = Date.now() + data.expires_in * 1000;
+          if (data.refresh_token) {
+            CredentialStore.setMicrosoftRefreshToken(account.id, data.refresh_token);
+          }
+          await PluginState.saveSettings();
+          return data.access_token;
+        }
+
+        console.error('Failed to refresh Outlook access token:', response.status, response.text);
+
+        // Only permanently wipe credentials on explicit OAuth revocation errors (invalid_grant / invalid_client),
+        // matching GoogleAuthManager so captive portals or transient proxy 400/401 responses never log users out.
+        const isPermanentRevocation = isOAuthPermanentRevocation(response);
+        if (isPermanentRevocation) {
+          recordRefreshSuccess('outlook', account.id);
+          CredentialStore.setMicrosoftAccessToken(account.id, null);
+          CredentialStore.setMicrosoftRefreshToken(account.id, null);
+          account.expiryDate = null;
+          await PluginState.saveSettings();
+          showNotice(t('outlook.auth.expired'));
+        } else if (!isCustom) {
+          recordRefreshFailure('outlook', account.id);
+        }
+        return null;
+      } catch (error) {
+        console.error('Network error during Outlook token refresh:', error);
+        return null;
       }
-      return null;
-    } catch (error) {
-      console.error('Network error during Outlook token refresh:', error);
-      return null;
-    }
+    });
   }
 
   public async getTokenForSource(source: OutlookCalendarInfo): Promise<string | null> {
@@ -171,6 +209,7 @@ export class OutlookAuthManager {
     // Save tokens securely
     CredentialStore.setMicrosoftRefreshToken(newAccount.id, auth.refreshToken);
     CredentialStore.setMicrosoftAccessToken(newAccount.id, auth.accessToken);
+    recordRefreshSuccess('outlook', newAccount.id);
 
     await PluginState.saveSettings();
 
@@ -179,6 +218,7 @@ export class OutlookAuthManager {
   }
 
   public async removeAccount(accountId: string): Promise<void> {
+    clearRefreshFailureTracker('outlook', accountId);
     PluginState.getSettings().microsoftAccounts = (
       PluginState.getSettings().microsoftAccounts || []
     ).filter(a => a.id !== accountId);

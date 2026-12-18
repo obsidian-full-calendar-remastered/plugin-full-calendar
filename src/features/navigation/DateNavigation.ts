@@ -18,6 +18,12 @@ import { Calendar, ViewApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
 import { DatePicker, createHiddenDatePicker } from '../../ui/components/forms/DatePicker';
 import { t } from '../i18n/i18n';
+import {
+  isDayGridView,
+  isRollingMultiView,
+  isTimeGridView,
+  MOBILE_BREAKPOINT
+} from '../../ui/calendar/views/ViewRegistry';
 
 export type NavigationOption = 'thisMonth' | 'thisWeek' | 'customDate';
 
@@ -32,14 +38,16 @@ export interface NavigationContext {
  */
 export function getAvailableNavigationOptions(context: NavigationContext): NavigationOption[] {
   const options: NavigationOption[] = [];
+  const view = context.currentView;
+  const isDayOrMultiSpan = view.includes('Day') || isRollingMultiView(view);
 
-  // Add "This Month" for day and week views
-  if (context.currentView.includes('Day') || context.currentView.includes('Week')) {
+  // Add "This Month" for day, week, and multi-span views
+  if (isDayOrMultiSpan || view.includes('Week')) {
     options.push('thisMonth');
   }
 
-  // Add "This Week" for day views only
-  if (context.currentView.includes('Day')) {
+  // Add "This Week" for day-level and multi-span views
+  if (isDayOrMultiSpan) {
     options.push('thisWeek');
   }
 
@@ -208,6 +216,18 @@ export class DateNavigation {
   private getDateFromPosition(event: MouseEvent, calendar: Calendar): Date | null {
     try {
       // Get the calendar view element
+      const targetEl =
+        event.target && typeof event.target === 'object' && 'closest' in event.target
+          ? (event.target as Element)
+          : null;
+      const dateAttr = targetEl?.closest?.('[data-date]')?.getAttribute('data-date');
+      if (dateAttr) {
+        const match = dateAttr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (match) {
+          return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        }
+      }
+
       const viewEl = calendar.el.querySelector('.fc-view');
       if (!viewEl) return null;
 
@@ -220,10 +240,10 @@ export class DateNavigation {
       const viewType = view.type;
 
       // For different view types, calculate the approximate date
-      if (viewType.includes('dayGrid')) {
-        // Month view - calculate based on grid position
+      if (isDayGridView(viewType)) {
+        // Month / Multi-week view - calculate based on grid position
         return this.getDateFromMonthGrid(x, y, rect, view);
-      } else if (viewType.includes('timeGrid')) {
+      } else if (isTimeGridView(viewType)) {
         // Week/day view - calculate based on column position
         return this.getDateFromTimeGrid(x, y, rect, view);
       }
@@ -235,19 +255,26 @@ export class DateNavigation {
   }
 
   private getDateFromMonthGrid(x: number, y: number, rect: DOMRect, view: ViewApi): Date {
-    // Simple approximation for month view
-    // This is a basic implementation - could be enhanced
-    const startOfMonth = new Date(view.currentStart);
-    const cellWidth = rect.width / 7; // 7 days per week
-    const headerHeight = 30; // Approximate header height
-    const cellHeight = (rect.height - headerHeight) / 6; // Typically 6 weeks shown
+    const startOfGrid = new Date(view.activeStart ?? view.currentStart);
+    const endOfGrid = new Date(view.activeEnd ?? view.currentEnd);
+    const totalWeeks = Math.max(
+      1,
+      Math.round((endOfGrid.getTime() - startOfGrid.getTime()) / (7 * 24 * 60 * 60 * 1000))
+    );
+    const effectiveWeeks = Number.isFinite(totalWeeks) ? totalWeeks : 6;
+    const cellWidth = rect.width / 7;
+    const headerHeight = 30;
+    const cellHeight = (rect.height - headerHeight) / effectiveWeeks;
 
-    const col = Math.floor(x / cellWidth);
-    const row = Math.floor((y - headerHeight) / cellHeight);
+    const col = Math.max(0, Math.min(6, Math.floor(x / cellWidth)));
+    const row = Math.max(
+      0,
+      Math.min(effectiveWeeks - 1, Math.floor((y - headerHeight) / cellHeight))
+    );
 
     const dayOffset = row * 7 + col;
-    const targetDate = new Date(startOfMonth);
-    targetDate.setDate(startOfMonth.getDate() + dayOffset);
+    const targetDate = new Date(startOfGrid);
+    targetDate.setDate(startOfGrid.getDate() + dayOffset);
 
     return targetDate;
   }
@@ -282,7 +309,9 @@ export class DateNavigation {
     return {
       currentView: view.type,
       currentDate: view.currentStart,
-      isNarrow: this.container.clientWidth < 768 // Assume narrow if width < 768px
+      isNarrow:
+        this.container.classList.contains('ofc-is-narrow') ||
+        (this.container.clientWidth > 0 && this.container.clientWidth < MOBILE_BREAKPOINT)
     };
   }
 

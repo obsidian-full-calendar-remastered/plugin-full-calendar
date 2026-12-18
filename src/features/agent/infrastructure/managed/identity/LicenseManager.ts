@@ -12,33 +12,28 @@ import {
   type IManagedActivationService,
   type IManagedUsageService,
   type LicenseActivateResponse,
-  type ManagedPlanTier,
+  type LocalSessionKind,
+  type ManagedSessionHint,
   type ManagedSessionMetadata,
   type TokenRefreshResponse,
+  type VaultTrialClaim,
   type WireAccountUsage,
   mapWireUsageToSnapshot
 } from '../protocol/managedTypes';
 import type { DeviceKeyManager } from './DeviceKeyManager';
+import { ManagedSessionStore, type PersistSessionInput } from './ManagedSessionStore';
 import type { SecretStorageAdapter } from './SecretStorageAdapter';
+import type { TrialReconnectResult } from './TrialManager';
 import type { IRequestSigner } from '../client/RequestSigner';
 import { type FetchLike, signedJsonRequest } from '../client/managedHttp';
 import type { UsageSnapshotCache } from '../state/UsageSnapshotCache';
+
+export type { PersistSessionInput };
 
 export interface IAccessTokenProvider {
   getAccessToken(): string | null;
   refreshAccessToken(): Promise<string>;
   withAccessToken<T>(operation: (accessToken: string) => Promise<T>): Promise<T>;
-}
-
-export interface PersistSessionInput {
-  principalId: string;
-  activationId: string;
-  keyId: string;
-  planTier: ManagedPlanTier;
-  licenseKeyMasked?: string;
-  accessToken: string;
-  refreshToken: string;
-  wireUsage: WireAccountUsage;
 }
 
 export interface LicenseManagerDeps {
@@ -47,6 +42,10 @@ export interface LicenseManagerDeps {
   secretStorage: SecretStorageAdapter;
   signer: IRequestSigner;
   usageCache: UsageSnapshotCache;
+  sessionStore?: ManagedSessionStore;
+  getSessionHint?: () => ManagedSessionHint | undefined;
+  getVaultTrialClaim?: () => VaultTrialClaim | null;
+  reconnectTrialFn?: () => Promise<TrialReconnectResult>;
   onSessionUpdated?: (session: ManagedSessionMetadata | null) => Promise<void> | void;
   fetchFn?: FetchLike;
 }
@@ -55,22 +54,30 @@ export class LicenseManager
   implements IManagedActivationService, IManagedUsageService, IAccessTokenProvider
 {
   private readonly deps: LicenseManagerDeps;
+  private readonly sessionStore: ManagedSessionStore;
   private refreshPromise: Promise<string> | null = null;
 
   constructor(deps: LicenseManagerDeps) {
     this.deps = deps;
+    this.sessionStore =
+      deps.sessionStore ??
+      new ManagedSessionStore({
+        secretStorage: deps.secretStorage,
+        usageCache: deps.usageCache,
+        onSessionUpdated: deps.onSessionUpdated
+      });
   }
 
   public hasActiveSession(): boolean {
-    if (!this.deps.secretStorage.isSupported()) return false;
-    return Boolean(
-      this.deps.secretStorage.getSecret('access-tok') ||
-      this.deps.secretStorage.getSecret('refresh-tok')
-    );
+    return this.sessionStore.hasActiveSession();
+  }
+
+  public getLocalSessionKind(): LocalSessionKind {
+    return this.sessionStore.getLocalSessionKind();
   }
 
   public getAccessToken(): string | null {
-    return this.deps.secretStorage.getSecret('access-tok');
+    return this.sessionStore.getAccessToken();
   }
 
   public getUsageSnapshot(): AccountUsageSnapshot | null {
@@ -82,27 +89,12 @@ export class LicenseManager
   }
 
   /**
-   * Single DRY persistence path shared by both LicenseManager and TrialManager.
+   * Single DRY persistence path delegated to ManagedSessionStore.
    */
-  public async persistSession(
+  public persistSession(
     input: PersistSessionInput
   ): Promise<{ session: ManagedSessionMetadata; usage: AccountUsageSnapshot }> {
-    this.deps.secretStorage.setSecret('access-tok', input.accessToken);
-    this.deps.secretStorage.setSecret('refresh-tok', input.refreshToken);
-
-    const usage = mapWireUsageToSnapshot(input.wireUsage);
-    this.deps.usageCache.update(usage);
-
-    const session: ManagedSessionMetadata = {
-      principalId: input.principalId,
-      activationId: input.activationId,
-      keyId: input.keyId,
-      planTier: input.planTier,
-      licenseKeyMasked: input.licenseKeyMasked,
-      currentPeriodEnd: usage.periodEnd
-    };
-    await this.deps.onSessionUpdated?.(session);
-    return { session, usage };
+    return this.sessionStore.persistSession(input);
   }
 
   /**
@@ -194,9 +186,57 @@ export class LicenseManager
       }
     }
 
-    this.deps.secretStorage.clearTokens();
-    this.deps.usageCache.clear();
-    await this.deps.onSessionUpdated?.(null);
+    await this.sessionStore.clearAndNotifySession();
+  }
+
+  /**
+   * Determines whether this device's local session is eligible for trial reconnect.
+   * Trusts device-local JWT `sub` first (immune to cross-device `data.json` clobbering);
+   * only falls back to vault trial claim matching this device's stored `keyId` when no
+   * JWT subject is readable (e.g. non-JWT tokens or cleared local tokens).
+   */
+  private isEligibleForTrialReconnect(): boolean {
+    const localKind = this.sessionStore.getLocalSessionKind();
+    if (localKind === 'paid') {
+      return false;
+    }
+    if (localKind === 'trial') {
+      return true;
+    }
+
+    // Device-local cryptographic trial ownership takes precedence over cross-device synced data.json
+    // (e.g., if Device B activated Pro and synced planTier: 'pro' while Device A has cleared tokens
+    // but still holds the vault's original trialKeyId).
+    const claim = this.deps.getVaultTrialClaim?.();
+    const localKeyId = this.deps.keyManager.getStoredKeyIdSync();
+    if (claim?.keyId && localKeyId && claim.keyId === localKeyId) {
+      return true;
+    }
+
+    const hint = this.deps.getSessionHint?.();
+    if (hint?.planTier === 'pro' || hint?.planTier === 'power') {
+      return false;
+    }
+
+    return hint?.planTier === 'trial' || Boolean(hint?.principalId?.startsWith('trial_'));
+  }
+
+  private async attemptTrialReconnectOrThrow(fallbackError: NormalizedAgentError): Promise<string> {
+    if (this.isEligibleForTrialReconnect() && this.deps.reconnectTrialFn) {
+      const result = await this.deps.reconnectTrialFn();
+      if (result.kind === 'reconnected') {
+        return result.accessToken;
+      }
+      if (result.kind === 'transient') {
+        // Preserve local credentials across transient server/network failures.
+        throw result.error;
+      }
+      this.sessionStore.clearLocalSession();
+      throw result.error ?? fallbackError;
+    }
+
+    this.sessionStore.clearLocalSession();
+    throw fallbackError;
   }
 
   public async refreshAccessToken(): Promise<string> {
@@ -205,27 +245,35 @@ export class LicenseManager
     }
 
     this.refreshPromise = (async () => {
-      const refreshToken = this.deps.secretStorage.getSecret('refresh-tok');
+      const refreshToken = this.sessionStore.getRefreshToken();
       if (!refreshToken) {
-        throw new NormalizedAgentError({
-          code: 'authentication_required',
-          status: 401,
-          message: 'Managed session expired. Please re-activate your license or start a trial.'
-        });
+        return this.attemptTrialReconnectOrThrow(
+          new NormalizedAgentError({
+            code: 'authentication_required',
+            status: 401,
+            message: 'Managed session expired. Please re-activate your license or start a trial.'
+          })
+        );
       }
 
-      const rotated = await signedJsonRequest<TokenRefreshResponse>({
-        baseUrl: this.deps.getBaseUrl(),
-        path: '/v1/auth/refresh',
-        method: 'POST',
-        signer: this.deps.signer,
-        body: { refresh_token: refreshToken },
-        fetchFn: this.deps.fetchFn
-      });
+      try {
+        const rotated = await signedJsonRequest<TokenRefreshResponse>({
+          baseUrl: this.deps.getBaseUrl(),
+          path: '/v1/auth/refresh',
+          method: 'POST',
+          signer: this.deps.signer,
+          body: { refresh_token: refreshToken },
+          fetchFn: this.deps.fetchFn
+        });
 
-      this.deps.secretStorage.setSecret('access-tok', rotated.access_token);
-      this.deps.secretStorage.setSecret('refresh-tok', rotated.refresh_token);
-      return rotated.access_token;
+        this.sessionStore.setTokens(rotated.access_token, rotated.refresh_token);
+        return rotated.access_token;
+      } catch (err) {
+        if (isNormalizedAgentError(err) && err.code === 'authentication_required') {
+          return this.attemptTrialReconnectOrThrow(err);
+        }
+        throw err;
+      }
     })();
 
     try {

@@ -382,7 +382,7 @@ describe('AgentChatComponent', () => {
       href: a.getAttribute('href')
     }));
     expect(links).toEqual([
-      { text: 'Pricing & AI plans', href: 'https://full-calendar-remastered.in/pricing/' },
+      { text: 'Pricing & LLM plans', href: 'https://full-calendar-remastered.in/pricing/' },
       {
         text: 'BYOK',
         href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/'

@@ -15,6 +15,9 @@ import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { openLinkedFileInExistingLeafOrNew } from '../../utils/leafUtils';
 import { getEventInstanceDate, resolveEffectiveTimezone } from '../../features/timezone/Timezone';
+import { shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
+import { findRecurringMasterSessionIdInEntries } from '../../features/recur_events/recurringMasterLookup';
+import { isDayGridView } from './views/ViewRegistry';
 
 const shiftIsoDate = (date: string | undefined, days: number): string | undefined => {
   if (!date || days === 0) {
@@ -63,17 +66,39 @@ function buildRecurringSequenceReschedule(
     nextEvent.endTime = modifiedInstance.endTime;
   }
 
+  const nextAnchorStart =
+    masterEvent.type === 'recurring'
+      ? shiftIsoDate(masterEvent.startRecur, dayDelta)
+      : shiftIsoDate(masterEvent.startDate, dayDelta) || masterEvent.startDate;
+
+  let nextEndDate: string | null = null;
+  if (nextAnchorStart) {
+    if (modifiedInstance.type === 'single' && modifiedInstance.date) {
+      const instanceEnd = modifiedInstance.endDate || modifiedInstance.date;
+      const projected = shiftEndDatePreservingSpan(
+        modifiedInstance.date,
+        instanceEnd,
+        nextAnchorStart
+      );
+      nextEndDate = projected && projected > nextAnchorStart ? projected : null;
+    } else if (masterEvent.endDate) {
+      const shifted = shiftIsoDate(masterEvent.endDate, dayDelta);
+      nextEndDate = shifted && shifted > nextAnchorStart ? shifted : null;
+    }
+  }
+  nextEvent.endDate = nextEndDate;
+
   if (masterEvent.type === 'recurring') {
     return {
       ...nextEvent,
-      startRecur: shiftIsoDate(masterEvent.startRecur, dayDelta),
+      startRecur: nextAnchorStart,
       endRecur: shiftIsoDate(masterEvent.endRecur, dayDelta)
     } as OFCEvent;
   }
 
   return {
     ...nextEvent,
-    startDate: shiftIsoDate(masterEvent.startDate, dayDelta) || masterEvent.startDate
+    startDate: nextAnchorStart || masterEvent.startDate
   } as OFCEvent;
 }
 
@@ -206,7 +231,7 @@ export class ViewEventInteractionHandler {
       : end;
     const partialEvent = dateEndpointsToFrontmatter(start, effectiveEnd, allDay, displayZone);
     try {
-      if (config.clickToCreateEventFromMonthView || viewType !== 'dayGridMonth') {
+      if (config.clickToCreateEventFromMonthView || !isDayGridView(viewType)) {
         const { launchCreateModal } = await import('../modals/event_modal');
         launchCreateModal(this.ctx.plugin, partialEvent);
       } else {
@@ -246,7 +271,6 @@ export class ViewEventInteractionHandler {
           throw new Error('Could not determine instance date from recurring event.');
         }
 
-        const modifiedEvent = fromEventApi(newEvent, config, newResource);
         const singleInstanceOverride = fromEventApi(newEvent, config, newResource, {
           forceSingle: true
         });
@@ -263,7 +287,12 @@ export class ViewEventInteractionHandler {
           () => {
             void PluginState.getCache().updateEventWithId(
               oldEvent.id,
-              buildRecurringSequenceReschedule(originalEvent, oldEvent, newEvent, modifiedEvent)
+              buildRecurringSequenceReschedule(
+                originalEvent,
+                oldEvent,
+                newEvent,
+                singleInstanceOverride
+              )
             );
           },
           instanceDate
@@ -277,25 +306,17 @@ export class ViewEventInteractionHandler {
       ) {
         const oldDate = getEventDate(oldEvent, originalEvent.timezone);
         const modifiedEvent = fromEventApi(newEvent, config, newResource, { forceSingle: true });
-        const masterDetails = PluginState.getCache()
-          .store.getAllEvents()
-          .find(candidate => {
-            if (candidate.event.type !== 'recurring' && candidate.event.type !== 'rrule') {
-              return false;
-            }
-            if (candidate.event.uid && candidate.event.uid === originalEvent.uid) {
-              return true;
-            }
-            if (
-              originalEvent.recurringEventId &&
-              candidate.event.uid === originalEvent.recurringEventId
-            ) {
-              return true;
-            }
-            const parentFilename = originalEvent.recurringEventId?.split('/').pop();
-            const candidateFilename = candidate.location?.path.split('/').pop();
-            return Boolean(parentFilename && candidateFilename === parentFilename);
-          });
+        const cache = PluginState.getCache();
+        const childCalendarId = cache.store.getEventDetails(oldEvent.id)?.calendarId;
+        const masterId = childCalendarId
+          ? findRecurringMasterSessionIdInEntries(
+              cache.store.getAllEvents(),
+              childCalendarId,
+              originalEvent,
+              oldEvent.id
+            )
+          : null;
+        const masterDetails = masterId ? cache.store.getEventDetails(masterId) : null;
 
         if (!oldDate || !masterDetails) {
           return await PluginState.getCache().updateEventWithId(oldEvent.id, modifiedEvent);
@@ -398,8 +419,11 @@ export class ViewEventInteractionHandler {
     }
 
     const { toggleTask } = await import('../../types/tasks');
-    await PluginState.getCache().updateEventWithId(eventId, toggleTask(event, isDone));
-    return true;
+    const updated = await PluginState.getCache().updateEventWithId(
+      eventId,
+      toggleTask(event, isDone)
+    );
+    return updated !== false;
   }
 
   public async handleDrop(taskId: string, date: Date, allDay: boolean): Promise<void> {
@@ -430,7 +454,7 @@ export class ViewEventInteractionHandler {
       mouseEvent.clientX,
       mouseEvent.clientY
     );
-    if (!(target instanceof Element) || !target.closest('.tasks-backlog-view')) {
+    if (!target?.closest('.tasks-backlog-view')) {
       return;
     }
 

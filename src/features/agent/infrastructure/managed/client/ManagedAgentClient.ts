@@ -54,13 +54,13 @@ export class ManagedAgentClient implements IAgentClient {
         headers: { Accept: 'application/json' }
       });
       if (res.ok) {
-        return { success: true, message: 'Managed AI gateway reachable.' };
+        return { success: true, message: 'Managed LLM gateway reachable.' };
       }
       return { success: false, message: `Gateway returned status ${res.status}` };
     } catch (err) {
       return {
         success: false,
-        message: err instanceof Error ? err.message : 'Unable to reach Managed AI gateway.'
+        message: err instanceof Error ? err.message : 'Unable to reach Managed LLM gateway.'
       };
     }
   }

@@ -6,24 +6,15 @@ import {
   CalendarProvider,
   CalendarProviderCapabilities,
   EventContextAction,
-  ProviderEventContext
+  ProviderEventContext,
+  resolveProviderSupportsRecurrence,
+  resolveProviderTaskSupport
 } from '../../providers/Provider';
 import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { getEventInstanceDate } from '../../features/timezone/Timezone';
-
-/**
- * Returns true when `str` is an absolute URL with an http or https scheme.
- */
-function isValidUrl(str: string): boolean {
-  try {
-    const url = new URL(str);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
+import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 
 type ActionGroup = EventContextAction[];
 
@@ -64,10 +55,13 @@ export function getContextMenuCapabilities(capabilities: CalendarProviderCapabil
   allowGenericTaskActions: boolean;
   allowDisplayActions: boolean;
 } {
+  const taskSupport = resolveProviderTaskSupport(capabilities);
   return {
     allowGenericTaskActions:
-      capabilities.contextMenu?.allowGenericTaskActions ??
-      !capabilities.contextMenu?.providesNativeTaskSemantics,
+      taskSupport === 'none' || capabilities.taskSupport === 'task-only'
+        ? false
+        : (capabilities.contextMenu?.allowGenericTaskActions ??
+          (taskSupport === 'optional' && !capabilities.contextMenu?.providesNativeTaskSemantics)),
     allowDisplayActions: capabilities.contextMenu?.allowDisplayActions ?? true
   };
 }
@@ -91,8 +85,8 @@ export async function openEventContextMenu(
 
   // Location URL action: available for all events regardless of provider or editability.
   const hasPriorItems = { value: false };
-  const locationStr = event.location;
-  if (locationStr && isValidUrl(locationStr)) {
+  const locationUrl = normalizeEventLocation(event.location);
+  if (locationUrl && isHttpLocationUrl(locationUrl)) {
     addActionGroup(
       menu,
       [
@@ -101,7 +95,7 @@ export async function openEventContextMenu(
           title: t('ui.view.contextMenu.openLocationUrl'),
           icon: 'external-link',
           run: async () => {
-            window.open(locationStr, '_blank');
+            window.open(locationUrl, '_blank');
           }
         }
       ],
@@ -125,18 +119,30 @@ export async function openEventContextMenu(
       plugin
     };
 
-    if (PluginState.getCache().isEventEditable(eventApi.id)) {
+    const isEditable = PluginState.getCache().isEventEditable(eventApi.id);
+    if (isEditable) {
       const menuCapabilities = getContextMenuCapabilities(capabilities);
 
       addActionGroup(menu, buildDisplayActions(plugin, eventApi, menuCapabilities), hasPriorItems);
       addActionGroup(
         menu,
-        await buildGenericTaskActions(plugin, context, menuCapabilities),
+        await buildGenericTaskActions(plugin, capabilities, context, menuCapabilities),
         hasPriorItems
       );
       addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
-      addActionGroup(menu, await buildNavigationActions(plugin, context), hasPriorItems);
+      addActionGroup(
+        menu,
+        await buildNavigationActions(plugin, provider, context, true),
+        hasPriorItems
+      );
       addActionGroup(menu, buildDeleteActions(plugin, context), hasPriorItems);
+    } else {
+      addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
+      addActionGroup(
+        menu,
+        await buildNavigationActions(plugin, provider, context, false),
+        hasPriorItems
+      );
     }
   }
 
@@ -177,10 +183,19 @@ function buildDisplayActions(
 
 async function buildGenericTaskActions(
   _plugin: FullCalendarPlugin,
+  capabilities: CalendarProviderCapabilities,
   context: ProviderEventContext,
   menuCapabilities: { allowGenericTaskActions: boolean }
 ): Promise<ActionGroup> {
   if (!menuCapabilities.allowGenericTaskActions) {
+    return [];
+  }
+  // Suppress task conversion on recurring series or server-owned recurrence overrides when
+  // the provider does not support recurring tasks (e.g., CalDAV VEVENT -> VTODO).
+  if (
+    (isRecurringEvent(context.event) || Boolean(context.event.recurrenceId)) &&
+    !resolveProviderSupportsRecurrence(capabilities, true)
+  ) {
     return [];
   }
 
@@ -230,18 +245,19 @@ function getContextInstanceDate(context: ProviderEventContext): string | undefin
 
 async function buildNavigationActions(
   plugin: FullCalendarPlugin,
-  context: ProviderEventContext
+  provider: CalendarProvider<unknown>,
+  context: ProviderEventContext,
+  isEditable: boolean
 ): Promise<ActionGroup> {
   const actions: ActionGroup = [];
 
   // For providers that support linked notes (Google, CalDAV, Outlook, ICS, Holidays),
   // offer a single "Open linked note" action that creates the note when none exists yet.
-  const provider = PluginState.getProviderRegistry().getInstance(context.calendarId);
   const linkedNoteProvider = provider as unknown as {
     linkedNoteIndex?: LinkedNoteIndex;
     createLinkedNote?: (event: OFCEvent, instanceDate?: string) => Promise<unknown>;
   };
-  if (provider && typeof linkedNoteProvider.createLinkedNote === 'function') {
+  if (typeof linkedNoteProvider.createLinkedNote === 'function') {
     // Derive the instanceDate for recurring events the same way buildDeleteActions does.
     const instanceDate = isRecurringEvent(context.event)
       ? getContextInstanceDate(context)
@@ -255,8 +271,8 @@ async function buildNavigationActions(
         await openOrCreateLinkedNote(plugin, context.calendarId, context.event, true, instanceDate);
       }
     });
-  } else {
-    // Local-note providers: navigate directly to the note file.
+  } else if (isEditable || Boolean(context.location?.path)) {
+    // Local-note / vault-backed providers (including read-only Bases): navigate directly to the note file.
     actions.push({
       id: 'navigation:go-to-note',
       title: t('ui.view.contextMenu.goToNote'),

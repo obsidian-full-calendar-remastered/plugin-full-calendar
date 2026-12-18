@@ -59,6 +59,11 @@ export interface ObsidianInterface {
   waitForMetadata(file: TFile): Promise<CachedMetadata>;
 
   /**
+   * Wait for metadata up to `timeoutMs` milliseconds, cleaning up listeners on timeout.
+   */
+  waitForMetadataWithTimeout?(file: TFile, timeoutMs: number): Promise<CachedMetadata | null>;
+
+  /**
    * @param file file to read.
    * Read a file from the vault.
    */
@@ -100,6 +105,12 @@ export interface ObsidianInterface {
   rename(file: TFile, newPath: string): Promise<void>;
 
   /**
+   * Ensure a folder path (and any missing parent segments) exists in the vault.
+   * @param folderPath vault-relative folder path.
+   */
+  ensureFolderExists?(folderPath: string): Promise<void>;
+
+  /**
    * Delete a file.
    * @param file file to delete
    * @param system set to true to send to system trash, otherwise Vault trash.
@@ -132,6 +143,29 @@ export class ObsidianIO implements ObsidianInterface {
     return this.fileManager.renameFile(file, newPath);
   }
 
+  async ensureFolderExists(folderPath: string): Promise<void> {
+    const normalized = folderPath
+      .trim()
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '');
+    if (!normalized || typeof this.vault.createFolder !== 'function') {
+      return;
+    }
+
+    const parts = normalized.split('/').filter(Boolean);
+    let current = '';
+    for (const part of parts) {
+      current = current ? `${current}/${part}` : part;
+      if (!this.vault.getAbstractFileByPath(current)) {
+        try {
+          await this.vault.createFolder(current);
+        } catch {
+          // Ignore already-exists race when folder metadata lags.
+        }
+      }
+    }
+  }
+
   async rewrite<T>(
     file: TFile,
     rewriteFunc: (contents: string) => string | [string, T] | Promise<string> | Promise<[string, T]>
@@ -144,10 +178,14 @@ export class ObsidianIO implements ObsidianInterface {
     }
 
     if (Array.isArray(result)) {
-      await this.vault.modify(file, result[0]);
+      if (result[0] !== page) {
+        await this.vault.modify(file, result[0]);
+      }
       return result[1];
     }
-    await this.vault.modify(file, result);
+    if (result !== page) {
+      await this.vault.modify(file, result);
+    }
     return;
   }
 
@@ -175,6 +213,14 @@ export class ObsidianIO implements ObsidianInterface {
   }
 
   waitForMetadata(file: TFile): Promise<CachedMetadata> {
+    return this.waitForMetadataInternal(file) as Promise<CachedMetadata>;
+  }
+
+  waitForMetadataWithTimeout(file: TFile, timeoutMs: number): Promise<CachedMetadata | null> {
+    return this.waitForMetadataInternal(file, timeoutMs);
+  }
+
+  private waitForMetadataInternal(file: TFile, timeoutMs?: number): Promise<CachedMetadata | null> {
     return new Promise((resolve, _reject) => {
       const cache = this.metadataCache.getFileCache(file);
       if (cache) {
@@ -184,10 +230,21 @@ export class ObsidianIO implements ObsidianInterface {
 
       let changedRef: EventRef | null = null;
       let resolveRef: EventRef | null = null;
+      let timeoutId: number | null = null;
 
       const cleanup = () => {
-        if (changedRef) this.metadataCache.offref(changedRef);
-        if (resolveRef) this.metadataCache.offref(resolveRef);
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        if (changedRef) {
+          this.metadataCache.offref(changedRef);
+          changedRef = null;
+        }
+        if (resolveRef) {
+          this.metadataCache.offref(resolveRef);
+          resolveRef = null;
+        }
       };
 
       changedRef = this.metadataCache.on('changed', (changedFile, _data, newCache) => {
@@ -214,14 +271,21 @@ export class ObsidianIO implements ObsidianInterface {
           }
         });
       }
+
+      if (typeof timeoutMs === 'number' && timeoutMs >= 0) {
+        timeoutId = window.setTimeout(() => {
+          cleanup();
+          resolve(null);
+        }, timeoutMs);
+      }
     });
   }
 
   async read(file: TFile): Promise<string> {
     try {
-      const cached = await this.vault.cachedRead(file);
-      if (cached) {
-        return cached;
+      const content = await this.vault.cachedRead(file);
+      if (content) {
+        return content;
       }
     } catch {
       // If cachedRead fails (e.g. during a rename race), fall back to direct disk read

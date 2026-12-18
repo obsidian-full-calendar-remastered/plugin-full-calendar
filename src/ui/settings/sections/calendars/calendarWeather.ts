@@ -138,6 +138,12 @@ export function createWeatherDecorator(
 
     panelEl.addEventListener('click', e => {
       e.stopPropagation();
+      try {
+        PluginState.openSettingsCategory('appearance');
+        return;
+      } catch {
+        // Fallback when PluginState settings callback is not registered
+      }
       const doc = el?.ownerDocument || activeDocument;
       interface ObsidianAppWindow {
         app: App & { setting?: { open: () => void; openTabById: (id: string) => void } };

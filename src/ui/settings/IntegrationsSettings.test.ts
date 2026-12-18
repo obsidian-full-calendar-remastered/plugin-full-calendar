@@ -319,7 +319,7 @@ import {
   renderAgentSettings,
   renderAgentSettingsContent
 } from '../../features/agent/ui/renderAgentSettings';
-import { renderLinkedNotesSettingsContent } from './sections/renderCalendars';
+import { renderLinkedNotesSettingsContent } from '../../features/linked-notes/ui/renderLinkedNotes';
 import { SettingsModal } from '../modals/SettingsModal';
 import { PluginState } from '../../core/PluginState';
 import FullCalendarPlugin from '../../main';

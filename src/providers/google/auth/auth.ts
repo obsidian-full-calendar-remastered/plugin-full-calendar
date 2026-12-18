@@ -25,6 +25,13 @@ import {
   OAuthSessionStore,
   AccountMismatchError
 } from '../../utils/oauthSessionStore';
+import {
+  DEFAULT_AUTH_PROXY_BASE_URL,
+  UpgradeRequiredError,
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse
+} from '../../utils/oauthProxyNotice';
 
 // =================================================================================================
 // CONSTANTS
@@ -32,7 +39,7 @@ import {
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'; // Renamed for clarity
-const PROXY_TOKEN_URL = 'https://gcal-proxy-server.plugin-fcr.workers.dev/api/google/token';
+const PROXY_TOKEN_URL = `${DEFAULT_AUTH_PROXY_BASE_URL}/api/google/token`;
 
 const CALENDAR_SCOPES =
   'https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/calendar.events email';
@@ -438,7 +445,7 @@ export async function exchangeCodeForToken(
       reconnect: isReconnect
     };
     requestBody = JSON.stringify(body);
-    requestHeaders = { 'Content-Type': 'application/json' };
+    requestHeaders = getProxyRequestHeaders(plugin?.manifest?.version);
   }
 
   try {
@@ -449,6 +456,15 @@ export async function exchangeCodeForToken(
       body: requestBody,
       throw: false
     });
+
+    if (!settings.useCustomGoogleClient) {
+      if (handleUpgradeRequiredResponse('google', response, { interactive: true })) {
+        throw new UpgradeRequiredError(
+          `Google OAuth proxy requires plugin upgrade (${response.status})`
+        );
+      }
+      handleProxyServerNotice(response);
+    }
 
     if (response.status >= 400) {
       console.error('Token exchange failed:', response.text);
@@ -478,7 +494,7 @@ export async function exchangeCodeForToken(
 
     showNotice(t('google.auth.success'));
   } catch (e) {
-    if (!(e instanceof AccountMismatchError)) {
+    if (!(e instanceof AccountMismatchError) && !(e instanceof UpgradeRequiredError)) {
       showNotice(t('google.auth.failed'));
     }
     if (e instanceof Error) {

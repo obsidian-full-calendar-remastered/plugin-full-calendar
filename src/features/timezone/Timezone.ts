@@ -21,8 +21,11 @@ import { PluginState } from '../../core/PluginState';
 import { DateTime, FixedOffsetZone, Settings } from 'luxon';
 import ical from 'ical.js';
 
-import FullCalendarPlugin from '../../main';
+import type FullCalendarPlugin from '../../main';
 import { t } from '../i18n/i18n';
+import { classifyTimezone, normalizeTimezone, toLuxonZoneName } from '../../utils/timezoneUtils';
+
+export { classifyTimezone, normalizeTimezone };
 
 /** Signature for the rrule expand function used by FullCalendar's rrule plugin. */
 type RRuleExpandFn = (
@@ -116,238 +119,6 @@ export async function manageTimezone(_plugin: FullCalendarPlugin): Promise<void>
 }
 
 /**
- * Maps Windows timezone identifiers to IANA timezone identifiers.
- * Some ICS files (especially from Outlook/Exchange) use Windows timezone names
- * instead of IANA identifiers, which Luxon requires.
- */
-function mapWindowsTimezoneToIANA(windowsTz: string): string | null {
-  // Generated from CLDR common/supplemental/windowsZones.xml (territory "001", the
-  // default zone for each Windows ID), with renamed IANA zones written by their current name.
-  const windowsToIANA: Record<string, string> = {
-    // Dateline / UTC Offsets
-    'Dateline Standard Time': 'Etc/GMT+12',
-    'UTC-11': 'Etc/GMT+11',
-    'UTC-09': 'Etc/GMT+9',
-    'UTC-08': 'Etc/GMT+8',
-    'UTC-02': 'Etc/GMT+2',
-    UTC: 'Etc/UTC',
-    'UTC+12': 'Etc/GMT-12',
-    'UTC+13': 'Etc/GMT-13',
-
-    // North America
-    'Aleutian Standard Time': 'America/Adak',
-    'Hawaiian Standard Time': 'Pacific/Honolulu',
-    'Alaskan Standard Time': 'America/Anchorage',
-    'Pacific Standard Time': 'America/Los_Angeles',
-    'Pacific Standard Time (Mexico)': 'America/Tijuana',
-    'US Mountain Standard Time': 'America/Phoenix',
-    'Mountain Standard Time': 'America/Denver',
-    'Mountain Standard Time (Mexico)': 'America/Mazatlan',
-    'Yukon Standard Time': 'America/Whitehorse',
-    'Central Standard Time': 'America/Chicago',
-    'Central Standard Time (Mexico)': 'America/Mexico_City',
-    'Canada Central Standard Time': 'America/Regina',
-    'Mexico Standard Time': 'America/Mexico_City',
-    'Eastern Standard Time': 'America/New_York',
-    'Eastern Standard Time (Mexico)': 'America/Cancun',
-    'US Eastern Standard Time': 'America/Indianapolis',
-    'Atlantic Standard Time': 'America/Halifax',
-    'Newfoundland Standard Time': 'America/St_Johns',
-
-    // Central America & Caribbean
-    'Central America Standard Time': 'America/Guatemala',
-    'Cuba Standard Time': 'America/Havana',
-    'Haiti Standard Time': 'America/Port-au-Prince',
-    'Turks And Caicos Standard Time': 'America/Grand_Turk',
-
-    // South America
-    'SA Pacific Standard Time': 'America/Bogota',
-    'Venezuela Standard Time': 'America/Caracas',
-    'SA Western Standard Time': 'America/Caracas',
-    'Central Brazilian Standard Time': 'America/Cuiaba',
-    'Pacific SA Standard Time': 'America/Santiago',
-    'Paraguay Standard Time': 'America/Asuncion',
-    'E. South America Standard Time': 'America/Sao_Paulo',
-    'SA Eastern Standard Time': 'America/Sao_Paulo',
-    'Argentina Standard Time': 'America/Buenos_Aires',
-    'Montevideo Standard Time': 'America/Montevideo',
-    'Magallanes Standard Time': 'America/Punta_Arenas',
-    'Bahia Standard Time': 'America/Bahia',
-    'Tocantins Standard Time': 'America/Araguaina',
-
-    // Europe
-    'GMT Standard Time': 'Europe/London',
-    'Greenwich Standard Time': 'Atlantic/Reykjavik',
-    'W. Europe Standard Time': 'Europe/Berlin',
-    'Central Europe Standard Time': 'Europe/Budapest',
-    'Romance Standard Time': 'Europe/Paris',
-    'Central European Standard Time': 'Europe/Warsaw',
-    'E. Europe Standard Time': 'Europe/Bucharest',
-    'GTB Standard Time': 'Europe/Bucharest',
-    'FLE Standard Time': 'Europe/Kyiv',
-    'Kaliningrad Standard Time': 'Europe/Kaliningrad',
-    'Russian Standard Time': 'Europe/Moscow',
-    'Belarus Standard Time': 'Europe/Minsk',
-    'Volgograd Standard Time': 'Europe/Volgograd',
-    'Astrakhan Standard Time': 'Europe/Astrakhan',
-    'Russia Time Zone 3': 'Europe/Samara',
-    'Saratov Standard Time': 'Europe/Saratov',
-    'Turkey Standard Time': 'Europe/Istanbul',
-
-    // Africa
-    'Morocco Standard Time': 'Africa/Casablanca',
-    'Sao Tome Standard Time': 'Africa/Sao_Tome',
-    'W. Central Africa Standard Time': 'Africa/Lagos',
-    'South Africa Standard Time': 'Africa/Johannesburg',
-    'Egypt Standard Time': 'Africa/Cairo',
-    'E. Africa Standard Time': 'Africa/Nairobi',
-    'South Sudan Standard Time': 'Africa/Juba',
-    'Sudan Standard Time': 'Africa/Khartoum',
-    'Libya Standard Time': 'Africa/Tripoli',
-    'Namibia Standard Time': 'Africa/Windhoek',
-
-    // Middle East
-    'Jordan Standard Time': 'Asia/Amman',
-    'Middle East Standard Time': 'Asia/Beirut',
-    'Syria Standard Time': 'Asia/Damascus',
-    'West Bank Standard Time': 'Asia/Hebron',
-    'Israel Standard Time': 'Asia/Jerusalem',
-    'Arabic Standard Time': 'Asia/Baghdad',
-    'Arab Standard Time': 'Asia/Riyadh',
-    'Iran Standard Time': 'Asia/Tehran',
-    'Arabian Standard Time': 'Asia/Dubai',
-
-    // Caucasus & Central Asia
-    'Azerbaijan Standard Time': 'Asia/Baku',
-    'Georgian Standard Time': 'Asia/Tbilisi',
-    'Caucasus Standard Time': 'Asia/Yerevan',
-    'Afghanistan Standard Time': 'Asia/Kabul',
-    'West Asia Standard Time': 'Asia/Tashkent',
-    'Ekaterinburg Standard Time': 'Asia/Yekaterinburg',
-    'Pakistan Standard Time': 'Asia/Karachi',
-    'Qyzylorda Standard Time': 'Asia/Qyzylorda',
-    'Central Asia Standard Time': 'Asia/Almaty',
-
-    // South Asia
-    'India Standard Time': 'Asia/Kolkata',
-    'Sri Lanka Standard Time': 'Asia/Colombo',
-    'Nepal Standard Time': 'Asia/Kathmandu',
-    'Bangladesh Standard Time': 'Asia/Dhaka',
-
-    // East & Southeast Asia
-    'Myanmar Standard Time': 'Asia/Yangon',
-    'SE Asia Standard Time': 'Asia/Bangkok',
-    'China Standard Time': 'Asia/Shanghai',
-    'Singapore Standard Time': 'Asia/Singapore',
-    'Taipei Standard Time': 'Asia/Taipei',
-    'Ulaanbaatar Standard Time': 'Asia/Ulaanbaatar',
-    'Tokyo Standard Time': 'Asia/Tokyo',
-    'North Korea Standard Time': 'Asia/Pyongyang',
-    'Korea Standard Time': 'Asia/Seoul',
-
-    // North Asia (Russia)
-    'Omsk Standard Time': 'Asia/Omsk',
-    'Altai Standard Time': 'Asia/Barnaul',
-    'W. Mongolia Standard Time': 'Asia/Hovd',
-    'North Asia Standard Time': 'Asia/Krasnoyarsk',
-    'N. Central Asia Standard Time': 'Asia/Novosibirsk',
-    'Tomsk Standard Time': 'Asia/Tomsk',
-    'North Asia East Standard Time': 'Asia/Irkutsk',
-    'Transbaikal Standard Time': 'Asia/Chita',
-    'Yakutsk Standard Time': 'Asia/Yakutsk',
-    'Vladivostok Standard Time': 'Asia/Vladivostok',
-    'Russia Time Zone 10': 'Asia/Srednekolymsk',
-    'Magadan Standard Time': 'Asia/Magadan',
-    'Sakhalin Standard Time': 'Asia/Sakhalin',
-    'Russia Time Zone 11': 'Asia/Kamchatka',
-
-    // Australia & Pacific
-    'W. Australia Standard Time': 'Australia/Perth',
-    'Aus Central W. Standard Time': 'Australia/Eucla',
-    'Cen. Australia Standard Time': 'Australia/Adelaide',
-    'AUS Central Standard Time': 'Australia/Darwin',
-    'E. Australia Standard Time': 'Australia/Brisbane',
-    'AUS Eastern Standard Time': 'Australia/Sydney',
-    'Tasmania Standard Time': 'Australia/Hobart',
-    'Lord Howe Standard Time': 'Australia/Lord_Howe',
-    'West Pacific Standard Time': 'Pacific/Port_Moresby',
-    'Bougainville Standard Time': 'Pacific/Bougainville',
-    'Norfolk Standard Time': 'Pacific/Norfolk',
-    'Central Pacific Standard Time': 'Pacific/Guadalcanal',
-    'New Zealand Standard Time': 'Pacific/Auckland',
-    'Fiji Standard Time': 'Pacific/Fiji',
-    'Chatham Islands Standard Time': 'Pacific/Chatham',
-    'Tonga Standard Time': 'Pacific/Tongatapu',
-    'Samoa Standard Time': 'Pacific/Apia',
-    'Line Islands Standard Time': 'Pacific/Kiritimati',
-    'Easter Island Standard Time': 'Pacific/Easter',
-    'Marquesas Standard Time': 'Pacific/Marquesas',
-
-    // Atlantic & Indian Oceans
-    'Azores Standard Time': 'Atlantic/Azores',
-    'Cape Verde Standard Time': 'Atlantic/Cape_Verde',
-    'Greenland Standard Time': 'America/Godthab',
-    'Saint Pierre Standard Time': 'America/Miquelon',
-    'Mauritius Standard Time': 'Indian/Mauritius'
-  };
-
-  return windowsToIANA[windowsTz] || null;
-}
-
-/**
- * Sanitizes a timezone string by trimming whitespace, stripping enclosing quotes,
- * and returning null if empty.
- */
-function sanitizeTimezoneString(zone?: string | null): string | null {
-  if (!zone || typeof zone !== 'string') {
-    return null;
-  }
-  const clean = zone
-    .trim()
-    .replace(/^["']+|["']+$/g, '')
-    .trim();
-  if (clean.length === 0 || clean.toLowerCase() === 'floating') {
-    return null;
-  }
-  return clean;
-}
-
-/**
- * Normalizes a timezone identifier to an IANA timezone identifier.
- * Handles UTC ('Z'), Windows timezone identifiers, and IANA identifiers.
- */
-export function normalizeTimezone(zone: string | undefined | null): string {
-  const cleanZone = sanitizeTimezoneString(zone);
-  if (!cleanZone) {
-    return 'utc';
-  }
-
-  // Handle UTC
-  if (cleanZone === 'Z' || cleanZone.toLowerCase() === 'utc') {
-    return 'utc';
-  }
-
-  // Check if it's already a valid IANA timezone
-  try {
-    const testDt = DateTime.now().setZone(cleanZone);
-    if (testDt.isValid) {
-      return cleanZone;
-    }
-  } catch {
-    // Not a valid IANA timezone, continue to Windows mapping
-  }
-
-  // Try to map Windows timezone to IANA
-  const mapped = mapWindowsTimezoneToIANA(cleanZone);
-  if (mapped) {
-    return mapped;
-  }
-
-  // Return original if no mapping found (will be handled by caller)
-  return cleanZone;
-}
-
-/**
  * Resolves and sanitizes the source timezone for an event, falling back in order
  * to an optional fallback timezone, display timezone, or UTC.
  * Strips quotes, normalizes Windows/IANA names, verifies Luxon validity, and preserves uppercase RFC 5545 UTC formatting.
@@ -359,37 +130,7 @@ export function resolveSourceZone(
   eventTimezone?: string | null,
   fallbackZone?: string | null
 ): string {
-  const cleanEvent = sanitizeTimezoneString(eventTimezone);
-  if (cleanEvent) {
-    if (cleanEvent === 'Z' || cleanEvent.toUpperCase() === 'UTC') {
-      return 'UTC';
-    }
-    const norm = normalizeTimezone(cleanEvent);
-    try {
-      if (DateTime.now().setZone(norm).isValid) {
-        return norm;
-      }
-    } catch {
-      // Invalid event timezone, fall through to fallbackZone
-    }
-  }
-
-  const cleanFallback = sanitizeTimezoneString(fallbackZone);
-  if (cleanFallback) {
-    if (cleanFallback === 'Z' || cleanFallback.toUpperCase() === 'UTC') {
-      return 'UTC';
-    }
-    const norm = normalizeTimezone(cleanFallback);
-    try {
-      if (DateTime.now().setZone(norm).isValid) {
-        return norm;
-      }
-    } catch {
-      // Invalid fallback timezone, fall through to UTC
-    }
-  }
-
-  return 'UTC';
+  return toLuxonZoneName(eventTimezone) ?? toLuxonZoneName(fallbackZone) ?? 'UTC';
 }
 
 /**
@@ -398,24 +139,14 @@ export function resolveSourceZone(
  * Guaranteed to return a valid IANA timezone, 'UTC', or 'local'.
  */
 export function resolveEffectiveTimezone(eventTimezone?: string | null): string {
-  const clean = sanitizeTimezoneString(eventTimezone);
-  if (clean) {
-    if (clean === 'Z' || clean.toUpperCase() === 'UTC') {
-      return 'UTC';
-    }
-    const norm = normalizeTimezone(clean);
-    try {
-      if (DateTime.now().setZone(norm).isValid) {
-        return norm;
-      }
-    } catch {
-      // Invalid event timezone, fallback below
-    }
+  const direct = toLuxonZoneName(eventTimezone);
+  if (direct) {
+    return direct;
   }
 
   let displayTimezone: string | null | undefined;
   try {
-    displayTimezone = PluginState.getSettings().displayTimezone;
+    displayTimezone = PluginState.getSettings()?.displayTimezone;
   } catch {
     // Settings not yet initialized or in unit test environment
   }
@@ -428,25 +159,12 @@ export function resolveEffectiveTimezone(eventTimezone?: string | null): string 
       ? Settings.defaultZone.name
       : undefined;
 
-  const candidate = sanitizeTimezoneString(
-    displayTimezone || defaultZoneName || Intl.DateTimeFormat().resolvedOptions().timeZone
+  return (
+    toLuxonZoneName(displayTimezone) ??
+    toLuxonZoneName(defaultZoneName) ??
+    toLuxonZoneName(Intl.DateTimeFormat().resolvedOptions().timeZone) ??
+    'UTC'
   );
-
-  if (candidate) {
-    if (candidate === 'Z' || candidate.toUpperCase() === 'UTC') {
-      return 'UTC';
-    }
-    const normCandidate = normalizeTimezone(candidate);
-    try {
-      if (DateTime.now().setZone(normCandidate).isValid) {
-        return normCandidate;
-      }
-    } catch {
-      // Fall through to UTC
-    }
-  }
-
-  return 'UTC';
 }
 
 /**

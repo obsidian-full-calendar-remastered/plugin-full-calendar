@@ -144,5 +144,57 @@ describe('BasesProvider', () => {
       const events = await provider.getEventsInFile(mockFile);
       expect(events).toHaveLength(0);
     });
+
+    it('infers allDay: false when startTime is present without an explicit allDay key (#29)', async () => {
+      (mockPlugin.app.vault.read as jest.Mock).mockResolvedValue('filters: []\n');
+      mockCache.frontmatter = {
+        title: 'FCR Timed Note',
+        date: '2026-09-08',
+        startTime: '09:00',
+        endTime: '10:30'
+      };
+
+      const events = await provider.getEventsInFile(mockFile);
+      expect(events).toHaveLength(1);
+      expect(events[0][0].allDay).toBe(false);
+      if (!events[0][0].allDay) {
+        expect(events[0][0].startTime).toBe('09:00');
+        expect(events[0][0].endTime).toBe('10:30');
+      }
+
+      // Date-valued startTime property stays allDay: true instead of failing parseTime (#M2)
+      mockCache.frontmatter = {
+        title: 'Date In StartTime Key',
+        startTime: '2026-09-08'
+      };
+      const dateOnlyEvents = await provider.getEventsInFile(mockFile);
+      expect(dateOnlyEvents).toHaveLength(1);
+      expect(dateOnlyEvents[0][0].allDay).toBe(true);
+    });
+
+    it('fails closed (returns []) when .base file is missing or invalid YAML, and enforces folder boundary on file.inFolder', async () => {
+      // Missing .base file
+      (mockPlugin.app.vault.getAbstractFileByPath as jest.Mock).mockReturnValueOnce(null);
+      await expect(provider.getEventsInFile(mockFile)).resolves.toEqual([]);
+
+      // Invalid YAML in .base file
+      (mockPlugin.app.vault.read as jest.Mock).mockRejectedValueOnce(new Error('bad yaml'));
+      await expect(provider.getEventsInFile(mockFile)).resolves.toEqual([]);
+
+      // file.inFolder("Projects") must reject "ProjectsArchive/Note.md"
+      const archiveFolder = new TFolder();
+      archiveFolder.name = 'ProjectsArchive';
+      const archiveFile = new TFile();
+      archiveFile.name = 'Note.md';
+      archiveFile.parent = archiveFolder;
+      expect(provider.evaluateFilterString('file.inFolder("Projects")', archiveFile)).toBe(false);
+
+      const projectsFolder = new TFolder();
+      projectsFolder.name = 'Projects';
+      const validFile = new TFile();
+      validFile.name = 'Note.md';
+      validFile.parent = projectsFolder;
+      expect(provider.evaluateFilterString('file.inFolder("Projects")', validFile)).toBe(true);
+    });
   });
 });

@@ -14,10 +14,15 @@ These parameters control the appearance, density, and layout structure of the ca
 | Parameter | Type | Allowed Values | Description | Cross-Link / Context |
 |---|---|---|---|---|
 | `type` / `widget` | `string` | `calendar`, `weather`, `analysis`, `backlog` | The strategy class to render (default: `calendar`). | [Widget Engine](../../architecture/views/embedded_widgets.md) |
-| `view` | `string` | `dayGridMonth`, `timeGridWeek`, `timeGridDay`, `listWeek`, `listMonth`, `resourceTimelineDay`, `resourceTimelineWeek` | The [FullCalendar view](../views/index.md) style to load. | [Timeline View](../views/timeline_view.md) |
+| `view` | `string` | `dayGridMonth`, `dayGridMultiWeek`, `timeGridWeek`, `timeGridMultiDay`, `timeGrid3Days`, `timeGridDay`, `listWeek`, `listMulti`, `resourceTimelineDay`, `resourceTimelineWeek`, `resourceTimelineMulti` | The [FullCalendar view](../views/index.md) style to load. | [Timeline View](../views/timeline_view.md) |
+| `duration` | `string` | `4w`, `5d`, `14d`, `1d`, `1w` (or `{ unit, count }`) | Shorthand span for rolling views. Automatically selects the matching multi-unit view when `view` is omitted or targets a single-unit family view. | [Workspaces](../views/workspaces.md) |
+| `multiWeekCount` | `number` | `2` to `8` | Explicit week count for `dayGridMultiWeek` (default `4`). | [Workspaces](../views/workspaces.md) |
+| `multiDayCount` | `number` | `2` to `7` | Explicit day count for `timeGridMultiDay` (default `3`). | [Workspaces](../views/workspaces.md) |
+| `listSpan` | `object` | `{ unit: 'week' \| 'day', count: number }` | Explicit span for `listMulti` (`1–12` weeks or `1–60` days). | [Workspaces](../views/workspaces.md) |
+| `timelineSpan` | `object` | `{ unit: 'week' \| 'day', count: number }` | Explicit span for `resourceTimelineMulti` (`1–12` weeks or `1–31` days). | [Timeline View](../views/timeline_view.md) |
 | `height` | `string` | `400px`, `100%`, `fit` | Visual height. `fit` collapses/expands the widget dynamically. | [Sizing Engine](../../architecture/views/embedded_widgets.md) |
 | `width` | `string` | `100%`, `350px` | Visual width. Columns stack vertically on screens <= 600px. | [Mobile Layouts](#architecture-performance) |
-| `defaultDate` | `string` | `auto`, `today`, `YYYY-MM-DD` | Reference date. `auto` checks for the active [Daily Note](../calendars/dailynote.md). | [Time Engine](../../architecture/system/interop.md) |
+| `defaultDate` | `string` | `auto`, `today`, `tomorrow`, `yesterday`, `thisWeek`, `nextWeek`, `thisMonth`, `+1d`, `-2w`, `YYYY-MM-DD` | Reference date (`firstDay`-aligned for week anchors). `auto` checks for the active [Daily Note](../calendars/dailynote.md). | [Time Engine](../../architecture/system/interop.md) |
 | `header` | `boolean` | `true`, `false` | Hides both top and bottom navigation bars. | [Display Settings](../settings/fc_config.md) |
 | `zoomLevel` | `number` | `0` to `4` | Density multiplier for the timeline timeslots. | [Zoom Settings](../settings/fc_config.md) |
 | `slotDuration` | `string` | `00:15:00`, `00:30:00` | Custom agenda row time block size. | [Display Settings](../settings/fc_config.md) |
@@ -90,6 +95,7 @@ Offsets calculate relative windows relative to the `defaultDate`. Supported unit
 You can combine multiple widgets inside a single codeblock by defining a `layout` object with an `orientation` (`horizontal` or `vertical`) and an array of `views`:
 
 *   **Filter Cascading**: Child views automatically inherit all parent query settings when `inheritFilters` is `true` (default). Individual views can override specific parameters.
+*   **Selective Rolling Span Cascading**: Top-level `duration` and rolling span fields (`multiWeekCount`, `multiDayCount`, `listSpan`, `timelineSpan`) only cascade to child views that match that rolling view (or omit `view`), so explicit single-unit child views (such as `timeGridWeek`, `listWeek`, or `resourceTimelineWeek`) stay unchanged.
 *   **Inheritance Override**: To isolate a child view from parent settings entirely, set `inheritFilters: false` directly on that view.
 
 ---

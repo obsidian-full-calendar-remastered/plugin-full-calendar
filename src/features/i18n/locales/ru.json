@@ -11,7 +11,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -35,7 +34,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "chrono": {
@@ -272,7 +279,8 @@
       "createViaPlugin": "Используйте интерфейс плагина Tasks для создания новых задач.",
       "defaultValidation": "Эту задачу нельзя запланировать на эту дату.",
       "scheduledNoModal": "Задача запланирована, но не удалось открыть модальное окно редактирования Tasks.",
-      "apiUnavailable": "API плагина Obsidian Tasks недоступен."
+      "apiUnavailable": "API плагина Obsidian Tasks недоступен.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Сначала добавьте источник календаря TaskNotes, затем вернитесь сюда для настройки интеграции.",
@@ -310,7 +318,8 @@
     "createFailed": "Не удалось создать событие. Изменение отменено.",
     "deleteFailed": "Не удалось удалить событие. Изменение отменено.",
     "updateFailed": "Не удалось обновить событие. Изменение отменено.",
-    "movePartialSuccess": "Событие перемещено успешно, но некоторые дочерние события могли не переместиться."
+    "movePartialSuccess": "Событие перемещено успешно, но некоторые дочерние события могли не переместиться.",
+    "tasksUnsupported": "Этот календарь не поддерживает задачи."
   },
   "recurEvents": {
     "promotingChildren": "Повышение {{count}} дочерних событий.",
@@ -400,10 +409,12 @@
         "addDesc": "Выберите файл шаблона из хранилища, чтобы добавить его в список предустановок.",
         "addPlaceholder": "Выберите заметку-шаблон для добавления...",
         "removeButton": "Удалить"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "Напоминания",
       "enableDefault": {
         "label": "Включить напоминание по умолчанию",
         "description": "Автоматически добавлять напоминание к новым событиям."
@@ -411,10 +422,10 @@
       "defaultTime": {
         "label": "Время напоминания по умолчанию",
         "description": "За сколько минут до события напоминать (по умолчанию: 10)"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "breakTimer": {
-      "title": "Таймер перерывов",
       "enable": {
         "label": "Включить таймер перерывов",
         "description": "Периодически напоминайте себе сделать перерыв с полноэкранным оверлеем и уведомлением рабочего стола."
@@ -430,7 +441,8 @@
       "duration": {
         "label": "Длительность перерыва (секунды)",
         "description": "Как долго оверлей перерыва остаётся на экране."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "weather": {
       "label": "Прогноз погоды",
@@ -592,21 +604,11 @@
           "label": "Показывать выходные",
           "description": "Показывать ли дни выходных (субботу и воскресенье) в календаре"
         },
-        "hiddenDays": {
-          "label": "Скрытые дни",
-          "description": "Выберите дни недели, которые нужно скрыть из календаря",
-          "options": {
-            "showAll": "Показывать все дни",
-            "hideWeekends": "Скрыть выходные (вс, сб)",
-            "hideSunday": "Скрыть только воскресенье",
-            "hideSaturday": "Скрыть только субботу",
-            "hideMonday": "Скрыть понедельник",
-            "hideTuesday": "Скрыть вторник",
-            "hideWednesday": "Скрыть среду",
-            "hideThursday": "Скрыть четверг",
-            "hideFriday": "Скрыть пятницу"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Макс. событий в день (месяц)",
@@ -857,7 +859,14 @@
             "description": "Достигните 1 000 000 успешных операций всего.",
             "target": "Цель: 1 000 000 успешных операций"
           }
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -868,7 +877,11 @@
         "title": "Настройки связанных заметок",
         "description": "Настройте параметры создания локальных заметок Obsidian, связанных с удалёнными событиями календаря.",
         "learnMore": "Руководство по связанным заметкам",
-        "configButton": "Настроить связанные заметки"
+        "configButton": "Настроить связанные заметки",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "defaultCalendar": {
         "label": "Календарь по умолчанию для новых событий",
@@ -993,7 +1006,7 @@
       },
       "caldavTasks": {
         "title": "Задачи CalDAV",
-        "description": "Подключайте совместимые с VTODO списки задач CalDAV, включая Apple Reminders.",
+        "description": "Подключайте совместимые с VTODO списки задач CalDAV (например, Fastmail, Nextcloud).",
         "backlogTitle": "Бэклог задач CalDAV",
         "untitledTask": "Задача без названия",
         "importButton": "Добавить список задач",
@@ -1107,12 +1120,15 @@
         "outlook": "Outlook Календарь",
         "tasks": "Интеграция Tasks",
         "bases": "Календарь Bases",
-        "taskNotes": "Интеграция TaskNotes"
-      }
+        "taskNotes": "Интеграция TaskNotes",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "Расширенная категоризация и Timeline",
-      "learnMoreLink": "здесь",
       "enable": {
         "label": "Включить расширенную категоризацию (на основе заголовка)",
         "description": "Включите окрашивание по категориям и разблокируйте представления Timeline. Это изменит заголовки заметок событий и позволит визуализировать Timeline по категориям."
@@ -1144,7 +1160,9 @@
       "copyName": "{{name}} Копия"
     },
     "quickStart": {
-      "description": "Чтобы начать, добавьте источник календаря с помощью кнопки \"+\" в разделе \"Управление календарями\"."
+      "description": "Чтобы начать, добавьте источник календаря с помощью кнопки \"+\" в разделе \"Управление календарями\".",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "День",
@@ -1153,7 +1171,11 @@
       "list": "Список",
       "threeDays": "3 дня",
       "timelineWeek": "Timeline: неделя",
-      "timelineDay": "Timeline: день"
+      "timelineDay": "Timeline: день",
+      "multiWeek": "Несколько недель (скользящая сетка)",
+      "multiDay": "Несколько дней (скользящая сетка времени)",
+      "multiList": "Список (несколько недель / дней)",
+      "timelineMulti": "Шкала времени (несколько недель / дней)"
     },
     "weekdays": {
       "sunday": "Воскресенье",
@@ -1273,7 +1295,8 @@
         "description": "Выберите, как Full Calendar записывает время в строки Tasks.",
         "standard": "Стандартный формат",
         "dayPlanner": "Формат Day Planner"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "tasknotesIntegration": {
       "title": "Интеграция TaskNotes",
@@ -1334,7 +1357,37 @@
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "LLM and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -1376,7 +1429,9 @@
         "detailsNotFound": "Детали события не найдены.",
         "parentNotFound": "Не удалось найти родительское повторяющееся событие.",
         "updateError": "Ошибка при обновлении события: {{message}}",
-        "deleteError": "Ошибка при удалении события: {{message}}"
+        "deleteError": "Ошибка при удалении события: {{message}}",
+        "startTimeRequired": "Укажите время начала для события с указанным временем.",
+        "endBeforeStart": "Дата и время окончания не могут быть раньше даты и времени начала."
       },
       "confirmations": {
         "editParentTitle": "Редактировать родительское событие?",
@@ -1411,7 +1466,9 @@
           "label": "В календаре"
         },
         "date": {
-          "label": "Дата"
+          "label": "Дата",
+          "startLabel": "Дата начала",
+          "endLabel": "Дата окончания"
         },
         "time": {
           "label": "Время"
@@ -1419,7 +1476,7 @@
         "options": {
           "label": "Параметры",
           "allDay": "Весь день",
-          "isTask": "Это задача",
+          "isTask": "Задача",
           "completed": "Завершено"
         },
         "notification": {
@@ -1439,7 +1496,8 @@
             "daily": "Ежедневно",
             "weekly": "Еженедельно",
             "monthly": "Ежемесячно",
-            "yearly": "Ежегодно"
+            "yearly": "Ежегодно",
+            "custom": "Настраиваемое (RRULE)"
           },
           "repeatEvery": "Повторять каждые",
           "day": "день",
@@ -1465,10 +1523,16 @@
         }
       },
       "tooltips": {
+        "task": "Добавляет флажок к этому событию, чтобы вы могли отслеживать и отмечать его как задачу.",
+        "taskOnlyCalendar": "Элементы в этом календаре всегда являются задачами и содержат флажок выполнения.",
+        "tasksUnsupportedOnCalendar": "Этот календарь не поддерживает задачи. Перемещение сюда удалит флажок задачи и статус выполнения.",
+        "googleTaskRecurrence": "Google Tasks поддерживает только одиночные (неповторяющиеся) задачи.",
         "recurringTaskCompletion": "Завершение повторяющихся задач можно переключать для отдельных вхождений в представлении календаря.",
         "dailyNoteRecurring": "Повторяющиеся события не поддерживаются в ежедневных заметках. Используйте календарь 'Полная заметка'.",
         "caldavTaskRecurrence": "Существующее повторение VTODO сохраняется, но создание или изменение повторяющихся задач CalDAV пока не поддерживается.",
-        "inheritedProperty": "Это свойство наследуется. Нажмите, чтобы отредактировать родительское повторяющееся событие."
+        "inheritedProperty": "Это свойство наследуется. Нажмите, чтобы отредактировать родительское повторяющееся событие.",
+        "endDate": "Дата окончания события (по умолчанию совпадает с датой начала для однодневных событий).",
+        "recurringEndDate": "Дата окончания каждого отдельного повторения (чтобы завершить серию, используйте «Окончание повторения» в Расширенных настройках)."
       }
     },
     "deleteRecurring": {
@@ -1646,7 +1710,28 @@
             "five": "5 событий",
             "ten": "10 событий"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "Количество недель",
+          "description": "Число последовательных недель в многонедельном режиме",
+          "weeksOption": "{{count}} нед."
+        },
+        "multiDayCount": {
+          "label": "Количество дней",
+          "description": "Число последовательных дней в многодневной сетке времени",
+          "daysOption": "{{count}} дн."
+        },
+        "listSpan": {
+          "label": "Период списка",
+          "description": "Длительность скользящего представления списка",
+          "weeksOption": "Недели",
+          "daysOption": "Дни"
+        },
+        "timelineSpan": {
+          "label": "Период шкалы времени",
+          "description": "Длительность скользящей шкалы времени"
+        },
+        "spanResetTooltip": "Сбросить настройку периода"
       },
       "calendarTypes": {
         "local": "Локальные:",
@@ -1752,7 +1837,9 @@
       "waitingModalTitle": "Ожидание аутентификации",
       "waitingModalDesc": "Obsidian ждёт завершения аутентификации в браузере. После завершения это окно закроется автоматически.",
       "waitingModalCancel": "Отмена",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Аккаунты Google",
     "description": "Управляйте аккаунтами Google, аутентификацией и пользовательскими учётными данными Google Cloud.",
@@ -1821,7 +1908,9 @@
       "failed": "Не удалось подключить аккаунт Outlook. Подробности в консоли разработчика.",
       "callbackSuccess": "Аутентификация успешна! Вернитесь в Obsidian.",
       "callbackFailed": "Аутентификация не удалась. Проверьте консоль Obsidian и попробуйте снова.",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Аккаунты Outlook",
     "description": "Управляйте аккаунтами Microsoft Outlook и пользовательскими учётными данными OAuth.",
@@ -1957,7 +2046,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "Шкала ({{count}}н)",
+      "timelineMultiDaysOption": "Шкала ({{count}}д)",
+      "multiWeekOption": "{{count}} нед.",
+      "multiDayOption": "{{count}} дн.",
+      "multiListWeeksOption": "Список ({{count}}н)",
+      "multiListDaysOption": "Список ({{count}}д)",
+      "jumpBackward": "Перейти назад",
+      "jumpForward": "Перейти вперёд",
+      "units": {
+        "day": "день",
+        "days": "дн.",
+        "week": "неделя",
+        "weeks": "нед.",
+        "month": "месяц",
+        "months": "мес.",
+        "year": "год",
+        "years": "лет"
+      },
+      "navHints": {
+        "prev": "Пред. {{unit}}",
+        "next": "След. {{unit}}",
+        "jumpBack": "Назад на {{count}} {{unit}}",
+        "jumpForward": "Вперёд на {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"
@@ -2027,7 +2140,8 @@
       "patSuccessCopy": "Копировать",
       "patSuccessCopied": "Скопировано!",
       "patSuccessClose": "Я скопировал токен",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2104,7 +2218,10 @@
       "startTimeDesc": "Начальный час для вычисляемых дневных слотов при публикации доступности.",
       "endTime": "Время окончания дня по умолчанию",
       "endTimeDesc": "Конечный час для вычисляемых дневных слотов при публикации доступности.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Поделиться доступностью",
@@ -2381,9 +2498,9 @@
       "prevProposal": "Previous proposal",
       "nextProposal": "Next proposal",
       "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} AI proposals",
+      "pendingCount": "{{count}} LLM proposals",
       "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 AI proposal",
+      "pendingCountSingle": "1 LLM proposal",
       "rejectBatch": "Reject batch",
       "badgeNew": "+ New",
       "badgeSkipped": "Skipped",
@@ -2398,7 +2515,7 @@
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",
       "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & AI plans",
+      "pricingPlans": "Pricing & LLM plans",
       "entitlementCtaOr": " or use ",
       "byok": "BYOK",
       "entitlementCtaSuffix": " (free forever).",
@@ -2423,7 +2540,7 @@
     },
     "managed": {
       "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.",
+      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
       "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
@@ -2458,7 +2575,7 @@
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
         "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
-        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.",
+        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
         "activateAndContinue": "Activate key and continue",
@@ -2473,7 +2590,10 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
-      }
+      },
+      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
     }
   }
 }

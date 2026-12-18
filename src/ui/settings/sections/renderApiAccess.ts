@@ -6,6 +6,7 @@ import { API_SCOPES, FULL_ACCESS_SCOPE } from '../../../api/apiScopes';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs, createDocsLinksFragment } from '../docsLinks';
 import { SettingsModal } from '../../modals/SettingsModal';
+import { appendStatusBadge, attachSearchKeywords, type StatusTone } from '../settingUiHelpers';
 
 type TokenEntry = [string, ApiTokenRecord];
 
@@ -132,8 +133,14 @@ class GeneratePatModal extends Modal {
     const descEl = contentEl.createDiv({ cls: 'ofc-settings-modal-docs ofc-pat-modal-docs' });
     descEl.appendChild(
       createDescWithDocs(t('api.settings.patModalDesc'), [
-        { text: t('global.docs.patDocumentation'), path: 'user/features/api' },
-        { text: t('global.docs.scopesAndPermissions'), path: 'user/settings/api' }
+        {
+          text: t('global.docs.patDocumentation'),
+          path: 'user/features/api/#1-setup-configuration'
+        },
+        {
+          text: t('global.docs.scopesAndPermissions'),
+          path: 'user/settings/api/#permission-scopes'
+        }
       ])
     );
 
@@ -265,8 +272,11 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: t('global.docs.restServerDocumentation'), path: 'user/features/api' },
-        { text: t('global.docs.restApiArchitecture'), path: 'architecture/api/rest-server' }
+        {
+          text: t('global.docs.restServerDocumentation'),
+          path: 'user/features/api/#1-setup-configuration'
+        },
+        { text: t('global.docs.restApiArchitecture'), path: 'architecture/api/rest-server/' }
       ])
     );
 
@@ -274,7 +284,10 @@ export function renderApiAccessSettingsContent(
     .setName(t('api.settings.serverEnable'))
     .setDesc(
       createDescWithDocs(t('api.settings.serverEnableDesc'), [
-        { text: t('global.docs.localServerSetup'), path: 'user/features/api' }
+        {
+          text: t('global.docs.localServerSetup'),
+          path: 'user/features/api/#1-setup-configuration'
+        }
       ])
     )
     .addToggle(toggle => {
@@ -312,8 +325,11 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: t('global.docs.personalAccessTokens'), path: 'user/features/api' },
-        { text: t('global.docs.scopesAndSecurity'), path: 'user/settings/api' }
+        {
+          text: t('global.docs.personalAccessTokens'),
+          path: 'user/features/api/#1-setup-configuration'
+        },
+        { text: t('global.docs.scopesAndSecurity'), path: 'user/settings/api/#permission-scopes' }
       ])
     );
 
@@ -394,8 +410,14 @@ export function renderApiAccessSettingsContent(
     .setHeading()
     .setDesc(
       createDocsLinksFragment([
-        { text: t('global.docs.authorizedPluginsGuide'), path: 'user/settings/api' },
-        { text: t('global.docs.securityBestPractices'), path: 'user/settings/api' }
+        {
+          text: t('global.docs.authorizedPluginsGuide'),
+          path: 'user/settings/api/#api-token-management'
+        },
+        {
+          text: t('global.docs.securityBestPractices'),
+          path: 'user/settings/api/#security-best-practices'
+        }
       ])
     );
 
@@ -461,18 +483,26 @@ export function renderApiAccessSettings(
   onChange: () => void
 ): void {
   const settings = PluginState.getSettings();
+  const tokens = Object.values(settings.apiTokens || {});
+  const patCount = tokens.filter(rec => rec.pluginId === 'personal').length;
+  const pluginCount = new Set(
+    tokens.filter(rec => rec.pluginId !== 'personal').map(rec => rec.pluginId)
+  ).size;
 
-  new Setting(containerEl)
+  const serverStatus = settings.enableLocalServer
+    ? `REST on (:${settings.localServerPort || 8540})`
+    : 'REST off';
+  const statusText = `${serverStatus} · ${patCount} PATs · ${pluginCount} plugins`;
+  const statusTone: StatusTone = settings.enableLocalServer ? 'success' : 'muted';
+
+  const setting = new Setting(containerEl)
     .setName(t('api.settings.title'))
     .setDesc(
-      createDescWithDocs(
-        'Configure local REST API server, Personal Access Tokens (PATs), and external plugin authorizations.',
-        [
-          { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api' },
-          { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api' },
-          { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
-        ]
-      )
+      createDescWithDocs(t('api.settings.rowDesc'), [
+        { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api/' },
+        { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api/' },
+        { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting/' }
+      ])
     )
     .addToggle(toggle => {
       toggle.setValue(settings.enableLocalServer).onChange(value => {
@@ -493,9 +523,9 @@ export function renderApiAccessSettings(
             {
               title: t('api.settings.title') || 'API access',
               docsLinks: [
-                { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api' },
-                { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api' },
-                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
+                { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api/' },
+                { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api/' },
+                { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting/' }
               ]
             },
             (contentEl, rerenderModal) => {
@@ -507,4 +537,18 @@ export function renderApiAccessSettings(
           );
         });
     });
+
+  appendStatusBadge(setting, statusText, statusTone);
+  attachSearchKeywords(setting, [
+    'api',
+    'rest',
+    'server',
+    'port',
+    '8540',
+    'pat',
+    'personal access token',
+    'scopes',
+    'authorized plugins',
+    'cli'
+  ]);
 }

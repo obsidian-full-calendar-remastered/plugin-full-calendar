@@ -28,11 +28,11 @@ These are file modifications that happen as a direct, predictable result of an a
 -   **How it's triggered:** Creating a new event or moving an existing event to a new day in a Daily Note calendar.
 -   **User Control:** This is an expected and necessary side-effect of using a Daily Note calendar. It saves you the step of having to manually create the note before adding an event to it.
 
-#### Renaming Event Notes
+#### Renaming or Moving Event Notes
 
--   **What it does:** When you edit an event's title or date in a Full Note calendar, the plugin will automatically rename the associated `.md` file to match (e.g., `2023-01-01 My Meeting.md`). This keeps your filenames in sync with your event data.
--   **How it's triggered:** Editing the title or date of an event in a Full Note calendar via the event modal.
--   **User Control:** This is a predictable side-effect of editing an event.
+-   **What it does:** When you edit an event's title, date, or recurrence rule in a Full Note calendar, the plugin renames the associated `.md` file to match (e.g., `2023-01-01 My Meeting.md`). When you move an event from one Full Note calendar to another, the plugin relocates the existing `.md` file into the destination calendar's folder via Obsidian's file manager (updating backlinks automatically) and patches only changed frontmatter keys — preserving your note body, custom frontmatter fields, and custom filename (when title, date, and recurrence are unchanged) rather than recreating the file from a template.
+-   **How it's triggered:** Editing an event's title/date/recurrence or changing its target Full Note calendar in the Edit Event modal.
+-   **User Control:** This is a predictable, non-destructive side-effect of editing or moving an event.
 
 ---
 

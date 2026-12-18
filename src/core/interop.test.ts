@@ -1258,3 +1258,150 @@ describe('dateEndpointsToFrontmatter', () => {
     });
   });
 });
+
+describe('recurring multi-day and >=24h timed durations', () => {
+  const testSettings = {
+    displayTimezone: 'UTC',
+    enableAdvancedCategorization: false
+  } as FullCalendarSettings;
+
+  it('sets { days } duration for multi-day all-day rrule and recurring events', () => {
+    const rruleEvent: OFCEvent = {
+      type: 'rrule',
+      title: 'Two-day Retreat',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      allDay: true,
+      rrule: 'RRULE:FREQ=MONTHLY',
+      skipDates: []
+    };
+    const rruleInput = toEventInput('r1', rruleEvent, testSettings);
+    expect(rruleInput?.duration).toEqual({ days: 3 });
+
+    const recurringEvent: OFCEvent = {
+      type: 'recurring',
+      title: 'Weekend Sprint',
+      startRecur: '2026-06-06',
+      endDate: '2026-06-07',
+      allDay: true,
+      daysOfWeek: ['S'],
+      skipDates: []
+    };
+    const recInput = toEventInput('r2', recurringEvent, testSettings);
+    expect(recInput?.duration).toEqual({ days: 2 });
+  });
+
+  it('computes non-null hh:mm duration for >=24h timed rrule events', () => {
+    const multiDayTimed: OFCEvent = {
+      type: 'rrule',
+      title: 'On-call Shift',
+      startDate: '2026-06-01',
+      endDate: '2026-06-03',
+      allDay: false,
+      startTime: '09:00',
+      endTime: '10:30',
+      timezone: 'UTC',
+      rrule: 'RRULE:FREQ=WEEKLY;BYDAY=MO',
+      skipDates: []
+    };
+    const result = toEventInput('oncall', multiDayTimed, testSettings);
+    expect(result?.duration).toBe('49:30');
+  });
+
+  it('ignores stray endDate when recurring event has no startRecur', () => {
+    const noStartRecur: OFCEvent = {
+      type: 'recurring',
+      title: 'Nightly Check',
+      daysOfWeek: ['M'],
+      endDate: '2026-12-14',
+      allDay: false,
+      startTime: '23:30',
+      endTime: '00:30',
+      timezone: 'UTC',
+      skipDates: []
+    };
+    const result = toEventInput('no-start', noStartRecur, testSettings);
+    expect(result?.duration).toBe('01:00');
+  });
+
+  it('preserves multi-day span in fromEventApi when dragging a recurring event', () => {
+    const mockEventApi = {
+      title: 'Multi-day Recurring',
+      allDay: true,
+      start: new Date('2026-06-08T00:00:00.000Z'),
+      end: new Date('2026-06-10T00:00:00.000Z'),
+      startStr: '2026-06-08',
+      endStr: '2026-06-10',
+      extendedProps: {
+        type: 'recurring',
+        daysOfWeek: ['M'],
+        startRecur: '2026-06-01',
+        skipDates: []
+      }
+    } as unknown as EventApi;
+
+    const converted = fromEventApi(mockEventApi, testSettings);
+    expect(converted.type).toBe('recurring');
+    if (converted.type === 'recurring') {
+      expect(converted.startRecur).toBe('2026-06-01');
+      expect(converted.endDate).toBe('2026-06-02');
+    }
+  });
+
+  it('preserves multi-day span on timed events with endTime: null (#6) and does not lose 24h on midnight-ended multi-day drags (#10a)', () => {
+    const multiDayOpenEndSingle = toEventInput(
+      'md-open-1',
+      {
+        type: 'single',
+        title: 'Multi-day Open End',
+        date: '2026-05-10',
+        endDate: '2026-05-12',
+        allDay: false,
+        startTime: '09:00',
+        endTime: null,
+        timezone: 'UTC'
+      },
+      testSettings
+    );
+    expect(multiDayOpenEndSingle?.start).toBe('2026-05-10T09:00:00.000Z');
+    expect(multiDayOpenEndSingle?.end).toBe('2026-05-12T09:00:00.000Z');
+
+    const multiDayOpenEndRrule = toEventInput(
+      'md-open-rrule',
+      {
+        type: 'rrule',
+        title: 'Multi-day Recurring Open End',
+        startDate: '2026-05-10',
+        endDate: '2026-05-12',
+        allDay: false,
+        startTime: '09:00',
+        endTime: null,
+        rrule: 'FREQ=WEEKLY;BYDAY=SU',
+        skipDates: [],
+        timezone: 'UTC'
+      },
+      testSettings
+    );
+    expect(multiDayOpenEndRrule?.duration).toBe('48:00');
+
+    // 26-hour timed event ending at exact midnight (2026-05-10 22:00 -> 2026-05-12 00:00)
+    const midnightEndApi = {
+      title: '26h Event',
+      allDay: false,
+      start: new Date('2026-05-10T22:00:00.000Z'),
+      end: new Date('2026-05-12T00:00:00.000Z'),
+      extendedProps: { sourceTimezone: 'UTC' }
+    } as unknown as EventApi;
+    const convertedMidnight = fromEventApi(midnightEndApi, {
+      ...testSettings,
+      displayTimezone: 'UTC'
+    });
+    expect(convertedMidnight.type).toBe('single');
+    if (convertedMidnight.type === 'single' && !convertedMidnight.allDay) {
+      expect(convertedMidnight.date).toBe('2026-05-10');
+      expect(convertedMidnight.endDate).toBe('2026-05-12');
+      expect(convertedMidnight.startTime).toBe('22:00');
+      expect(convertedMidnight.endTime).toBe('00:00');
+    }
+  });
+});

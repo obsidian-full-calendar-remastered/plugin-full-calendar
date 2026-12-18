@@ -9,6 +9,7 @@ import { PluginState } from '../../core/PluginState';
 import { geocodeCity } from './Weather';
 import FullCalendarPlugin from '../../main';
 import { t } from '../i18n/i18n';
+import { createDescWithDocs } from '../../ui/settings/docsLinks';
 
 export class WeatherSettingsModal extends Modal {
   private debounceTimeout: number | null = null;
@@ -28,7 +29,14 @@ export class WeatherSettingsModal extends Modal {
     // 1. Toggle to completely hide the weather in the calendar UI
     new Setting(this.contentEl)
       .setName(t('settings.weather.modal.hideToggle.label'))
-      .setDesc(t('settings.weather.modal.hideToggle.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.weather.modal.hideToggle.description'), [
+          {
+            text: t('global.docs.weatherGuide'),
+            path: 'user/features/weather/#step-4-hideshow-control'
+          }
+        ])
+      )
       .addToggle(toggle => {
         toggle.setValue(PluginState.getSettings().weatherHide ?? false).onChange(async value => {
           PluginState.getSettings().weatherHide = value;
@@ -40,7 +48,14 @@ export class WeatherSettingsModal extends Modal {
     // 1.5. Temperature Unit dropdown (Celsius or Fahrenheit)
     new Setting(this.contentEl)
       .setName(t('settings.weather.modal.unit.label'))
-      .setDesc(t('settings.weather.modal.unit.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.weather.modal.unit.description'), [
+          {
+            text: t('global.docs.weatherGuide'),
+            path: 'user/features/weather/#step-3-set-temperature-unit'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown
           .addOption('C', t('settings.weather.modal.unit.celsius'))
@@ -56,7 +71,14 @@ export class WeatherSettingsModal extends Modal {
     // 2. Location Input Mode (Dropdown: City or Coords)
     new Setting(this.contentEl)
       .setName(t('settings.weather.modal.inputMode.label'))
-      .setDesc(t('settings.weather.modal.inputMode.description'))
+      .setDesc(
+        createDescWithDocs(t('settings.weather.modal.inputMode.description'), [
+          {
+            text: t('global.docs.weatherGuide'),
+            path: 'user/features/weather/#step-4-set-location'
+          }
+        ])
+      )
       .addDropdown(dropdown => {
         dropdown
           .addOption('city', t('settings.weather.modal.inputMode.city'))
@@ -202,8 +224,10 @@ export class WeatherSettingsModal extends Modal {
             const parsed = parseFloat(val);
             if (!isNaN(parsed)) {
               freshSettings[settingField] = parsed;
+              void PluginState.saveSettings(false);
             } else if (!val.trim()) {
               freshSettings[settingField] = null;
+              void PluginState.saveSettings(false);
             }
           });
 
@@ -259,7 +283,9 @@ export class WeatherSettingsModal extends Modal {
   onClose(): void {
     if (this.debounceTimeout) {
       window.clearTimeout(this.debounceTimeout);
+      this.debounceTimeout = null;
     }
+    void PluginState.flushDebouncedSave();
     this.dynamicContainer.empty();
     this.contentEl.empty();
   }

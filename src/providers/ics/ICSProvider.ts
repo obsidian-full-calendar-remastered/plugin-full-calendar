@@ -1,11 +1,16 @@
-import { PluginState } from '../../core/PluginState';
-import { request, TFile } from 'obsidian';
+import { request, TFile, normalizePath } from 'obsidian';
 import { OFCEvent, EventLocation } from '../../types';
 import { getEventsFromICSAsync } from './ics';
 import * as React from 'react';
 
-import { CalendarProvider, CalendarProviderCapabilities, SyncKeyProvider } from '../Provider';
+import {
+  AuxiliaryFileProvider,
+  CalendarProvider,
+  CalendarProviderCapabilities,
+  SyncKeyProvider
+} from '../Provider';
 import { EventHandle, FCReactComponent, ProviderConfigContext } from '../typesProvider';
+import { isPathInFolder, normalizeVaultPath } from '../../utils/vaultPathUtils';
 import { ICSProviderConfig } from './typesICS';
 import { ICSConfigComponent } from './ui/ICSConfigComponent';
 import FullCalendarPlugin from '../../main';
@@ -13,7 +18,8 @@ import { ObsidianInterface } from '../../ObsidianAdapter';
 import { LinkedNoteIndex } from '../utils/LinkedNoteIndex';
 import { createLinkedNoteForProvider } from '../../features/linked-notes/linkedNotes';
 
-const WEBCAL = 'webcal';
+const REMOTE_ICS_SCHEME_REGEX = /^(https?|webcals?):\/\//i;
+const WEBCAL_SCHEME_REGEX = /^webcals?:\/\//i;
 
 // Settings row component for ICS Provider
 const ICSUrlSetting: React.FC<{ source: Partial<import('../../types').CalendarInfo> }> = ({
@@ -57,7 +63,9 @@ const ICSConfigWrapper: React.FC<ICSConfigProps> = props => {
   });
 };
 
-export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKeyProvider {
+export class ICSProvider
+  implements CalendarProvider<ICSProviderConfig>, SyncKeyProvider, AuxiliaryFileProvider
+{
   // Static metadata for registry
   static readonly type = 'ical';
   static readonly displayName = 'ICS Calendar';
@@ -76,9 +84,9 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
 
   /** Dynamic: returns true for remote URLs, false for local file paths */
   get isRemote(): boolean {
-    const url = this.source.url;
+    const url = (this.source.url ?? '').trim();
     if (!url) return true; // Default to remote if not configured
-    return url.startsWith('https://') || url.startsWith('http://') || url.startsWith('webcal');
+    return REMOTE_ICS_SCHEME_REGEX.test(url);
   }
 
   /** Dynamic display name based on source type */
@@ -100,6 +108,22 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
     this.linkedNoteIndex.destroy();
   }
 
+  watchesAuxiliaryFile(filePath: string): boolean {
+    return (
+      !this.isRemote &&
+      Boolean(
+        this.source.url && normalizeVaultPath(this.source.url) === normalizeVaultPath(filePath)
+      )
+    );
+  }
+
+  watchesAuxiliaryFolder(folderPath: string): boolean {
+    return (
+      !this.isRemote &&
+      Boolean(this.source.url && isPathInFolder(normalizeVaultPath(this.source.url), folderPath))
+    );
+  }
+
   async createLinkedNote(
     event: OFCEvent,
     instanceDate?: string,
@@ -117,7 +141,13 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: false, canEdit: false, canDelete: false };
+    return {
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+      supportsMultiDay: true,
+      taskSupport: 'none'
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {
@@ -144,7 +174,7 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
     start: Date;
     end: Date;
   }): Promise<[OFCEvent, EventLocation | null][]> {
-    const url = this.source.url;
+    const url = (this.source.url ?? '').trim();
 
     // Early return if URL is empty
     if (!url) {
@@ -153,12 +183,12 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
     }
 
     // Check if this is a local file path (not a remote URL)
-    const isRemoteUrl =
-      url.startsWith('https://') || url.startsWith('http://') || url.startsWith(WEBCAL);
+    const isRemoteUrl = REMOTE_ICS_SCHEME_REGEX.test(url);
 
     if (!isRemoteUrl) {
       // This is a local file path
-      const file = this.plugin.app.vault.getAbstractFileByPath(url);
+      const localPath = normalizePath(normalizeVaultPath(url));
+      const file = this.plugin.app.vault.getAbstractFileByPath(localPath);
       if (file instanceof TFile) {
         try {
           const content = await this.plugin.app.vault.read(file);
@@ -182,29 +212,19 @@ export class ICSProvider implements CalendarProvider<ICSProviderConfig>, SyncKey
     }
 
     // Remote URL handling
-    let remoteUrl = url;
-    if (remoteUrl.startsWith(WEBCAL)) {
-      remoteUrl = `https${remoteUrl.slice(WEBCAL.length)}`;
-    }
+    const remoteUrl = WEBCAL_SCHEME_REGEX.test(url)
+      ? url.replace(WEBCAL_SCHEME_REGEX, 'https://')
+      : url;
 
-    try {
-      const response = await request({ url: remoteUrl, method: 'GET' });
-      const displayTimezone = PluginState.getSettings().displayTimezone;
-      if (!displayTimezone) return [];
-
-      // Remove timezone conversion logic; just return raw events
-      const rawEvents = await getEventsFromICSAsync(response);
-      return rawEvents.map(event => {
-        const linkedFile = this.linkedNoteIndex.resolveLinkedFile(event);
-        const location = linkedFile
-          ? { file: { path: linkedFile.path }, lineNumber: undefined }
-          : null;
-        return [event, location];
-      });
-    } catch (e) {
-      console.error(`Error fetching ICS calendar from ${remoteUrl}`, e);
-      return [];
-    }
+    const response = await request({ url: remoteUrl, method: 'GET' });
+    const rawEvents = await getEventsFromICSAsync(response);
+    return rawEvents.map(event => {
+      const linkedFile = this.linkedNoteIndex.resolveLinkedFile(event);
+      const location = linkedFile
+        ? { file: { path: linkedFile.path }, lineNumber: undefined }
+        : null;
+      return [event, location];
+    });
   }
 
   createEvent(_event: OFCEvent): Promise<[OFCEvent, EventLocation | null]> {

@@ -88,6 +88,67 @@ describe('EventContextMenuBuilder capabilities', () => {
       }).allowGenericTaskActions
     ).toBe(true);
   });
+
+  it('omits generic task actions when taskSupport is none', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'none'
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('omits generic task actions when taskSupport is task-only', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'task-only'
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('never allows generic task actions when taskSupport is none even if explicitly overridden', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'none',
+        contextMenu: {
+          allowGenericTaskActions: true
+        }
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('never allows generic task actions when taskSupport is task-only even if explicitly overridden', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'task-only',
+        contextMenu: {
+          allowGenericTaskActions: true
+        }
+      }).allowGenericTaskActions
+    ).toBe(false);
+  });
+
+  it('enables generic task actions when taskSupport is optional', () => {
+    expect(
+      getContextMenuCapabilities({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'optional'
+      }).allowGenericTaskActions
+    ).toBe(true);
+  });
 });
 
 describe('EventContextMenuBuilder timezone instanceDate handling', () => {
@@ -414,6 +475,30 @@ describe('EventContextMenuBuilder location URL actions', () => {
     openSpy.mockRestore();
   });
 
+  it('trims surrounding whitespace/newlines from location URL before opening', async () => {
+    const openSpy = jest.spyOn(window, 'open').mockImplementation(() => null);
+
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { mockEventApi } = await makeContextMenuSetup({
+      location: '  https://meet.google.com/padded-url \n',
+      isEditable: false
+    });
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      mockEventApi as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    const item = mockMenuItems.find(i => i.title === 'ui.view.contextMenu.openLocationUrl');
+    expect(item).toBeDefined();
+    item?.onClick?.();
+    await new Promise(resolve => window.setTimeout(resolve, 10));
+
+    expect(openSpy).toHaveBeenCalledWith('https://meet.google.com/padded-url', '_blank');
+    openSpy.mockRestore();
+  });
+
   it('does NOT show location menu item when location is a plain string', async () => {
     const { openEventContextMenu } = await import('./EventContextMenuBuilder');
     const { mockEventApi } = await makeContextMenuSetup({
@@ -443,5 +528,90 @@ describe('EventContextMenuBuilder location URL actions', () => {
 
     const item = mockMenuItems.find(i => i.title === 'ui.view.contextMenu.openLocationUrl');
     expect(item).toBeUndefined();
+  });
+
+  it('offers navigation actions on read-only ICS/Holidays/Bases calendars and suppresses Turn into task on CalDAV recurring events (#26)', async () => {
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { PluginState } = await import('../../core/PluginState');
+
+    // 1. Read-only ICS event with createLinkedNote -> shows Open linked note
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'ics-1',
+            title: 'ICS Event',
+            type: 'single' as const,
+            date: '2026-09-05',
+            endDate: null,
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => ({ type: 'ics', createLinkedNote: jest.fn() }),
+      getCapabilities: () => ({ canCreate: false, canEdit: false, canDelete: false })
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'ics-1',
+        title: 'ICS Event',
+        start: new Date('2026-09-05T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+    expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.openLinkedNote')).toBe(true);
+
+    // 2. Editable CalDAV recurring event -> does NOT offer Turn into task
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'caldav-cal',
+          event: {
+            id: 'caldav-rec-1',
+            title: 'CalDAV Weekly',
+            type: 'rrule' as const,
+            startDate: '2026-09-05',
+            endDate: null,
+            rrule: 'FREQ=WEEKLY',
+            skipDates: [],
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => true
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => ({ type: 'caldav', createLinkedNote: jest.fn() }),
+      getCapabilities: () => ({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        supportsRecurringTasks: false,
+        taskSupport: 'optional'
+      })
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'caldav-rec-1',
+        title: 'CalDAV Weekly',
+        start: new Date('2026-09-05T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+    expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.turnIntoTask')).toBe(false);
   });
 });

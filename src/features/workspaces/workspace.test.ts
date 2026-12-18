@@ -142,4 +142,61 @@ describe('Workspace functionality', () => {
 
     expect(config.defaultDate).toBeUndefined();
   });
+
+  test('should apply rolling view span overrides from active workspace', () => {
+    const rollingWorkspace = createDefaultWorkspace('Rolling 4w');
+    rollingWorkspace.defaultView = { desktop: 'dayGridMultiWeek', mobile: 'timeGridMultiDay' };
+    rollingWorkspace.multiWeekCount = 4;
+    rollingWorkspace.multiDayCount = 5;
+    rollingWorkspace.listSpan = { unit: 'day', count: 14 };
+    rollingWorkspace.timelineSpan = { unit: 'week', count: 3 };
+
+    const settings: FullCalendarSettings = {
+      ...DEFAULT_SETTINGS,
+      workspaces: [rollingWorkspace],
+      activeWorkspace: rollingWorkspace.id
+    };
+
+    const manager = new WorkspaceManager(settings);
+    const config = manager.getCalendarConfig();
+
+    expect(config.initialView).toEqual({
+      desktop: 'dayGridMultiWeek',
+      mobile: 'timeGridMultiDay'
+    });
+    expect(config.multiWeekCount).toBe(4);
+    expect(config.multiDayCount).toBe(5);
+    expect(config.listSpan).toEqual({ unit: 'day', count: 14 });
+    expect(config.timelineSpan).toEqual({ unit: 'week', count: 3 });
+  });
+
+  test('should deep-merge .base defaultView and normalize YAML Date defaultDate', () => {
+    const ws = createDefaultWorkspace('Base Override');
+    ws.defaultView = { desktop: 'timeGridWeek', mobile: 'timeGrid3Days' };
+
+    const settings: FullCalendarSettings = {
+      ...DEFAULT_SETTINGS,
+      workspaces: [ws],
+      activeWorkspace: ws.id
+    };
+
+    const manager = new WorkspaceManager(settings);
+    (
+      manager as unknown as {
+        cachedBasesData: { settings?: Record<string, unknown> } | null;
+      }
+    ).cachedBasesData = {
+      settings: {
+        defaultView: { desktop: 'dayGridMultiWeek' },
+        defaultDate: new Date('2026-11-01T00:00:00.000Z')
+      }
+    };
+
+    const config = manager.getCalendarConfig();
+    expect(config.initialView).toEqual({
+      desktop: 'dayGridMultiWeek',
+      mobile: 'timeGrid3Days'
+    });
+    expect(config.defaultDate).toBe('2026-11-01');
+  });
 });

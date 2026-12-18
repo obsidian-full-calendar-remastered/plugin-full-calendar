@@ -12,7 +12,7 @@
  * @license See LICENSE.md
  */
 
-import { z, ZodError } from 'zod';
+import * as z from 'zod';
 
 export const ParsedDate = z.string();
 // z.string().transform((val, ctx) => {
@@ -239,7 +239,7 @@ export function validateEvent(obj: unknown): OFCEvent | null {
   try {
     return parseEvent(obj);
   } catch (e) {
-    if (e instanceof ZodError) {
+    if (e instanceof z.ZodError) {
       const safeContext =
         typeof obj === 'object' && obj !== null
           ? {

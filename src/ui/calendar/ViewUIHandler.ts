@@ -5,8 +5,6 @@ import { t } from '../../features/i18n/i18n';
 import { ViewContext } from './ViewContext';
 
 export class ViewUIHandler {
-  private workspaceSwitchTimeout: number | null = null;
-
   constructor(private ctx: ViewContext) {}
 
   public getWorkspaceSwitcherText(): string {
@@ -63,15 +61,15 @@ export class ViewUIHandler {
   }
 
   public async switchToWorkspace(workspaceId: string | null) {
-    if (this.workspaceSwitchTimeout) {
-      window.clearTimeout(this.workspaceSwitchTimeout);
+    if (PluginState.getSettings().activeWorkspace === workspaceId) {
+      return;
     }
     PluginState.getSettings().activeWorkspace = workspaceId;
     await PluginState.saveSettings();
 
-    this.workspaceSwitchTimeout = window.setTimeout(() => {
+    if (!this.ctx.fullCalendarView) {
       void this.ctx.refreshView();
-    }, 100);
+    }
   }
 
   public async activateChronoAnalyser(): Promise<void> {

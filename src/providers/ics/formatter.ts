@@ -1,48 +1,20 @@
 import { OFCEvent } from '../../types';
 import ical from 'ical.js';
+import {
+  addICalRecurrenceRule,
+  createDateTimeProperty,
+  createVCalendar,
+  icalUtcNow,
+  luxonZoneFor,
+  serializeICalendar
+} from '../utils/icalendar';
 import { DateTime } from 'luxon';
 import { constructTitle } from '../../features/category/categoryParser';
 import { ICAL_DISPLAY_PROPERTY } from '../utils/displayProperty';
 import { getRecurringEventRule } from '../utils/recurrenceRule';
+import { normalizeTimeString } from '../../utils/eventTimeUtils';
 
-/**
- * Formats a Luxon DateTime into an iCal DATE-TIME string (YYYYMMDDTHHMMSSZ or local).
- * @param dt The DateTime to format
- * @param isAllDay Whether this is an all-day event
- * @param timezone Explicit event timezone; only UTC/Z forces trailing Z output
- */
-function formatDateTime(dt: DateTime, isAllDay: boolean, timezone?: string): ical.Time {
-  const data: {
-    year: number;
-    month: number;
-    day: number;
-    hour: number;
-    minute: number;
-    second: number;
-    isDate: boolean;
-    timezone?: string;
-  } = {
-    year: dt.year,
-    month: dt.month,
-    day: dt.day,
-    hour: isAllDay ? 0 : dt.hour,
-    minute: isAllDay ? 0 : dt.minute,
-    second: isAllDay ? 0 : dt.second,
-    isDate: isAllDay
-  };
-
-  if (!isAllDay && (timezone === 'UTC' || timezone === 'Z')) {
-    data.timezone = 'Z';
-  }
-
-  return new ical.Time(data);
-}
-
-/**
- * Helper to add a date/time property to a component, setting VALUE=DATE for
- * all-day events (handled automatically by ical.Time), or setting the TZID parameter
- * for timed non-UTC events.
- */
+/** Adds a DATE / DATE-TIME property via the shared iCalendar writer (single TZID emission point). */
 function addTimeProperty(
   component: ical.Component,
   name: string,
@@ -50,18 +22,7 @@ function addTimeProperty(
   isAllDay: boolean,
   timezone?: string
 ): ical.Property {
-  const prop = new ical.Property(name);
-  const time = formatDateTime(dt, isAllDay, timezone);
-
-  if (!isAllDay && timezone) {
-    if (timezone !== 'UTC' && timezone !== 'Z') {
-      prop.setParameter('TZID', timezone);
-    }
-  }
-
-  prop.setValue(time);
-  component.addProperty(prop);
-  return prop;
+  return component.addProperty(createDateTimeProperty(name, dt, isAllDay, timezone));
 }
 
 function addProviderAlarms(component: ical.Component, event: OFCEvent): void {
@@ -78,24 +39,6 @@ function addProviderAlarms(component: ical.Component, event: OFCEvent): void {
     }
 
     component.addSubcomponent(valarm);
-  }
-}
-
-function addRecurrenceRule(component: ical.Component, rule: string): void {
-  try {
-    const ruleStr = rule.replace(/^RRULE:/i, '');
-    const recur = (ical.Recur as unknown as { fromString?: (s: string) => unknown }).fromString
-      ? (ical.Recur as unknown as { fromString: (s: string) => unknown }).fromString(ruleStr)
-      : null;
-    if (recur) {
-      component.addPropertyWithValue('rrule', recur);
-    } else {
-      const prop = new ical.Property('rrule');
-      prop.setValue(ruleStr);
-      component.addProperty(prop);
-    }
-  } catch (e) {
-    console.error('Failed to add RRULE', e);
   }
 }
 
@@ -139,7 +82,7 @@ function getLiteralFullTitle(event: OFCEvent): string {
 /**
  * Helper to generate the VEVENT component structure.
  */
-function createVEventComponent(event: OFCEvent, isOverride = false): ical.Component {
+export function createVEventComponent(event: OFCEvent, isOverride = false): ical.Component {
   const vevent = new ical.Component('vevent');
 
   // UID
@@ -154,7 +97,7 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
   vevent.addPropertyWithValue('summary', fullTitle);
 
   // DTSTAMP (Required by RFC 5545)
-  vevent.addPropertyWithValue('dtstamp', ical.Time.fromJSDate(new Date(), true));
+  vevent.addPropertyWithValue('dtstamp', icalUtcNow());
 
   // START Date/Time extraction based on event type
   let datePart: string;
@@ -164,7 +107,10 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
     datePart = event.startDate;
   } else {
     // 'recurring' type
-    datePart = event.startRecur || DateTime.now().toISODate();
+    datePart =
+      event.startRecur ||
+      DateTime.now().setZone(luxonZoneFor(event.timezone)).toISODate() ||
+      DateTime.utc().toISODate();
   }
 
   // DTSTART & DTEND
@@ -172,28 +118,38 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
   let endDt: DateTime;
 
   if (event.allDay) {
-    startDt = DateTime.fromISO(datePart);
-    if (event.type === 'single' && event.endDate) {
-      endDt = DateTime.fromISO(event.endDate).plus({ days: 1 });
+    startDt = DateTime.fromISO(datePart, { zone: 'utc' });
+    if (event.endDate) {
+      endDt = DateTime.fromISO(event.endDate, { zone: 'utc' }).plus({ days: 1 });
     } else {
       // Default duration 1 day
       endDt = startDt.plus({ days: 1 });
     }
   } else {
     // Not all day
-    const startTime = (event as unknown as { startTime?: string }).startTime || '00:00';
-    const endTime = (event as unknown as { endTime?: string }).endTime || '00:00';
-    const opts = event.timezone ? { zone: event.timezone } : {};
+    const rawStartTime = (event as unknown as { startTime?: string }).startTime;
+    const rawEndTime = (event as unknown as { endTime?: string | null }).endTime;
+    const startTime = normalizeTimeString(rawStartTime || '00:00');
+    const opts = { zone: luxonZoneFor(event.timezone) };
 
     startDt = DateTime.fromISO(`${datePart}T${startTime}`, opts);
 
-    if (event.type === 'single' && event.endDate) {
-      endDt = DateTime.fromISO(`${event.endDate}T${endTime}`, opts);
-    } else {
-      endDt = DateTime.fromISO(`${datePart}T${endTime}`, opts);
-      if (endDt < startDt) {
-        endDt = endDt.plus({ days: 1 });
+    if (rawEndTime && rawEndTime.trim()) {
+      const endTime = normalizeTimeString(rawEndTime);
+      if (event.endDate && event.endDate !== datePart) {
+        endDt = DateTime.fromISO(`${event.endDate}T${endTime}`, opts);
+      } else {
+        endDt = DateTime.fromISO(`${datePart}T${endTime}`, opts);
+        if (endDt < startDt) {
+          endDt = endDt.plus({ days: 1 });
+        }
       }
+    } else if (event.endDate && event.endDate !== datePart) {
+      // Preserve multi-day span when endTime is omitted by anchoring DTEND at startTime on endDate.
+      endDt = DateTime.fromISO(`${event.endDate}T${startTime}`, opts);
+    } else {
+      // Default to 1 hour when endTime is omitted rather than collapsing to 00:00.
+      endDt = startDt.plus({ hours: 1 });
     }
   }
 
@@ -219,9 +175,14 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
 
   // Recurrence (RRULE) - Only for master events, not overrides usually
   if (!isOverride && event.type === 'rrule' && event.rrule) {
-    addRecurrenceRule(vevent, event.rrule);
+    addICalRecurrenceRule(vevent, event.rrule, Boolean(event.allDay), event.timezone);
   } else if (!isOverride && event.type === 'recurring') {
-    addRecurrenceRule(vevent, getRecurringEventRule(event));
+    addICalRecurrenceRule(
+      vevent,
+      getRecurringEventRule(event),
+      Boolean(event.allDay),
+      event.timezone
+    );
   }
 
   // EXDATE - Only for master events
@@ -231,15 +192,14 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
     event.skipDates &&
     event.skipDates.length > 0
   ) {
+    const exZoneOpts = event.allDay ? { zone: 'utc' } : { zone: luxonZoneFor(event.timezone) };
+    const exStartTime = event.allDay
+      ? ''
+      : normalizeTimeString((event as unknown as { startTime?: string }).startTime || '00:00');
     for (const skipDate of event.skipDates) {
-      let exDt: DateTime;
-      if (event.allDay) {
-        exDt = DateTime.fromISO(skipDate);
-      } else {
-        const startTime = (event as unknown as { startTime?: string }).startTime || '00:00';
-        const opts = event.timezone ? { zone: event.timezone } : {};
-        exDt = DateTime.fromISO(`${skipDate}T${startTime}`, opts);
-      }
+      const exDt = event.allDay
+        ? DateTime.fromISO(skipDate, exZoneOpts)
+        : DateTime.fromISO(`${skipDate}T${exStartTime}`, exZoneOpts);
       addTimeProperty(vevent, 'exdate', exDt, event.allDay, event.timezone);
     }
   }
@@ -251,27 +211,21 @@ function createVEventComponent(event: OFCEvent, isOverride = false): ical.Compon
  * Converts an OFCEvent to an ICS string.
  */
 export function eventToIcs(event: OFCEvent): string {
-  const component = new ical.Component('vcalendar');
-
-  component.addPropertyWithValue('version', '2.0');
-  component.addPropertyWithValue('prodid', '-//Obsidian Full Calendar Plugin//NONSGML v1.0//EN');
+  const component = createVCalendar();
 
   const sub = event.recurrenceId
     ? createOverrideVEvent(event, event.recurrenceId)
     : createVEventComponent(event);
   component.addSubcomponent(sub);
 
-  return (component as unknown as { toString(): string }).toString();
+  return serializeICalendar(component);
 }
 
 /**
  * Converts multiple OFCEvents into a single ICS string.
  */
 export function eventsToIcs(events: OFCEvent[]): string {
-  const component = new ical.Component('vcalendar');
-
-  component.addPropertyWithValue('version', '2.0');
-  component.addPropertyWithValue('prodid', '-//Obsidian Full Calendar Plugin//NONSGML v1.0//EN');
+  const component = createVCalendar();
 
   const clonedEvents = events.map(e => ({ ...e }));
 
@@ -280,80 +234,118 @@ export function eventsToIcs(events: OFCEvent[]): string {
     return idStr.split('/').pop()?.replace(/\.md$/i, '') || null;
   };
 
-  const matchMaster = (override: OFCEvent, master: OFCEvent): boolean => {
-    if (override.uid && master.uid && override.uid === master.uid) {
-      return true;
+  // First assign UID to masters if they don't have one, and build O(1) lookup indices.
+  const masterByUid = new Map<string, OFCEvent>();
+  const masterById = new Map<string, OFCEvent>();
+  const masterByCleanId = new Map<string, OFCEvent>();
+  for (const event of clonedEvents) {
+    if (event.type !== 'recurring' && event.type !== 'rrule') continue;
+    if (!event.uid) {
+      event.uid = window.crypto.randomUUID();
+    }
+    if (!masterByUid.has(event.uid)) {
+      masterByUid.set(event.uid, event);
+    }
+    const cleanUid = getCleanIdentifier(event.uid);
+    if (cleanUid && !masterByCleanId.has(cleanUid)) {
+      masterByCleanId.set(cleanUid, event);
+    }
+    if (event.id) {
+      if (!masterById.has(event.id)) {
+        masterById.set(event.id, event);
+      }
+      const cleanId = getCleanIdentifier(event.id);
+      if (cleanId && !masterByCleanId.has(cleanId)) {
+        masterByCleanId.set(cleanId, event);
+      }
+    }
+  }
+
+  const findMasterForOverride = (override: OFCEvent): OFCEvent | undefined => {
+    if (override.uid) {
+      const byDirectUid = masterByUid.get(override.uid);
+      if (byDirectUid) return byDirectUid;
     }
     const parentId = override.recurringEventId || override.uid;
-    if (!parentId) return false;
-
+    if (!parentId) return undefined;
+    const direct = masterByUid.get(parentId) ?? masterById.get(parentId);
+    if (direct) return direct;
     const parentFile = getCleanIdentifier(parentId);
-    if (!parentFile) return false;
-
-    if (master.uid && (master.uid === parentId || getCleanIdentifier(master.uid) === parentFile)) {
-      return true;
-    }
-    if (master.id && (master.id === parentId || getCleanIdentifier(master.id) === parentFile)) {
-      return true;
-    }
-    return false;
+    return parentFile ? masterByCleanId.get(parentFile) : undefined;
   };
 
-  // First assign UID to masters if they don't have one
-  for (const event of clonedEvents) {
-    if (event.type === 'recurring' || event.type === 'rrule') {
-      if (!event.uid) {
-        event.uid = window.crypto.randomUUID();
-      }
-    }
-  }
-
-  // Then reconcile override UIDs with their masters
+  // Then reconcile override UIDs with their masters and remember master timezones for RECURRENCE-ID.
+  const masterByOverride = new Map<OFCEvent, OFCEvent>();
   for (const event of clonedEvents) {
     if (event.recurrenceId || event.recurringEventId) {
-      const master = clonedEvents.find(
-        candidate =>
-          (candidate.type === 'recurring' || candidate.type === 'rrule') &&
-          matchMaster(event, candidate)
-      );
-      if (master && master.uid) {
-        event.uid = master.uid;
+      const master = findMasterForOverride(event);
+      if (master) {
+        masterByOverride.set(event, master);
+        if (master.uid) {
+          event.uid = master.uid;
+        }
       }
     }
   }
 
   for (const event of clonedEvents) {
-    const sub = event.recurrenceId
-      ? createOverrideVEvent(event, event.recurrenceId)
-      : createVEventComponent(event);
+    let sub: ical.Component;
+    if (event.recurrenceId) {
+      const matchedMaster = masterByOverride.get(event);
+      sub = matchedMaster
+        ? createOverrideVEvent(event, event.recurrenceId, matchedMaster.timezone)
+        : createOverrideVEvent(event, event.recurrenceId);
+    } else {
+      sub = createVEventComponent(event);
+    }
     component.addSubcomponent(sub);
   }
 
-  return (component as unknown as { toString(): string }).toString();
+  return serializeICalendar(component);
 }
 
 /**
- * Creates a VEVENT or VTODO component for an instance override.
+ * Creates a VEVENT component for an instance override.
  * @param event The new event data for the specific instance.
  * @param originalDate The original start date/time of the instance being modified.
+ * @param masterTimezone Optional master series timezone (even `undefined` for a floating master)
+ *   used for `RECURRENCE-ID` so overriding timezone or `allDay` never corrupts `RECURRENCE-ID`.
  */
-export function createOverrideVEvent(event: OFCEvent, originalDate: string): ical.Component {
+export function createOverrideVEvent(
+  event: OFCEvent,
+  originalDate: string,
+  masterTimezone?: string | null
+): ical.Component {
+  const hasExplicitMasterTz = arguments.length >= 3;
   // 1. Create the base VEVENT with new data
   const sub = createVEventComponent(event, true);
 
   // 2. Add RECURRENCE-ID
-  const isDate = originalDate.length === 10;
-  let recurIdDt: DateTime;
+  const trimmedOriginal = originalDate.trim();
+  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(trimmedOriginal);
 
   if (isDate) {
-    recurIdDt = DateTime.fromISO(originalDate);
-  } else {
-    // Assume DateTime string
-    const opts = event.timezone ? { zone: event.timezone } : {};
-    recurIdDt = DateTime.fromISO(originalDate, opts);
+    const recurIdDt = DateTime.fromISO(trimmedOriginal, { zone: 'utc' });
+    addTimeProperty(sub, 'recurrence-id', recurIdDt, true);
+    return sub;
   }
 
-  addTimeProperty(sub, 'recurrence-id', recurIdDt, isDate, event.timezone);
+  const hasExplicitOffset = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/.test(trimmedOriginal);
+  let recurrenceTz: string | undefined;
+  if (hasExplicitMasterTz) {
+    recurrenceTz = masterTimezone ?? undefined;
+  } else if (event.timezone) {
+    recurrenceTz = event.timezone;
+  } else if (hasExplicitOffset) {
+    const parsedOffset = DateTime.fromISO(trimmedOriginal, { setZone: true });
+    recurrenceTz = parsedOffset.isValid ? parsedOffset.zoneName || 'UTC' : 'UTC';
+  }
+
+  const recurIdDt = hasExplicitOffset
+    ? DateTime.fromISO(trimmedOriginal, { setZone: true })
+    : DateTime.fromISO(trimmedOriginal, { zone: luxonZoneFor(recurrenceTz) });
+
+  addTimeProperty(sub, 'recurrence-id', recurIdDt, false, recurrenceTz);
 
   return sub;
 }

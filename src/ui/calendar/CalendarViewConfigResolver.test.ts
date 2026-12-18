@@ -31,4 +31,20 @@ describe('CalendarViewConfigResolver', () => {
     const resolved = resolveCalendarRenderConfig({}, baseSettings);
     expect(resolved.defaultDate).toBeUndefined();
   });
+
+  test('does not clobber global or workspace spans when overrides contain undefined keys', () => {
+    const globalWithSpans: FullCalendarSettings = {
+      ...baseSettings,
+      multiWeekCount: 6,
+      multiDayCount: 5
+    };
+
+    const resolved = resolveCalendarRenderConfig({}, globalWithSpans, {
+      multiWeekCount: undefined,
+      multiDayCount: undefined
+    });
+
+    expect(resolved.multiWeekCount).toBe(6);
+    expect(resolved.multiDayCount).toBe(5);
+  });
 });

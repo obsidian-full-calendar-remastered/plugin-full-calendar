@@ -28,6 +28,14 @@ export class CalendarSidebarManager extends Component {
 
   private sidebarEl!: HTMLElement;
   private expandTabEl!: HTMLElement;
+  private scrollContainerEl!: HTMLElement;
+  private sidebarContext!: SidebarContext;
+  private mountState: 'unmounted' | 'mounting' | 'mounted' = 'unmounted';
+  private isUnloaded = false;
+  private pendingCacheUpdateRaf: number | null = null;
+  private hasDeferredCacheUpdate = false;
+  private deferredDate: Date | null = null;
+  private deferredDateRange: { start: Date; end: Date } | null = null;
   private backdropEl!: HTMLElement;
   private resizer!: SidebarResizer;
   private resizeObserver: ResizeObserver | null = null;
@@ -75,7 +83,7 @@ export class CalendarSidebarManager extends Component {
     this.renderTopBar();
 
     // Scroll container for module cards
-    const scrollContainer = this.sidebarEl.createDiv({ cls: 'ofc-sidebar-scroll-container' });
+    this.scrollContainerEl = this.sidebarEl.createDiv({ cls: 'ofc-sidebar-scroll-container' });
 
     // Backdrop for compact overlay mode
     this.backdropEl = this.shellEl.createDiv({ cls: 'ofc-sidebar-backdrop is-hidden' });
@@ -110,8 +118,8 @@ export class CalendarSidebarManager extends Component {
     });
     this.shellEl.insertBefore(this.resizer.getElement(), this.calendarEl);
 
-    // Prepare Context & Mount Modules
-    const context: SidebarContext = {
+    // Prepare Context (mount modules lazily only when expanded)
+    this.sidebarContext = {
       plugin: this.plugin,
       parentComponent: this,
       calendarApi: this.options.calendarApi,
@@ -120,8 +128,6 @@ export class CalendarSidebarManager extends Component {
       gotoDate: this.options.gotoDate,
       getActiveDate: this.options.getActiveDate
     };
-
-    void this.registry.mountAll(scrollContainer, context);
 
     // Detect compact panes (e.g. calendar placed in Obsidian left/right sidebar)
     const initialWidth = this.measureShellWidth();
@@ -132,7 +138,10 @@ export class CalendarSidebarManager extends Component {
     this.applyCollapsedState(this.isCompactShell ? true : config.isCollapsed, false);
 
     this.onKeyDownBound = (ev: KeyboardEvent) => {
-      if (ev.key === 'Escape' && this.isCompactShell && !this.isCollapsed) {
+      if (ev.key === 'Escape' && !ev.defaultPrevented && this.isCompactShell && !this.isCollapsed) {
+        if (this.shellEl.ownerDocument.querySelector('.modal-container')) {
+          return;
+        }
         this.setCollapsed(true);
       }
     };
@@ -146,6 +155,28 @@ export class CalendarSidebarManager extends Component {
     }
   }
 
+  private isHiddenInBackgroundLeaf(): boolean {
+    if (!this.shellEl.isConnected) {
+      return false;
+    }
+    const ownerWin = this.shellEl.ownerDocument.defaultView ?? window;
+    let current: HTMLElement | null = this.shellEl;
+    while (current) {
+      if (
+        current.classList.contains('mod-hidden') ||
+        current.style.display === 'none' ||
+        ownerWin.getComputedStyle(current).display === 'none'
+      ) {
+        return true;
+      }
+      if (current.classList.contains('workspace-leaf')) {
+        break;
+      }
+      current = current.parentElement;
+    }
+    return false;
+  }
+
   private syncCompactMode(): void {
     const width = this.measureShellWidth();
     if (width <= 0) {
@@ -154,6 +185,9 @@ export class CalendarSidebarManager extends Component {
 
     const shouldBeCompact = width < this.getCompactBreakpoint();
     if (shouldBeCompact === this.isCompactShell) {
+      if (!this.isCollapsed && this.mountState === 'unmounted') {
+        this.ensureModulesMounted();
+      }
       return;
     }
 
@@ -199,7 +233,7 @@ export class CalendarSidebarManager extends Component {
     setIcon(refreshBtn, 'refresh-cw');
     refreshBtn.addEventListener('click', () => {
       refreshBtn.addClass('is-spinning');
-      this.notifyCacheUpdate();
+      this.notifyCacheUpdate(true);
       window.setTimeout(() => {
         refreshBtn.removeClass('is-spinning');
       }, 500);
@@ -230,12 +264,64 @@ export class CalendarSidebarManager extends Component {
     this.applyCollapsedState(collapsed, notify);
   }
 
+  private ensureModulesMounted(): void {
+    if (
+      this.isUnloaded ||
+      this.mountState !== 'unmounted' ||
+      !this.scrollContainerEl ||
+      !this.sidebarContext
+    ) {
+      return;
+    }
+    if (this.measureShellWidth() === 0 && this.isHiddenInBackgroundLeaf()) {
+      return;
+    }
+    // Modules read live date & cache inside mount(); only replay updates arriving mid-mount.
+    this.deferredDate = null;
+    this.hasDeferredCacheUpdate = false;
+    this.mountState = 'mounting';
+    void this.registry.mountAll(this.scrollContainerEl, this.sidebarContext).then(() => {
+      if (this.isUnloaded) {
+        return;
+      }
+      this.mountState = 'mounted';
+      if (!this.isCollapsed) {
+        this.flushDeferredNotifications();
+      }
+    });
+  }
+
+  private flushDeferredNotifications(): void {
+    if (this.mountState !== 'mounted' || this.isCollapsed || this.isUnloaded) {
+      return;
+    }
+    if (this.deferredDate) {
+      const d = this.deferredDate;
+      this.deferredDate = null;
+      this.registry.notifyDateChange(d);
+    }
+    if (this.deferredDateRange) {
+      const r = this.deferredDateRange;
+      this.deferredDateRange = null;
+      this.registry.notifyDateRangeChange(r);
+    }
+    if (this.hasDeferredCacheUpdate) {
+      this.hasDeferredCacheUpdate = false;
+      this.notifyCacheUpdate();
+    }
+  }
+
   private applyCollapsedState(collapsed: boolean, notify: boolean): void {
     this.isCollapsed = collapsed;
     this.sidebarEl.toggleClass('is-collapsed', collapsed);
     this.expandTabEl.toggleClass('is-hidden', !collapsed);
     this.shellEl.toggleClass('is-sidebar-collapsed', collapsed);
     this.backdropEl.toggleClass('is-hidden', collapsed || !this.isCompactShell);
+
+    if (!collapsed) {
+      this.ensureModulesMounted();
+      this.flushDeferredNotifications();
+    }
 
     if (notify) {
       if (this.pendingResizeRaf !== null) {
@@ -249,18 +335,60 @@ export class CalendarSidebarManager extends Component {
   }
 
   public notifyDateChange(date: Date): void {
+    if (this.isCollapsed || this.mountState !== 'mounted') {
+      this.deferredDate = date;
+      return;
+    }
     this.registry.notifyDateChange(date);
   }
 
   public notifyDateRangeChange(range: { start: Date; end: Date }): void {
+    if (this.isCollapsed || this.mountState !== 'mounted') {
+      this.deferredDateRange = range;
+      return;
+    }
     this.registry.notifyDateRangeChange(range);
   }
 
-  public notifyCacheUpdate(): void {
-    this.registry.notifyCacheUpdate();
+  public notifyCacheUpdate(immediate = false): void {
+    if (this.isUnloaded) {
+      return;
+    }
+    if (this.isCollapsed || this.mountState !== 'mounted') {
+      this.hasDeferredCacheUpdate = true;
+      return;
+    }
+    if (immediate) {
+      if (this.pendingCacheUpdateRaf !== null) {
+        window.cancelAnimationFrame(this.pendingCacheUpdateRaf);
+        this.pendingCacheUpdateRaf = null;
+      }
+      this.registry.notifyCacheUpdate();
+      return;
+    }
+    if (this.pendingCacheUpdateRaf !== null) {
+      return;
+    }
+    this.pendingCacheUpdateRaf = window.requestAnimationFrame(() => {
+      this.pendingCacheUpdateRaf = null;
+      if (this.isUnloaded || this.mountState !== 'mounted') {
+        return;
+      }
+      if (this.isCollapsed) {
+        this.hasDeferredCacheUpdate = true;
+        return;
+      }
+      this.registry.notifyCacheUpdate();
+    });
   }
 
   public onunload(): void {
+    this.isUnloaded = true;
+    this.mountState = 'unmounted';
+    if (this.pendingCacheUpdateRaf !== null) {
+      window.cancelAnimationFrame(this.pendingCacheUpdateRaf);
+      this.pendingCacheUpdateRaf = null;
+    }
     if (this.pendingResizeRaf !== null) {
       window.cancelAnimationFrame(this.pendingResizeRaf);
       this.pendingResizeRaf = null;

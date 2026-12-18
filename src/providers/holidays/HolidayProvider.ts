@@ -91,7 +91,7 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
   readonly displayName = 'Holidays';
   readonly isRemote = false;
   readonly loadPriority = 50;
-  readonly supportsSecondStage = false;
+  readonly supportsSecondStage = true;
 
   // Static session-lifetime in-memory cache to guarantee instant offline retrieves
   private static memoryCache: Record<string, OFCEvent[]> = {};
@@ -135,7 +135,14 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
   // ─── Capabilities ────────────────────────────────────────────────────────────
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: false, canEdit: false, canDelete: false };
+    return {
+      canCreate: false,
+      canEdit: false,
+      canDelete: false,
+      supportsMultiDay: false,
+      supportsTimedEvents: false,
+      taskSupport: 'none'
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {
@@ -163,7 +170,7 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
 
     for (const year of years) {
       const cached = this._readCache(year);
-      if (cached && cached.length > 0) {
+      if (cached !== null) {
         for (const event of cached) {
           const linkedFile = this.linkedNoteIndex.resolveLinkedFile(event);
           const location = linkedFile
@@ -340,7 +347,10 @@ export class HolidayProvider implements CalendarProvider<HolidayProviderConfig>,
   }
 
   private _dateToYYYYMMDD(date: Date): string {
-    return date.toISOString().substring(0, 10);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
   }
 
   private _getEventDateStr(event: OFCEvent): string {

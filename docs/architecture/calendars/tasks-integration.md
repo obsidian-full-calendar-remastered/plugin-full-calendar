@@ -15,12 +15,22 @@ Unlike other providers that crawl files directly, the Tasks provider is an event
 
 For cache authority and mutation sequencing, see [EventCache Contract](../system/eventcache.md).
 
+## Startup & Cold-Cache Lifecycle
+
+To prevent duplicate events when Obsidian Tasks warms its cache asynchronously after startup (`Issue #456`):
+
+- **`supportsSecondStage = false`**: `TasksPluginProvider` returns its complete dated dataset in Stage 1, so Stage 2 never re-ingests the same tasks.
+- **Warm-load & reload gating**: `pendingGetEventsCount`, `hasCompletedWarmEventsLoad`, and `needsReloadAfterGetEvents` prevent live `obsidian-tasks-plugin:cache-update` notifications from racing ahead of or re-triggering an in-flight `getEvents()` call.
+- **Serialized live diffs & cold-start recovery**: Live cache updates are coalesced via `CoalescedRunner` (`liveSyncRunner`). If Tasks has not warmed within `TASKS_CACHE_TIMEOUT_MS`, `getEvents()` throws `RecoverableProviderLoadError` so `ProviderRegistry` schedules a retry, and `cacheResetGeneration` cancels stale in-flight waits cleanly on `onCacheReset()` or `teardown()`.
+
 ## Surgical Markdown I/O
 
 When a user drags a task on the calendar or toggles its completion state, the provider performs **Surgical Replacement**:
 
-- **Targeting**: It uses the file path and line number provided by the Tasks cache.
-- **Injection Logic**: It uses regex to inject or update date emojis (`⏳`, `🛫`, `📅`) and time tokens while preserving:
+- **Targeting & Line-Content Verification**: `replaceTaskInFile()` verifies `expectedMarkdown` at the target line (falling back only to a unique exact-line match if lines shifted on disk) so stale line numbers cannot corrupt unrelated lines.
+- **Indentation & Modal-Cancel Safety**: `updateTaskLine()` preserves leading indentation on nested subtasks, and `openEditModalAfterBacklogDrop` ignores empty/cancelled (`""` / `Esc`) modal returns instead of erasing the task line.
+- **In-Memory Sync & UID-Shift Propagation**: `toggleComplete`, `setTaskBacklogItemComplete`, `scheduleTask`, and `editInProviderUI` propagate edited/split multi-line recurring outputs and shifted line numbers (`actualOneBasedLine`) via `applyEditedTaskLinesInMemoryAndSync()`, while `deleteEvent` updates `allTasks` (with rollback on failure) and emits `processProviderUpdates` for shifted subsequent dated tasks in the same file.
+- **Injection Logic**: Uses regex to inject or update date emojis (`⏳`, `🛫`, `📅`) and time tokens while preserving:
     - Task descriptions.
     - Existing metadata (created dates, recurrence, etc.).
     - **Block Links** (`^uuid`): The regex ensures that injected data is placed *before* any block links at the end of the line.
@@ -74,7 +84,7 @@ The provider enforces a strict mapping policy to maintain data integrity:
 Backlog filtering is split by responsibility:
 
 - **Provider-level filter** (`TasksPluginProvider.getUndatedTasks()`): decides which tasks are backlog candidates using `backlogDateTarget` and completion state.
-- **Backlog Query Filter** (proposed): applies a Full Calendar-owned query string from `settings.tasksIntegration.backlogQuery` to backlog candidates before they are exposed to the backlog view.
+- **Backlog Query Filter** (`TasksQueryFilter`): applies the Full Calendar-owned query string from `settings.tasksIntegration.backlogQuery` to backlog candidates before they are exposed to the backlog view.
 - **Global Query Filter** (`TasksQueryFilter`): If the setting `includeGlobalQueryInBacklog` is enabled, the provider fetches the global query string defined in Obsidian Tasks (`app.plugins.plugins['obsidian-tasks-plugin']?.settings?.globalQuery`) and filters backlog tasks accordingly.
 - **View-level filter** (`TasksBacklogView`): applies client-side fuzzy filtering over candidate tasks by title and file path.
 
@@ -82,9 +92,9 @@ View-layer boundary reference: [Views Architecture](../views/architecture.md).
 
 The view-level fuzzy filter is intentionally non-destructive: it does not mutate provider state and only narrows visible rows in the panel.
 
-### Proposed Dedicated Backlog Query
+### Dedicated Backlog Query
 
-The dedicated backlog query should be a persisted Full Calendar setting rather than an Obsidian Tasks plugin setting:
+The dedicated backlog query is a persisted Full Calendar setting rather than an Obsidian Tasks plugin setting:
 
 ```ts
 interface TasksIntegrationSettings {
@@ -92,7 +102,7 @@ interface TasksIntegrationSettings {
 }
 ```
 
-Suggested evaluation order in `TasksPluginProvider.getUndatedTasks()`:
+Evaluation order in `TasksPluginProvider.getUndatedTasks()`:
 
 1. Select incomplete tasks missing the configured `backlogDateTarget`.
 2. If `tasksIntegration.backlogQuery` is non-empty, filter tasks with `new TasksQueryFilter(backlogQuery)`.
@@ -101,9 +111,9 @@ Suggested evaluation order in `TasksPluginProvider.getUndatedTasks()`:
 
 The backlog query and global query are combined with logical AND semantics. Each query line is already evaluated with AND semantics by `TasksQueryFilter`, so applying both filters sequentially preserves a simple mental model: a backlog task must satisfy every supported backlog rule and every supported global rule.
 
-The settings UI should expose this as a multiline text box in **Integrations → Tasks Plugin Integration**, near the existing **Include global query in the backlog** toggle. Saving the field should call `PluginState.saveSettings()` and `PluginState.getProviderRegistry().refreshBacklogViews()` so the sidebar updates immediately.
+The settings UI exposes this as a multiline text box in **Integrations → Tasks Plugin Integration**, near the **Include global query in the backlog** toggle. Saving `backlogQuery` or `backlogDateTarget` calls `PluginState.saveSettings()`, invalidates `CalDAVTaskService` undated caches where applicable, and calls `PluginState.getProviderRegistry().refreshBacklogViews()` so all open backlog views update immediately. Changing `calendarDisplayDateTarget` immediately reloads active `tasks`, `caldav`, and `caldavtasks` providers without requiring an Obsidian restart.
 
-The feature should reuse `TasksQueryFilter` instead of introducing another parser. This keeps supported syntax identical between the global query fallback and the dedicated backlog query, including ignored display/layout lines and unsupported lines.
+The feature reuses `TasksQueryFilter` instead of introducing another parser, keeping supported syntax identical between the global query fallback and the dedicated backlog query, including ignored display/layout lines and unsupported lines.
 
 ### Global Query Filtering Architecture (`TasksQueryFilter`)
 

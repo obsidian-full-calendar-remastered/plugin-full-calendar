@@ -1,161 +1,149 @@
-# What's New in Full Calendar
+# What's New in Full Calendar (Remastered)
 
 This page highlights the latest **major features and improvements** to help you get the most out of the plugin.  
 For a detailed version-by-version breakdown, see the [Changelog](changelog.md).
 
-## 🤖 Calendar Agent (Managed AI & BYOK) + Visual On-Grid Review
+## 🤖 Calendar Agent (Managed AI & BYOK)
 
-Converse with your schedule, analyze your time, and review AI-proposed changes directly on your calendar grid—with zero vault note access and strict cryptographic write safety:
+Chat with your schedule, analyze your time, and review AI-proposed edits directly on your calendar grid. The agent never reads your vault notes, and every calendar change requires your approval.
 
-*   **1-Click Managed AI or 100% Free BYOK**: Start instantly with a signup-free **1,000,000-credit lifetime trial** (or optional Pro $7/mo and Power $11/mo plans) over our stateless, **GDPR-compliant, Zero Data Retention (ZDR)** EU gateway—or switch anytime to **Bring-Your-Own-Key (BYOK)** for OpenAI, OpenRouter, Groq, DeepSeek, and 100% offline local models (**Ollama** / **LM Studio**) with zero paywalled features.
-*   **Visual Ghost Cards & Floating Review HUD**: Pending AI creations, batch imports, reschedules (with dimmed origins, destination ghosts, and linked cross-hover glows), in-place metadata edits, and deletions project directly onto your calendar grid in real time. Hover for 1-click `✓` / `✕` actions, click for a detailed diff popover with **Show in Chat**, or use the floating bottom-center **Review HUD bar** (`GhostReviewHudBar`) for `‹` / `›` auto-navigation, preview toggling, and bulk **Approve All** / **Reject All**.
-*   **Real-Time Dual-Panel Streaming**: Live SSE streaming, collapsible step traces, a docked activity strip, and instant synchronization across the Left Cockpit HUD, Right Sidebar Leaf, and Command Modal—all backed by SHA-256 hash-bound approval cards and 5-minute TTL safety.
-*   **Inline Chrono Analytics, Weather, Offline Docs & Web Scraping**: Render interactive **Chrono Analyzer** charts inline in chat, check weather alongside upcoming events, query cached plugin docs offline, or scrape public syllabi and event schedules from URLs into batch checklists with individual ghost checkboxes.
-*   **Zero Vault Residue & OS Keychain Security**: The agent never reads your Obsidian markdown notes. Device P-256 keys, session tokens, and BYOK API keys are safeguarded in your operating system keychain (`secretStorage`), and all conversation logs reside strictly within `.obsidian/plugins/full-calendar-remastered/agent/`.
+- **Managed AI or Free BYOK:** Start with a signup-free **1,000,000-credit trial** (or optional Pro/Power plans) on our Zero Data Retention EU gateway, or use your own API key (**BYOK**) with OpenAI, OpenRouter, Groq, DeepSeek, Ollama, or LM Studio.
+- **Visual Ghost Cards & Review HUD:** Preview AI-suggested new events, moves (with origin/destination highlights), edits, and deletions right on the grid with 1-click `✓` / `✕` buttons, diff popovers, and bulk **Approve/Reject All**.
+- **Synced Across Views:** Live streaming responses and step traces stay in sync across the Left Cockpit HUD, Right Sidebar, and Command Modal, with tamper-proof approval cards.
+- **Inline Chrono, Weather, Docs & Web Import:** View [Chrono Analyser](user/chrono_analyser/introduction.md) charts and weather forecasts in chat, search plugin docs offline, or turn public web schedules into batch event checklists.
+- **Private by Design:** Your API keys and tokens stay in your OS keychain, and chat logs stay inside `.obsidian/plugins/full-calendar-remastered/agent/`.
 
-➡️ Learn more in **[Calendar Agent](user/features/agent.md)**, **[Agent Architecture](architecture/system/features/agent-architecture.md)**, and **[Agent Specification](architecture/api/agent-spec.md)**.
+➡️ Learn more about **[Calendar Agent](user/features/agent.md)**.
 
 ---
 
 ## 🚀 Calendar Cockpit (Left Command Panel)
 
-The **Calendar Cockpit** transforms wide desktop displays into an actionable command center situated alongside your main calendar grid:
+Turn wide desktop screens into a collapsible command panel next to your main calendar.
 
-*   **Mini Month Navigator (`MiniMonthModule`)**: Persistent 7x6 month datepicker with event activity heatmap dots, month browsing chevrons, and bi-directional date synchronization with FullCalendar.
-*   **Up Next Stream & Hourly Weather (`UpNextWeatherModule`)**: Surfaces upcoming events in a 24-hour chronological stream with real-time status badges (`Now`, `in 15m`), temperature forecasts, and inclement weather warnings (>40% rain).
-*   **Task Backlog Drag-to-Grid Timeblocking (`TaskBacklogModule`)**: Integrated with FullCalendar `Draggable`. Drag unscheduled tasks directly from the left panel onto empty timegrid slots to schedule them instantly.
-*   **Persistent Resizer with Double-Click Toggle**: Smoothly clamp panel width between 200px and 520px, double-click the splitter to collapse or restore, and enjoy automatic 60fps calendar reflow.
+- **Mini Month Navigator:** Always-visible 7×6 month picker with event activity dots and two-way date sync.
+- **Up Next & Hourly Weather:** 24-hour upcoming event list with live countdown badges (`Now`, `in 15m`) and hourly weather warnings.
+- **Drag-to-Grid Task Backlog:** Drag unscheduled tasks from the left panel straight onto time slots to schedule them.
+- **Collapsible Resizer:** Drag to resize between 200px and 520px, or double-click the divider to collapse and reopen.
 
-➡️ Learn more in **[Calendar Cockpit](user/views/calendar-cockpit.md)** and **[Cockpit Architecture](architecture/views/calendar-sidebar-architecture.md)**.
+➡️ Learn more about **[Calendar Cockpit](user/views/calendar-cockpit.md)**.
 
 ---
 
 ## 📔 First-Class Journals Calendar Provider
 
-Full Calendar now features dedicated, first-class support for the **Obsidian Journals** community plugin alongside core Daily Notes.
+Use the **Obsidian Journals** community plugin alongside core Daily Notes.
 
-*   **Multi-Journal Coexistence**: Connect multiple Day journals (e.g. Work, Personal, Research) as separate calendar sources, each with its own heading and color styling.
-*   **Official Journals 3.2+ API**: Built on the official asynchronous `obsidian-journals-api` with automatic rename listeners and heading discovery from existing notes.
-*   **Seamless Backward Compatibility**: Automatic settings migration from legacy configurations, with full fallback support for Journals 2.x runtimes.
-*   **Zero File Bloat**: Entries are created cleanly through Journals' own template and date configuration only when events exist.
+- **Multiple Journals:** Add separate Day journals (e.g., Work, Personal) as their own calendar sources with custom headings and colors.
+- **Journals 3.2+ & 2.x Support:** Uses the official Journals 3.2+ API (with automatic rename tracking and heading discovery) and falls back cleanly for 2.x.
+- **No Empty Files:** Only creates journal notes (using your Journals template and date format) when you actually add events.
 
-➡️ Learn more in **[Journals Calendar](user/calendars/journals.md)**.
-
----
-
-## 🗓️ Dedicated CalDAV Tasks Provider & Apple Reminders Sync
-
-Manage tasks and to-dos stored as standard iCalendar `VTODO` resources independently from appointment calendars.
-
-*   **Isolated Task Collection**: Add dedicated CalDAV task collections that strictly enforce RFC 5545 task semantics and keep tasks separated from appointment schedules.
-*   **Apple Reminders Compatibility**: Tested with iCloud Reminders via CalDAV, preserving vendor-specific properties (`X-APPLE-*`) and handling complex alarm structures.
-*   **Task Backlog Integration**: Undated tasks automatically feed into the unified [Task Backlog](user/features/tasks-backlog.md) for drag-and-drop scheduling onto the calendar grid.
-*   **Conflict-Safe Synchronization**: Employs conditional HTTP headers (`If-Match` with quoted ETags and `If-None-Match: *`) to prevent overwriting edits made on other devices.
-
-➡️ Learn more in **[CalDAV Tasks](user/calendars/caldav-tasks.md)** and **[CalDAV Calendar](user/calendars/caldav.md)**.
+➡️ Learn more about **[Journals Calendar](user/calendars/journals.md)**.
 
 ---
 
-## 🌍 Availability Sharing and ICS Export Filters
+## 🗓️ Dedicated CalDAV Tasks (VTODO) & Two-Way Sync
 
-Share your free/busy schedule without exposing your personal calendars.
+Manage CalDAV events and `VTODO` tasks across iCloud, Fastmail, Nextcloud, and self-hosted servers with full two-way sync.
 
-*   **Markdown Export**: Save a neatly formatted availability note directly into your vault.
-*   **Secret Web Viewer**: Publish a client-side GitHub Gist link for collaborators to view your schedule.
-*   **Private by Design**: Only anonymous slot data is uploaded when you choose web sharing.
-*   **Date Ranges**: Export all events or restrict the output to a specific start and end window.
-*   **Time and Day Filters**: Filter by daily time range, optionally exclude weekends, and skip all-day items when needed.
-*   **Category Selection**: Include only the categories you want, dynamically pulled from your event cache.
+- **Separate Task Collections:** Add `VTODO` task lists separately from appointment calendars while keeping server properties and alarms intact.
+- **Task Backlog Integration:** Undated CalDAV tasks appear in the [Task Backlog](user/features/tasks-backlog.md) for drag-and-drop scheduling.
+- **Safe Sync & Validation:** Checks calendar URLs with `PROPFIND` during setup and uses ETag headers so you do not overwrite changes from other devices.
 
-➡️ Learn more in **[Availability Sharing](user/features/availability.md)** and **[ICS Export](user/features/ics-export.md)**.
+➡️ Learn more about **[CalDAV Tasks](user/calendars/caldav-tasks.md)** and **[CalDAV Calendar](user/calendars/caldav.md)**.
 
 ---
 
-## 📱 Mobile UX Refresh
+## 🌍 Availability Sharing & ICS Export Filters
 
-The mobile calendar experience is now easier to navigate on smaller screens.
+Share when you are free without exposing private event details, and export filtered `.ics` files.
 
-*   **Compact Month View**: Month cells use smaller event indicators to reduce clutter.
-*   **Pinch-to-Zoom**: Supported day and 3-day views accept pinch gestures for faster density changes.
-*   **Safer Layout Switching**: Mobile layout controls moved into the More menu to avoid toolbar overflow.
+- **Markdown & Secret Gist Sharing:** Save a free/busy summary note in your vault or publish an anonymous GitHub Gist web link.
+- **Range & Time Filters:** Filter exports by date range, daily hours, weekends, all-day events, and categories.
 
-➡️ Learn more in **[Interactions](user/features/interactions.md)**.
+➡️ Learn more about **[Availability Sharing](user/features/availability.md)** and **[ICS Export](user/features/ics-export.md)**.
+
+---
+
+## 📱 Mobile & Narrow Layout Experience
+
+Use your calendar comfortably on phones, tablets, and narrow Obsidian panes.
+
+- **Compact Month & Dots:** Shows up to 4 colored dots per day (`+` for overflow) and prevents narrow panes from collapsing to 0px.
+- **Day-by-Day Mobile Agenda:** Browse your schedule day by day with a quick `+` button to create events.
+- **Pinch-to-Zoom & Clean Toolbars:** Pinch to zoom time-grid views, switch layouts from the More menu, and auto-collapse Cockpit overlays on small screens.
+
+➡️ Learn more about **[Mobile Navigation](user/features/interactions.md#mobile-navigation)**.
 
 ---
 
 ## ✅ Google Tasks Integration
 
-Full Calendar now includes first-class **Google Tasks** support, so task planning can sit beside event planning in the same workspace.
+Manage tasks right next to your events with built-in **Google Tasks** support.
 
-*   **Two-Way Synchronization**: Schedule, reschedule, and complete Google Tasks from within Full Calendar with sync-safe updates.
-*   **Backlog-Native Workflow**: Google Tasks naturally feed into the unified backlog flow for drag-and-drop planning.
-*   **Provider-Consistent UX**: Uses the same calendar/backlog interaction model as other task-capable providers for predictable behavior.
+- **Two-Way Sync:** Schedule, move, and complete Google Tasks directly from Full Calendar.
+- **Works with Task Backlog:** Undated Google Tasks show up in the [Task Backlog](user/features/tasks-backlog.md) for drag-and-drop planning.
+- **Same Google Account:** Keeps merged OAuth permissions so Google Calendar and Google Tasks work together on one login.
 
-➡️ Learn more in **[Google Tasks](user/calendars/gtasks.md)**.
+➡️ Learn more about **[Google Tasks](user/calendars/gtasks.md)**.
 
 ---
 
 ## 🎉 Holidays Calendar
 
-Plan with better real-world context using a dedicated **Holidays calendar source**.
+See regional holidays directly on your calendar so you can plan around them.
 
-*   **Regional Holiday Overlays**: Add holiday observances directly into your calendar views to avoid planning conflicts.
-*   **Calendar-Aware Visibility**: Holidays participate like any other source, so they can be toggled and filtered as part of normal workflows.
-*   **Works with Existing Views**: Integrates cleanly with your monthly, weekly, and daily planning experience.
+- **Regional Holiday Feeds:** Add local holiday observances across month, week, and day views.
+- **Works Like Any Calendar:** Toggle and filter holiday calendars alongside your other sources.
 
-➡️ Learn more in **[Holidays Calendar](user/calendars/holidays.md)**.
+➡️ Learn more about **[Holidays Calendar](user/calendars/holidays.md)**.
 
 ---
 
 ## 🧩 Embedded Calendars & Widgets
 
-Full Calendar now supports richer **in-note embedded experiences** so your planning surfaces can live inside dashboards and knowledge workflows.
+Put interactive calendars and widgets directly inside your Obsidian notes and dashboards.
 
-*   **Dashboard-Friendly Embeds**: Render calendar-driven blocks directly in notes for command centers and project hubs.
-*   **Unified Widget Direction**: Embedded views share a common architecture for weather, backlog, and analysis-oriented usage patterns.
-*   **Knowledge-Workflow Integration**: Bring planning context closer to your notes instead of switching between disconnected views.
+- **In-Note Embeds:** Render `fc-calendar` blocks, weather, backlog, and analytics inside any markdown note.
+- **Custom Time Ranges:** Set `slotMinTime`, `slotMaxTime`, and view layouts with isolated CSS so events line up accurately.
 
-➡️ Learn more in **[Embedded Calendars](user/embeds/index.md)**.
+➡️ Learn more about **[Embedded Calendars](user/embeds/index.md)**.
+
+---
 
 ## 🌤️ Weather Forecast Integration
 
-Plan your schedule in harmony with the weather! Full Calendar now includes a fully integrated, live weather forecast feature for your daily, weekly, and monthly views.
+See live Open-Meteo weather forecasts inside your daily, weekly, and monthly views.
 
-*   **Autonomic Free Geocoding**: Enter any city or region (e.g., `Prague`), and the plugin will dynamically resolve its geographic coordinates using Open-Meteo's free geocoding API—completely keyless and zero-configuration!
-*   **Daily & Weekly Overview**: Displays full details directly in column headers, including mapped WMO conditions emojis, max daily temperatures, and readable forecasts (e.g., "Partly cloudy", "Heavy rain").
-*   **Monthly Footprint**: Shows compact conditions emojis in month day cells without cluttering your scheduled events.
-*   **Secure Caching**: Uses a composite in-memory cache to keep page switching instant, saving network requests.
-*   **Interactive Onboarding**: If coordinates are unconfigured, a helpful "Configure weather location" placeholder panel will guide you directly to settings in a single click.
+- **No API Key Needed:** Type any city or region in settings to look up coordinates automatically.
+- **Built Into Views:** Shows weather emojis, temperatures, and forecasts in Day/Week headers and compact emojis in Month cells.
+- **Fast View Switching:** Keeps forecasts in memory so switching dates or views stays instant.
 
-➡️ Learn more in the **[Weather Forecast Integration Guide](user/features/weather.md)**.
+➡️ Learn more about **[Weather Forecast Integration](user/features/weather.md)**.
 
 ---
 
 ## 📋 Unified Task Backlog
 
-The task backlog has been completely reimagined as a **generalized, multi-source task backlog framework**! It is now fully decoupled from specific integrations, adhering to strict SOLID design principles, and aggregates unscheduled tasks from multiple sources in a single aggregated side panel.
+View and schedule unscheduled tasks from all your sources in one sidebar panel.
 
-*   **Multi-Provider Aggregation**: Combine unscheduled work from Obsidian Tasks, CalDAV VTODO, and Google Tasks into one focused planning panel.
-*   **Drag-and-Drop Scheduling**: Drag any supported backlog task onto the calendar to schedule instantly with provider-aware synchronization.
-*   **Direct Task Creation**: Create remote tasks from the backlog UI for supported providers without leaving your planning flow.
-*   **Event Linked Notes**: Clicking the note icon next to a backlog CalDAV task instantly generates and opens a local templates-driven markdown note, keeping your rich detail vault-local and your sync lightweight.
+- **All Your Tasks in One Place:** Combines Obsidian Tasks, CalDAV `VTODO`, and Google Tasks in a single list.
+- **Drag-and-Drop Scheduling:** Drag tasks onto timed or all-day slots (or drag back to unschedule) with Obsidian Tasks global query filtering.
+- **Quick Create & Linked Notes:** Create remote tasks from the backlog or open a linked note for any task in one click.
 
-➡️ Learn more in **[Task Backlog](user/features/tasks-backlog.md)**, **[Tasks Integration](user/calendars/tasks-plugin-integration.md)**, **[Google Tasks](user/calendars/gtasks.md)**, and **[CalDAV](user/calendars/caldav.md)**.
-
-
+➡️ Learn more about **[Task Backlog](user/features/tasks-backlog.md)**.
 
 ---
 
 ## 🔗 Event Linked Notes
 
-You can now link unique, template-driven Obsidian notes to your calendar events! This fully reactive system automatically manages association metadata and works seamlessly across both local and remote calendars (Google Calendar, CalDAV, ICS, Outlook).
+Link dedicated Obsidian notes to your local and remote calendar events (Google, CalDAV, ICS, Outlook).
 
-*   **Reactive Metadata Mapping**: Uses `fc-event-uid` and `fc-calendar-id` frontmatter keys to automatically and dynamically index note-to-event relationships in an in-memory catalog.
-*   **Template-Driven Body Creation**: Utilize a robust `TemplateEngine` to design custom, context-aware event note bodies and layouts.
-*   **Seamless Interoperability**: Create, manage, and open linked notes for Google, CalDAV, ICS, and Outlook events with inline editor and event modal shortcuts.
-*   **Settings Controls**: Easily configure directory targets and template files per calendar source.
+- **Automatic Note Linking:** Tracks event-to-note links using `fc-event-uid` and `fc-calendar-id` frontmatter and updates right away when you change folder settings.
+- **Custom Note Templates:** Set target folders and note templates per calendar while keeping your existing frontmatter intact.
+- **Quick Access:** Create or open linked notes from the event modal, hover preview, or right-click menu.
 
-➡️ Learn more about **[Event Linked Notes Guide](user/features/event-linked-notes.md)** and the **[Event Linked Notes Technical Architecture](architecture/system/features/event-linked-notes.md)**.
+➡️ Learn more about **[Event Linked Notes](user/features/event-linked-notes.md)**.
 
 ---
 
@@ -182,19 +170,6 @@ ActivityWatch now has a dedicated sync engine that can turn local activity data 
 ➡️ Learn more about **[ActivityWatch Sync](user/calendars/activitywatch.md)**.
 
 ---
-
-## 📅 CalDAV Two-Way Sync
-
-You asked, we delivered. CalDAV calendars now support full two-way synchronization. Create, modify, and delete events from your private iCloud, Fastmail, or self-hosted CalDAV servers directly within Obsidian.
-
----
-
-## ✅ CalDAV validation & Google recurrence fixes
-
-CalDAV imports now verify that the URL is a real calendar collection via PROPFIND, with clearer errors when a non-calendar endpoint is pasted. Google Calendar recurring events respect their source timezone, hide deleted instances reliably, and the mobile OAuth flow opens a safe placeholder tab to avoid popup blockers.
-
----
-
 
 ## 🌐 Multi-Language Support
 
@@ -313,7 +288,7 @@ Unlock powerful insights into your time with Chrono Analyser! Chrono Analyser is
 Travel and collaborate across timezones with confidence. Full Calendar is now fully timezone-aware, ensuring your events always appear at the correct local time, no matter where you are.
 
 -   **Display Timezone:** Set a specific timezone for your calendar view, independent of your system's timezone. Perfect for planning trips or coordinating with remote teams.
--   **Automatic Conversion:** Events from all sources—local notes, daily notes, and remote calendars like Google Calendar—are automatically converted to your chosen display timezone.
+-   **Automatic Conversion:** Events from all sources (local notes, daily notes, and remote calendars like Google Calendar) are automatically converted to your chosen display timezone.
 -   **DST Safe:** All conversions are Daylight Saving Time aware, so you never have to worry about "fall back" or "spring forward" bugs again.
 
 ➡️ **[Read more about Timezone Support](user/events/timezones.md)**

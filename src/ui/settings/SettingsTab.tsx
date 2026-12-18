@@ -1,4 +1,3 @@
-import { showNotice } from '../../utils/showNotice';
 /**
  * @file SettingsTab.tsx
  * @brief Implements the Full Calendar plugin's settings tab UI for Obsidian.
@@ -10,11 +9,11 @@ import { showNotice } from '../../utils/showNotice';
  * state (e.g., switching between main settings and the full changelog).
  *
  * @exports FullCalendarSettingTab
- * @exports ensureCalendarIds
  *
  * @license See LICENSE.md
  */
 
+import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
 import FullCalendarPlugin from '../../main';
 import { App, DropdownComponent, setIcon, Setting, TFile, TFolder } from 'obsidian';
@@ -31,15 +30,17 @@ import { makeDefaultPartialCalendarSource } from '../../types/calendar_settings'
 
 import { generateCalendarId } from '../../types/calendar_settings';
 import { t } from '../../features/i18n/i18n';
-import { createDescWithDocs, createDocsLinksFragment } from './docsLinks';
+import { createDescWithDocs } from './docsLinks';
 import { getMilestoneCards } from '../../features/milestones/milestones';
 import { canAddCalendarOfType } from './calendarSourceValidation';
 import { CredentialStore } from '../../features/credentials/CredentialStore';
+import { createSettingsCard } from './settingUiHelpers';
 
 // Import the new React components
 import './changelogs/changelog.css';
 
-type SettingsCategoryId = 'general' | 'appearance' | 'calendars' | 'organization' | 'integrations';
+export type SettingsCategoryId =
+  'general' | 'appearance' | 'calendars' | 'organization' | 'integrations';
 
 interface SettingsCategory {
   id: SettingsCategoryId;
@@ -111,8 +112,8 @@ export function addCalendarButton(
   let dropdown: DropdownComponent;
 
   return new Setting(containerEl)
-    .setName(t('settings.calendars.title'))
-    .setDesc(t('settings.calendars.addCalendar'))
+    .setName(t('settings.calendars.addCalendar'))
+    .setDesc(t('settings.calendars.addCalendarDesc'))
     .addDropdown(
       d =>
         (dropdown = d.addOptions({
@@ -124,7 +125,7 @@ export function addCalendarButton(
           caldavtasks: t('settings.calendars.types.caldavTasks'),
           ical: t('settings.calendars.types.ical'),
           google: t('settings.calendars.types.google'),
-          googletasks: 'Google Tasks',
+          googletasks: t('settings.calendars.docs.googleTasks'),
           outlook: t('settings.calendars.types.outlook'),
           tasks: t('settings.calendars.types.tasks'),
           tasknotes: t('settings.calendars.types.tasknotes'),
@@ -354,6 +355,9 @@ export class FullCalendarSettingTab {
   private searchQuery = '';
   private searchExpanded = false;
   private searchDebounceId: number | null = null;
+  private renderSeq = 0;
+  private contentRenderSeq = 0;
+  private foldableExpandedState = new Map<string, boolean>();
   private calendarSettingsRef: React.RefObject<CalendarSettingsRef | null> =
     createRef<CalendarSettingsRef>();
   registry: ProviderRegistry;
@@ -380,8 +384,19 @@ export class FullCalendarSettingTab {
     this.reactRoots = [];
   }
 
+  private clearSearchDebounce(): void {
+    if (this.searchDebounceId !== null) {
+      window.clearTimeout(this.searchDebounceId);
+      this.searchDebounceId = null;
+    }
+  }
+
   hide(): void {
     void PluginState.flushDebouncedSave();
+    this.clearSearchDebounce();
+    this.renderSeq += 1;
+    this.contentRenderSeq += 1;
+    this.foldableExpandedState.clear();
     this.unmountReactRoots();
   }
 
@@ -391,34 +406,50 @@ export class FullCalendarSettingTab {
 
   renderSettings(): void {
     this.unmountReactRoots();
+    const seq = ++this.renderSeq;
+    this.contentRenderSeq += 1;
     void (async () => {
       this.containerEl.empty();
       if (this.showFullChangelog) {
-        await this._renderFullChangelog();
+        await this._renderFullChangelog(seq);
       } else if (this.showMilestonesPage) {
-        await this._renderMilestonesPage();
+        await this._renderMilestonesPage(seq);
       } else {
-        await this._renderMainSettings();
+        await this._renderMainSettings(seq);
       }
     })();
   }
 
   public showChangelog(): void {
+    this.clearSearchDebounce();
     this.showFullChangelog = true;
     this.showMilestonesPage = false;
     this.renderSettings();
   }
 
   public showMilestones(): void {
+    this.clearSearchDebounce();
     this.showMilestonesPage = true;
     this.showFullChangelog = false;
     this.renderSettings();
   }
 
-  private async _renderFullChangelog(): Promise<void> {
+  public openCategory(category: SettingsCategoryId): void {
+    this.clearSearchDebounce();
+    this.activeCategory = category;
+    this.showFullChangelog = false;
+    this.showMilestonesPage = false;
+    this.searchQuery = '';
+    this.renderSettings();
+  }
+
+  private async _renderFullChangelog(seq: number): Promise<void> {
+    const { Changelog } = await import('./changelogs/Changelog');
+    if (seq !== this.renderSeq) {
+      return;
+    }
     const root = ReactDOM.createRoot(this.containerEl);
     this.registerReactRoot(root);
-    const { Changelog } = await import('./changelogs/Changelog');
     root.render(
       createElement(Changelog, {
         onBack: () => {
@@ -429,7 +460,7 @@ export class FullCalendarSettingTab {
     );
   }
 
-  private async _renderMainSettings(): Promise<void> {
+  private async _renderMainSettings(seq: number): Promise<void> {
     const shellEl = this.containerEl.createDiv('full-calendar-settings-shell');
     const headerEl = shellEl.createDiv('full-calendar-settings-header');
     headerEl.createEl('p', {
@@ -437,7 +468,6 @@ export class FullCalendarSettingTab {
     });
 
     const tabsRowEl = shellEl.createDiv('full-calendar-settings-tabs-row');
-    tabsRowEl.addClass('full-calendar-settings-tabs-row');
 
     const tabsEl = tabsRowEl.createDiv('full-calendar-settings-tabs');
     SETTINGS_CATEGORIES.forEach(category => {
@@ -530,12 +560,18 @@ export class FullCalendarSettingTab {
     });
 
     await this._renderSettingsContent(contentEl);
+    if (seq !== this.renderSeq) {
+      return;
+    }
 
     const { renderFooter } = await import('./sections/calendars/renderFooter');
+    if (seq !== this.renderSeq) {
+      return;
+    }
     renderFooter(shellEl);
   }
 
-  private async _renderMilestonesPage(): Promise<void> {
+  private async _renderMilestonesPage(seq: number): Promise<void> {
     const wrapper = this.containerEl.createDiv('full-calendar-changelog-wrapper');
     const header = wrapper.createDiv('full-calendar-changelog-header');
 
@@ -584,10 +620,10 @@ export class FullCalendarSettingTab {
       });
 
       const progressTrack = cardContent.createDiv({ cls: 'ofc-milestone-progress-track' });
-      progressTrack.createDiv({
-        cls: 'ofc-milestone-progress-fill',
-        attr: { style: `width: ${card.percent.toFixed(1)}%` }
+      const progressFill = progressTrack.createDiv({
+        cls: 'ofc-milestone-progress-fill'
       });
+      progressFill.setCssProps({ width: `${card.percent.toFixed(1)}%` });
 
       cardContent.createDiv({
         text: t('settings.appearance.milestones.modal.progress', { current: card.current }),
@@ -596,10 +632,14 @@ export class FullCalendarSettingTab {
     }
 
     const { renderFooter } = await import('./sections/calendars/renderFooter');
+    if (seq !== this.renderSeq) {
+      return;
+    }
     renderFooter(wrapper);
   }
 
   private async _renderSettingsContent(containerEl: HTMLElement): Promise<void> {
+    const contentSeq = ++this.contentRenderSeq;
     containerEl.empty();
     const query = this.searchQuery.trim();
 
@@ -612,7 +652,10 @@ export class FullCalendarSettingTab {
         introEl.createEl('p', { text: getCategoryDescription(activeCategory.id) });
       }
       const panelEl = containerEl.createDiv('full-calendar-settings-panel');
-      await this._renderActiveCategory(panelEl, this.activeCategory);
+      await this._renderActiveCategory(panelEl, this.activeCategory, contentSeq);
+      if (contentSeq !== this.contentRenderSeq) {
+        return;
+      }
       return;
     }
 
@@ -624,7 +667,10 @@ export class FullCalendarSettingTab {
       introEl.createEl('p', { text: getCategoryDescription(category.id) });
 
       const panelEl = sectionEl.createDiv('full-calendar-settings-panel');
-      await this._renderActiveCategory(panelEl, category.id);
+      await this._renderActiveCategory(panelEl, category.id, contentSeq);
+      if (contentSeq !== this.contentRenderSeq) {
+        return;
+      }
 
       const sectionHasMatches = this._applySearchFilter(panelEl, query);
       if (!sectionHasMatches) {
@@ -637,42 +683,86 @@ export class FullCalendarSettingTab {
     if (!hasAnyMatches) {
       const emptyEl = containerEl.createDiv('full-calendar-settings-search-empty');
       emptyEl.createEl('p', {
-        text: `No settings match "${query}".`
+        text: t('settings.search.noMatches', { query })
       });
     }
   }
 
   private _applySearchFilter(containerEl: HTMLElement, query: string): boolean {
     const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+
+    Array.from(containerEl.querySelectorAll<HTMLElement>('.ofc-foldable-drawer')).forEach(
+      drawerEl => {
+        drawerEl.classList.remove('is-search-open');
+      }
+    );
+
     const settingEls = Array.from(containerEl.querySelectorAll<HTMLElement>('.setting-item'));
 
     let visibleCount = 0;
     settingEls.forEach(settingEl => {
+      if (
+        settingEl.dataset.cardHeading === 'true' ||
+        settingEl.classList.contains('setting-item-heading')
+      ) {
+        return;
+      }
+
       const titleEl = settingEl.querySelector<HTMLElement>('.setting-item-name');
       const descriptionEl = settingEl.querySelector<HTMLElement>('.setting-item-description');
       const title = titleEl?.textContent ?? '';
       const description = descriptionEl?.textContent ?? '';
-      const haystack = `${title} ${description}`.toLowerCase();
+      const extraKeywords = settingEl.dataset.searchKeywords ?? '';
+      const haystack = `${title} ${description} ${extraKeywords}`.toLowerCase();
 
-      // Strict search: every token must appear in visible title/description text.
+      // Strict search: every token must appear in visible title/description or indexed keywords.
       const isMatch = tokens.every(token => haystack.includes(token));
       settingEl.setCssProps({ display: isMatch ? '' : 'none' });
       if (isMatch) {
         this._highlightSearchTokens(titleEl, tokens);
         this._highlightSearchTokens(descriptionEl, tokens);
         visibleCount += 1;
+
+        const drawerEl = settingEl.closest<HTMLElement>('.ofc-foldable-drawer');
+        if (drawerEl) {
+          drawerEl.classList.add('is-search-open');
+          const parentGroup = drawerEl.closest<HTMLElement>('.ofc-foldable-group');
+          const parentRow = parentGroup?.querySelector<HTMLElement>(':scope > .setting-item');
+          if (parentRow) {
+            parentRow.setCssProps({ display: '' });
+          }
+        }
       }
+    });
+
+    // Hide What's New block if none of its rows matched
+    const whatsNewEl = containerEl.querySelector<HTMLElement>('.full-calendar-whats-new-container');
+    if (whatsNewEl) {
+      const whatsNewText = (whatsNewEl.textContent ?? '').toLowerCase();
+      const whatsNewMatches = tokens.every(token => whatsNewText.includes(token));
+      whatsNewEl.setCssProps({ display: whatsNewMatches ? '' : 'none' });
+      if (whatsNewMatches) {
+        visibleCount += 1;
+      }
+    }
+
+    // Hide card sections that have zero visible non-heading items
+    const cardSections = Array.from(
+      containerEl.querySelectorAll<HTMLElement>('.ofc-settings-card-section')
+    );
+    cardSections.forEach(sectionEl => {
+      const cardItems = Array.from(
+        sectionEl.querySelectorAll<HTMLElement>('.ofc-settings-card .setting-item')
+      );
+      const hasVisibleChild = cardItems.some(itemEl => itemEl.style.display !== 'none');
+      sectionEl.setCssProps({ display: hasVisibleChild ? '' : 'none' });
     });
 
     return visibleCount > 0;
   }
 
   private _highlightSearchTokens(el: HTMLElement | null, tokens: string[]): void {
-    if (!el) {
-      return;
-    }
-    const rawText = el.textContent ?? '';
-    if (!rawText || tokens.length === 0) {
+    if (!el || tokens.length === 0) {
       return;
     }
 
@@ -683,42 +773,68 @@ export class FullCalendarSettingTab {
       return;
     }
 
+    const doc = el.ownerDocument;
     const regex = new RegExp(`(${escapedTokens.join('|')})`, 'gi');
-    const fragment = createFragment();
-    let lastIndex = 0;
+    const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const textNodes: Text[] = [];
+    let current = walker.nextNode();
+    while (current) {
+      const parentEl = current.parentElement;
+      if (
+        parentEl &&
+        parentEl.tagName !== 'MARK' &&
+        !parentEl.closest('.ofc-setting-status-badge, .ofc-setting-status-pill')
+      ) {
+        textNodes.push(current as Text);
+      }
+      current = walker.nextNode();
+    }
 
-    for (const match of rawText.matchAll(regex)) {
-      const matchText = match[0];
-      const matchIndex = match.index ?? -1;
-      if (matchIndex < 0) {
+    for (const textNode of textNodes) {
+      const rawText = textNode.nodeValue ?? '';
+      if (!rawText) {
         continue;
       }
 
-      if (matchIndex > lastIndex) {
-        fragment.append(rawText.slice(lastIndex, matchIndex));
+      regex.lastIndex = 0;
+      const matches = Array.from(rawText.matchAll(regex));
+      if (matches.length === 0) {
+        continue;
       }
 
-      const markEl = createEl('mark', { text: matchText });
-      fragment.append(markEl);
-      lastIndex = matchIndex + matchText.length;
-    }
+      const fragment = createFragment();
+      let lastIndex = 0;
+      for (const match of matches) {
+        const matchText = match[0];
+        const matchIndex = match.index ?? -1;
+        if (matchIndex < 0) {
+          continue;
+        }
+        if (matchIndex > lastIndex) {
+          fragment.append(doc.createTextNode(rawText.slice(lastIndex, matchIndex)));
+        }
+        const markEl = createEl('mark', { text: matchText });
+        fragment.append(markEl);
+        lastIndex = matchIndex + matchText.length;
+      }
 
-    if (lastIndex < rawText.length) {
-      fragment.append(rawText.slice(lastIndex));
-    }
+      if (lastIndex < rawText.length) {
+        fragment.append(doc.createTextNode(rawText.slice(lastIndex)));
+      }
 
-    el.empty();
-    el.append(fragment);
+      textNode.parentNode?.replaceChild(fragment, textNode);
+    }
   }
 
   private async _renderActiveCategory(
     containerEl: HTMLElement,
-    categoryId: SettingsCategoryId
+    categoryId: SettingsCategoryId,
+    contentSeq: number
   ): Promise<void> {
     switch (categoryId) {
       case 'general': {
         const [
-          { renderGeneralSettings },
+          { renderGeneralSettings, renderAboutAndDiagnostics },
           { renderRemindersSettings },
           { renderWhatsNew },
           { renderBreakTimerSettings }
@@ -728,17 +844,36 @@ export class FullCalendarSettingTab {
           import('./changelogs/renderWhatsNew'),
           import('../../features/break_timer/ui/renderBreakTimerSettings')
         ]);
+        if (contentSeq !== this.contentRenderSeq) {
+          return;
+        }
 
         this._renderInitialSetupNotice(containerEl);
         renderGeneralSettings(containerEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderRemindersSettings(containerEl, this.plugin, () => {
-          this.renderSettings();
+
+        const remindersCard = createSettingsCard(containerEl, {
+          heading: t('settings.general.remindersAndTimersTitle')
         });
-        renderBreakTimerSettings(containerEl, this.plugin, () => {
-          this.renderSettings();
-        });
+        renderRemindersSettings(
+          remindersCard.itemsEl,
+          this.plugin,
+          () => {
+            this.renderSettings();
+          },
+          this.foldableExpandedState
+        );
+        renderBreakTimerSettings(
+          remindersCard.itemsEl,
+          this.plugin,
+          () => {
+            this.renderSettings();
+          },
+          this.foldableExpandedState
+        );
+
+        renderAboutAndDiagnostics(containerEl, this.plugin);
         renderWhatsNew(containerEl, this, () => {
           this.showFullChangelog = true;
           this.renderSettings();
@@ -749,15 +884,26 @@ export class FullCalendarSettingTab {
         const [{ renderAppearanceSettings }] = await Promise.all([
           import('./sections/renderAppearance')
         ]);
-        renderAppearanceSettings(containerEl, this.plugin, () => {
-          this.renderSettings();
-        });
+        if (contentSeq !== this.contentRenderSeq) {
+          return;
+        }
+        renderAppearanceSettings(
+          containerEl,
+          this.plugin,
+          () => {
+            this.renderSettings();
+          },
+          this.foldableExpandedState
+        );
         break;
       }
       case 'calendars': {
         const [{ renderCalendarManagement }] = await Promise.all([
           import('./sections/renderCalendars')
         ]);
+        if (contentSeq !== this.contentRenderSeq) {
+          return;
+        }
         renderCalendarManagement(
           containerEl,
           this,
@@ -766,12 +912,23 @@ export class FullCalendarSettingTab {
         break;
       }
       case 'organization': {
-        const [{ renderWorkspaceSettings }, { renderCategorizationSettings }] = await Promise.all([
+        const [
+          { renderWorkspaceSettings },
+          { renderCategorizationSettings },
+          { renderLinkedNotesSection }
+        ] = await Promise.all([
           import('../../features/workspaces/ui/renderWorkspaces'),
-          import('../../features/category/ui/renderCategorization')
+          import('../../features/category/ui/renderCategorization'),
+          import('../../features/linked-notes/ui/renderLinkedNotes')
         ]);
+        if (contentSeq !== this.contentRenderSeq) {
+          return;
+        }
 
         renderWorkspaceSettings(containerEl, this.plugin, () => {
+          this.renderSettings();
+        });
+        renderLinkedNotesSection(containerEl, this.plugin, () => {
           this.renderSettings();
         });
         renderCategorizationSettings(containerEl, this, () => {
@@ -801,37 +958,53 @@ export class FullCalendarSettingTab {
           import('../../features/credentials/ui/renderCredentialsSettings'),
           import('../../features/availability/ui/AvailabilitySettings')
         ]);
-
-        if (this.plugin.agentManager) {
-          this.plugin.agentManager.renderSettings(containerEl);
+        if (contentSeq !== this.contentRenderSeq) {
+          return;
         }
 
-        renderCredentialsSettings(containerEl, () => {
+        const cloudCard = createSettingsCard(containerEl, {
+          heading: t('settings.integrations.sections.cloudAccounts')
+        });
+        renderGoogleSettings(cloudCard.itemsEl, this.plugin, () => {
+          this.renderSettings();
+        });
+        renderOutlookSettings(cloudCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
 
-        renderAvailabilitySettings(containerEl, this.plugin, () => {
+        const aiAndPluginsCard = createSettingsCard(containerEl, {
+          heading: t('settings.integrations.sections.aiAndPlugins')
+        });
+        if (this.plugin.agentManager) {
+          this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl);
+        }
+        renderTasksIntegrationSettings(aiAndPluginsCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderActivityWatchSettings(containerEl, this.plugin, () => {
+        renderTaskNotesIntegrationSettings(aiAndPluginsCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderTasksIntegrationSettings(containerEl, this.plugin, () => {
+
+        const companionCard = createSettingsCard(containerEl, {
+          heading: t('settings.integrations.sections.companionAndSharing')
+        });
+        renderAvailabilitySettings(companionCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderTaskNotesIntegrationSettings(containerEl, this.plugin, () => {
+        renderActivityWatchSettings(companionCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderFcrReminderSettings(containerEl, this.plugin, () => {
+        renderFcrReminderSettings(companionCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderGoogleSettings(containerEl, this.plugin, () => {
+
+        const developerCard = createSettingsCard(containerEl, {
+          heading: t('settings.integrations.sections.developerAndSecurity')
+        });
+        renderApiAccessSettings(developerCard.itemsEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderOutlookSettings(containerEl, this.plugin, () => {
-          this.renderSettings();
-        });
-        renderApiAccessSettings(containerEl, this.plugin, () => {
+        renderCredentialsSettings(developerCard.itemsEl, () => {
           this.renderSettings();
         });
         break;
@@ -842,29 +1015,26 @@ export class FullCalendarSettingTab {
   private _renderInitialSetupNotice(containerEl: HTMLElement): void {
     if (PluginState.getSettings().calendarSources.length === 0) {
       const notice = containerEl.createDiv('full-calendar-initial-setup-notice');
-      new Setting(notice).setName('').setHeading();
-      notice.createEl('p', {
-        text: t('settings.quickStart.description')
-      });
-      const docsPara = notice.createEl('p');
-      docsPara.append(
-        createDocsLinksFragment([
-          { text: t('global.docs.onboardingAndDailyUse'), path: 'user/guides/' },
-          { text: t('global.docs.calendarTypes'), path: 'user/calendars/' },
-          { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting' }
-        ])
-      );
+      new Setting(notice)
+        .setName(t('settings.quickStart.title'))
+        .setDesc(
+          createDescWithDocs(t('settings.quickStart.description'), [
+            {
+              text: t('global.docs.onboardingAndDailyUse'),
+              path: 'getting_started/#first-time-setup'
+            },
+            { text: t('global.docs.calendarTypes'), path: 'user/calendars/' },
+            { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting/' }
+          ])
+        )
+        .addButton(btn => {
+          btn
+            .setButtonText(t('settings.quickStart.addCalendarButton'))
+            .setCta()
+            .onClick(() => {
+              this.openCategory('calendars');
+            });
+        });
     }
   }
 }
-
-// These functions remain pure and outside the class.
-
-// ensureCalendarIds and sanitizeInitialView moved to ./utils to avoid loading this heavy
-// settings module (and React) during plugin startup. Keep imports above.
-// settings module (and React) during plugin startup. Keep imports above.
-// These functions remain pure and outside the class.
-
-// ensureCalendarIds and sanitizeInitialView moved to ./utils to avoid loading this heavy
-// settings module (and React) during plugin startup. Keep imports above.
-// settings module (and React) during plugin startup. Keep imports above.

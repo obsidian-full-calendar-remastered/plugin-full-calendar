@@ -1,4 +1,15 @@
 import ical from 'ical.js';
+import { DateTime } from 'luxon';
+import {
+  createDateTimeProperty,
+  createVCalendar,
+  icalUtcNow,
+  luxonZoneFor,
+  parseVCalendar,
+  serializeICalendar
+} from '../../utils/icalendar';
+
+export { parseVCalendar };
 import { OFCEvent } from '../../../types';
 import { parseTimezoneAwareString } from '../../../features/timezone/Timezone';
 import { PluginState } from '../../../core/PluginState';
@@ -82,10 +93,6 @@ export function isCompletedTodo(todo: ical.Component): boolean {
   );
 }
 
-export function parseVCalendar(ics: string): ical.Component {
-  return new ical.Component(ical.parse(ics));
-}
-
 export function createRandomUid(): string {
   if (typeof window !== 'undefined' && window.crypto?.randomUUID) {
     return window.crypto.randomUUID();
@@ -95,19 +102,17 @@ export function createRandomUid(): string {
 }
 
 export function createUnscheduledTaskIcs(uid: string, title: string): string {
-  const vcalendar = new ical.Component(['vcalendar', [], []]);
-  vcalendar.addPropertyWithValue('version', '2.0');
-  vcalendar.addPropertyWithValue('prodid', '-//Obsidian Full Calendar Plugin//NONSGML v1.0//EN');
+  const vcalendar = createVCalendar();
 
   const todo = new ical.Component('vtodo');
   todo.addPropertyWithValue('uid', uid);
   todo.addPropertyWithValue('summary', title);
-  todo.addPropertyWithValue('dtstamp', ical.Time.now());
+  todo.addPropertyWithValue('dtstamp', icalUtcNow());
   todo.addPropertyWithValue('status', 'NEEDS-ACTION');
   todo.addPropertyWithValue('percent-complete', 0);
   vcalendar.addSubcomponent(todo);
 
-  return (vcalendar as unknown as { toString(): string }).toString();
+  return serializeICalendar(vcalendar);
 }
 
 export function findTodoByUid(vcalendar: ical.Component, uid: string): ical.Component | null {
@@ -164,36 +169,15 @@ export function parseUnscheduledTasksFromObject(
   return tasks;
 }
 
-export function allDayIcalTimeFromDate(date: Date): ical.Time {
-  return new ical.Time({
-    year: date.getFullYear(),
-    month: date.getMonth() + 1,
-    day: date.getDate(),
-    isDate: true
-  });
-}
-
-export function timedIcalTimeFromDate(date: Date): ical.Time {
-  return new ical.Time({
-    year: date.getFullYear(),
-    month: date.getMonth() + 1,
-    day: date.getDate(),
-    hour: date.getHours(),
-    minute: date.getMinutes(),
-    second: date.getSeconds(),
-    isDate: false
-  });
-}
-
 export function replaceAllDayTaskDate(
   todo: ical.Component,
   property: 'dtstart' | 'due',
-  date: Date
+  date: Date,
+  timezone?: string
 ): void {
+  const zone = luxonZoneFor(timezone);
   todo.removeAllProperties(property);
-  const prop = new ical.Property(property);
-  prop.setValue(allDayIcalTimeFromDate(date));
-  todo.addProperty(prop);
+  todo.addProperty(createDateTimeProperty(property, DateTime.fromJSDate(date, { zone }), true));
 }
 
 export function replaceTimedTaskDate(
@@ -203,12 +187,8 @@ export function replaceTimedTaskDate(
   timezone: string
 ): void {
   todo.removeAllProperties(property);
-  const prop = new ical.Property(property);
-  if (timezone && timezone !== 'UTC' && timezone !== 'Z') {
-    prop.setParameter('TZID', timezone);
-  }
-  prop.setValue(timedIcalTimeFromDate(date));
-  todo.addProperty(prop);
+  // `date` is an absolute instant; its wall-clock time is taken in `timezone` (not the OS zone).
+  todo.addProperty(createDateTimeProperty(property, DateTime.fromJSDate(date), false, timezone));
 }
 
 export function taskToLinkedNoteEvent(task: CalDAVTaskInboxItem): OFCEvent {

@@ -45,11 +45,13 @@ export class EventEnhancer {
       // Create a set of defined category names for validation
       const definedCategories = new Set(this.settings.categorySettings.map(cat => cat.name));
       const { category, subCategory, title } = parseTitle(rawEvent.title, definedCategories);
+      const resolvedSubCategory = subCategory || rawEvent.subCategory;
+      const subPrefix = resolvedSubCategory ? `${resolvedSubCategory} - ` : '';
       categorizedEvent = {
         ...rawEvent,
-        title: subCategory ? `${subCategory} - ${title}` : title,
+        title: resolvedSubCategory && !title.startsWith(subPrefix) ? `${subPrefix}${title}` : title,
         category: category || rawEvent.category,
-        subCategory: subCategory || rawEvent.subCategory
+        subCategory: resolvedSubCategory
       };
     }
 
@@ -68,7 +70,10 @@ export class EventEnhancer {
   public prepareForStorage(structuredEvent: OFCEvent): OFCEvent {
     // Determine the target timezone for storage. If the event has one, use it.
     // Otherwise, it's a floating event that should be stored in the system's local time.
-    const targetZone = structuredEvent.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const targetZone =
+      structuredEvent.timezone ||
+      this.settings.displayTimezone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone;
 
     const eventForStorage = { ...structuredEvent };
 

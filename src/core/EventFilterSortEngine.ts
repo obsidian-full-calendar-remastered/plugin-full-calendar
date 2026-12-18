@@ -15,6 +15,7 @@ import { StoredEvent } from './EventStore';
 import { EnrichedOFCEvent } from './TimeEngine';
 import { DateTime } from 'luxon';
 import { PluginState } from './PluginState';
+import { isTask as isOFCTask } from '../types/tasks';
 
 // ==========================================
 //              INTERFACES
@@ -127,7 +128,7 @@ export class EventFilterSortEngine {
       endDate = event.endDate || undefined;
       completed =
         event.completed !== null && event.completed !== false ? event.completed : undefined;
-      isTask = event.completed !== undefined;
+      isTask = isOFCTask(event);
 
       if (event.allDay) {
         startMillis = parseDateTimeToMillis(event.date);
@@ -187,7 +188,7 @@ export class EventFilterSortEngine {
       endDate = event.endDate || undefined;
       completed =
         event.completed !== null && event.completed !== false ? event.completed : undefined;
-      isTask = event.completed !== undefined;
+      isTask = isOFCTask(event);
     } else if (event.type === 'recurring' || event.type === 'rrule') {
       isTask = Boolean(event.isTask);
       if (event.type === 'rrule') {

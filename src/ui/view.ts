@@ -31,6 +31,7 @@ import { t } from '../features/i18n/i18n';
 import { LoadDebugProfiler } from '../utils/LoadDebugProfiler';
 
 import { ViewEnhancer } from '../core/ViewEnhancer';
+import { isResourceTimelineView } from './calendar/views/ViewRegistry';
 import { createDateNavigation, DateNavigation } from '../features/navigation/DateNavigation';
 import { openEventContextMenu } from './context/EventContextMenuBuilder';
 
@@ -47,6 +48,7 @@ import { runBlankViewDiagnostic } from './calendar/BlankViewDiagnostic';
 import { ViewUIHandler } from './calendar/ViewUIHandler';
 import { ViewEventInteractionHandler } from './calendar/ViewEventInteractionHandler';
 import { ViewSettingsHandler } from './calendar/ViewSettingsHandler';
+import { replaceAllEventSourcesBatched } from './calendar/utils';
 import { buildLinkedNoteHoverPayload } from '../features/linked-notes/linkedNoteHover';
 import { CalendarSidebarManager } from '../features/calendar-sidebar';
 import { AgentGhostOverlayController } from '../features/agent-ghosts';
@@ -81,6 +83,10 @@ export class CalendarView extends ItemView implements ViewContext {
   fullCalendarView: Calendar | null = null;
   callback: UpdateViewCallback | null = null;
   viewEnhancer: ViewEnhancer | null = null;
+  public isMounting = false;
+  private hasRegisteredMouseEnter = false;
+  private hasRegisteredZoomEvents = false;
+  private pendingResizeRaf: number | null = null;
   private dateNavigation: DateNavigation | null = null;
   private throttledZoom: (event: WheelEvent) => void;
 
@@ -92,6 +98,9 @@ export class CalendarView extends ItemView implements ViewContext {
   private interactionHandler: ViewEventInteractionHandler;
   private settingsHandler: ViewSettingsHandler;
   private sidebarManager: CalendarSidebarManager | null = null;
+  private renderedStoreRevision = -1;
+  private openGeneration = 0;
+  public isUnloaded = false;
   private ghostOverlayController: AgentGhostOverlayController | null = null;
 
   private renderConfig: ResolvedCalendarProps | null = null;
@@ -125,6 +134,10 @@ export class CalendarView extends ItemView implements ViewContext {
     await this.onOpen();
   }
 
+  public refreshEventSources(): void {
+    this.refreshEventSourcesFromCache();
+  }
+
   getIcon(): string {
     return 'calendar-glyph';
   }
@@ -144,14 +157,15 @@ export class CalendarView extends ItemView implements ViewContext {
     const fullCalendarView = this.fullCalendarView;
 
     this.viewEnhancer.updateSettings(PluginState.getSettings());
-    const allCachedSources = PluginState.getCache().getAllEvents();
+    const cache = PluginState.getCache();
+    const allCachedSources = cache.getAllEvents();
     const { sources } = this.viewEnhancer.getEnhancedData(allCachedSources);
 
-    fullCalendarView.removeAllEventSources();
-    sources.forEach(source => fullCalendarView.addEventSource(source));
+    replaceAllEventSourcesBatched(fullCalendarView, sources);
+    this.renderedStoreRevision = cache.storeRevision;
 
     const viewType = fullCalendarView.view?.type;
-    if (viewType && viewType.includes('resourceTimeline')) {
+    if (isResourceTimelineView(viewType)) {
       this.timelineHandler.addShadowEventsToView();
     }
 
@@ -166,465 +180,572 @@ export class CalendarView extends ItemView implements ViewContext {
    */
   onOpen(): Promise<void> {
     return (async () => {
-      const cache = PluginState.getCache();
-      if (!cache) {
-        showNotice(t('ui.view.errors.cacheNotLoaded'));
-        return;
-      }
-
-      this.viewEnhancer = new ViewEnhancer(PluginState.getSettings());
-
-      const container = this.contentEl;
-      container.empty();
-      container.addClass('ofc-calendar-view-container');
-      const calendarShellEl = container.createDiv({ cls: 'ofc-calendar-shell' });
-
-      // Add loading progress bar and floating status badge for background syncing when cache is populating
-      const loadingBarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-loading-bar' });
-      const syncBadgeEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-sync-badge' });
-      syncBadgeEl.createDiv({ cls: 'ofc-sync-spinner' });
-      syncBadgeEl.createSpan({ text: t('ui.view.syncingEvents') });
-
-      const hideLoadingIndicators = () => {
-        loadingBarEl.addClass('is-hidden');
-        syncBadgeEl.addClass('is-hidden');
-      };
-
-      if (cache.initialized) {
-        hideLoadingIndicators();
-      }
-
-      if (this.sidebarManager) {
-        this.removeChild(this.sidebarManager);
-        this.sidebarManager = null;
-      }
-      if (this.ghostOverlayController) {
-        this.removeChild(this.ghostOverlayController);
-        this.ghostOverlayController = null;
-      }
-
-      const calendarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-container' });
-
-      if (this.plugin.agentManager) {
-        this.ghostOverlayController = new AgentGhostOverlayController({
-          calendarContainerEl: calendarEl,
-          calendarApi: () => this.fullCalendarView,
-          engine: this.plugin.agentManager.engine,
-          bridge: this.plugin.agentManager.bridge,
-          getSettings: () => PluginState.getSettings(),
-          onShowInChat: (proposalId, panelId) => {
-            const visibleChatCard = Array.from(
-              calendarShellEl.ownerDocument.querySelectorAll<HTMLElement>(
-                '.ofc-calendar-sidebar .ofc-agent-sidebar-messages .ofc-proposal-card'
-              )
-            ).find(el => {
-              if (el.closest('.ofc-calendar-sidebar.is-collapsed')) return false;
-              if (el.offsetParent === null) return false;
-              const rect = el.getBoundingClientRect();
-              return rect.width > 0 && rect.height > 0;
-            });
-            if (visibleChatCard) {
-              this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
-              return;
-            }
-            void openAgentSidebarLeaf(this.app).then(() => {
-              this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
-            });
-          },
-          fallbackEventClick: info => this.interactionHandler.handleEventClick(info)
-        });
-        this.addChild(this.ghostOverlayController);
-      }
-
-      if (!this.inSidebar) {
-        this.sidebarManager = new CalendarSidebarManager({
-          plugin: this.plugin,
-          shellEl: calendarShellEl,
-          calendarEl: calendarEl,
-          calendarApi: () => this.fullCalendarView,
-          triggerResize: () => {
-            if (this.fullCalendarView) {
-              this.fullCalendarView.updateSize();
-            }
-          },
-          gotoDate: (date: Date) => {
-            if (this.fullCalendarView) {
-              this.fullCalendarView.gotoDate(date);
-            }
-          },
-          getActiveDate: () => {
-            return this.fullCalendarView?.getDate() || new Date();
-          }
-        });
-        this.addChild(this.sidebarManager);
-      }
-
-      this.registerDomEvent(
-        calendarEl,
-        'wheel',
-        (event: WheelEvent) => {
-          this.throttledZoom(event);
-        },
-        { passive: false }
-      );
-
-      this.registerDomEvent(
-        calendarEl,
-        'touchstart',
-        (event: TouchEvent) => {
-          this.zoomHandler.handleTouchStart(event);
-        },
-        { passive: true }
-      );
-
-      this.registerDomEvent(
-        calendarEl,
-        'touchmove',
-        (event: TouchEvent) => {
-          this.zoomHandler.handleTouchMove(event);
-        },
-        { passive: false }
-      );
-
-      this.registerDomEvent(
-        calendarEl,
-        'touchend',
-        (event: TouchEvent) => {
-          this.zoomHandler.handleTouchEnd(event);
-        },
-        { passive: true }
-      );
-
-      if (
-        PluginState.getSettings().calendarSources.filter(
-          (s: CalendarInfo) => s.type !== 'FOR_TEST_ONLY'
-        ).length === 0
-      ) {
-        hideLoadingIndicators();
-        renderOnboarding(this.plugin, calendarEl);
-        return;
-      }
-
+      const gen = ++this.openGeneration;
+      this.isUnloaded = false;
+      this.isMounting = true;
+      this.settingsHandler.consumePendingUpdateDuringMount();
       try {
-        const allSources = cache.getAllEvents();
-        const { sources, config: calendarConfig } = this.viewEnhancer.getEnhancedData(allSources);
+        const cache = PluginState.getCache();
+        if (!cache) {
+          showNotice(t('ui.view.errors.cacheNotLoaded'));
+          return;
+        }
 
+        if (this.pendingResizeRaf !== null) {
+          window.cancelAnimationFrame(this.pendingResizeRaf);
+          this.pendingResizeRaf = null;
+        }
+        if (this.pendingSourceUpdateRaf !== null) {
+          window.cancelAnimationFrame(this.pendingSourceUpdateRaf);
+          this.pendingSourceUpdateRaf = null;
+        }
+        this.pendingAffectedCalendars.clear();
+        this.updateAllSources = false;
+        if (this.callback) {
+          cache.off('update', this.callback);
+          this.callback = null;
+        }
         if (this.fullCalendarView) {
           this.fullCalendarView.destroy();
           this.fullCalendarView = null;
         }
-        this.searchHandler.clearCaches();
+        if (this.dateNavigation) {
+          this.dateNavigation.destroy();
+          this.dateNavigation = null;
+        }
+        this.timelineHandler.resetState();
 
-        // LAZY LOAD THE CALENDAR RENDERER
-        const { renderCalendar } = await import('./settings/sections/calendars/calendar');
-        let currentViewType = '';
+        this.viewEnhancer = new ViewEnhancer(PluginState.getSettings());
 
-        const handleViewChange = () => {
-          const newViewType = this.fullCalendarView?.view?.type || '';
-          const wasTimeline = currentViewType.includes('resourceTimeline');
-          const isTimeline = newViewType.includes('resourceTimeline');
+        const container = this.contentEl;
+        container.empty();
+        container.addClass('ofc-calendar-view-container');
+        const calendarShellEl = container.createDiv({ cls: 'ofc-calendar-shell' });
 
-          if (wasTimeline !== isTimeline) {
-            if (isTimeline) {
-              if (!this.timelineHandler.timelineResources) {
-                const resources = this.timelineHandler.buildTimelineResources();
-                this.fullCalendarView?.setOption('resources', resources);
-                this.fullCalendarView?.setOption('resourcesInitiallyExpanded', false);
-              }
-              this.timelineHandler.addShadowEventsToView();
-            } else {
-              this.timelineHandler.removeShadowEventsFromView();
-            }
-          }
+        // Add loading progress bar and floating status badge for background syncing when cache is populating
+        const loadingBarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-loading-bar' });
+        const syncBadgeEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-sync-badge' });
+        syncBadgeEl.createDiv({ cls: 'ofc-sync-spinner' });
+        syncBadgeEl.createSpan({ text: t('ui.view.syncingEvents') });
 
-          this.zoomHandler.applyZoomForView(newViewType);
-          currentViewType = newViewType;
-
-          if (this.sidebarManager && this.fullCalendarView) {
-            this.sidebarManager.notifyDateChange(this.fullCalendarView.getDate());
-            const activeStart = this.fullCalendarView.view?.activeStart;
-            const activeEnd = this.fullCalendarView.view?.activeEnd;
-            if (activeStart && activeEnd) {
-              this.sidebarManager.notifyDateRangeChange({ start: activeStart, end: activeEnd });
-            }
-          }
+        const hideLoadingIndicators = () => {
+          loadingBarEl.addClass('is-hidden');
+          syncBadgeEl.addClass('is-hidden');
         };
 
-        const renderConfig = resolveCalendarRenderConfig(
-          calendarConfig,
-          PluginState.getSettings(),
-          {
-            forceNarrow: this.inSidebar,
-            onViewChange: handleViewChange,
-            initialView: calendarConfig.initialView,
-            defaultDate: calendarConfig.defaultDate,
-            slotMinTime: calendarConfig.slotMinTime,
-            slotMaxTime: calendarConfig.slotMaxTime,
-            allDaySlot: calendarConfig.allDaySlot,
-            timeGridDayHeaderFormat: calendarConfig.timeGridDayHeaderFormat,
-            weekends: calendarConfig.weekends,
-            hiddenDays: calendarConfig.hiddenDays,
-            dayMaxEvents: calendarConfig.dayMaxEvents,
-            slotDuration: calendarConfig.slotDuration,
-            slotLabelInterval: calendarConfig.slotLabelInterval,
-            headerToolbar: calendarConfig.headerToolbar,
-            footerToolbar: calendarConfig.footerToolbar,
-            height: calendarConfig.height,
-            weatherHide: calendarConfig.weatherHide,
-            initialSearchQuery: this.searchHandler.eventSearchQuery,
-            onSearchQueryChange: (query: string) => {
-              this.searchHandler.eventSearchQuery = query;
-              this.searchHandler.scheduleApplyFilter();
-            },
-            onEventsSet: () => {
-              this.searchHandler.clearCaches();
-              this.searchHandler.scheduleApplyFilter();
-              this.sidebarManager?.notifyCacheUpdate();
-              this.ghostOverlayController?.handleEventsSet();
-            },
-            onEventDidMount: (event, el) => {
-              this.ghostOverlayController?.handleEventDidMount(event, el);
-            },
-            onDatesSet: () => {
-              this.ghostOverlayController?.handleDatesSet();
-            },
-            onBlankView: liveCal => {
-              const storeCount = PluginState.getCache().store.getAllEvents().length;
-              const workspace = this.viewEnhancer?.getActiveWorkspace() ?? null;
-              runBlankViewDiagnostic(liveCal, renderConfig, storeCount, workspace);
-            },
-            customButtons: {
-              workspace: {
-                text: this.uiHandler.getWorkspaceSwitcherText(),
-                click: (ev?: MouseEvent) => {
-                  if (ev) this.uiHandler.showWorkspaceSwitcher(ev);
-                }
-              },
-              analysis: {
-                text: t('ui.view.buttons.analysis'),
-                click: () => this.uiHandler.activateChronoAnalyser()
-              }
-            },
-            eventClick: info => {
-              if (this.ghostOverlayController?.handleEventClick(info)) {
-                return;
-              }
-              void this.interactionHandler.handleEventClick(info);
-            },
-            select: (start, end, allDay, viewType) =>
-              this.interactionHandler.handleSelect(start, end, allDay, viewType),
-            modifyEvent: (newEvent, oldEvent, newResource) =>
-              this.interactionHandler.handleModifyEvent(newEvent, oldEvent, newResource),
-            eventMouseOver: (event, eventEl, mouseEvent) => {
-              try {
-                const details = PluginState.getCache().store.getEventDetails(event.id);
-                if (details) {
-                  const payload = buildLinkedNoteHoverPayload({
-                    app: this.app,
-                    event: details.event,
-                    locationPath: details.location?.path,
-                    mouseEvent,
-                    eventEl
-                  });
-                  if (payload) this.app.workspace.trigger('hover-link', payload);
-                }
-              } catch {
-                // Swallow hover-link errors
-              }
-            },
-            openContextMenuForEvent: async (e, mouseEvent) => {
-              await openEventContextMenu(this.plugin, e, mouseEvent);
-            },
-            toggleTask: (eventApi, isDone) =>
-              this.interactionHandler.handleToggleTask(eventApi, isDone),
-            getRecurringInstanceState: eventApi =>
-              this.interactionHandler.getRecurringTaskInstanceState(eventApi),
-            dateRightClick: (date: Date, mouseEvent: MouseEvent) => {
-              if (!this.dateNavigation && this.fullCalendarView) {
-                this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
-              }
-              this.dateNavigation?.showDateContextMenu(mouseEvent, date);
-            },
-            viewRightClick: (mouseEvent: MouseEvent, calendar: Calendar) => {
-              if (!this.dateNavigation && this.fullCalendarView) {
-                this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
-              }
-              this.dateNavigation?.showViewContextMenu(mouseEvent, calendar);
-            },
-            eventDragStop: (eventApi, mouseEvent) => {
-              void this.interactionHandler.handleEventDragStop(eventApi, mouseEvent);
-            },
-            drop: (taskId, date, allDay) => this.interactionHandler.handleDrop(taskId, date, allDay)
-          }
-        );
-        this.renderConfig = renderConfig;
-
-        const fcRootEl = calendarEl.createDiv({ cls: 'ofc-calendar-fc-root' });
-        this.fullCalendarView = await renderCalendar(fcRootEl, sources, renderConfig);
-        this.ghostOverlayController?.sync();
-
-        // Initialize shadow events if starting in timeline view
-        currentViewType = this.fullCalendarView?.view?.type || '';
-        if (currentViewType.includes('resourceTimeline')) {
-          if (!this.timelineHandler.timelineResources) {
-            const resources = this.timelineHandler.buildTimelineResources();
-            this.fullCalendarView?.setOption('resources', resources);
-            this.fullCalendarView?.setOption('resourcesInitiallyExpanded', false);
-          }
-          this.timelineHandler.addShadowEventsToView();
-        }
-
-        this.searchHandler.scheduleApplyFilter();
-
-        PluginState.getInternalAPI().registerView(this);
-
-        if (this.fullCalendarView && !this.dateNavigation) {
-          this.dateNavigation = createDateNavigation(this.fullCalendarView, fcRootEl);
-        }
-      } catch (err) {
-        console.error('Full Calendar: Failed to render calendar UI', err);
-        hideLoadingIndicators();
-        const errorContainer = calendarShellEl.createDiv({ cls: 'ofc-calendar-error-container' });
-        errorContainer.createEl('h3', { text: t('ui.view.unableToRender') });
-        errorContainer.createEl('p', { text: String(err) });
-        const retryBtn = errorContainer.createEl('button', {
-          text: t('global.retry'),
-          cls: 'mod-cta'
-        });
-        retryBtn.addEventListener('click', () => {
-          void this.onOpen();
-        });
-        return;
-      }
-
-      this.registerDomEvent(this.containerEl, 'mouseenter', () => {
-        PluginState.getProviderRegistry().revalidateRemoteCalendars();
-      });
-
-      if (this.callback) {
-        PluginState.getCache().off('update', this.callback);
-        this.callback = null;
-      }
-
-      this.callback = PluginState.getCache().on('update', info => {
-        hideLoadingIndicators();
-        if (!this.viewEnhancer || !this.fullCalendarView) {
-          return;
-        }
-
-        if (info.type === 'resync') {
-          if (this.pendingSourceUpdateRaf !== null) {
-            window.cancelAnimationFrame(this.pendingSourceUpdateRaf);
-            this.pendingSourceUpdateRaf = null;
-          }
-          this.pendingAffectedCalendars.clear();
-          this.updateAllSources = false;
-          this.refreshEventSourcesFromCache();
-          return;
-        }
-
-        if (info.type === 'events') {
-          if (info.affectedCalendars && info.affectedCalendars.length > 0) {
-            info.affectedCalendars.forEach(id => this.pendingAffectedCalendars.add(id));
-          } else {
-            this.updateAllSources = true;
-          }
-        }
-
-        if (this.fullCalendarView && this.pendingSourceUpdateRaf === null) {
-          this.pendingSourceUpdateRaf = window.requestAnimationFrame(() => {
-            this.pendingSourceUpdateRaf = null;
-            if (!this.fullCalendarView || !this.viewEnhancer) {
-              return;
-            }
-
-            this.viewEnhancer.updateSettings(PluginState.getSettings());
-            const allCachedSources = PluginState.getCache().getAllEvents();
-            const { sources } = this.viewEnhancer.getEnhancedData(allCachedSources);
-
-            const fullCalendarView = this.fullCalendarView;
-            const updateStartTime = performance.now();
-            LoadDebugProfiler.pushContext('FullCalendar DOM Event Source Update');
-            const affectedList = Array.from(this.pendingAffectedCalendars);
-            const isFullReset = this.updateAllSources || affectedList.length === 0;
-
-            try {
-              if (!isFullReset) {
-                affectedList.forEach(calendarId => {
-                  const oldSource = fullCalendarView.getEventSourceById(calendarId);
-                  if (oldSource) {
-                    oldSource.remove();
-                  }
-                  const newSource = sources.find(
-                    s => typeof s === 'object' && s !== null && 'id' in s && s.id === calendarId
-                  );
-                  if (newSource) {
-                    fullCalendarView.addEventSource(newSource);
-                  }
-                });
-              } else {
-                fullCalendarView.removeAllEventSources();
-                sources.forEach(source => fullCalendarView.addEventSource(source));
-                this.ghostOverlayController?.syncAfterEventSourceReset();
-              }
-
-              this.pendingAffectedCalendars.clear();
-              this.updateAllSources = false;
-
-              this.searchHandler.clearCaches();
-              this.searchHandler.scheduleApplyFilter();
-            } finally {
-              LoadDebugProfiler.popContext();
-            }
-
-            const updateDuration = performance.now() - updateStartTime;
-            if (updateDuration >= 50) {
-              LoadDebugProfiler.recordFreeze(
-                'FullCalendar DOM Event Source Update',
-                updateDuration,
-                `Affected calendars: ${isFullReset ? 'All' : affectedList.join(', ')}`
-              );
-            }
-
-            const viewType = fullCalendarView.view?.type;
-            if (viewType && viewType.includes('resourceTimeline')) {
-              this.timelineHandler.addShadowEventsToView();
-            }
-          });
-        }
-      });
-
-      this.refreshEventSourcesFromCache();
-
-      // Non-blocking background initialization for Bases filter and event cache population
-      void (async () => {
-        try {
-          if (this.viewEnhancer) {
-            await this.viewEnhancer.loadBasesFilter();
-            this.refreshEventSourcesFromCache();
-          }
-          if (!cache.initialized) {
-            await cache.populate();
-          }
-        } catch (e) {
-          console.warn('Full Calendar: Non-blocking cache populate exception', e);
-        } finally {
+        if (cache.initialized && !cache.isPopulating) {
           hideLoadingIndicators();
         }
-      })();
+
+        if (this.sidebarManager) {
+          this.removeChild(this.sidebarManager);
+          this.sidebarManager = null;
+        }
+        if (this.ghostOverlayController) {
+          this.removeChild(this.ghostOverlayController);
+          this.ghostOverlayController = null;
+        }
+
+        const calendarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-container' });
+
+        if (this.plugin.agentManager) {
+          this.ghostOverlayController = new AgentGhostOverlayController({
+            calendarContainerEl: calendarEl,
+            calendarApi: () => this.fullCalendarView,
+            engine: this.plugin.agentManager.engine,
+            bridge: this.plugin.agentManager.bridge,
+            getSettings: () => PluginState.getSettings(),
+            onShowInChat: (proposalId, panelId) => {
+              const visibleChatCard = Array.from(
+                calendarShellEl.ownerDocument.querySelectorAll<HTMLElement>(
+                  '.ofc-calendar-sidebar .ofc-agent-sidebar-messages .ofc-proposal-card'
+                )
+              ).find(el => {
+                if (el.closest('.ofc-calendar-sidebar.is-collapsed')) return false;
+                if (el.offsetParent === null) return false;
+                const rect = el.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+              });
+              if (visibleChatCard) {
+                this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+                return;
+              }
+              void openAgentSidebarLeaf(this.app).then(() => {
+                this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+              });
+            },
+            fallbackEventClick: info => this.interactionHandler.handleEventClick(info)
+          });
+          this.addChild(this.ghostOverlayController);
+        }
+
+        if (!this.inSidebar && PluginState.getSettings().sidebarConfig?.enabled !== false) {
+          this.sidebarManager = new CalendarSidebarManager({
+            plugin: this.plugin,
+            shellEl: calendarShellEl,
+            calendarEl: calendarEl,
+            calendarApi: () => this.fullCalendarView,
+            triggerResize: () => {
+              if (this.fullCalendarView) {
+                this.fullCalendarView.updateSize();
+              }
+            },
+            gotoDate: (date: Date) => {
+              if (this.fullCalendarView) {
+                this.fullCalendarView.gotoDate(date);
+              }
+            },
+            getActiveDate: () => {
+              return this.fullCalendarView?.getDate() || new Date();
+            }
+          });
+          this.addChild(this.sidebarManager);
+        }
+
+        if (!this.hasRegisteredZoomEvents) {
+          this.hasRegisteredZoomEvents = true;
+          const isInsideCalendar = (event: Event): boolean => {
+            const target = event.target;
+            return target instanceof Element && Boolean(target.closest('.ofc-calendar-container'));
+          };
+          this.registerDomEvent(
+            this.contentEl,
+            'wheel',
+            (event: WheelEvent) => {
+              if (isInsideCalendar(event)) {
+                this.throttledZoom(event);
+              }
+            },
+            { passive: false }
+          );
+          this.registerDomEvent(
+            this.contentEl,
+            'touchstart',
+            (event: TouchEvent) => {
+              if (isInsideCalendar(event)) {
+                this.zoomHandler.handleTouchStart(event);
+              }
+            },
+            { passive: true }
+          );
+          this.registerDomEvent(
+            this.contentEl,
+            'touchmove',
+            (event: TouchEvent) => {
+              if (isInsideCalendar(event)) {
+                this.zoomHandler.handleTouchMove(event);
+              }
+            },
+            { passive: false }
+          );
+          this.registerDomEvent(
+            this.contentEl,
+            'touchend',
+            (event: TouchEvent) => {
+              if (isInsideCalendar(event)) {
+                this.zoomHandler.handleTouchEnd(event);
+              }
+            },
+            { passive: true }
+          );
+        }
+
+        if (
+          PluginState.getSettings().calendarSources.filter(
+            (s: CalendarInfo) => s.type !== 'FOR_TEST_ONLY'
+          ).length === 0
+        ) {
+          hideLoadingIndicators();
+          renderOnboarding(this.plugin, calendarEl);
+          if (this.settingsHandler.consumePendingUpdateDuringMount()) {
+            void this.refreshView();
+          }
+          return;
+        }
+
+        try {
+          if (this.viewEnhancer.getActiveWorkspace()?.basisQueryPath) {
+            await this.viewEnhancer.loadBasesFilter();
+            if (this.isUnloaded || gen !== this.openGeneration) {
+              return;
+            }
+          }
+          const initialStoreRevision = cache.storeRevision;
+          const allSources = cache.getAllEvents();
+          const { sources, config: calendarConfig } = this.viewEnhancer.getEnhancedData(allSources);
+          this.renderedStoreRevision = initialStoreRevision;
+
+          this.searchHandler.clearCaches();
+
+          // LAZY LOAD THE CALENDAR RENDERER
+          const { renderCalendar } = await import('./settings/sections/calendars/calendar');
+          if (this.isUnloaded || gen !== this.openGeneration) {
+            return;
+          }
+          let currentViewType = '';
+
+          const handleViewChange = () => {
+            const newViewType = this.fullCalendarView?.view?.type || '';
+            const wasTimeline = isResourceTimelineView(currentViewType);
+            const isTimeline = isResourceTimelineView(newViewType);
+
+            if (wasTimeline !== isTimeline) {
+              if (isTimeline) {
+                if (!this.timelineHandler.timelineResources) {
+                  const resources = this.timelineHandler.buildTimelineResources();
+                  this.fullCalendarView?.setOption('resources', resources);
+                  this.fullCalendarView?.setOption('resourcesInitiallyExpanded', false);
+                }
+                this.timelineHandler.addShadowEventsToView();
+              } else {
+                this.timelineHandler.removeShadowEventsFromView();
+              }
+            }
+
+            this.zoomHandler.applyZoomForView(newViewType);
+            currentViewType = newViewType;
+
+            syncSidebarDateState();
+          };
+
+          const syncSidebarDateState = () => {
+            if (this.sidebarManager && this.fullCalendarView) {
+              this.sidebarManager.notifyDateChange(this.fullCalendarView.getDate());
+              const activeStart = this.fullCalendarView.view?.activeStart;
+              const activeEnd = this.fullCalendarView.view?.activeEnd;
+              if (activeStart && activeEnd) {
+                this.sidebarManager.notifyDateRangeChange({ start: activeStart, end: activeEnd });
+              }
+            }
+          };
+
+          const renderConfig = resolveCalendarRenderConfig(
+            calendarConfig,
+            PluginState.getSettings(),
+            {
+              forceNarrow: this.inSidebar,
+              onViewChange: handleViewChange,
+              initialSearchQuery: this.searchHandler.eventSearchQuery,
+              onSearchQueryChange: (query: string) => {
+                this.searchHandler.eventSearchQuery = query;
+                this.searchHandler.scheduleApplyFilter();
+              },
+              onEventsSet: () => {
+                if (this.searchHandler.isApplyingFilter) {
+                  return;
+                }
+                this.searchHandler.scheduleApplyFilter();
+                this.sidebarManager?.notifyCacheUpdate();
+                this.ghostOverlayController?.handleEventsSet();
+              },
+              onEventDidMount: (event, el) => {
+                this.ghostOverlayController?.handleEventDidMount(event, el);
+              },
+              onDatesSet: () => {
+                this.ghostOverlayController?.handleDatesSet();
+                syncSidebarDateState();
+              },
+              onBlankView: liveCal => {
+                const liveCache = PluginState.getCache();
+                if (
+                  !liveCache.initialized ||
+                  liveCache.isPopulating ||
+                  this.pendingSourceUpdateRaf !== null ||
+                  this.renderedStoreRevision !== liveCache.storeRevision
+                ) {
+                  return;
+                }
+                const storeCount = liveCache.store.eventCount;
+                const workspace = this.viewEnhancer?.getActiveWorkspace() ?? null;
+                runBlankViewDiagnostic(liveCal, renderConfig, storeCount, workspace);
+              },
+              customButtons: {
+                workspace: {
+                  text: this.uiHandler.getWorkspaceSwitcherText(),
+                  click: (ev?: MouseEvent) => {
+                    if (ev) this.uiHandler.showWorkspaceSwitcher(ev);
+                  }
+                },
+                analysis: {
+                  text: t('ui.view.buttons.analysis'),
+                  click: () => this.uiHandler.activateChronoAnalyser()
+                }
+              },
+              eventClick: info => {
+                if (this.ghostOverlayController?.handleEventClick(info)) {
+                  return;
+                }
+                void this.interactionHandler.handleEventClick(info);
+              },
+              select: (start, end, allDay, viewType) =>
+                this.interactionHandler.handleSelect(start, end, allDay, viewType),
+              modifyEvent: (newEvent, oldEvent, newResource) =>
+                this.interactionHandler.handleModifyEvent(newEvent, oldEvent, newResource),
+              eventMouseOver: (event, eventEl, mouseEvent) => {
+                try {
+                  const details = PluginState.getCache().store.getEventDetails(event.id);
+                  if (details) {
+                    const payload = buildLinkedNoteHoverPayload({
+                      app: this.app,
+                      event: details.event,
+                      locationPath: details.location?.path,
+                      mouseEvent,
+                      eventEl
+                    });
+                    if (payload) this.app.workspace.trigger('hover-link', payload);
+                  }
+                } catch {
+                  // Swallow hover-link errors
+                }
+              },
+              openContextMenuForEvent: async (e, mouseEvent) => {
+                await openEventContextMenu(this.plugin, e, mouseEvent);
+              },
+              toggleTask: (eventApi, isDone) =>
+                this.interactionHandler.handleToggleTask(eventApi, isDone),
+              getRecurringInstanceState: eventApi =>
+                this.interactionHandler.getRecurringTaskInstanceState(eventApi),
+              dateRightClick: (date: Date, mouseEvent: MouseEvent) => {
+                if (!this.dateNavigation && this.fullCalendarView) {
+                  this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
+                }
+                this.dateNavigation?.showDateContextMenu(mouseEvent, date);
+              },
+              viewRightClick: (mouseEvent: MouseEvent, calendar: Calendar) => {
+                if (!this.dateNavigation && this.fullCalendarView) {
+                  this.dateNavigation = createDateNavigation(this.fullCalendarView, calendarEl);
+                }
+                this.dateNavigation?.showViewContextMenu(mouseEvent, calendar);
+              },
+              eventDragStop: (eventApi, mouseEvent) => {
+                void this.interactionHandler.handleEventDragStop(eventApi, mouseEvent);
+              },
+              drop: (taskId, date, allDay) =>
+                this.interactionHandler.handleDrop(taskId, date, allDay)
+            }
+          );
+          this.renderConfig = renderConfig;
+          this.settingsHandler.recordMountedState(PluginState.getSettings(), renderConfig);
+
+          const fcRootEl = calendarEl.createDiv({ cls: 'ofc-calendar-fc-root' });
+          const mountedCalendar = await renderCalendar(fcRootEl, sources, renderConfig);
+          if (this.isUnloaded || gen !== this.openGeneration) {
+            mountedCalendar.destroy();
+            return;
+          }
+          this.fullCalendarView = mountedCalendar;
+          this.isMounting = false;
+          this.ghostOverlayController?.sync();
+
+          // Initialize shadow events if starting in timeline view
+          currentViewType = this.fullCalendarView?.view?.type || '';
+          if (isResourceTimelineView(currentViewType)) {
+            if (!this.timelineHandler.timelineResources) {
+              const resources = this.timelineHandler.buildTimelineResources();
+              this.fullCalendarView?.setOption('resources', resources);
+              this.fullCalendarView?.setOption('resourcesInitiallyExpanded', false);
+            }
+            this.timelineHandler.addShadowEventsToView();
+          }
+
+          this.searchHandler.scheduleApplyFilter();
+
+          PluginState.getInternalAPI().registerView(this);
+
+          if (this.fullCalendarView && !this.dateNavigation) {
+            this.dateNavigation = createDateNavigation(this.fullCalendarView, fcRootEl);
+          }
+        } catch (err) {
+          console.error('Full Calendar: Failed to render calendar UI', err);
+          hideLoadingIndicators();
+          const errorContainer = calendarShellEl.createDiv({ cls: 'ofc-calendar-error-container' });
+          errorContainer.createEl('h3', { text: t('ui.view.unableToRender') });
+          errorContainer.createEl('p', { text: String(err) });
+          const retryBtn = errorContainer.createEl('button', {
+            text: t('global.retry'),
+            cls: 'mod-cta'
+          });
+          retryBtn.addEventListener('click', () => {
+            void this.onOpen();
+          });
+          if (this.settingsHandler.consumePendingUpdateDuringMount()) {
+            void this.refreshView();
+          }
+          return;
+        }
+
+        if (!this.hasRegisteredMouseEnter) {
+          this.hasRegisteredMouseEnter = true;
+          this.registerDomEvent(this.containerEl, 'mouseenter', () => {
+            PluginState.getProviderRegistry().revalidateRemoteCalendars();
+          });
+        }
+
+        if (this.callback) {
+          PluginState.getCache().off('update', this.callback);
+          this.callback = null;
+        }
+
+        this.callback = PluginState.getCache().on('update', info => {
+          if (!PluginState.getCache().isPopulating) {
+            hideLoadingIndicators();
+          }
+          if (!this.viewEnhancer || !this.fullCalendarView) {
+            return;
+          }
+
+          if (info.type === 'resync') {
+            if (this.pendingSourceUpdateRaf !== null) {
+              window.cancelAnimationFrame(this.pendingSourceUpdateRaf);
+              this.pendingSourceUpdateRaf = null;
+            }
+            this.pendingAffectedCalendars.clear();
+            this.updateAllSources = false;
+            this.refreshEventSourcesFromCache();
+            return;
+          }
+
+          if (info.type === 'events') {
+            if (info.affectedCalendars && info.affectedCalendars.length > 0) {
+              info.affectedCalendars.forEach(id => this.pendingAffectedCalendars.add(id));
+            } else {
+              this.updateAllSources = true;
+            }
+          } else if (info.type === 'calendar') {
+            this.pendingAffectedCalendars.add(info.calendar.id);
+          }
+
+          if (this.fullCalendarView && this.pendingSourceUpdateRaf === null) {
+            this.pendingSourceUpdateRaf = window.requestAnimationFrame(() => {
+              this.pendingSourceUpdateRaf = null;
+              if (!this.fullCalendarView || !this.viewEnhancer) {
+                return;
+              }
+
+              this.viewEnhancer.updateSettings(PluginState.getSettings());
+              const cache = PluginState.getCache();
+              const fullCalendarView = this.fullCalendarView;
+              const updateStartTime = performance.now();
+              LoadDebugProfiler.pushContext('FullCalendar DOM Event Source Update');
+              const affectedList = Array.from(this.pendingAffectedCalendars);
+              const isFullReset = this.updateAllSources || affectedList.length === 0;
+
+              const targetShadowIds = isFullReset ? undefined : new Set(affectedList);
+              try {
+                if (!isFullReset) {
+                  const subsetCachedSources = cache.getEventsForCalendars(affectedList);
+                  const { sources } = this.viewEnhancer.getEnhancedData(subsetCachedSources, {
+                    suppressUnavailableNotice: true
+                  });
+                  fullCalendarView.batchRendering(() => {
+                    affectedList.forEach(calendarId => {
+                      const oldSource = fullCalendarView.getEventSourceById(calendarId);
+                      if (oldSource) {
+                        oldSource.remove();
+                      }
+                      const newSource = sources.find(
+                        s => typeof s === 'object' && s !== null && 'id' in s && s.id === calendarId
+                      );
+                      if (newSource) {
+                        fullCalendarView.addEventSource(newSource);
+                      }
+                    });
+                  });
+                  this.renderedStoreRevision = cache.storeRevision;
+                } else {
+                  const allCachedSources = cache.getAllEvents();
+                  const { sources } = this.viewEnhancer.getEnhancedData(allCachedSources);
+                  replaceAllEventSourcesBatched(fullCalendarView, sources);
+                  this.ghostOverlayController?.syncAfterEventSourceReset();
+                  this.renderedStoreRevision = cache.storeRevision;
+                }
+
+                this.pendingAffectedCalendars.clear();
+                this.updateAllSources = false;
+
+                this.searchHandler.clearCaches();
+                this.searchHandler.scheduleApplyFilter();
+                this.sidebarManager?.notifyCacheUpdate();
+              } finally {
+                LoadDebugProfiler.popContext('FullCalendar DOM Event Source Update');
+              }
+
+              const updateDuration = performance.now() - updateStartTime;
+              if (updateDuration >= 50) {
+                LoadDebugProfiler.recordFreeze(
+                  'FullCalendar DOM Event Source Update',
+                  updateDuration,
+                  `Affected calendars: ${isFullReset ? 'All' : affectedList.join(', ')}`
+                );
+              }
+
+              const viewType = fullCalendarView.view?.type;
+              if (isResourceTimelineView(viewType)) {
+                this.timelineHandler.addShadowEventsToView(targetShadowIds);
+              }
+            });
+          }
+        });
+
+        if (this.settingsHandler.consumePendingUpdateDuringMount()) {
+          void this.refreshView();
+          return;
+        }
+
+        if (cache.storeRevision !== this.renderedStoreRevision) {
+          this.refreshEventSourcesFromCache();
+        }
+
+        // Non-blocking background initialization for event cache population
+        void (async () => {
+          try {
+            while (
+              !this.isUnloaded &&
+              gen === this.openGeneration &&
+              (!cache.initialized || cache.isPopulating)
+            ) {
+              await cache.populate();
+            }
+          } catch (e) {
+            console.warn('Full Calendar: Non-blocking cache populate exception', e);
+          } finally {
+            if (!cache.isPopulating) {
+              hideLoadingIndicators();
+            }
+          }
+        })();
+      } finally {
+        if (gen === this.openGeneration) {
+          this.isMounting = false;
+        }
+      }
     })();
   }
 
   onResize(): void {
     if (this.fullCalendarView) {
       const fullCalendarView = this.fullCalendarView;
-      window.requestAnimationFrame(() => {
-        fullCalendarView.render();
+      if (this.pendingResizeRaf !== null) {
+        window.cancelAnimationFrame(this.pendingResizeRaf);
+      }
+      this.pendingResizeRaf = window.requestAnimationFrame(() => {
+        this.pendingResizeRaf = null;
+        if (!this.isUnloaded && this.fullCalendarView === fullCalendarView) {
+          fullCalendarView.render();
+        }
       });
     }
   }
 
   onunload(): void {
+    this.isUnloaded = true;
+    this.openGeneration++;
+    this.settingsHandler.unregister();
+    this.timelineHandler.cancelPendingShadowEvents();
+    if (this.pendingResizeRaf !== null) {
+      window.cancelAnimationFrame(this.pendingResizeRaf);
+      this.pendingResizeRaf = null;
+    }
     if (this.pendingSourceUpdateRaf !== null) {
       window.cancelAnimationFrame(this.pendingSourceUpdateRaf);
       this.pendingSourceUpdateRaf = null;

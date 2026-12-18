@@ -390,8 +390,20 @@
 .ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-button-group,
 .ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-prev-button,
 .ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-today-button,
-.ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-next-button {
+.ofc-calendar-render-host.ofc-is-narrow .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-next-button,
+.ofc-calendar-render-host.ofc-is-compact-desktop .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-prevJump-button,
+.ofc-calendar-render-host.ofc-is-compact-desktop .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-nextJump-button {
     display: none;
+}
+
+.ofc-calendar-render-host.ofc-is-compact-desktop .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-button-group > .fc-prev-button {
+    border-top-left-radius: var(--button-radius);
+    border-bottom-left-radius: var(--button-radius);
+}
+
+.ofc-calendar-render-host.ofc-is-compact-desktop .fc .fc-toolbar.fc-header-toolbar.ofc-search-active .fc-button-group > .fc-next-button {
+    border-top-right-radius: var(--button-radius);
+    border-bottom-right-radius: var(--button-radius);
 }
 
 .ofc-calendar-shell .fc .fc-toolbar.fc-header-toolbar .fc-toolbar-chunk,
@@ -465,21 +477,93 @@
 
 .ofc-calendar-shell .ofc-has-checkbox.fc-list-event-title,
 .ofc-embedded-calendar-container .ofc-has-checkbox.fc-list-event-title {
-    align-items: center;
+    display: table-cell;
+}
+
+.ofc-calendar-shell .ofc-has-checkbox.fc-list-event-title > input[type="checkbox"],
+.ofc-embedded-calendar-container .ofc-has-checkbox.fc-list-event-title > input[type="checkbox"] {
+    vertical-align: middle;
+    margin-inline-end: 6px;
 }
 
 .ofc-calendar-shell .ofc-task-completed .fc-event-title,
-.ofc-calendar-shell .ofc-task-completed .fc-list-event-title,
+.ofc-calendar-shell .ofc-task-completed .fc-list-event-title > a,
 .ofc-calendar-shell .ofc-task-skipped .fc-event-title,
-.ofc-calendar-shell .ofc-task-skipped .fc-list-event-title,
+.ofc-calendar-shell .ofc-task-skipped .fc-list-event-title > a,
 .ofc-embedded-calendar-container .ofc-task-completed .fc-event-title,
-.ofc-embedded-calendar-container .ofc-task-completed .fc-list-event-title,
+.ofc-embedded-calendar-container .ofc-task-completed .fc-list-event-title > a,
 .ofc-embedded-calendar-container .ofc-task-skipped .fc-event-title,
-.ofc-embedded-calendar-container .ofc-task-skipped .fc-list-event-title {
+.ofc-embedded-calendar-container .ofc-task-skipped .fc-list-event-title > a {
     background-image: linear-gradient(currentColor, currentColor);
     background-position: 0 50%;
     background-repeat: no-repeat;
     background-size: 100% 1px;
+}
+
+/* List view & agenda event locations */
+.ofc-calendar-shell .fc .fc-list-event-title.ofc-has-location > a,
+.ofc-embedded-calendar-container .fc .fc-list-event-title.ofc-has-location > a {
+    margin-inline-end: 8px;
+}
+
+.ofc-calendar-shell .ofc-event-location,
+.ofc-embedded-calendar-container .ofc-event-location {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 0.85em;
+    color: var(--text-muted);
+    vertical-align: baseline;
+}
+
+.ofc-calendar-shell .ofc-list-event-location,
+.ofc-embedded-calendar-container .ofc-list-event-location {
+    align-items: flex-start;
+}
+
+.ofc-calendar-shell .ofc-event-location-icon,
+.ofc-embedded-calendar-container .ofc-event-location-icon {
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.ofc-calendar-shell .ofc-list-event-location .ofc-event-location-icon,
+.ofc-embedded-calendar-container .ofc-list-event-location .ofc-event-location-icon {
+    margin-top: 0.2em;
+}
+
+.ofc-calendar-shell .ofc-event-location-icon svg,
+.ofc-embedded-calendar-container .ofc-event-location-icon svg {
+    width: 12px;
+    height: 12px;
+}
+
+.ofc-calendar-shell .ofc-event-location-text,
+.ofc-embedded-calendar-container .ofc-event-location-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.ofc-calendar-shell .fc .fc-list-event-title a.ofc-event-location-link,
+.ofc-embedded-calendar-container .fc .fc-list-event-title a.ofc-event-location-link,
+.ofc-calendar-shell .ofc-mobile-agenda-item-location a.ofc-event-location-link,
+.ofc-embedded-calendar-container .ofc-mobile-agenda-item-location a.ofc-event-location-link {
+    color: var(--text-accent);
+    text-decoration: none;
+}
+
+.ofc-calendar-shell .fc .fc-list-event-title a.ofc-event-location-link:hover,
+.ofc-calendar-shell .fc .fc-list-event-title a.ofc-event-location-link:focus-visible,
+.ofc-embedded-calendar-container .fc .fc-list-event-title a.ofc-event-location-link:hover,
+.ofc-embedded-calendar-container .fc .fc-list-event-title a.ofc-event-location-link:focus-visible,
+.ofc-calendar-shell .ofc-mobile-agenda-item-location a.ofc-event-location-link:hover,
+.ofc-calendar-shell .ofc-mobile-agenda-item-location a.ofc-event-location-link:focus-visible,
+.ofc-embedded-calendar-container .ofc-mobile-agenda-item-location a.ofc-event-location-link:hover,
+.ofc-embedded-calendar-container .ofc-mobile-agenda-item-location a.ofc-event-location-link:focus-visible {
+    text-decoration: underline;
 }
 
 .ofc-calendar-shell .ofc-task-completed,
@@ -575,15 +659,19 @@
     width: 100%;
 }
 
+.full-calendar-edit-modal .ofc-date-inputs-wrap,
 .full-calendar-edit-modal .ofc-time-inputs-wrap {
     display: flex;
     align-items: center;
     gap: 8px;
     flex: 1;
+    width: 100%;
 }
 
+.full-calendar-edit-modal .ofc-date-inputs-wrap input[type="date"],
 .full-calendar-edit-modal .ofc-time-inputs-wrap input[type="time"] {
     flex: 1;
+    min-width: 0;
 }
 
 /* Premium Notification inputs group */
@@ -1665,6 +1753,24 @@
     width: 100%;
 }
 
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+}
+
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap > span {
+    align-self: center;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1;
+    opacity: 0.7;
+    display: inline-block;
+    transform: rotate(90deg);
+}
+
 .is-phone .full-calendar-edit-modal .ofc-time-inputs-wrap {
     display: flex;
     flex-direction: row;
@@ -1673,8 +1779,10 @@
     width: 100%;
 }
 
+.is-phone .full-calendar-edit-modal .ofc-date-inputs-wrap input[type="date"],
 .is-phone .full-calendar-edit-modal .ofc-time-inputs-wrap input[type="time"] {
     flex: 1;
+    min-width: 0;
     width: 100%;
     min-height: 48px;
 }
@@ -1728,28 +1836,29 @@
     padding: 4px 2px;
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .fc-daygrid-day-top {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .fc-daygrid-day-top,
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .fc-daygrid-day-top {
     padding: 2px 3px;
     justify-content: center;
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .fc-daygrid-day-number {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .fc-daygrid-day-number {
     padding: 1px 2px;
     font-size: 0.8rem;
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .ofc-weather-month-emoji {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .ofc-weather-month-emoji {
     font-size: 0.85em;
     margin-right: 1px;
 }
 
 /* Hide native daygrid event bars/more-links in compact dot-agenda mode; custom .ofc-month-day-dots renders exact dots */
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .fc-daygrid-day-events,
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .fc-daygrid-day-bottom {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .fc-daygrid-day-events,
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .fc-daygrid-day-bottom {
     display: none;
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .ofc-month-day-dots {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .ofc-month-day-dots {
     position: relative;
     z-index: 4;
     pointer-events: none;
@@ -1763,7 +1872,7 @@
     min-height: 10px;
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .ofc-month-day-dot {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .ofc-month-day-dot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
@@ -1771,7 +1880,7 @@
     background-color: var(--interactive-accent);
 }
 
-.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-dayGridMonth-view .ofc-month-day-dot-more {
+.ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .ofc-month-day-dot-more {
     font-size: 0.65rem;
     line-height: 1;
     font-weight: 700;
@@ -1887,11 +1996,33 @@
     font-weight: 500;
 }
 
+.ofc-mobile-agenda-item-content {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    flex-grow: 1;
+    gap: 2px;
+}
+
 .ofc-mobile-agenda-item-title {
     font-size: 0.88rem;
     color: var(--text-normal);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    flex-grow: 1;
+}
+
+.ofc-calendar-shell .ofc-mobile-agenda-item-location,
+.ofc-embedded-calendar-container .ofc-mobile-agenda-item-location {
+    display: flex;
+    align-items: center;
+    font-size: 0.78rem;
+}
+
+.ofc-calendar-shell .ofc-mobile-agenda-item-location .ofc-event-location-text,
+.ofc-embedded-calendar-container .ofc-mobile-agenda-item-location .ofc-event-location-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow-wrap: normal;
 }

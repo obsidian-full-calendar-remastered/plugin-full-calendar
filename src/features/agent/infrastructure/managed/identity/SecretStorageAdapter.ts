@@ -70,7 +70,7 @@ export class SecretStorageAdapter {
       throw new NormalizedAgentError({
         code: 'authentication_required',
         message:
-          'Secure credential storage (Obsidian SecretStorage) is unavailable on this platform. Managed AI cannot initialize without secure secret storage.'
+          'Secure credential storage (Obsidian SecretStorage) is unavailable on this platform. Managed LLM cannot initialize without secure secret storage.'
       });
     }
     return store;

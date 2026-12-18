@@ -20,7 +20,22 @@ export interface DocsLink {
 const DOCS_ROOT = 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/';
 
 export function toDocsUrl(path: string): string {
-  return `${DOCS_ROOT}${path.replace(/^\/+/, '')}`;
+  const cleaned = path.replace(/^\/+/, '');
+  const match = cleaned.match(/^([^#?]+)(.*)$/);
+  if (!match) {
+    return DOCS_ROOT;
+  }
+  const [, rawPagePath, suffix] = match;
+  if (!rawPagePath || rawPagePath.endsWith('/') || /\.[\w-]+$/.test(rawPagePath)) {
+    return `${DOCS_ROOT}${cleaned}`;
+  }
+  return `${DOCS_ROOT}${rawPagePath}/${suffix}`;
+}
+
+function newDocumentFragment(): DocumentFragment {
+  return typeof createFragment === 'function'
+    ? createFragment()
+    : document.createDocumentFragment();
 }
 
 export function createDocsLinksFragment(
@@ -28,10 +43,10 @@ export function createDocsLinksFragment(
   prefix = t('global.learnMore')
 ): DocumentFragment {
   if (links.length === 0) {
-    return createFragment();
+    return newDocumentFragment();
   }
 
-  const fragment = createFragment();
+  const fragment = newDocumentFragment();
   fragment.append(prefix, ' ');
 
   const linkItems: LinkItem[] = links.map(link => ({
@@ -44,7 +59,7 @@ export function createDocsLinksFragment(
 }
 
 export function createDescWithDocs(description: string, links: DocsLink[]): DocumentFragment {
-  const fragment = createFragment();
+  const fragment = newDocumentFragment();
   fragment.append(createMarkdownLinksFragment(description));
   if (links.length > 0) {
     fragment.append(' ');

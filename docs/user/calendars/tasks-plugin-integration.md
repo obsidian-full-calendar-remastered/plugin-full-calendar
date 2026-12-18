@@ -31,9 +31,9 @@ The Tasks Backlog supports multiple filters that work together seamlessly to hel
 - **Fuzzy Search** input: filters visible backlog rows by task title, file name, or full file path.
 - **Global Query Filter** (Toggle): When **"Include global query in the backlog"** is enabled in settings, Full Calendar will retrieve the global query string defined in your Obsidian Tasks plugin settings and apply all its filter rules to the backlog in real-time. This is extremely powerful for excluding archive files, private areas, templates, or only matching specific folders/tags automatically.
 
-### Proposed Backlog Query Setting
+### Dedicated Backlog Query Setting
 
-The dedicated backlog query would let you filter the Full Calendar backlog without changing the global query used by the Tasks plugin itself.
+The dedicated backlog query lets you filter the Full Calendar backlog without changing the global query used by the Tasks plugin itself.
 
 Example setting value:
 
@@ -54,7 +54,7 @@ With this query configured, a task appears in the backlog only when all of these
 
 This keeps the global Tasks query as a broad vault-wide default while allowing Full Calendar to maintain a narrower scheduling queue. For example, the global query might hide archived notes everywhere, while the backlog query shows only actionable project tasks that are ready to schedule.
 
-Unsupported Tasks query lines should be ignored in the same way they are ignored for global query filtering. Display and layout instructions such as `sort by`, `group by`, `limit`, `hide`, and `show` do not affect the backlog query.
+Unsupported Tasks query lines are ignored in the same way they are ignored for global query filtering. Display and layout instructions such as `sort by`, `group by`, `limit`, `hide`, and `show` do not affect the backlog query.
 
 ### Supported Global Query Syntax
 
@@ -172,19 +172,17 @@ The integration includes several automatic behaviors to keep your calendar clean
 
 *   **Title Cleaning**: If enabled in [settings](../settings/index.md), Full Calendar can automatically strip `#tags` from task titles on the calendar view for a cleaner look.
 *   **Default Durations**: Timed tasks without an end-time (e.g., `(14:30)`) are assigned a default **30-minute duration**.
-*   **Multi-Day & Custom Statuses**: Tasks spanning multiple days or using custom statuses (e.g., `/`, `>`, `-`) are correctly parsed and rendered.
+*   **Multi-Day, Nested & Custom Statuses**: Tasks spanning multiple days, nested indented subtasks (preserving leading indentation when scheduled), or tasks using custom statuses (e.g., `/`, `>`, `-`) are correctly parsed and updated.
 
 ## Integration Settings
 
-!!! warning "Reloading the Plugin / Restarting Obsidian"
-    When you add a **Tasks** calendar source for the first time, you may need to reload the Full Calendar plugin (or restart Obsidian) for the backlog sidebar command (`Full Calendar: Open tasks backlog`), ribbon icon, and settings section to register and appear in the UI.
-
 Once you add a **Tasks** source in **[Calendar Settings](../settings/sources.md)**, a new **Integrations → Tasks** section appears:
 
-*   **Backlog Filter Date**: Choose which missing date makes a task "unscheduled" (e.g., show tasks missing a `⏳`).
-*   **Calendar Display Date**: Choose which date determines the task's position on the grid.
-*   **Auto-Open Edit Modal**: If enabled, dropping a task from the backlog will immediately open the Tasks plugin's native edit modal for further refinement.
+*   **Backlog Filter Date**: Choose which missing date makes a task "unscheduled" (e.g., show tasks missing a `⏳`). Changing this updates open backlog views immediately.
+*   **Calendar Display Date**: Choose which date determines the task's position on the grid. Changes reload active task calendars live without requiring an Obsidian restart.
+*   **Auto-Open Edit Modal**: If enabled, dropping a task from the backlog will immediately open the Tasks plugin's native edit modal for further refinement; cancelling or pressing `Esc` preserves the scheduled task intact.
 *   **Task Time Format**: Choose how Full Calendar writes time back to task lines. Default is **Day Planner Format**.
+*   **Backlog Query**: Define a Full Calendar-specific Tasks query to narrow which unscheduled tasks appear in the backlog.
 *   **Include global query in the backlog**: If enabled, applies the Obsidian Tasks global query filters to the backlog view to hide unwanted tasks.
 
 ## Advanced Settings

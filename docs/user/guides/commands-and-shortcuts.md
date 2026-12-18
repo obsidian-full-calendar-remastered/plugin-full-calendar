@@ -19,7 +19,8 @@ Conditional command:
 
 ## Shortcuts and Fast Actions
 
-- Left/Right arrow keys: [navigate](../views/index.md) to previous or next time range when the calendar is focused.
+- Left/Right arrow keys: [navigate](../views/index.md) fine step (`<` / `>`) to the previous or next unit when the calendar is focused.
+- `Shift` + Left/Right arrow keys: coarse jump (`<<` / `>>`) by the full rolling span on multi-unit views, or by the parent unit on single-unit views (`Day` → week, `Week`/`List` → month, `Month` → year).
 - Arrow keys in text fields stay native (cursor movement) and do not trigger calendar navigation.
 - Ctrl/Cmd + click on an event: [open the event's source note](../events/manage.md).
 - Ctrl/Cmd + mouse wheel: [zoom time grid](../views/index.md) in supported calendar views.

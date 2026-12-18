@@ -8,6 +8,7 @@ export interface CalendarTask {
   filePath: string;
   lineNumber: number;
   isDone: boolean;
+  doneDate?: Date | null;
   startTime: string | null;
   endTime: string | null;
 }
@@ -169,6 +170,7 @@ export function taskToCalendarTask(task: TasksPluginTask): CalendarTask {
     filePath: task.path,
     lineNumber: oneBasedLineNumber,
     isDone: task.isDone || task.statusCharacter === 'x' || !!task.doneDatez || !!doneDate,
+    doneDate,
     startTime,
     endTime
   };

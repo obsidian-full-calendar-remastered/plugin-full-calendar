@@ -91,6 +91,8 @@ import { CollapsibleSection } from './components/CollapsibleSection';
 import { SidebarModuleRegistry } from './modules/SidebarModuleRegistry';
 import { MiniMonthModule } from './modules/MiniMonthModule';
 import { UpNextWeatherModule } from './modules/UpNextWeatherModule';
+import { ViewSearchHandler } from '../../ui/calendar/ViewSearchHandler';
+import { ViewContext } from '../../ui/calendar/ViewContext';
 import { PluginState } from '../../core/PluginState';
 import { DEFAULT_SETTINGS, FullCalendarSettings } from '../../types/settings';
 import { SidebarContext } from './types';
@@ -696,6 +698,309 @@ describe('Calendar Left Panel (Sidebar) Feature', () => {
       } finally {
         window.ResizeObserver = originalResizeObserver;
       }
+    });
+
+    it('delivers deferred notifications only after async mountAll completes and prevents zombie mounts after onunload', async () => {
+      let resolveFactory!: () => void;
+      const mountSpy = jest.fn();
+      const destroySpy = jest.fn();
+      const onDateChangeSpy = jest.fn();
+      const onCacheUpdateSpy = jest.fn();
+
+      const registry = new SidebarModuleRegistry(new SidebarStateStore());
+      registry.registerModuleFactory('mini-month', async () => {
+        await new Promise<void>(resolve => {
+          resolveFactory = resolve;
+        });
+        return {
+          id: 'mini-month',
+          title: 'Mini',
+          icon: 'calendar',
+          defaultCollapsed: false,
+          mount: mountSpy,
+          onDateChange: onDateChangeSpy,
+          onCacheUpdate: onCacheUpdateSpy,
+          destroy: destroySpy
+        };
+      });
+
+      const containerEl = document.createElement('div');
+      const context = {
+        plugin: { app: {} } as unknown as FullCalendarPlugin,
+        parentComponent: new Component(),
+        calendarApi: () => null,
+        sidebarContainerEl: containerEl,
+        triggerResize: jest.fn(),
+        gotoDate: jest.fn(),
+        getActiveDate: () => new Date()
+      };
+
+      // Unload mid-mountAll must prevent late factory resolution from mounting a zombie module.
+      const mountPromise = registry.mountAll(containerEl, context);
+      registry.destroyAll();
+      resolveFactory();
+      await mountPromise;
+      expect(mountSpy).not.toHaveBeenCalled();
+
+      // Normal async mountAll completes cleanly
+      const registry2 = new SidebarModuleRegistry(new SidebarStateStore());
+      let resolve2!: () => void;
+      const mount2 = jest.fn();
+      registry2.registerModuleFactory('mini-month', async () => {
+        await new Promise<void>(resolve => {
+          resolve2 = resolve;
+        });
+        return {
+          id: 'mini-month',
+          title: 'Mini',
+          icon: 'calendar',
+          defaultCollapsed: false,
+          mount: mount2,
+          destroy: jest.fn()
+        };
+      });
+      const p2 = registry2.mountAll(containerEl, context);
+      resolve2();
+      await p2;
+      expect(mount2).toHaveBeenCalledTimes(1);
+      registry2.destroyAll();
+    });
+
+    it('UpNextWeatherModule does not clobber newly populated cache events when an earlier weather fetch resolves late', async () => {
+      const weatherMod = await import('../weather/Weather');
+
+      let resolveWeather!: (
+        v: Record<string, import('../weather/Weather').WeatherInfo> | null
+      ) => void;
+      const weatherSpy = jest.spyOn(weatherMod, 'fetchWeatherForecast').mockImplementation(
+        () =>
+          new Promise(resolve => {
+            resolveWeather = resolve;
+          })
+      );
+
+      PluginState.setSettings({
+        ...DEFAULT_SETTINGS,
+        weatherHide: false,
+        weatherLatitude: 52.5,
+        weatherLongitude: 13.4
+      });
+
+      const now = new Date();
+      const soonStart = new Date(now.getTime() + 15 * 60 * 1000);
+      const soonEnd = new Date(now.getTime() + 45 * 60 * 1000);
+      let currentEvents: unknown[] = [];
+      PluginState.setCache({
+        getOccurrenceCache: () => [],
+        store: {
+          getAllEvents: () => currentEvents,
+          getEventDetails: () => null
+        }
+      } as unknown as import('../../core/EventCache').default);
+
+      const mod = new UpNextWeatherModule(new SidebarStateStore());
+      const containerEl = document.createElement('div');
+      const context = {
+        plugin: { app: {} } as unknown as FullCalendarPlugin,
+        parentComponent: new Component(),
+        calendarApi: () => null,
+        sidebarContainerEl: containerEl,
+        triggerResize: jest.fn(),
+        gotoDate: jest.fn(),
+        getActiveDate: () => now
+      };
+
+      // Mount while cache is empty -> starts slow weather fetch
+      mod.mount(containerEl, context);
+      expect(containerEl.textContent).not.toContain('Fresh Event');
+
+      // Stage 1 populates cache and notifies UpNextWeatherModule before weather resolves
+      const pad = (n: number) => String(n).padStart(2, '0');
+      currentEvents = [
+        {
+          id: 'ev-1',
+          calendarId: 'cal-1',
+          event: {
+            type: 'single',
+            title: 'Fresh Event',
+            date: `${soonStart.getFullYear()}-${pad(soonStart.getMonth() + 1)}-${pad(soonStart.getDate())}`,
+            startTime: `${pad(soonStart.getHours())}:${pad(soonStart.getMinutes())}`,
+            endTime: `${pad(soonEnd.getHours())}:${pad(soonEnd.getMinutes())}`,
+            allDay: false,
+            endDate: null
+          }
+        }
+      ];
+      mod.onCacheUpdate();
+      resolveWeather({});
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(containerEl.textContent).toContain('Fresh Event');
+      mod.destroy();
+      weatherSpy.mockRestore();
+    });
+
+    it('matches HH:mm hourly weather keys for upcoming events instead of falling back to 00:00', async () => {
+      const now = new Date();
+      const targetStart = new Date(now.getTime() + 60 * 60 * 1000);
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const dateStr = `${targetStart.getFullYear()}-${pad(targetStart.getMonth() + 1)}-${pad(targetStart.getDate())}`;
+      const hourKey = `${pad(targetStart.getHours())}:00`;
+
+      PluginState.setSettings({
+        ...DEFAULT_SETTINGS,
+        weatherHide: false,
+        weatherLatitude: 40.7128,
+        weatherLongitude: -74.006
+      });
+
+      const weatherMod = await import('../weather/Weather');
+      const weatherSpy = jest.spyOn(weatherMod, 'fetchWeatherForecast').mockResolvedValue({
+        [dateStr]: {
+          date: dateStr,
+          weatherCode: 0,
+          tempMax: 22,
+          tempMin: 12,
+          emoji: '☀️',
+          label: 'Clear',
+          hourly: [
+            { time: '00:00', temp: 10, weatherCode: 3, emoji: '☁️', precipProb: 0 },
+            { time: hourKey, temp: 21, weatherCode: 0, emoji: '☀️', precipProb: 0 }
+          ]
+        }
+      } as unknown as Record<string, import('../weather/Weather').WeatherInfo>);
+
+      const cacheMock = {
+        initialized: false,
+        getOccurrenceCache: () => [],
+        store: {
+          getAllEvents: () => [
+            {
+              id: 'ev-wx',
+              calendarId: 'cal-1',
+              event: {
+                type: 'single',
+                title: 'Afternoon Sync',
+                date: dateStr,
+                startTime: `${pad(targetStart.getHours())}:30`,
+                endTime: `${pad(targetStart.getHours())}:45`,
+                allDay: false,
+                endDate: null
+              }
+            }
+          ],
+          getEventDetails: () => null
+        }
+      } as unknown as import('../../core/EventCache').default;
+      PluginState.setCache(cacheMock);
+
+      const mod = new UpNextWeatherModule(new SidebarStateStore());
+      const containerEl = document.createElement('div');
+      mod.mount(containerEl, {
+        plugin: { app: {} } as unknown as FullCalendarPlugin,
+        parentComponent: new Component(),
+        calendarApi: () => null,
+        sidebarContainerEl: containerEl,
+        triggerResize: jest.fn(),
+        gotoDate: jest.fn(),
+        getActiveDate: () => now
+      });
+
+      await new Promise(resolve => setTimeout(resolve, 0));
+      await new Promise(resolve => setTimeout(resolve, 0));
+
+      expect(containerEl.textContent).toContain('21°');
+      expect(containerEl.textContent).not.toContain('10°');
+      mod.destroy();
+      weatherSpy.mockRestore();
+    });
+  });
+
+  describe('SidebarResizer dynamic clamping & ViewSearchHandler re-entrancy', () => {
+    it('clamps SidebarResizer width dynamically to shellWidth - 310 on narrow shells', () => {
+      const shellEl = document.createElement('div');
+      const sidebarEl = document.createElement('div');
+      Object.defineProperty(shellEl, 'clientWidth', { value: 600, configurable: true });
+      sidebarEl.getBoundingClientRect = () => ({ width: 250 }) as DOMRect;
+      const onResize = jest.fn();
+      const onResizeEnd = jest.fn();
+
+      const resizer = new SidebarResizer({
+        shellEl,
+        sidebarEl,
+        store: new SidebarStateStore(),
+        onResize,
+        onResizeEnd,
+        onDoubleClick: jest.fn(),
+        minWidth: 200,
+        maxWidth: 520
+      });
+      const el = resizer.getElement();
+      el.setPointerCapture = jest.fn();
+
+      el.dispatchEvent(
+        Object.assign(new Event('pointerdown'), { button: 0, clientX: 250, pointerId: 1 })
+      );
+      window.dispatchEvent(Object.assign(new Event('pointermove'), { clientX: 500 }));
+
+      // 600 - 310 = 290 max width so main pane never collapses below 310px
+      expect(onResize).toHaveBeenLastCalledWith(290);
+      window.dispatchEvent(Object.assign(new Event('pointerup'), { clientX: 500 }));
+      expect(onResizeEnd).toHaveBeenCalledWith(290);
+    });
+
+    it('guards ViewSearchHandler against synchronous eventsSet re-entrancy and restores original display', () => {
+      PluginState.setCache({
+        store: { getEventDetails: () => null }
+      } as unknown as import('../../core/EventCache').default);
+
+      const events = [
+        {
+          id: 'ev-auto',
+          title: 'Alpha Meeting',
+          display: 'auto',
+          extendedProps: {},
+          setProp: jest.fn()
+        },
+        {
+          id: 'ev-bg',
+          title: 'Beta Focus',
+          display: 'background',
+          extendedProps: {},
+          setProp: jest.fn()
+        }
+      ];
+
+      let handler!: ViewSearchHandler;
+      for (const ev of events) {
+        ev.setProp.mockImplementation((prop: string, val: string) => {
+          if (prop === 'display') {
+            ev.display = val;
+            // Simulate FullCalendar firing eventsSet synchronously during setProp
+            handler.applyEventSearchFilter();
+          }
+        });
+      }
+
+      handler = new ViewSearchHandler({
+        fullCalendarView: {
+          getEvents: () => events,
+          batchRendering: (fn: () => void) => fn()
+        }
+      } as unknown as ViewContext);
+
+      handler.eventSearchQuery = 'Alpha';
+      handler.applyEventSearchFilter();
+
+      expect(events[0].display).toBe('auto');
+      expect(events[1].display).toBe('none');
+      // Re-entrancy guard prevented Beta Focus from overwriting cached 'background' with 'none'
+      handler.eventSearchQuery = '';
+      handler.applyEventSearchFilter();
+
+      expect(events[0].display).toBe('auto');
+      expect(events[1].display).toBe('background');
     });
   });
 });

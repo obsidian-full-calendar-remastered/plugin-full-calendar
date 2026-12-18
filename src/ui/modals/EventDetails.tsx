@@ -6,6 +6,12 @@ import { setIcon } from 'obsidian';
 import { rrulestr } from 'rrule';
 import { linkify } from '../../utils/meetingUrl';
 import { resolveEffectiveTimezone } from '../../features/timezone/Timezone';
+import { getRecurringEventRule } from '../../providers/utils/recurrenceRule';
+import {
+  parseFlexibleTime,
+  shiftEndDatePreservingSpan,
+  toHtmlTimeInputValue
+} from '../../utils/eventTimeUtils';
 
 interface EventDetailsProps {
   event: OFCEvent;
@@ -38,19 +44,77 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
   const [instances, setInstances] = React.useState<Date[]>([]);
 
   React.useEffect(() => {
-    if (showInstances && event.type === 'rrule' && event.rrule) {
-      try {
-        const rule = rrulestr(event.rrule);
-        const nextInstances = rule.between(
-          new Date(),
-          new Date(Date.now() + 31536000000 * 2),
-          true,
-          (_date, i) => i < 5
-        );
-        setInstances(nextInstances);
-      } catch (e) {
-        console.error('Failed to parse RRULE', e);
+    if (!showInstances || (event.type !== 'rrule' && event.type !== 'recurring')) {
+      return;
+    }
+
+    const rruleText = event.type === 'rrule' ? event.rrule : getRecurringEventRule(event);
+    if (!rruleText) {
+      setInstances([]);
+      return;
+    }
+
+    try {
+      const anchorDate = event.type === 'rrule' ? event.startDate : event.startRecur;
+      const displayZone = resolveEffectiveTimezone(event.timezone);
+      const hasInlineDtstart = /(?:^|\n|;)DTSTART[:;=]/i.test(rruleText);
+
+      // rrule.js evaluates BYDAY/BYMONTHDAY in floating UTC, so anchor wall-clock times in UTC
+      // and align any UTC `UNTIL=...Z` token into the event's wall-clock zone first.
+      const floatingRruleText = !event.allDay
+        ? rruleText.replace(/UNTIL=(\d{8}T\d{6})Z/gi, (_match, rawUtc: string) => {
+            const parsedUtc = DateTime.fromFormat(rawUtc, "yyyyMMdd'T'HHmmss", { zone: 'utc' });
+            if (!parsedUtc.isValid) {
+              return _match;
+            }
+            return `UNTIL=${parsedUtc.setZone(displayZone).toFormat("yyyyMMdd'T'HHmmss")}`;
+          })
+        : rruleText;
+
+      let dtstart: Date | undefined;
+      if (!hasInlineDtstart && anchorDate) {
+        const normalizedTime =
+          !event.allDay && event.startTime ? toHtmlTimeInputValue(event.startTime) : '';
+        const anchorDt = normalizedTime
+          ? DateTime.fromISO(`${anchorDate}T${normalizedTime}`, { zone: 'utc' })
+          : DateTime.fromISO(anchorDate, { zone: 'utc' });
+        if (anchorDt.isValid) {
+          dtstart = anchorDt.toJSDate();
+        }
       }
+
+      const nowWall = DateTime.now().setZone(event.allDay ? 'utc' : displayZone);
+      const nowFloating = DateTime.fromObject(
+        {
+          year: nowWall.year,
+          month: nowWall.month,
+          day: nowWall.day,
+          hour: nowWall.hour,
+          minute: nowWall.minute,
+          second: nowWall.second
+        },
+        { zone: 'utc' }
+      ).toJSDate();
+      const horizonFloating = new Date(nowFloating.getTime() + 31536000000 * 2);
+
+      const rule = dtstart ? rrulestr(floatingRruleText, { dtstart }) : rrulestr(floatingRruleText);
+      const skipSet = new Set(event.skipDates || []);
+      const candidates = rule.between(
+        nowFloating,
+        horizonFloating,
+        true,
+        (_date, i) => i < 5 + skipSet.size
+      );
+      const filtered = candidates
+        .filter(candidate => {
+          const iso = DateTime.fromJSDate(candidate, { zone: 'utc' }).toISODate();
+          return !iso || !skipSet.has(iso);
+        })
+        .slice(0, 5);
+      setInstances(filtered);
+    } catch (e) {
+      console.error('Failed to parse RRULE', e);
+      setInstances([]);
     }
   }, [showInstances, event]);
 
@@ -64,34 +128,48 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
   };
 
   const formatJsDate = (date: Date) => {
-    const displayZone = resolveEffectiveTimezone(event.timezone);
-    return DateTime.fromJSDate(date)
-      .setZone(event.allDay ? 'utc' : displayZone)
-      .toLocaleString({
-        weekday: 'short',
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit'
-      });
+    return DateTime.fromJSDate(date, { zone: 'utc' }).toLocaleString({
+      weekday: 'short',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    });
   };
 
   const formatTime = (timeStr: string) => {
-    return DateTime.fromFormat(timeStr, 'HH:mm').toLocaleString(DateTime.TIME_SIMPLE);
+    const parsed = parseFlexibleTime(timeStr);
+    return parsed ? parsed.toLocaleString(DateTime.TIME_SIMPLE) : timeStr;
   };
 
-  const dateString = instanceDate
-    ? formatDate(instanceDate)
-    : event.type === 'single'
-      ? formatDate(event.date)
-      : event.type === 'recurring' && event.startRecur
-        ? formatDate(event.startRecur)
+  const anchorStartDate =
+    event.type === 'single'
+      ? event.date
+      : event.type === 'recurring'
+        ? event.startRecur || ''
         : event.type === 'rrule'
-          ? formatDate(event.startDate)
+          ? event.startDate
           : '';
+  const displayStartDate = instanceDate || anchorStartDate;
+  const displayEndDate =
+    event.endDate && anchorStartDate && event.endDate !== anchorStartDate
+      ? instanceDate
+        ? shiftEndDatePreservingSpan(anchorStartDate, event.endDate, instanceDate)
+        : event.endDate
+      : '';
+
+  const dateString = displayStartDate
+    ? displayEndDate && displayEndDate !== displayStartDate
+      ? `${formatDate(displayStartDate)} - ${formatDate(displayEndDate)}`
+      : formatDate(displayStartDate)
+    : '';
 
   const timeString = event.allDay
     ? t('modals.editEvent.fields.options.allDay')
-    : `${event.startTime ? formatTime(event.startTime) : ''} - ${event.endTime ? formatTime(event.endTime) : ''}`;
+    : event.startTime && event.endTime
+      ? `${formatTime(event.startTime)} - ${formatTime(event.endTime)}`
+      : event.startTime
+        ? formatTime(event.startTime)
+        : '';
 
   const isRecurring = event.type === 'rrule' || event.type === 'recurring';
 

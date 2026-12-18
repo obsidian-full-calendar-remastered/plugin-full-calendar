@@ -21,17 +21,17 @@ import { HolidayProviderConfig, HolidayTypeFilter } from '../typesHoliday';
 import { t } from '../../../features/i18n/i18n';
 import { ProviderConfigContext } from '../../typesProvider';
 import FullCalendarPlugin from '../../../main';
+import { toDocsUrl } from '../../../ui/settings/docsLinks';
 
 // ─── External reference URLs ──────────────────────────────────────────────────
 
-const DOCS_ROOT = 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/';
 /** date-holidays supported countries/states/regions — lives on their GitHub wiki */
 const DH_COUNTRIES_URL =
   'https://www.npmjs.com/package/date-holidays#supported-countries-states-regions';
 /** date-holidays holiday type documentation */
 const DH_TYPES_URL = 'https://www.npmjs.com/package/date-holidays';
 /** FCR provider guide for the Holiday calendar */
-const FCR_HOLIDAYS_DOCS_URL = `${DOCS_ROOT}user/calendars/holidays/`;
+const FCR_HOLIDAYS_DOCS_URL = toDocsUrl('user/calendars/holidays/#display-styles');
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 

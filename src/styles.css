@@ -2100,3 +2100,155 @@ a.ofc-holiday-doc-link:focus-visible {
   margin-bottom: 12px;
 }
 
+/* =============================================================================
+   Settings Card Groups, Foldable Drawers, Status Badges & Weekday Pills
+   ============================================================================= */
+
+.ofc-settings-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.ofc-settings-card-header .setting-item.setting-item-heading {
+  border: none;
+  padding: 0 4px 2px 4px;
+}
+
+.ofc-settings-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
+.ofc-settings-card-items > .setting-item,
+.ofc-settings-card-items > .ofc-foldable-group > .setting-item {
+  padding: 14px 18px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: transparent;
+}
+
+.ofc-settings-card-items > .setting-item:first-child,
+.ofc-settings-card-items > .ofc-foldable-group:first-child > .setting-item {
+  border-top: none;
+}
+
+.ofc-foldable-drawer {
+  padding: 4px 18px 12px 28px;
+  background-color: var(--background-primary-alt, var(--background-primary));
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ofc-foldable-drawer.is-collapsed:not(.is-search-open) {
+  display: none;
+}
+
+.ofc-foldable-drawer-items {
+  border-left: 2px solid var(--interactive-accent);
+  padding-left: 14px;
+}
+
+.ofc-foldable-drawer-items > .setting-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ofc-foldable-drawer-items > .setting-item:first-child {
+  border-top: none;
+}
+
+.ofc-fold-chevron {
+  transition: transform 0.16s ease;
+}
+
+.ofc-fold-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.ofc-fold-chevron.is-hidden {
+  display: none;
+}
+
+.ofc-setting-status-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller, 0.78em);
+  font-weight: 500;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.ofc-setting-status-pill.is-active {
+  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  color: var(--text-accent);
+}
+
+.ofc-setting-status-pill.is-muted {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.ofc-setting-status-badge {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller, 0.8em);
+  font-weight: 500;
+}
+
+.ofc-setting-status-badge.is-success {
+  background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
+  color: var(--color-green);
+}
+
+.ofc-setting-status-badge.is-warning {
+  background-color: color-mix(in srgb, var(--color-orange) 16%, transparent);
+  color: var(--color-orange);
+}
+
+.ofc-setting-status-badge.is-muted {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.ofc-weekday-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ofc-weekday-pill {
+  min-width: 36px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-m, 6px);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 0.8em);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ofc-weekday-pill:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ofc-weekday-pill.is-selected {
+  background-color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+

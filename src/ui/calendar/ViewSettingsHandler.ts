@@ -7,7 +7,12 @@
 import { EventRef, Workspace } from 'obsidian';
 import { FullCalendarSettings } from '../../types/settings';
 import { ViewContext } from './ViewContext';
-import { resolveCalendarRenderConfig, ResolvedCalendarProps } from './CalendarViewConfigResolver';
+import {
+  RESOLVED_CALENDAR_KEYS,
+  resolveCalendarRenderConfig,
+  ResolvedCalendarProps
+} from './CalendarViewConfigResolver';
+import { assignViewSpans, pickViewSpans } from './views/ViewRegistry';
 
 type WorkspaceWithCustomEvents = Workspace & {
   on(
@@ -19,11 +24,53 @@ type WorkspaceWithCustomEvents = Workspace & {
 
 export class ViewSettingsHandler {
   private eventRef: EventRef | null = null;
+  private updateSeq = 0;
+  private mountedWorkspaceId: string | null = null;
+  private mountedWorkspaceName: string | null = null;
+  private mountedInitialView = 'null';
+  private mountedDefaultDate: string | null = null;
+  private mountedFingerprint = '';
+  private hasPendingUpdateDuringMount = false;
 
   constructor(
     private ctx: ViewContext,
     private getRenderConfig: () => ResolvedCalendarProps | null
   ) {}
+
+  private computeSettingsFingerprint(settings: FullCalendarSettings): string {
+    const {
+      sidebarConfig: _sidebarConfig,
+      taskBacklogLastProviderId: _taskBacklogLastProviderId,
+      caldavTaskInboxLastCalendarId: _caldavTaskInboxLastCalendarId,
+      ...calendarRelevant
+    } = settings;
+    return JSON.stringify(calendarRelevant);
+  }
+
+  public recordMountedState(
+    settings: FullCalendarSettings,
+    renderConfig: ResolvedCalendarProps
+  ): void {
+    this.mountedWorkspaceId = settings.activeWorkspace;
+    this.mountedWorkspaceName =
+      settings.workspaces.find(w => w.id === settings.activeWorkspace)?.name ?? null;
+    this.mountedInitialView = JSON.stringify(renderConfig.initialView ?? null);
+    this.mountedDefaultDate = renderConfig.defaultDate ?? null;
+    this.mountedFingerprint = this.computeSettingsFingerprint(settings);
+  }
+
+  public consumePendingUpdateDuringMount(): boolean {
+    const pending = this.hasPendingUpdateDuringMount;
+    this.hasPendingUpdateDuringMount = false;
+    return pending;
+  }
+
+  public unregister(): void {
+    if (this.eventRef) {
+      this.ctx.app.workspace.offref(this.eventRef);
+      this.eventRef = null;
+    }
+  }
 
   /**
    * Registers the event listener for plugin settings changes.
@@ -32,93 +79,110 @@ export class ViewSettingsHandler {
     const customWorkspace = this.ctx.app.workspace as WorkspaceWithCustomEvents;
 
     this.eventRef = customWorkspace.on('full-calendar:settings-updated', updatedSettings => {
-      const cal = this.ctx.fullCalendarView;
-      const renderConfig = this.getRenderConfig();
-      if (!cal || !renderConfig || !this.ctx.viewEnhancer) {
-        return;
-      }
+      void (async () => {
+        if (this.ctx.isUnloaded) {
+          return;
+        }
+        if (this.ctx.isMounting) {
+          this.hasPendingUpdateDuringMount = true;
+          return;
+        }
+        const cal = this.ctx.fullCalendarView;
+        const renderConfig = this.getRenderConfig();
+        const viewEnhancer = this.ctx.viewEnhancer;
+        if (!cal || !renderConfig || !viewEnhancer) {
+          if (updatedSettings.calendarSources.some(s => s.type !== 'FOR_TEST_ONLY')) {
+            void this.ctx.refreshView();
+          }
+          return;
+        }
 
-      this.ctx.viewEnhancer.updateSettings(updatedSettings);
-      const calendarConfig = this.ctx.viewEnhancer.getCalendarConfig();
+        const nextFingerprint = this.computeSettingsFingerprint(updatedSettings);
+        const hasBasisQuery = Boolean(viewEnhancer.getActiveWorkspace()?.basisQueryPath);
+        if (!hasBasisQuery && nextFingerprint === this.mountedFingerprint) {
+          return;
+        }
 
-      const resolvedProps = resolveCalendarRenderConfig(calendarConfig, updatedSettings, {
-        forceNarrow: this.ctx.inSidebar,
-        initialView: calendarConfig.initialView,
-        defaultDate: calendarConfig.defaultDate,
-        slotMinTime: calendarConfig.slotMinTime,
-        slotMaxTime: calendarConfig.slotMaxTime,
-        allDaySlot: calendarConfig.allDaySlot,
-        timeGridDayHeaderFormat: calendarConfig.timeGridDayHeaderFormat,
-        weekends: calendarConfig.weekends,
-        hiddenDays: calendarConfig.hiddenDays,
-        dayMaxEvents: calendarConfig.dayMaxEvents,
-        slotDuration: calendarConfig.slotDuration,
-        slotLabelInterval: calendarConfig.slotLabelInterval,
-        headerToolbar: calendarConfig.headerToolbar,
-        footerToolbar: calendarConfig.footerToolbar,
-        height: calendarConfig.height,
-        weatherHide: calendarConfig.weatherHide
-      });
+        const seq = ++this.updateSeq;
+        const prevCategorization = Boolean(renderConfig.enableAdvancedCategorization);
+        viewEnhancer.updateSettings(updatedSettings);
 
-      // Mutate the original config reference so callbacks/closures see the new settings
-      Object.assign(renderConfig, resolvedProps);
+        if (hasBasisQuery) {
+          await viewEnhancer.reloadBasesFilter();
+          if (this.ctx.isUnloaded || seq !== this.updateSeq || this.ctx.fullCalendarView !== cal) {
+            return;
+          }
+        }
+        this.mountedFingerprint = nextFingerprint;
 
-      // Apply updated options dynamically to FullCalendar
-      cal.setOption('timeZone', resolvedProps.timeZone);
-      cal.setOption('firstDay', resolvedProps.firstDay);
+        const calendarConfig = viewEnhancer.getCalendarConfig();
+        const resolvedProps = resolveCalendarRenderConfig(calendarConfig, updatedSettings, {
+          forceNarrow: this.ctx.inSidebar
+        });
 
-      if (resolvedProps.timeFormat24h) {
-        cal.setOption('eventTimeFormat', {
+        const nextWorkspaceId = updatedSettings.activeWorkspace;
+        const nextWorkspaceName =
+          updatedSettings.workspaces.find(w => w.id === nextWorkspaceId)?.name ?? null;
+        const nextInitialView = JSON.stringify(resolvedProps.initialView ?? null);
+        const nextDefaultDate = resolvedProps.defaultDate ?? null;
+
+        if (
+          !updatedSettings.calendarSources.some(s => s.type !== 'FOR_TEST_ONLY') ||
+          (!prevCategorization && Boolean(resolvedProps.enableAdvancedCategorization)) ||
+          nextWorkspaceId !== this.mountedWorkspaceId ||
+          nextWorkspaceName !== this.mountedWorkspaceName ||
+          nextInitialView !== this.mountedInitialView ||
+          nextDefaultDate !== this.mountedDefaultDate
+        ) {
+          this.recordMountedState(updatedSettings, resolvedProps);
+          void this.ctx.refreshView();
+          return;
+        }
+
+        // Mutate the original config reference so callbacks/closures see the new settings
+        const mutableRenderConfig = renderConfig as unknown as Record<string, unknown>;
+        for (const key of RESOLVED_CALENDAR_KEYS) {
+          if (resolvedProps[key] === undefined) {
+            delete mutableRenderConfig[key];
+          }
+        }
+        assignViewSpans(renderConfig, pickViewSpans(resolvedProps));
+        Object.assign(renderConfig, resolvedProps);
+
+        // Apply updated options dynamically to FullCalendar
+        cal.setOption('timeZone', resolvedProps.timeZone);
+        cal.setOption('firstDay', resolvedProps.firstDay);
+
+        const timeFormat = {
           hour: 'numeric',
           minute: '2-digit',
-          hour12: false
-        });
-        cal.setOption('slotLabelFormat', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: false
-        });
-      } else {
-        cal.setOption('eventTimeFormat', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true
-        });
-        cal.setOption('slotLabelFormat', {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: true
-        });
-      }
+          hour12: !resolvedProps.timeFormat24h
+        } as const;
+        cal.setOption('eventTimeFormat', timeFormat);
+        cal.setOption('slotLabelFormat', timeFormat);
 
-      cal.setOption('businessHours', resolvedProps.businessHours);
+        cal.setOption('businessHours', resolvedProps.businessHours);
+        cal.setOption('weekends', resolvedProps.weekends ?? true);
+        cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
+        cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
+        cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
+        cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
+        cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
 
-      if (resolvedProps.weekends !== undefined) {
-        cal.setOption('weekends', resolvedProps.weekends);
-      }
-      if (resolvedProps.hiddenDays !== undefined) {
-        cal.setOption('hiddenDays', resolvedProps.hiddenDays);
-      }
-      if (resolvedProps.dayMaxEvents !== undefined) {
-        cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents);
-      }
+        const calWithHelpers = cal as unknown as {
+          updateCurrentOrNextEventHighlight?: () => void;
+          refreshMobileAgenda?: () => void;
+          refreshDynamicViewsAndToolbar?: () => void;
+        };
+        calWithHelpers.refreshDynamicViewsAndToolbar?.();
 
-      // Re-render FullCalendar view to apply layout/header formatting updates
-      cal.render();
+        // Re-render FullCalendar view to apply layout/header formatting updates
+        cal.render();
 
-      // Update highlight current/next event highlights and narrow month agenda live
-      const calWithHelpers = cal as unknown as {
-        updateCurrentOrNextEventHighlight?: () => void;
-        refreshMobileAgenda?: () => void;
-      };
-      if (calWithHelpers.updateCurrentOrNextEventHighlight) {
-        calWithHelpers.updateCurrentOrNextEventHighlight();
-      }
-      if (calWithHelpers.refreshMobileAgenda) {
-        calWithHelpers.refreshMobileAgenda();
-      }
+        this.ctx.refreshEventSources?.();
+        calWithHelpers.updateCurrentOrNextEventHighlight?.();
+        calWithHelpers.refreshMobileAgenda?.();
+      })();
     });
-
-    this.ctx.plugin.registerEvent(this.eventRef);
   }
 }

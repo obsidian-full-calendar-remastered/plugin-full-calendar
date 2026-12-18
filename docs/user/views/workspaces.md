@@ -9,8 +9,8 @@ Workspaces allow you to save and switch between customized calendar setups. A wo
 - **Calendar Sources**: Selected calendars (e.g. [Local Folder](../calendars/local.md), [Daily Notes](../calendars/dailynote.md), [Journals](../calendars/journals.md), [CalDAV](../calendars/caldav.md), [Google Calendar](../calendars/gcal.md)).
 - **Default Calendar**: Which calendar is pre-selected when creating an event while using this workspace.
 - **Filters**: [Category overrides](../events/categories.md), tasks visibility, and all‑day event toggles.
-- **Display Options**: View type (Month, Week, Day, or [Timeline](timeline_view.md)), week start day, and time grid settings.
-- **Default Date**: The start date loaded by default—supports relative date anchors (`today`, `tomorrow`, `yesterday`, `thisWeek`, `thisMonth`), sliding offsets (`+1d`, `-1w`), or absolute ISO dates (`YYYY-MM-DD`) via preset suggestions and an interactive calendar picker with a Reset-to-Today button.
+- **Display Options**: View type (Month, Week, Day, List, [Timeline](timeline_view.md), or **Rolling Multi-Unit Views** such as Multi-Week, Multi-Day, Multi-List, and Timeline Custom Span), week start day, and time grid settings.
+- **Default Date**: The start date loaded by default—supports relative date anchors (`today`, `tomorrow`, `yesterday`, `thisWeek`, `nextWeek`, `thisMonth`), sliding offsets (`+1d`, `-1w`), or absolute ISO dates (`YYYY-MM-DD`) via preset suggestions and an interactive calendar picker with a Reset-to-Today button. `thisWeek` and `nextWeek` align to the workspace or calendar **Start Week On** (`firstDay`) setting in the configured display timezone.
 
 ---
 
@@ -82,15 +82,15 @@ Filters are evaluated against each calendar event file in your vault. They suppo
 | :--- | :--- | :--- |
 | `and` | All nested conditions must evaluate to `true` | `and: [ 'file.ext == "md"', 'priority > 2' ]` |
 | `or` | At least one nested condition must evaluate to `true` | `or: [ 'file.hasTag("work")', 'file.hasTag("urgent")' ]` |
-| `not` | Negates the nested conditions | `not: [ 'status == "completed"' ]` |
+| `not` / `!` | Negates nested blocks (`not`) or individual statements (`!`) | `not: [ 'status == "completed"' ]` or `'!file.hasTag("archive")'` |
 
 #### Built-in File Properties
-- **Tags**: `file.hasTag("tag_name")` checks if the note contains the tag (with or without `#`).
-- **Folders**: `file.inFolder("folder/path")` checks if the note path starts with the directory.
-- **Extension**: `file.ext == "md"` checks the file extension.
+- **Tags**: `file.hasTag("tag_name")` checks if the note contains the tag (with or without `#`, single or double quotes) and matches hierarchical nested tags (e.g. `file.hasTag("work")` matches `#work/project`).
+- **Folders**: `file.inFolder("folder/path")` checks if the note path starts with the normalized directory.
+- **Extension**: `file.ext == "md"` (or `!=`) checks the file extension.
 
 #### Context Variables
-You can filter events based on calendar and category properties provided at runtime:
+You can filter events based on calendar and category properties provided at runtime (`==`, `=`, or `!=`):
 - `file.calendarId == "id"` (e.g. `file.calendarId == "local_1"`)
 - `file.calendarName == "name"` (e.g. `file.calendarName == "Personal"`)
 - `file.category == "category"` (e.g. `file.category == "Wellness"`)
@@ -98,12 +98,12 @@ You can filter events based on calendar and category properties provided at runt
 
 #### Frontmatter Metadata Properties
 You can filter by any custom YAML frontmatter property:
-- **Existence check**: Specify the property name alone (e.g. `status` or `priority`).
-- **Equality comparisons** (`==`, `=`): Compares string, number, or boolean values.
-  - `status == "done"` (String)
+- **Existence check**: Specify the property name alone (e.g. `status` or `priority`), or negate with `!priority`.
+- **Equality & inequality comparisons** (`==`, `=`, `!=`): Compares string (single- or double-quoted), number, or boolean values.
+  - `status == "done"` / `status != 'archived'` (String)
   - `isTask == true` (Boolean)
   - `priority == 3` (Number)
-- **Inequality comparisons** (`>`, `<`, `>=`, `<=`, only for numbers):
+- **Numeric comparisons** (`>`, `<`, `>=`, `<=`): Only match valid numeric values (`null`, empty strings, and booleans are not coerced to `0`).
   - `priority > 3`
   - `difficulty <= 2`
 
@@ -114,6 +114,12 @@ You can filter by any custom YAML frontmatter property:
 You can customize almost all [Full Calendar Configuration](../settings/fc_config.md) options per workspace by adding them to the `settings:` block inside your `.base` file:
 
 #### View Configuration
+- `defaultView`: Override `desktop` and/or `mobile` initial view (e.g., `{ desktop: "dayGridMultiWeek" }`). Partial overrides preserve the other platform's workspace default.
+- `defaultDate`: Override initial date anchor (`today`, `thisWeek`, `nextWeek`, `thisMonth`, `+1d`, or `YYYY-MM-DD`).
+- `multiWeekCount`: Week count (`2–8`) for `dayGridMultiWeek`.
+- `multiDayCount`: Day count (`2–7`) for `timeGridMultiDay`.
+- `listSpan`: Custom span object (`{ unit: "week" | "day", count: number }`) for `listMulti` (`1–12w` or `1–60d`).
+- `timelineSpan`: Custom span object (`{ unit: "week" | "day", count: number }`) for `resourceTimelineMulti` (`1–12w` or `1–31d`).
 - `firstDay`: Starts the week on a specific day (`0` for Sunday, `1` for Monday, etc.).
 - `timeFormat24h`: Toggle 24-hour time format (`true` / `false`).
 - `displayTimezone`: Set a custom timezone (e.g., `America/New_York`).

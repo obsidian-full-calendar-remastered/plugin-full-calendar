@@ -18,7 +18,7 @@ export const changelogData: Version[] = [
     changes: [
       {
         type: 'notice',
-        title: 'BETA: Overhauled AI Calendar Agent',
+        title: 'BETA: Overhauled LLM Calendar Agent',
         description:
           'Start instantly with a signup-free 1,000,000-credit trial (or optional Pro/Power plans (**Use code `BETAFCR` for 50% off**)) via our stateless GDPR & Zero Data Retention EU endpoints, or stay 100% free with BYOK. Includes real-time SSE streaming, collapsible step traces, docked live activity bar, and instant sync across the [Cockpit HUD and Right Sidebar](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/).'
       },
@@ -30,9 +30,9 @@ export const changelogData: Version[] = [
       },
       {
         type: 'new',
-        title: '[Agent] Visual Ghost Cards & On-Grid AI Proposal Review',
+        title: '[Agent] Visual Ghost Cards & On-Grid LLM Proposal Review',
         description:
-          'Preview AI schedule additions, reschedules, metadata edits, and deletions directly on the calendar grid as interactive [Ghost Cards](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#visual-ghost-cards-on-grid-reviews) with linked move highlights, hover approve/reject buttons, diff popovers, and a floating bottom-center Review HUD bar.'
+          'Preview LLM schedule additions, reschedules, metadata edits, and deletions directly on the calendar grid as interactive [Ghost Cards](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/agent/#visual-ghost-cards-on-grid-reviews) with linked move highlights, hover approve/reject buttons, diff popovers, and a floating bottom-center Review HUD bar.'
       },
       {
         type: 'new',
@@ -50,7 +50,7 @@ export const changelogData: Version[] = [
         type: 'improvement',
         title: 'Mobile & Narrow Calendar Layouts',
         description:
-          'Overhauled [narrow and mobile views](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/interactions/#mobile-navigation) with colored per-day month dots, DST-safe day-by-day agenda browsing with a `+` create button, two-row top toolbar, safe-area bottom clearance, and auto-collapsed dismissible [Cockpit overlays](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#responsive-device-tier-strategy).'
+          'Overhauled [narrow and mobile views](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/features/interactions/#mobile-navigation-gesture-handling) with colored per-day month dots, DST-safe day-by-day agenda browsing with a `+` create button, two-row top toolbar, safe-area bottom clearance, and auto-collapsed dismissible [Cockpit overlays](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#responsive-device-tier-strategy).'
       },
       {
         type: 'improvement',
@@ -73,7 +73,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Calendar Cockpit Left Panel',
         description:
-          'Introduced an integrated, collapsible [Calendar Cockpit](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/) featuring a persistent mini-month navigator with heatmap indicators, chronological upcoming event stream with hourly weather forecasts, and [drag-and-drop task backlog timeblocking](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#3-task-backlog--drag-to-schedule-taskbacklogmodule) onto the grid.'
+          'Introduced an integrated, collapsible [Calendar Cockpit](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/) featuring a persistent mini-month navigator with heatmap indicators, chronological upcoming event stream with hourly weather forecasts, and [drag-and-drop task backlog timeblocking](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/views/calendar-cockpit/#3-task-backlog-drag-to-schedule-taskbacklogmodule) onto the grid.'
       },
       {
         type: 'new',
@@ -85,7 +85,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'CalDAV Auto-Discovery',
         description:
-          'Standard RFC 5397 / RFC 4791 [CalDAV auto-discovery](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav/#fastmail) for Fastmail, Nextcloud, and [Apple Reminders](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) collections, querying principal endpoints and calendar home sets for one-click setup.'
+          'Standard RFC 5397 / RFC 4791 [CalDAV auto-discovery](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav/#fastmail) for Fastmail, Nextcloud, and [CalDAV Tasks](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) collections, querying principal endpoints and calendar home sets for one-click setup.'
       },
       {
         type: 'new',
@@ -109,7 +109,7 @@ export const changelogData: Version[] = [
         type: 'improvement',
         title: 'Startup & Render Performance Optimizations',
         description:
-          'Eliminated O(N x V) daily notes identity bottleneck in IdentifierMapManager removing a 12.4s startup freeze, added [atomic Stage 1 rendering](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/architecture/system/performance/#single-atomic-render-pass--intermediate-emission-suppression), and supportsSecondStage provider contracts.'
+          'Eliminated O(N x V) daily notes identity bottleneck in IdentifierMapManager removing a 12.4s startup freeze, added [atomic Stage 1 rendering](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/architecture/system/performance/#single-atomic-render-pass-intermediate-emission-suppression), and supportsSecondStage provider contracts.'
       },
       {
         type: 'fix',
@@ -132,7 +132,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Dedicated CalDAV Tasks Provider',
         description:
-          'Manage [CalDAV tasks (VTODO)](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) with Apple Reminders compatibility, task backlog integration, and ETag conflict safety.'
+          'Manage [CalDAV tasks (VTODO)](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/calendars/caldav-tasks/) with task backlog integration and ETag conflict safety.'
       },
       {
         type: 'new',
@@ -238,7 +238,7 @@ export const changelogData: Version[] = [
         type: 'new',
         title: 'Embedded Widgets + Dashboard Showcases',
         description:
-          'Added unified [embedded widget](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/embeds/index/) architecture for weather/backlog/analytics-style calendar codeblocks and dashboards.'
+          'Added unified [embedded widget](https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/user/embeds/) architecture for weather/backlog/analytics-style calendar codeblocks and dashboards.'
       },
       {
         type: 'new',

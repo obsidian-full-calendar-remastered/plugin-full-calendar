@@ -11,7 +11,16 @@ export interface TzShim {
   [key: string]: unknown;
 }
 
-const momentFn = moment as unknown as (...args: unknown[]) => moment.Moment;
+const momentFn = moment as unknown as ((...args: unknown[]) => moment.Moment) & {
+  fn?: Record<string, unknown>;
+};
+
+// Ensure moment instances also expose .tz() as a chainable no-op for libraries like date-holidays
+if (momentFn?.fn && typeof momentFn.fn.tz !== 'function') {
+  momentFn.fn.tz = function (this: moment.Moment) {
+    return this;
+  };
+}
 
 // A minimal moment-timezone shim that uses Obsidian's built-in moment
 // and avoids bundling the heavy timezone database.

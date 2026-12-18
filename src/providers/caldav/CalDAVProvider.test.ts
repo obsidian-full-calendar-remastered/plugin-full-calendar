@@ -1,6 +1,7 @@
 /**
  * @jest-environment jsdom
  */
+import { Settings } from 'luxon';
 import { CalDAVProvider } from './CalDAVProvider';
 import { obsidianFetch } from './obsidian-fetch_caldav';
 import { fetchCalendarInfo } from './helper_caldav';
@@ -945,7 +946,8 @@ END:VCALENDAR`;
         statusText: 'No Content'
       } as Response);
 
-    await provider.scheduleTask('task-1', new Date(2026, 5, 15, 14, 30), false);
+    // 12:30 UTC == 14:30 Europe/Amsterdam (CEST, UTC+2)
+    await provider.scheduleTask('task-1', new Date('2026-06-15T12:30:00Z'), false);
 
     const body = mockObsidianFetch.mock.calls[2][1]?.body;
     if (typeof body !== 'string') {
@@ -954,6 +956,112 @@ END:VCALENDAR`;
     expect(body).toContain('DTSTART;TZID=Europe/Amsterdam:20260615T143000');
     expect(body).not.toContain('DUE');
     expect(body).not.toContain('VALUE=DATE:20260615');
+  });
+
+  it('schedules a timed task in displayTimezone even when host OS timezone differs (#463)', async () => {
+    const prevZone = Settings.defaultZone;
+    Settings.defaultZone = 'Asia/Tokyo';
+    try {
+      PluginState.getSettings = jest.fn().mockReturnValue({
+        displayTimezone: 'America/Los_Angeles',
+        tasksIntegration: {
+          backlogDateTarget: 'scheduledDate',
+          calendarDisplayDateTarget: 'scheduledDate'
+        }
+      });
+
+      const mockInboxPropfind = `
+      <d:multistatus xmlns:d="DAV:">
+        <d:response>
+          <d:href>/caldav/user/calendar/events/task-1.ics</d:href>
+          <d:propstat>
+            <d:prop><d:getetag>"task-etag"</d:getetag></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`;
+
+      const mockIcs = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:task-1
+SUMMARY:Cross-TZ Task
+STATUS:NEEDS-ACTION
+END:VTODO
+END:VCALENDAR`;
+
+      mockObsidianFetch
+        .mockResolvedValueOnce({
+          status: 207,
+          text: () => Promise.resolve(mockInboxPropfind)
+        } as Response)
+        .mockResolvedValueOnce({
+          status: 200,
+          text: () => Promise.resolve(mockIcs)
+        } as Response)
+        .mockResolvedValueOnce({
+          status: 204,
+          statusText: 'No Content'
+        } as Response);
+
+      // 13:30 UTC == 06:30 America/Los_Angeles (PDT) == 22:30 Asia/Tokyo
+      await provider.scheduleTask('task-1', new Date('2026-06-15T13:30:00Z'), false);
+
+      const body = mockObsidianFetch.mock.calls[2][1]?.body;
+      if (typeof body !== 'string') throw new Error('Expected CalDAV PUT body to be a string');
+      expect(body).toContain('BEGIN:VTIMEZONE');
+      expect(body).toContain('TZID:America/Los_Angeles');
+      expect(body).toContain('DTSTART;TZID=America/Los_Angeles:20260615T063000');
+      expect(body).toMatch(/LAST-MODIFIED:\d{8}T\d{6}Z/);
+    } finally {
+      Settings.defaultZone = prevZone;
+    }
+  });
+
+  it('completes a backlog task with a UTC COMPLETED timestamp (#463)', async () => {
+    PluginState.getProviderRegistry = jest.fn().mockReturnValue({
+      refreshBacklogViews: jest.fn()
+    });
+    const mockInboxPropfind = `
+      <d:multistatus xmlns:d="DAV:">
+        <d:response>
+          <d:href>/caldav/user/calendar/events/task-1.ics</d:href>
+          <d:propstat>
+            <d:prop><d:getetag>"task-etag"</d:getetag></d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>`;
+
+    const mockIcs = `BEGIN:VCALENDAR
+VERSION:2.0
+BEGIN:VTODO
+UID:task-1
+SUMMARY:Backlog Task
+STATUS:NEEDS-ACTION
+END:VTODO
+END:VCALENDAR`;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(mockInboxPropfind)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 200,
+        text: () => Promise.resolve(mockIcs)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 204,
+        statusText: 'No Content'
+      } as Response);
+
+    const ok = await provider.setTaskBacklogItemComplete('task-1', true);
+    expect(ok).toBe(true);
+    const body = mockObsidianFetch.mock.calls[2][1]?.body;
+    if (typeof body !== 'string') throw new Error('Expected CalDAV PUT body to be a string');
+    expect(body).toContain('STATUS:COMPLETED');
+    expect(body).toMatch(/COMPLETED:\d{8}T\d{6}Z/);
   });
 
   it('returns a scheduled CalDAV task to the backlog by removing dates', async () => {
@@ -1391,6 +1499,70 @@ END:VCALENDAR
     await expect(provider.getEvents()).rejects.toThrow('empty ICS payload');
   });
 
+  it('sets taskSupport to none when PROPFIND reports a VEVENT-only CalDAV collection', async () => {
+    const veventOnlyPropfind = `
+      <d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+        <d:response>
+          <d:propstat>
+            <d:prop>
+              <d:resourcetype>
+                <d:collection/>
+                <c:calendar/>
+              </d:resourcetype>
+              <c:supported-calendar-component-set>
+                <c:comp name="VEVENT"/>
+              </c:supported-calendar-component-set>
+            </d:prop>
+            <d:status>HTTP/1.1 200 OK</d:status>
+          </d:propstat>
+        </d:response>
+      </d:multistatus>
+    `;
+
+    const emptyReport = `<d:multistatus xmlns:d="DAV:"></d:multistatus>`;
+
+    mockObsidianFetch
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(veventOnlyPropfind)
+      } as Response)
+      .mockResolvedValueOnce({
+        status: 207,
+        text: () => Promise.resolve(emptyReport)
+      } as Response);
+
+    expect(provider.getCapabilities().taskSupport).toBe('optional');
+    await provider.getEvents();
+    expect(provider.getCapabilities().taskSupport).toBe('none');
+  });
+
+  it('rejects creating a VEVENT override for a recurring CalDAV task instead of mixing components', async () => {
+    const recurringVTodo: OFCEvent = {
+      uid: 'vtodo-recurring-1',
+      title: 'Weekly Chore',
+      type: 'rrule',
+      allDay: true,
+      startDate: '2026-06-15',
+      endDate: null,
+      rrule: 'RRULE:FREQ=WEEKLY',
+      skipDates: [],
+      isTask: true
+    };
+    const override: OFCEvent = {
+      title: 'Weekly Chore',
+      type: 'single',
+      allDay: true,
+      date: '2026-06-22',
+      endDate: null,
+      completed: '2026-06-22T10:00:00Z'
+    };
+
+    await expect(
+      provider.createInstanceOverride(recurringVTodo, '2026-06-22', override)
+    ).rejects.toThrow('Single-instance overrides for recurring CalDAV tasks are not supported.');
+    expect(mockObsidianFetch).not.toHaveBeenCalled();
+  });
+
   it('supports create, rename/update, and delete workflow for editable events', async () => {
     const baseEvent: OFCEvent = {
       uid: 'evt-workflow-1',
@@ -1416,7 +1588,12 @@ END:VCALENDAR
       canEdit: true,
       canDelete: true,
       supportsAlarms: true,
-      ownsRecurringInstanceOverrides: true
+      supportsMultiDay: true,
+      supportsTaskMultiDay: false,
+      supportsRecurrence: true,
+      supportsRecurringTasks: false,
+      ownsRecurringInstanceOverrides: true,
+      taskSupport: 'optional'
     });
 
     const [createdEvent] = await provider.createEvent({ ...baseEvent });

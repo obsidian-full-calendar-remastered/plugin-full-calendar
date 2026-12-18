@@ -1,62 +1,27 @@
 import ical from 'ical.js';
 import { DateTime } from 'luxon';
 import { OFCEvent } from '../../../types';
-import { createOverrideVEvent } from '../../ics/formatter';
+import { createOverrideVEvent, createVEventComponent, eventToIcs } from '../../ics/formatter';
 import { parseTimezoneAwareString } from '../../../features/timezone/Timezone';
+import { recurrenceIdToMasterDate } from '../../../utils/eventTimeUtils';
+import { classifyTimezone } from '../../../utils/timezoneUtils';
+import {
+  extractICalPropertyTimezone,
+  getTzidParameter,
+  normalizeRecurrenceIdString,
+  parseVCalendar,
+  readICalRecurrenceId,
+  serializeICalendar
+} from '../../utils/icalendar';
 import { getTextProperty } from './taskParser';
+
+export { normalizeRecurrenceIdString, readICalRecurrenceId as getComponentRecurrenceId };
 
 export function getComponentUid(component: ical.Component): string {
   return getTextProperty(component, 'uid').trim();
 }
 
-export function normalizeRecurrenceIdString(value: string): string | null {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
-
-  const dt = DateTime.fromISO(trimmed, { setZone: true });
-  if (!dt.isValid) return trimmed;
-  return dt.toISO({ suppressMilliseconds: true });
-}
-
-export function getComponentRecurrenceId(component: ical.Component): string | null {
-  const prop = component.getFirstProperty('recurrence-id');
-  if (!prop) return null;
-
-  const value = prop.getFirstValue();
-  if (!(value instanceof ical.Time)) {
-    return normalizeRecurrenceIdString(String(value));
-  }
-
-  if (value.isDate) {
-    return parseTimezoneAwareString(value).toISODate();
-  }
-
-  const recurrenceProperty = prop as unknown as {
-    getParameter(name: string): string | undefined;
-  };
-  const parameterTimezone =
-    recurrenceProperty.getParameter('tzid') || recurrenceProperty.getParameter('TZID');
-  if (parameterTimezone) {
-    const zoned = DateTime.fromObject(
-      {
-        year: value.year,
-        month: value.month,
-        day: value.day,
-        hour: value.hour,
-        minute: value.minute,
-        second: value.second || 0
-      },
-      { zone: parameterTimezone }
-    );
-    if (zoned.isValid) {
-      return zoned.toISO({ suppressMilliseconds: true });
-    }
-  }
-
-  const dt = parseTimezoneAwareString(value);
-  return dt.toISO({ suppressMilliseconds: true });
-}
+const EXPLICIT_OFFSET_RE = /(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
 
 export function findVEventOverride(
   vcalendar: ical.Component,
@@ -66,21 +31,28 @@ export function findVEventOverride(
   const normalizedRecurrenceId = normalizeRecurrenceIdString(recurrenceId);
   if (!normalizedRecurrenceId) return null;
 
+  const targetHasOffset = EXPLICIT_OFFSET_RE.test(normalizedRecurrenceId);
+  const targetMillis = targetHasOffset
+    ? DateTime.fromISO(normalizedRecurrenceId, { setZone: true }).toMillis()
+    : NaN;
+
   return (
-    vcalendar
-      .getAllSubcomponents('vevent')
-      .find(
-        vevent =>
-          getComponentUid(vevent) === uid &&
-          getComponentRecurrenceId(vevent) === normalizedRecurrenceId
-      ) ?? null
+    vcalendar.getAllSubcomponents('vevent').find(vevent => {
+      if (getComponentUid(vevent) !== uid) return false;
+      const compRecId = readICalRecurrenceId(vevent);
+      if (!compRecId) return false;
+      if (compRecId === normalizedRecurrenceId) return true;
+      if (targetHasOffset && EXPLICIT_OFFSET_RE.test(compRecId)) {
+        const compMillis = DateTime.fromISO(compRecId, { setZone: true }).toMillis();
+        return Number.isFinite(compMillis) && compMillis === targetMillis;
+      }
+      return false;
+    }) ?? null
   );
 }
 
 export function removeSubcomponent(vcalendar: ical.Component, subcomponent: ical.Component): void {
-  (
-    vcalendar as unknown as { removeSubcomponent(component: ical.Component): void }
-  ).removeSubcomponent(subcomponent);
+  vcalendar.removeSubcomponent(subcomponent);
 }
 
 export function buildOverrideEventData(
@@ -102,8 +74,12 @@ export function buildOverrideEventData(
     notify: newEventData.notify !== undefined ? newEventData.notify : masterEvent.notify,
     alarms: newEventData.alarms !== undefined ? newEventData.alarms : masterEvent.alarms
   };
-  const overrideVEvent = createOverrideVEvent(overrideEventData, originalInstanceStart);
-  const persistedRecurrenceId = getComponentRecurrenceId(overrideVEvent);
+  const overrideVEvent = createOverrideVEvent(
+    overrideEventData,
+    originalInstanceStart,
+    masterEvent.timezone
+  );
+  const persistedRecurrenceId = readICalRecurrenceId(overrideVEvent);
   if (persistedRecurrenceId) {
     overrideEventData.recurrenceId = persistedRecurrenceId;
   }
@@ -124,6 +100,22 @@ export function updateRecurrenceOverrideInVCalendar(
     throw new Error('Could not find CalDAV recurrence override to update.');
   }
 
+  const masterVEvent = vcalendar
+    .getAllSubcomponents('vevent')
+    .find(
+      vevent => getComponentUid(vevent) === oldEvent.uid && readICalRecurrenceId(vevent) === null
+    );
+  const masterDtstartProp = masterVEvent?.getFirstProperty('dtstart');
+  const masterDtstartVal = masterDtstartProp?.getFirstValue();
+  const hasMasterDtstart = masterDtstartVal instanceof ical.Time;
+  const masterTimezone = hasMasterDtstart
+    ? extractICalPropertyTimezone(
+        masterDtstartProp,
+        masterDtstartVal,
+        parseTimezoneAwareString(masterDtstartVal)
+      )
+    : undefined;
+
   removeSubcomponent(vcalendar, existingOverride);
   const overrideEventData: OFCEvent = {
     ...newEvent,
@@ -131,7 +123,10 @@ export function updateRecurrenceOverrideInVCalendar(
     recurrenceId: oldEvent.recurrenceId,
     timezone: newEvent.timezone || oldEvent.timezone
   };
-  vcalendar.addSubcomponent(createOverrideVEvent(overrideEventData, oldEvent.recurrenceId));
+  const overrideVEvent = hasMasterDtstart
+    ? createOverrideVEvent(overrideEventData, oldEvent.recurrenceId, masterTimezone)
+    : createOverrideVEvent(overrideEventData, oldEvent.recurrenceId);
+  vcalendar.addSubcomponent(overrideVEvent);
 }
 
 export function deleteRecurrenceOverrideInVCalendar(
@@ -145,4 +140,83 @@ export function deleteRecurrenceOverrideInVCalendar(
   }
 
   removeSubcomponent(vcalendar, existingOverride);
+}
+
+/**
+ * Updates the master VEVENT inside an existing CalDAV VCALENDAR resource while
+ * preserving any sibling `RECURRENCE-ID` instance override VEVENTs (and VTIMEZONEs),
+ * and omitting active override dates from master `EXDATE` properties per RFC 5545 §3.8.5.1.
+ */
+export function updateRecurringMasterInVCalendar(
+  originalIcs: string,
+  oldEvent: OFCEvent,
+  newEvent: OFCEvent
+): string {
+  if (!originalIcs || !originalIcs.includes('BEGIN:VCALENDAR')) {
+    return eventToIcs(newEvent);
+  }
+
+  const vcalendar = parseVCalendar(originalIcs);
+  const targetUid = (newEvent.uid || oldEvent.uid || '').trim();
+  const vevents = vcalendar.getAllSubcomponents('vevent');
+
+  const masterTimezone = newEvent.timezone || oldEvent.timezone;
+  const overrideComponents: ical.Component[] = [];
+  const activeOverrideDates = new Set<string>();
+  const masterComponentsToRemove: ical.Component[] = [];
+
+  for (const vevent of vevents) {
+    const componentUid = getComponentUid(vevent);
+    if (targetUid && componentUid && componentUid !== targetUid) {
+      continue;
+    }
+    const recId = readICalRecurrenceId(vevent);
+    if (recId !== null) {
+      overrideComponents.push(vevent);
+      const status = getTextProperty(vevent, 'status').trim().toUpperCase();
+      if (status !== 'CANCELLED') {
+        const masterDate = recurrenceIdToMasterDate(recId, masterTimezone);
+        if (masterDate) {
+          activeOverrideDates.add(masterDate);
+        }
+      }
+    } else {
+      masterComponentsToRemove.push(vevent);
+    }
+  }
+
+  const masterForIcs: OFCEvent =
+    (newEvent.type === 'rrule' || newEvent.type === 'recurring') && activeOverrideDates.size > 0
+      ? {
+          ...newEvent,
+          uid: targetUid || newEvent.uid,
+          skipDates: (newEvent.skipDates || []).filter(d => !activeOverrideDates.has(d))
+        }
+      : {
+          ...newEvent,
+          uid: targetUid || newEvent.uid
+        };
+
+  for (const masterComp of masterComponentsToRemove) {
+    removeSubcomponent(vcalendar, masterComp);
+  }
+  for (const overrideComp of overrideComponents) {
+    removeSubcomponent(vcalendar, overrideComp);
+  }
+
+  vcalendar.addSubcomponent(createVEventComponent(masterForIcs));
+  for (const overrideComp of overrideComponents) {
+    // Keep sibling RECURRENCE-ID Windows TZIDs aligned with the normalized master DTSTART TZID.
+    const recProp = overrideComp.getFirstProperty('recurrence-id');
+    const recTzid = getTzidParameter(recProp);
+    if (recProp && recTzid) {
+      const classified = classifyTimezone(recTzid);
+      if (classified.kind === 'iana' && classified.tzid !== recTzid) {
+        recProp.setParameter('tzid', classified.tzid);
+      }
+    }
+    vcalendar.addSubcomponent(overrideComp);
+  }
+
+  return serializeICalendar(vcalendar);
 }

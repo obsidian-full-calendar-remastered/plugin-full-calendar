@@ -715,5 +715,68 @@ END:VCALENDAR`;
       }
       expect(series.skipDates).toEqual(['2026-08-11']);
     });
+
+    it('filters STATUS:CANCELLED standalone events and cancelled RECURRENCE-ID occurrences in getEventsFromICSAsync (#17)', async () => {
+      const { getEventsFromICSAsync } = await import('./ics');
+      const asyncIcs = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Test//EN',
+        'BEGIN:VEVENT',
+        'UID:cancelled-standalone',
+        'DTSTART:20260801T100000Z',
+        'DTEND:20260801T110000Z',
+        'SUMMARY:Cancelled Standalone',
+        'STATUS:CANCELLED',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:weekly-async',
+        'DTSTART:20260804T100000Z',
+        'DTEND:20260804T110000Z',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'SUMMARY:Weekly Async',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:weekly-async',
+        'RECURRENCE-ID:20260811T100000Z',
+        'DTSTART:20260811T100000Z',
+        'DTEND:20260811T110000Z',
+        'STATUS:CANCELLED',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+
+      const events = await getEventsFromICSAsync(asyncIcs);
+      expect(events).toHaveLength(1);
+      expect(events[0].type).toBe('rrule');
+      if (events[0].type === 'rrule') {
+        expect(events[0].skipDates).toEqual(['2026-08-11']);
+      }
+
+      // Evening series in negative UTC zone maps UTC RECURRENCE-ID to master local date (#H2b)
+      const eveningZoneIcs = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Test//EN',
+        'BEGIN:VEVENT',
+        'UID:la-evening',
+        'DTSTART;TZID=America/Los_Angeles:20260601T180000',
+        'DTEND;TZID=America/Los_Angeles:20260601T190000',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'SUMMARY:Evening Sync',
+        'END:VEVENT',
+        'BEGIN:VEVENT',
+        'UID:la-evening',
+        'RECURRENCE-ID:20260609T010000Z',
+        'STATUS:CANCELLED',
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const laEvents = await getEventsFromICSAsync(eveningZoneIcs);
+      expect(laEvents).toHaveLength(1);
+      if (laEvents[0].type === 'rrule') {
+        expect(laEvents[0].skipDates).toEqual(['2026-06-08']);
+      }
+    });
   });
 });

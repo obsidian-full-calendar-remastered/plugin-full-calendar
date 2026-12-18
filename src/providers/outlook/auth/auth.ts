@@ -11,6 +11,12 @@ import {
   OAuthSessionStore,
   AccountMismatchError
 } from '../../utils/oauthSessionStore';
+import {
+  UpgradeRequiredError,
+  getProxyRequestHeaders,
+  handleProxyServerNotice,
+  handleUpgradeRequiredResponse
+} from '../../utils/oauthProxyNotice';
 
 type DesktopRequest = { url?: string };
 type DesktopResponse = { writeHead: (status: number) => void; end: (body?: string) => void };
@@ -225,13 +231,26 @@ export async function exchangeCodeForToken(
   };
 
   try {
+    const headers = isCustom
+      ? { 'Content-Type': 'application/json' }
+      : getProxyRequestHeaders(plugin?.manifest?.version);
+
     const response = await requestUrl({
       method: 'POST',
       url: tokenUrl,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(body),
       throw: false
     });
+
+    if (!isCustom) {
+      if (handleUpgradeRequiredResponse('outlook', response, { interactive: true })) {
+        throw new UpgradeRequiredError(
+          `Outlook OAuth proxy requires plugin upgrade (${response.status})`
+        );
+      }
+      handleProxyServerNotice(response);
+    }
 
     if (response.status >= 400) {
       throw new Error(`Outlook token exchange failed (${response.status}): ${response.text}`);
@@ -258,7 +277,7 @@ export async function exchangeCodeForToken(
     showNotice(t('outlook.auth.success'));
   } catch (error) {
     console.error('Outlook token exchange error:', error);
-    if (!(error instanceof AccountMismatchError)) {
+    if (!(error instanceof AccountMismatchError) && !(error instanceof UpgradeRequiredError)) {
       showNotice(t('outlook.auth.failed'));
     }
   } finally {

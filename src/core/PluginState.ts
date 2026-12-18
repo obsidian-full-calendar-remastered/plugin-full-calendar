@@ -25,6 +25,9 @@ let _nonBlockingProcess:
     ) => Promise<void>)
   | null = null;
 let _displaySettingsTab: (() => void) | null = null;
+let _openSettingsCategory:
+  | ((category: 'general' | 'appearance' | 'calendars' | 'organization' | 'integrations') => void)
+  | null = null;
 let _showChangelog: (() => void) | null = null;
 let _showMilestones: (() => void) | null = null;
 let _isMobile: (() => boolean) | null = null;
@@ -180,6 +183,23 @@ export const PluginState = {
     _displaySettingsTab = displaySettingsTab;
   },
 
+  openSettingsCategory(
+    category: 'general' | 'appearance' | 'calendars' | 'organization' | 'integrations'
+  ) {
+    if (_openSettingsCategory) {
+      _openSettingsCategory(category);
+      return;
+    }
+    this.displaySettingsTab();
+  },
+  setOpenSettingsCategory(
+    openSettingsCategory: (
+      category: 'general' | 'appearance' | 'calendars' | 'organization' | 'integrations'
+    ) => void
+  ) {
+    _openSettingsCategory = openSettingsCategory;
+  },
+
   showChangelog() {
     if (!_showChangelog) throw new Error('PluginState: changelog view not initialized');
     _showChangelog();
@@ -222,6 +242,7 @@ export const PluginState = {
     _loadSettings = null;
     _nonBlockingProcess = null;
     _displaySettingsTab = null;
+    _openSettingsCategory = null;
     _showChangelog = null;
     _showMilestones = null;
     _isMobile = null;

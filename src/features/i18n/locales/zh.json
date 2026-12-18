@@ -223,7 +223,8 @@
       "createViaPlugin": "使用 Tasks 插件界面创建新任务。",
       "defaultValidation": "此任务无法安排在此日期。",
       "scheduledNoModal": "任务已安排，但无法打开 Tasks 编辑弹窗。",
-      "apiUnavailable": "Obsidian Tasks 插件 API 不可用。"
+      "apiUnavailable": "Obsidian Tasks 插件 API 不可用。",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "请先添加一个 TaskNotes 日历源，然后返回此处配置集成。",
@@ -271,7 +272,8 @@
     "createFailed": "创建事件失败。更改已撤销。",
     "deleteFailed": "删除事件失败。更改已撤销。",
     "updateFailed": "更新事件失败。更改已撤销。",
-    "movePartialSuccess": "事件移动成功，但部分子事件可能未移动。"
+    "movePartialSuccess": "事件移动成功，但部分子事件可能未移动。",
+    "tasksUnsupported": "此日历不支持任务。"
   },
   "recurEvents": {
     "promotingChildren": "正在提升 {{count}} 个子事件。",
@@ -361,10 +363,12 @@
         "label": "Enable load debug timing",
         "description": "Measure and log detailed execution timing breakdown for initial plugin startup, stage loading, and each calendar provider.",
         "viewLog": "View Load Debug Log"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "提醒",
       "enableDefault": {
         "label": "启用默认提醒",
         "description": "自动为新事件添加提醒。"
@@ -372,7 +376,8 @@
       "defaultTime": {
         "label": "默认提醒时间",
         "description": "事件前提醒分钟数（默认：10）"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "appearance": {
       "enableLivePreview": {
@@ -444,21 +449,11 @@
           "label": "显示周末",
           "description": "是否在日历中显示周末（周六和周日）"
         },
-        "hiddenDays": {
-          "label": "隐藏日期",
-          "description": "选择要从日历中隐藏的星期几",
-          "options": {
-            "showAll": "显示所有日期",
-            "hideWeekends": "隐藏周末（周日、周六）",
-            "hideSunday": "仅隐藏周日",
-            "hideSaturday": "仅隐藏周六",
-            "hideMonday": "隐藏周一",
-            "hideTuesday": "隐藏周二",
-            "hideWednesday": "隐藏周三",
-            "hideThursday": "隐藏周四",
-            "hideFriday": "隐藏周五"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "每日最大事件数（月视图）",
@@ -711,7 +706,14 @@
             "description": "Reach 1,000,000 total successful operations.",
             "target": "Target: 1,000,000 successful operations"
           }
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -887,13 +889,19 @@
         "taskNotes": "TaskNotes 集成",
         "outlook": "Outlook 日历",
         "journals": "Journals calendar",
-        "caldavTasks": "CalDAV Tasks"
+        "caldavTasks": "CalDAV Tasks",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
       },
       "linkedNotes": {
         "title": "链接笔记设置",
         "description": "配置用于创建与远程日历事件相关联的本地 Obsidian 笔记的设置。",
         "learnMore": "链接笔记指南",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "holidays": {
         "calendarName": {
@@ -938,7 +946,7 @@
       },
       "caldavTasks": {
         "title": "CalDAV Tasks",
-        "description": "Connect VTODO-compatible CalDAV task lists, including Apple Reminders.",
+        "description": "Connect VTODO-compatible CalDAV task lists (e.g. Fastmail, Nextcloud).",
         "backlogTitle": "CalDAV Tasks backlog",
         "untitledTask": "Untitled task",
         "importButton": "Add task list",
@@ -962,11 +970,12 @@
         "label": "Default calendar for new events",
         "description": "Calendar pre-selected when you create an event. Workspaces can override this.",
         "firstAvailable": "First available calendar"
-      }
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "高级分类与时间线",
-      "learnMoreLink": "这里",
       "enable": {
         "label": "启用高级分类（基于标题）",
         "description": "启用基于分类的着色并解锁时间线视图。这将修改事件笔记标题，并允许按分类进行时间线可视化。"
@@ -998,7 +1007,9 @@
       "copyName": "{{name}} 副本"
     },
     "quickStart": {
-      "description": "要开始，请使用 \"Manage calendars\" 部分中的 \"+\" 按钮添加日历来源。"
+      "description": "要开始，请使用 \"Manage calendars\" 部分中的 \"+\" 按钮添加日历来源。",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "日",
@@ -1007,7 +1018,11 @@
       "list": "列表",
       "threeDays": "3天",
       "timelineWeek": "时间线周",
-      "timelineDay": "时间线日"
+      "timelineDay": "时间线日",
+      "multiWeek": "多周（滚动网格）",
+      "multiDay": "多天（滚动时间网格）",
+      "multiList": "多周 / 多天列表",
+      "timelineMulti": "时间线（多周 / 多天）"
     },
     "weekdays": {
       "sunday": "周日",
@@ -1097,7 +1112,8 @@
         "description": "Choose how Full Calendar writes time into Tasks lines.",
         "standard": "Standard format",
         "dayPlanner": "Day Planner Format"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "tasknotesIntegration": {
       "title": "TaskNotes 集成",
@@ -1274,7 +1290,6 @@
       "keychainMissing": "Keychain credentials missing on this device"
     },
     "breakTimer": {
-      "title": "Break Timer",
       "enable": {
         "label": "Enable break timer",
         "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
@@ -1290,12 +1305,43 @@
       "duration": {
         "label": "Break duration (seconds)",
         "description": "How long the break overlay stays on screen."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "LLM and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -1332,7 +1378,9 @@
         "detailsNotFound": "未找到事件详情。",
         "parentNotFound": "无法找到父重复事件。",
         "updateError": "更新事件时出错：{{message}}",
-        "deleteError": "删除事件时出错：{{message}}"
+        "deleteError": "删除事件时出错：{{message}}",
+        "startTimeRequired": "请为定时事件输入开始时间。",
+        "endBeforeStart": "结束日期和时间不能早于开始日期和时间。"
       },
       "confirmations": {
         "editParentTitle": "编辑父事件？",
@@ -1361,7 +1409,9 @@
           "label": "在日历中"
         },
         "date": {
-          "label": "日期"
+          "label": "日期",
+          "startLabel": "开始日期",
+          "endLabel": "结束日期"
         },
         "time": {
           "label": "时间"
@@ -1369,7 +1419,7 @@
         "options": {
           "label": "选项",
           "allDay": "全天",
-          "isTask": "是任务",
+          "isTask": "任务",
           "completed": "已完成"
         },
         "notification": {
@@ -1389,7 +1439,8 @@
             "daily": "每日",
             "weekly": "每周",
             "monthly": "每月",
-            "yearly": "每年"
+            "yearly": "每年",
+            "custom": "自定义 (RRULE)"
           },
           "repeatEvery": "每",
           "day": "天",
@@ -1421,10 +1472,16 @@
         }
       },
       "tooltips": {
+        "task": "为此事件添加复选框，以便作为任务跟踪和标记完成。",
+        "taskOnlyCalendar": "此日历中的条目始终为任务并带有完成复选框。",
+        "tasksUnsupportedOnCalendar": "此日历不支持任务。将此项目移至此处将移除其任务复选框和完成状态。",
+        "googleTaskRecurrence": "Google Tasks 仅支持单次（非重复）任务。",
         "recurringTaskCompletion": "重复任务的完成状态可以在日历视图中切换单个实例。",
         "dailyNoteRecurring": "日记不支持重复事件。请改用 \"Full Note\" 日历。",
         "inheritedProperty": "此属性是继承的。点击编辑父重复事件。",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported."
+        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "endDate": "此事件的结束日期（单日事件默认与开始日期相同）。",
+        "recurringEndDate": "每次重复事件的结束日期（如需结束整个重复系列，请使用“高级选项”中的“结束重复”）。"
       }
     },
     "deleteRecurring": {
@@ -1586,7 +1643,28 @@
           "options": {
             "useDefault": "Use global default"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "显示周数",
+          "description": "多周视图中连续显示的周数",
+          "weeksOption": "{{count}} 周"
+        },
+        "multiDayCount": {
+          "label": "滚动显示天数",
+          "description": "多天时间网格中连续显示的天数",
+          "daysOption": "{{count}} 天"
+        },
+        "listSpan": {
+          "label": "列表跨度",
+          "description": "滚动列表视图中显示的时间跨度",
+          "weeksOption": "周",
+          "daysOption": "天"
+        },
+        "timelineSpan": {
+          "label": "时间线跨度",
+          "description": "滚动时间线视图中显示的时间跨度"
+        },
+        "spanResetTooltip": "清除滚动跨度覆盖"
       },
       "calendarTypes": {
         "local": "本地：",
@@ -1713,7 +1791,9 @@
       "waitingModalTitle": "Waiting for Authentication",
       "waitingModalDesc": "Obsidian is waiting for you to complete the authentication in your browser. Once completed, this window will close automatically.",
       "waitingModalCancel": "Cancel",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Google 账户",
     "customCredentials": {
@@ -1852,7 +1932,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "时间线 ({{count}}周)",
+      "timelineMultiDaysOption": "时间线 ({{count}}天)",
+      "multiWeekOption": "{{count}} 周",
+      "multiDayOption": "{{count}} 天",
+      "multiListWeeksOption": "列表 ({{count}}周)",
+      "multiListDaysOption": "列表 ({{count}}天)",
+      "jumpBackward": "向后跳转",
+      "jumpForward": "向前跳转",
+      "units": {
+        "day": "天",
+        "days": "天",
+        "week": "周",
+        "weeks": "周",
+        "month": "月",
+        "months": "个月",
+        "year": "年",
+        "years": "年"
+      },
+      "navHints": {
+        "prev": "上一{{unit}}",
+        "next": "下一{{unit}}",
+        "jumpBack": "后退 {{count}} {{unit}}",
+        "jumpForward": "前进 {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"
@@ -1893,7 +1997,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -1917,7 +2020,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "api": {
@@ -1961,7 +2072,8 @@
       "patSuccessCopy": "Copy",
       "patSuccessCopied": "Copied!",
       "patSuccessClose": "I have copied the token",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2028,7 +2140,9 @@
       "failed": "连接 Outlook 帐户失败。请检查开发者控制台以获取详细信息。",
       "callbackSuccess": "身份验证成功！请返回 Obsidian。",
       "callbackFailed": "身份验证失败。请检查 Obsidian 控制台并重试。",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Outlook 帐户",
     "docs": {
@@ -2107,7 +2221,10 @@
       "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
       "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
       "cleanupGistLink": "GitHub Gists Dashboard.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Share Availability",
@@ -2381,9 +2498,9 @@
       "prevProposal": "Previous proposal",
       "nextProposal": "Next proposal",
       "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} AI proposals",
+      "pendingCount": "{{count}} LLM proposals",
       "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 AI proposal",
+      "pendingCountSingle": "1 LLM proposal",
       "rejectBatch": "Reject batch",
       "badgeNew": "+ New",
       "badgeSkipped": "Skipped",
@@ -2398,7 +2515,7 @@
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",
       "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & AI plans",
+      "pricingPlans": "Pricing & LLM plans",
       "entitlementCtaOr": " or use ",
       "byok": "BYOK",
       "entitlementCtaSuffix": " (free forever).",
@@ -2423,7 +2540,7 @@
     },
     "managed": {
       "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.",
+      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
       "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
@@ -2458,7 +2575,7 @@
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
         "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
-        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.",
+        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
         "activateAndContinue": "Activate key and continue",
@@ -2473,7 +2590,10 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
-      }
+      },
+      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
     }
   }
 }

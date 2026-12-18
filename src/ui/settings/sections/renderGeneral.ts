@@ -9,21 +9,32 @@ import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs } from '../docsLinks';
-import { renderWeatherSettings } from '../../../features/weather/WeatherSettings';
 import { showLoadDebugLogModal } from '../../modals/showLoadDebugLogModal';
+import { getMilestoneCards } from '../../../features/milestones/milestones';
+import {
+  WEEKDAY_FULL_KEYS,
+  appendStatusBadge,
+  attachSearchKeywords,
+  createSettingsCard
+} from '../settingUiHelpers';
 
 const INITIAL_VIEW_OPTIONS = {
   DESKTOP: {
     timeGridDay: 'settings.viewOptions.day',
     timeGridWeek: 'settings.viewOptions.week',
+    timeGridMultiDay: 'settings.viewOptions.multiDay',
     dayGridMonth: 'settings.viewOptions.month',
-    listWeek: 'settings.viewOptions.list'
+    dayGridMultiWeek: 'settings.viewOptions.multiWeek',
+    listWeek: 'settings.viewOptions.list',
+    listMulti: 'settings.viewOptions.multiList'
   },
   MOBILE: {
     dayGridMonth: 'settings.viewOptions.month',
     timeGrid3Days: 'settings.viewOptions.threeDays',
     timeGridDay: 'settings.viewOptions.day',
-    listWeek: 'settings.viewOptions.list'
+    timeGridMultiDay: 'settings.viewOptions.multiDay',
+    listWeek: 'settings.viewOptions.list',
+    listMulti: 'settings.viewOptions.multiList'
   }
 };
 
@@ -36,14 +47,21 @@ export function renderGeneralSettings(
   if (PluginState.getSettings().enableAdvancedCategorization) {
     desktopViewOptions['resourceTimelineWeek'] = 'settings.viewOptions.timelineWeek';
     desktopViewOptions['resourceTimelineDay'] = 'settings.viewOptions.timelineDay';
+    desktopViewOptions['resourceTimelineMulti'] = 'settings.viewOptions.timelineMulti';
   }
 
-  new Setting(containerEl)
+  // Card 1: Core default views & interactions (unheaded top card)
+  const coreCard = createSettingsCard(containerEl);
+
+  new Setting(coreCard.itemsEl)
     .setName(t('settings.general.desktopInitialView.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.desktopInitialView.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' },
-        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#interaction-ui'
+        },
+        { text: t('global.docs.viewsGuide'), path: 'user/views/#view-and-analysis-matrix' }
       ])
     )
     .addDropdown(dropdown => {
@@ -57,12 +75,18 @@ export function renderGeneralSettings(
       });
     });
 
-  new Setting(containerEl)
+  new Setting(coreCard.itemsEl)
     .setName(t('settings.general.mobileInitialView.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.mobileInitialView.description'), [
-        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config' },
-        { text: t('global.docs.viewsGuide'), path: 'user/views/' }
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#interaction-ui'
+        },
+        {
+          text: t('global.docs.interactionsAndGestures'),
+          path: 'user/features/interactions/#mobile-navigation-gesture-handling'
+        }
       ])
     )
     .addDropdown(dropdown => {
@@ -76,15 +100,140 @@ export function renderGeneralSettings(
       });
     });
 
-  new Setting(containerEl)
-    .setName(t('settings.general.displayTimezone.label'))
+  new Setting(coreCard.itemsEl)
+    .setName(t('settings.general.clickToCreateEvent.label'))
     .setDesc(
-      createDescWithDocs(t('settings.general.displayTimezone.description'), [
-        { text: t('global.docs.timezoneSupport'), path: 'user/events/timezones' }
+      createDescWithDocs(t('settings.general.clickToCreateEvent.description'), [
+        {
+          text: t('global.docs.interactionsAndGestures'),
+          path: 'user/features/interactions/#mouse-and-trackpad'
+        },
+        { text: t('global.docs.eventManagement'), path: 'user/events/manage/' }
+      ])
+    )
+    .addToggle(toggle => {
+      toggle.setValue(PluginState.getSettings().clickToCreateEventFromMonthView);
+      toggle.onChange(async val => {
+        PluginState.getSettings().clickToCreateEventFromMonthView = val;
+        await PluginState.saveSettings();
+      });
+    });
+
+  new Setting(coreCard.itemsEl)
+    .setName(t('settings.general.openDailyNoteOnDateClick.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.openDailyNoteOnDateClick.description'), [
+        {
+          text: t('settings.calendars.docs.dailyNote'),
+          path: 'user/calendars/dailynote/#navigation-to-daily-notes'
+        },
+        {
+          text: t('global.docs.interactionsAndGestures'),
+          path: 'user/features/interactions/#date-links-and-daily-notes'
+        }
+      ])
+    )
+    .addToggle(toggle => {
+      toggle.setValue(PluginState.getSettings().openDailyNoteOnDateClick);
+      toggle.onChange(async val => {
+        PluginState.getSettings().openDailyNoteOnDateClick = val;
+        await PluginState.saveSettings();
+      });
+    });
+
+  // Card 2: Time & regional format (unified locale card)
+  const regionalCard = createSettingsCard(containerEl, {
+    heading: t('settings.general.timeAndRegionalTitle')
+  });
+
+  new Setting(regionalCard.itemsEl)
+    .setName(t('settings.appearance.firstDay.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.firstDay.description'), [
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config/#time-dates' }
       ])
     )
     .addDropdown(dropdown => {
-      const timezones = Intl.supportedValuesOf('timeZone'); // ['Europe/Bucharest', 'Europe/Zagreb'];
+      WEEKDAY_FULL_KEYS.forEach((dayKey, code) => {
+        dropdown.addOption(code.toString(), t(dayKey));
+      });
+      dropdown.setValue(PluginState.getSettings().firstDay.toString());
+      dropdown.onChange(async codeAsString => {
+        PluginState.getSettings().firstDay = Number(codeAsString);
+        await PluginState.saveSettings();
+      });
+    });
+
+  new Setting(regionalCard.itemsEl)
+    .setName(t('settings.appearance.timeFormat24h.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.timeFormat24h.description'), [
+        { text: t('global.docs.displayAndBehavior'), path: 'user/settings/fc_config/#time-dates' }
+      ])
+    )
+    .addToggle(toggle => {
+      toggle.setValue(PluginState.getSettings().timeFormat24h);
+      toggle.onChange(async val => {
+        PluginState.getSettings().timeFormat24h = val;
+        await PluginState.saveSettings();
+      });
+    });
+
+  new Setting(regionalCard.itemsEl)
+    .setName(t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.label'))
+    .setDesc(
+      createDescWithDocs(
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.description'),
+        [
+          {
+            text: t('global.docs.displayAndBehavior'),
+            path: 'user/settings/fc_config/#interaction-ui'
+          }
+        ]
+      )
+    )
+    .addDropdown(dropdown => {
+      dropdown.addOption(
+        'ddmm-day',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.ddmmDay')
+      );
+      dropdown.addOption(
+        'mmdd-day',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.mmddDay')
+      );
+      dropdown.addOption(
+        'day-ddmm',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.dayDdmm')
+      );
+      dropdown.addOption(
+        'day-mmdd',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.dayMmdd')
+      );
+      dropdown.addOption(
+        'ddmmyyyy-day',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.ddmmyyyyDay')
+      );
+      dropdown.addOption(
+        'mmddyyyy-day',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.mmddyyyyDay')
+      );
+
+      dropdown.setValue(PluginState.getSettings().timeGridDayHeaderFormat || 'day-mmdd');
+      dropdown.onChange(async value => {
+        PluginState.getSettings().timeGridDayHeaderFormat = value;
+        await PluginState.saveSettings();
+      });
+    });
+
+  new Setting(regionalCard.itemsEl)
+    .setName(t('settings.general.displayTimezone.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.displayTimezone.description'), [
+        { text: t('global.docs.timezoneSupport'), path: 'user/events/timezones/#display-timezone' }
+      ])
+    )
+    .addDropdown(dropdown => {
+      const timezones = Intl.supportedValuesOf('timeZone');
       timezones.forEach(tz => {
         dropdown.addOption(tz, tz);
       });
@@ -97,50 +246,62 @@ export function renderGeneralSettings(
         await PluginState.saveSettings();
       });
     });
+}
 
-  new Setting(containerEl)
-    .setName(t('settings.general.clickToCreateEvent.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.general.clickToCreateEvent.description'), [
-        { text: t('global.docs.interactionsAndGestures'), path: 'user/features/interactions' },
-        { text: t('global.docs.eventManagement'), path: 'user/events/manage' }
-      ])
-    )
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().clickToCreateEventFromMonthView);
-      toggle.onChange(async val => {
-        PluginState.getSettings().clickToCreateEventFromMonthView = val;
-        await PluginState.saveSettings();
-      });
-    });
+export function renderAboutAndDiagnostics(
+  containerEl: HTMLElement,
+  plugin: FullCalendarPlugin
+): void {
+  const aboutCard = createSettingsCard(containerEl, {
+    heading: t('settings.general.aboutAndDiagnosticsTitle')
+  });
 
-  new Setting(containerEl)
-    .setName(t('settings.general.openDailyNoteOnDateClick.label'))
-    .setDesc(
-      createDescWithDocs(t('settings.general.openDailyNoteOnDateClick.description'), [
-        { text: t('settings.calendars.docs.dailyNote'), path: 'user/calendars/dailynote' }
-      ])
-    )
-    .addToggle(toggle => {
-      toggle.setValue(PluginState.getSettings().openDailyNoteOnDateClick);
-      toggle.onChange(async val => {
-        PluginState.getSettings().openDailyNoteOnDateClick = val;
-        await PluginState.saveSettings();
-      });
-    });
-
-  new Setting(containerEl)
+  // 1. Diagnostics first
+  const debugSetting = new Setting(aboutCard.itemsEl)
     .setName(t('settings.general.loadDebugTiming.label'))
-    .setDesc(t('settings.general.loadDebugTiming.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.loadDebugTiming.description'), [
+        {
+          text: t('global.docs.troubleshooting'),
+          path: 'user/guides/troubleshooting/#slow-startup-profiling'
+        }
+      ])
+    )
     .addButton(button => {
       button.setButtonText(
         t('settings.general.loadDebugTiming.viewLog') || 'Run & view load debug benchmark'
       );
       button.onClick(() => {
-        void showLoadDebugLogModal(_plugin.app);
+        void showLoadDebugLogModal(plugin.app);
       });
     });
+  attachSearchKeywords(debugSetting, ['benchmark', 'startup', 'performance', 'timing', 'profiler']);
 
-  // Render modular Weather Settings
-  renderWeatherSettings(containerEl, _plugin, _rerender);
+  // 2. Milestones second
+  const cards = getMilestoneCards();
+  const unlockedCount = cards.filter(c => c.unlocked).length;
+  const milestonesSetting = new Setting(aboutCard.itemsEl)
+    .setName(t('settings.appearance.milestones.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.milestones.description'), [
+        { text: t('global.docs.milestonesGuide'), path: 'user/features/milestones/' }
+      ])
+    )
+    .addExtraButton(button => {
+      button
+        .setIcon('gear')
+        .setTooltip(t('settings.appearance.milestones.openButton'))
+        .onClick(() => {
+          PluginState.showMilestones();
+        });
+    });
+  appendStatusBadge(
+    milestonesSetting,
+    t('settings.appearance.milestones.statusSummary', {
+      unlocked: unlockedCount,
+      total: cards.length
+    }),
+    unlockedCount > 0 ? 'success' : 'muted'
+  );
+  attachSearchKeywords(milestonesSetting, ['milestones', 'achievements', 'progress', 'trophies']);
 }

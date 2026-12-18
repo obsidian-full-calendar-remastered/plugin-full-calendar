@@ -11,7 +11,14 @@ import {
   replaceFrontmatter,
   parseFrontmatterWithFallback
 } from './frontmatter';
-import { CalendarProvider, CalendarProviderCapabilities, SyncKeyProvider } from '../Provider';
+import {
+  CalendarProvider,
+  CalendarProviderCapabilities,
+  InPlaceRelocatableProvider,
+  RelocateEventOptions,
+  RelocationRollbackFailedError,
+  SyncKeyProvider
+} from '../Provider';
 import { EventHandle, FCReactComponent, ProviderConfigContext } from '../typesProvider';
 import { FullNoteProviderConfig } from './typesLocal';
 import { ObsidianInterface } from '../../ObsidianAdapter';
@@ -21,6 +28,8 @@ import {
   extractCleanTitleFromBasename,
   filenameForEvent,
   findUniquePath,
+  normalizeLinkedNotesDirectory,
+  stripUniqueSuffix,
   waitForFileAtPath,
   waitForMetadataWithTimeout
 } from '../utils/noteUtils';
@@ -28,6 +37,13 @@ import { FrontmatterCardDecorator } from './codemirror/FrontmatterCardDecorator'
 import { LivePreviewDecorator } from '../../features/livepreview/LivePreviewDecorator';
 import { TemplateEngine } from '../../features/linked-notes/TemplateEngine';
 import { yieldToMainThread } from '../../utils/async';
+import {
+  collectMarkdownFilesInFolder,
+  isMarkdownFile,
+  isPathInFolder,
+  normalizeFolderPrefix,
+  normalizeVaultPath
+} from '../../utils/vaultPathUtils';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
 
 export type EditableEventResponse = [OFCEvent, EventLocation | null];
@@ -63,6 +79,10 @@ const areFieldValuesEqual = (a: unknown, b: unknown): boolean => {
     return true;
   }
 
+  if ((a === null || a === undefined) && (b === null || b === undefined)) {
+    return true;
+  }
+
   if (a === null || b === null || a === undefined || b === undefined) {
     return false;
   }
@@ -78,27 +98,87 @@ const areFieldValuesEqual = (a: unknown, b: unknown): boolean => {
   return false;
 };
 
+const IGNORED_FRONTMATTER_DIFF_KEYS = new Set<keyof OFCEvent>(['uid', 'id', 'caldavHref', 'etag']);
+
+const isEffectiveEventTask = (event: OFCEvent): boolean =>
+  event.type === 'single'
+    ? Boolean(event.isTask || (event.completed !== undefined && event.completed !== null))
+    : Boolean(event.isTask);
+
 const getChangedFrontmatterFields = (
   oldEventData: OFCEvent,
   newEventData: OFCEvent
 ): Partial<OFCEvent> => {
   const changed: Record<string, unknown> = {};
+  const oldWasTask = isEffectiveEventTask(oldEventData);
+  const newIsTask = isEffectiveEventTask(newEventData);
   const keys = new Set<keyof OFCEvent>([
     ...(Object.keys(oldEventData) as (keyof OFCEvent)[]),
     ...(Object.keys(newEventData) as (keyof OFCEvent)[])
   ]);
 
   keys.forEach(key => {
-    if (key === 'uid') {
+    if (IGNORED_FRONTMATTER_DIFF_KEYS.has(key)) {
+      return;
+    }
+
+    if (key === 'isTask') {
+      if (!newIsTask) {
+        if (oldWasTask) {
+          changed.isTask = undefined;
+        }
+        return;
+      }
+      if (newEventData.type === 'single') {
+        if (!oldWasTask) {
+          changed.isTask = undefined;
+        }
+        return;
+      }
+      if (!oldWasTask || oldEventData.type === 'single') {
+        changed.isTask = true;
+      }
+      return;
+    }
+
+    if (
+      (key as string) === 'completed' &&
+      oldEventData.type === 'single' &&
+      newEventData.type === 'single' &&
+      oldWasTask &&
+      newIsTask &&
+      oldEventData.completed === undefined &&
+      newEventData.completed === false
+    ) {
+      return;
+    }
+
+    if (
+      key === 'endDate' &&
+      oldEventData.type === 'single' &&
+      newEventData.type === 'single' &&
+      oldEventData.endDate === oldEventData.date &&
+      !newEventData.endDate &&
+      oldEventData.date === newEventData.date
+    ) {
       return;
     }
 
     const oldValue = oldEventData[key];
     const newValue = newEventData[key];
     if (!areFieldValuesEqual(oldValue, newValue)) {
-      changed[key as string] = newValue;
+      changed[key as string] = key === 'type' && newValue === 'single' ? undefined : newValue;
     }
   });
+
+  if (PluginState.getSettings().enableAdvancedCategorization && 'title' in changed) {
+    if (newEventData.category === undefined) {
+      changed.category = undefined;
+    }
+    if (newEventData.subCategory === undefined) {
+      changed.subCategory = undefined;
+    }
+  }
 
   return changed;
 };
@@ -125,7 +205,9 @@ const FullNoteConfigWrapper: React.FC<FullNoteConfigProps> = props => {
 // Provider Implementation
 // =================================================================================================
 
-export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig>, SyncKeyProvider {
+export class FullNoteProvider
+  implements CalendarProvider<FullNoteProviderConfig>, SyncKeyProvider, InPlaceRelocatableProvider
+{
   // Static metadata for registry
   static readonly type = 'local';
   static readonly displayName = 'Local Notes';
@@ -134,6 +216,7 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     return FullNoteConfigWrapper;
   }
 
+  private static pendingDiskReadPaths = new Set<string>();
   private app: ObsidianInterface;
   private plugin: FullCalendarPlugin;
   private source: FullNoteProviderConfig;
@@ -178,7 +261,13 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
   }
 
   getCapabilities(): CalendarProviderCapabilities {
-    return { canCreate: true, canEdit: true, canDelete: true };
+    return {
+      canCreate: true,
+      canEdit: true,
+      canDelete: true,
+      supportsMultiDay: true,
+      taskSupport: 'optional'
+    };
   }
 
   getEventHandle(event: OFCEvent): EventHandle | null {
@@ -189,30 +278,36 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
 
     // Fallback for legacy events or events created in-memory that haven't been saved yet.
     const filename = filenameForEvent(event, PluginState.getSettings());
-    const path = normalizePath(`${this.source.directory}/${filename}`);
+    const dir = normalizeFolderPrefix(this.source.directory || '');
+    const path = normalizePath(dir ? `${dir}/${filename}` : filename);
     return { persistentId: path };
   }
 
   computeSyncKey(event: OFCEvent): string {
     if (event.uid) return event.uid;
     const filename = filenameForEvent(event, PluginState.getSettings());
-    return normalizePath(`${this.source.directory}/${filename}`);
+    const dir = normalizeFolderPrefix(this.source.directory || '');
+    return normalizePath(dir ? `${dir}/${filename}` : filename);
   }
 
   public isFileRelevant(file: TFile): boolean {
-    const directory = normalizePath(this.source.directory || '');
-    if (!directory || directory === '/' || directory === '.') {
-      return true;
+    if (!isMarkdownFile(file)) {
+      return false;
     }
-    return file.path.startsWith(`${directory}/`);
+    return isPathInFolder(file.path, this.source.directory || '');
   }
 
   public async getEventsInFile(file: TFile): Promise<EditableEventResponse[]> {
     const metadata = await waitForMetadataWithTimeout(this.app, file);
     let frontmatter: Record<string, unknown> | null =
       (metadata?.frontmatter as Record<string, unknown>) || null;
+    const normalizedFilePath = normalizeVaultPath(file.path);
+    const mustReadDisk = Boolean(
+      normalizedFilePath && FullNoteProvider.pendingDiskReadPaths.has(normalizedFilePath)
+    );
 
     if (
+      mustReadDisk ||
       !frontmatter ||
       !frontmatter.title ||
       (!frontmatter.date &&
@@ -225,10 +320,30 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
         const page = await this.app.read(file);
         const fallbackFm = parseFrontmatterWithFallback(page);
         if (fallbackFm) {
-          frontmatter = {
-            ...(frontmatter || {}),
-            ...fallbackFm
-          };
+          if (mustReadDisk) {
+            const cacheMatchesDisk =
+              Boolean(frontmatter) &&
+              Object.entries(fallbackFm).every(([k, v]) =>
+                areFieldValuesEqual(frontmatter?.[k], v)
+              ) &&
+              Object.keys(frontmatter || {})
+                .filter(k => k !== 'position')
+                .every(
+                  k => k in fallbackFm && areFieldValuesEqual(frontmatter?.[k], fallbackFm[k])
+                );
+            if (cacheMatchesDisk) {
+              FullNoteProvider.pendingDiskReadPaths.delete(normalizedFilePath);
+            }
+            frontmatter = fallbackFm;
+          } else {
+            frontmatter = {
+              ...(frontmatter || {}),
+              ...fallbackFm
+            };
+          }
+        } else if (mustReadDisk) {
+          FullNoteProvider.pendingDiskReadPaths.delete(normalizedFilePath);
+          frontmatter = null;
         }
       } catch (err) {
         console.warn(
@@ -262,7 +377,9 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     const formatFrontmatterDate = (val: unknown): string => {
       if (typeof val === 'string') return val.trim();
       if (typeof val === 'number' || typeof val === 'boolean') return `${val}`.trim();
-      if (val instanceof Date) return val.toISOString();
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
       return '';
     };
 
@@ -272,7 +389,7 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     const isTaskInferred =
       Boolean(frontmatter.isTask) ||
       Boolean(frontmatter.task) ||
-      frontmatter.completed !== undefined ||
+      (frontmatter.completed !== undefined && frontmatter.completed !== null) ||
       frontmatter.due !== undefined ||
       frontmatter.scheduled !== undefined;
 
@@ -298,25 +415,15 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
 
   async getEvents(_range?: { start: Date; end: Date }): Promise<EditableEventResponse[]> {
     return LoadDebugProfiler.withContext('Full Note Sync', async () => {
-      const eventFolder = this.app.getAbstractFileByPath(this.source.directory);
+      const normalizedDir = normalizeFolderPrefix(this.source.directory || '');
+      const lookupDir = normalizedDir || '/';
+      const eventFolder = this.app.getAbstractFileByPath(lookupDir);
       if (!eventFolder || !(eventFolder instanceof TFolder)) {
         return [];
       }
 
-      const collectFiles = (folder: TFolder): TFile[] => {
-        const result: TFile[] = [];
-        for (const child of folder.children) {
-          if (child instanceof TFile) {
-            result.push(child);
-          } else if (child instanceof TFolder) {
-            result.push(...collectFiles(child));
-          }
-        }
-        return result;
-      };
-
       const events: EditableEventResponse[] = [];
-      const files = collectFiles(eventFolder);
+      const files = collectMarkdownFilesInFolder(eventFolder);
       const BATCH_SIZE = 15;
 
       for (let i = 0; i < files.length; i += BATCH_SIZE) {
@@ -342,6 +449,10 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
   }
 
   async createEvent(event: OFCEvent): Promise<[OFCEvent, EventLocation]> {
+    const normalizedDir = normalizeLinkedNotesDirectory(this.source.directory);
+    if (normalizedDir && normalizedDir !== '/' && !this.app.getAbstractFileByPath(normalizedDir)) {
+      await this.app.ensureFolderExists?.(normalizedDir);
+    }
     const baseFilename = basenameFromEvent(event, PluginState.getSettings());
     const path = findUniquePath(this.app, this.source.directory, baseFilename);
 
@@ -361,45 +472,243 @@ export class FullNoteProvider implements CalendarProvider<FullNoteProviderConfig
     return [finalEvent, { file, lineNumber: undefined }];
   }
 
+  canRelocateFrom(sourceProvider: CalendarProvider<unknown>): boolean {
+    return sourceProvider instanceof FullNoteProvider;
+  }
+
+  onCacheReset(): void {
+    FullNoteProvider.pendingDiskReadPaths.clear();
+  }
+
+  private markPendingDiskRead(filePath: string): void {
+    const normalized = normalizeVaultPath(filePath);
+    if (!normalized) {
+      return;
+    }
+    if (FullNoteProvider.pendingDiskReadPaths.size >= 256) {
+      const oldest = FullNoteProvider.pendingDiskReadPaths.values().next().value;
+      if (oldest) {
+        FullNoteProvider.pendingDiskReadPaths.delete(oldest);
+      }
+    }
+    FullNoteProvider.pendingDiskReadPaths.add(normalized);
+  }
+
+  private async applyFileMoveAndFrontmatterDiff(
+    handle: EventHandle,
+    oldEventData: OFCEvent,
+    newEventData: OFCEvent,
+    forceTargetDirectory: boolean,
+    sourceProvider?: CalendarProvider<unknown>,
+    options?: RelocateEventOptions
+  ): Promise<EventLocation> {
+    const originalFile =
+      this.app.getFileByPath(handle.persistentId) ??
+      (handle.location?.path ? this.app.getFileByPath(handle.location.path) : null);
+    if (!originalFile) {
+      throw new Error(`File ${handle.persistentId} not found.`);
+    }
+
+    const resolvedOldPath = originalFile.path || handle.persistentId;
+
+    // Determine if the event's core identifiers (which make up the filename) have changed.
+    const oldBaseFilename = basenameFromEvent(oldEventData, PluginState.getSettings());
+    const newBaseFilename = basenameFromEvent(newEventData, PluginState.getSettings());
+    const basenameChanged = oldBaseFilename !== newBaseFilename;
+
+    const normalizedOldPath = normalizePath(resolvedOldPath);
+    const lastSlash = normalizedOldPath.lastIndexOf('/');
+    const currentDir = lastSlash >= 0 ? normalizedOldPath.slice(0, lastSlash) : '';
+
+    let finalPath = resolvedOldPath;
+    let fileToRewrite = originalFile;
+
+    if (options?.exactTargetPersistentId) {
+      const exactPath = normalizePath(options.exactTargetPersistentId);
+      const exactSlash = exactPath.lastIndexOf('/');
+      const exactDir = exactSlash >= 0 ? exactPath.slice(0, exactSlash) : '';
+      if (exactPath !== normalizedOldPath) {
+        if (exactDir && !this.app.getAbstractFileByPath(exactDir)) {
+          await this.app.ensureFolderExists?.(exactDir);
+        }
+        const exactBasename = stripUniqueSuffix(
+          (exactPath.split('/').pop() || '').replace(/\.md$/i, '')
+        );
+        finalPath = !this.app.getAbstractFileByPath(exactPath)
+          ? exactPath
+          : findUniquePath(this.app, exactDir, exactBasename || newBaseFilename);
+      }
+    } else {
+      const rawTargetDir = normalizeLinkedNotesDirectory(this.source.directory);
+      const normalizedTargetDir = !rawTargetDir || rawTargetDir === '/' ? '' : rawTargetDir;
+      const rawSourceDir =
+        sourceProvider instanceof FullNoteProvider
+          ? normalizeLinkedNotesDirectory(sourceProvider.source.directory)
+          : '';
+      const normalizedSourceDir = !rawSourceDir || rawSourceDir === '/' ? '' : rawSourceDir;
+      const isSharedConfiguredDir =
+        forceTargetDirectory &&
+        sourceProvider instanceof FullNoteProvider &&
+        normalizedSourceDir === normalizedTargetDir;
+      const effectiveTargetDir =
+        !forceTargetDirectory || isSharedConfiguredDir ? currentDir : normalizedTargetDir;
+      const isMovingAcrossDirectories = effectiveTargetDir !== currentDir;
+
+      if (basenameChanged || isMovingAcrossDirectories) {
+        const cleanOriginalBasename = isMovingAcrossDirectories
+          ? stripUniqueSuffix(originalFile.basename)
+          : originalFile.basename;
+        const targetBaseFilename = basenameChanged
+          ? newBaseFilename
+          : cleanOriginalBasename || newBaseFilename;
+        const prefix = effectiveTargetDir ? `${effectiveTargetDir}/` : '';
+        const directCandidatePath = normalizePath(`${prefix}${targetBaseFilename}.md`);
+
+        if (normalizedOldPath !== directCandidatePath) {
+          if (effectiveTargetDir && !this.app.getAbstractFileByPath(effectiveTargetDir)) {
+            await this.app.ensureFolderExists?.(effectiveTargetDir);
+          }
+          finalPath = findUniquePath(this.app, effectiveTargetDir, targetBaseFilename);
+        }
+      }
+    }
+
+    const oldWasTask = isEffectiveEventTask(oldEventData);
+    const newIsTask = isEffectiveEventTask(newEventData);
+    const taskCleared = oldWasTask && !newIsTask;
+    const changedFields = getChangedFrontmatterFields(oldEventData, newEventData);
+    const needsRewrite = Object.keys(changedFields).length > 0 || taskCleared;
+
+    if (finalPath !== resolvedOldPath) {
+      await this.app.rename(originalFile, finalPath);
+    }
+
+    try {
+      if (finalPath !== resolvedOldPath) {
+        const renamedFile =
+          normalizePath(originalFile.path) === normalizePath(finalPath)
+            ? originalFile
+            : await waitForFileAtPath(this.app, finalPath);
+        if (!renamedFile) {
+          throw new Error(`File ${finalPath} not found after rename.`);
+        }
+        fileToRewrite = renamedFile;
+      }
+
+      if (needsRewrite) {
+        this.markPendingDiskRead(finalPath);
+        await this.app.rewrite(fileToRewrite, page => {
+          const effectiveChanges: Record<string, unknown> = { ...changedFields };
+          const rawFm = parseFrontmatterWithFallback(page);
+
+          if (taskCleared) {
+            effectiveChanges.isTask = undefined;
+            effectiveChanges.completed = undefined;
+            effectiveChanges.task = undefined;
+            if (rawFm && (rawFm.due !== undefined || rawFm.scheduled !== undefined)) {
+              if (rawFm.date === undefined && newEventData.type === 'single' && newEventData.date) {
+                effectiveChanges.date = newEventData.date;
+              }
+              effectiveChanges.due = undefined;
+              effectiveChanges.scheduled = undefined;
+            }
+          }
+
+          if (
+            'date' in effectiveChanges &&
+            effectiveChanges.date !== undefined &&
+            rawFm &&
+            rawFm.date === undefined
+          ) {
+            const clearingTaskAlias = rawFm.due !== undefined || rawFm.scheduled !== undefined;
+            for (const alias of ['due', 'scheduled', 'start', 'startDate']) {
+              if (rawFm[alias] !== undefined) {
+                effectiveChanges[alias] = undefined;
+              }
+            }
+            if (
+              clearingTaskAlias &&
+              newIsTask &&
+              !taskCleared &&
+              rawFm.completed === undefined &&
+              !rawFm.isTask &&
+              !rawFm.task
+            ) {
+              if (newEventData.type === 'single') {
+                effectiveChanges.completed = newEventData.completed ?? false;
+              } else {
+                effectiveChanges.isTask = true;
+              }
+            }
+          }
+
+          return modifyFrontmatterString(page, effectiveChanges);
+        });
+      }
+    } catch (err) {
+      FullNoteProvider.pendingDiskReadPaths.delete(normalizeVaultPath(finalPath));
+      if (finalPath !== resolvedOldPath) {
+        try {
+          await this.app.rename(fileToRewrite, resolvedOldPath);
+        } catch {
+          if (
+            this.app.getFileByPath(finalPath) === fileToRewrite ||
+            normalizePath(fileToRewrite.path) === normalizePath(finalPath) ||
+            !this.app.getFileByPath(resolvedOldPath)
+          ) {
+            throw new RelocationRollbackFailedError(
+              err,
+              { ...oldEventData, uid: finalPath },
+              { file: { path: finalPath }, lineNumber: undefined }
+            );
+          }
+        }
+      }
+      throw err;
+    }
+
+    // The location returned must have the final, potentially new, path.
+    return { file: { path: finalPath }, lineNumber: undefined };
+  }
+
   async updateEvent(
     handle: EventHandle,
     oldEventData: OFCEvent,
     newEventData: OFCEvent
   ): Promise<EventLocation | null> {
-    const oldPath = handle.persistentId;
-    const originalFile = this.app.getFileByPath(oldPath);
-    if (!originalFile) {
-      throw new Error(`File ${oldPath} not found.`);
-    }
+    return this.applyFileMoveAndFrontmatterDiff(handle, oldEventData, newEventData, false);
+  }
 
-    // Determine if the event's core identifiers (which make up the filename) have changed.
-    const oldBaseFilename = basenameFromEvent(oldEventData, PluginState.getSettings());
-    const newBaseFilename = basenameFromEvent(newEventData, PluginState.getSettings());
-
-    let finalPath = oldPath;
-    let fileToRewrite = originalFile;
-
-    if (oldBaseFilename !== newBaseFilename) {
-      // It's a rename. We must find a new unique path for the new base name.
-      finalPath = findUniquePath(this.app, this.source.directory, newBaseFilename);
-
-      await this.app.rename(originalFile, finalPath);
-
-      const renamedFile = await waitForFileAtPath(this.app, finalPath);
-      if (!renamedFile) {
-        throw new Error(`File ${finalPath} not found after rename.`);
+  async relocateEventFrom(
+    sourceHandle: EventHandle,
+    oldEventData: OFCEvent,
+    newEventData: OFCEvent,
+    sourceProvider?: CalendarProvider<unknown>,
+    options?: RelocateEventOptions
+  ): Promise<[OFCEvent, EventLocation | null]> {
+    const location = await this.applyFileMoveAndFrontmatterDiff(
+      sourceHandle,
+      oldEventData,
+      newEventData,
+      true,
+      sourceProvider,
+      options
+    );
+    const finalEvent: OFCEvent = {
+      ...newEventData,
+      ...(oldEventData.id !== undefined && newEventData.id === undefined
+        ? { id: oldEventData.id }
+        : {}),
+      ...(isEffectiveEventTask(newEventData) ? { isTask: true } : {}),
+      uid: location.file.path
+    };
+    if (!isEffectiveEventTask(finalEvent)) {
+      delete finalEvent.isTask;
+      if (finalEvent.type === 'single' && finalEvent.completed === null) {
+        delete finalEvent.completed;
       }
-      fileToRewrite = renamedFile;
     }
-
-    const changedFields = getChangedFrontmatterFields(oldEventData, newEventData);
-
-    if (Object.keys(changedFields).length > 0) {
-      await this.app.rewrite(fileToRewrite, page => modifyFrontmatterString(page, changedFields));
-    }
-
-    // The location returned must have the final, potentially new, path.
-    return { file: { path: finalPath }, lineNumber: undefined };
+    return [finalEvent, location];
   }
 
   async deleteEvent(handle: EventHandle): Promise<void> {

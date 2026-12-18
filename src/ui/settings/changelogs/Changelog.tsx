@@ -1,6 +1,6 @@
 /**
  * @file Changelog.tsx
- * @brief React component for displaying the full, interactive changog.
+ * @brief React component for displaying the full, interactive changelog.
  *
  * @description
  * This component renders a list of versions from the changelogData, each with a
@@ -144,8 +144,8 @@ export const Changelog = ({ onBack }: ChangelogProps) => {
         .setHeading()
         .setDesc(
           createDocsLinksFragment([
-            { text: t('settings.changelog.whatsNewPageLink'), path: 'whats_new' },
-            { text: t('settings.changelog.changelogPageLink'), path: 'changelog' }
+            { text: t('settings.changelog.whatsNewPageLink'), path: 'whats_new/' },
+            { text: t('settings.changelog.changelogPageLink'), path: 'changelog/' }
           ])
         );
     }
@@ -180,7 +180,9 @@ export const Changelog = ({ onBack }: ChangelogProps) => {
   return (
     <div className="full-calendar-changelog-wrapper">
       <div className="full-calendar-changelog-header">
-        <button onClick={onBack}>{'<'}</button>
+        <button type="button" onClick={onBack}>
+          {'<'}
+        </button>
         {/* Using a Setting for consistent styling with the rest of the tab */}
         <div className="u-flex-grow-1" ref={settingRef}></div>
       </div>
@@ -189,13 +191,13 @@ export const Changelog = ({ onBack }: ChangelogProps) => {
       ))}
 
       {!hasLoadedOlder && (
-        <div style={{ textAlign: 'center', margin: '20px 0' }}>
+        <div className="full-calendar-changelog-load-older">
           {errorLoading && (
-            <div style={{ color: 'var(--text-error)', marginBottom: '10px' }}>
+            <div className="full-calendar-changelog-load-error">
               {t('settings.changelog.loadOlder.errorOffline')}
             </div>
           )}
-          <button onClick={() => void loadOlderVersions()} disabled={isLoading}>
+          <button type="button" onClick={() => void loadOlderVersions()} disabled={isLoading}>
             {isLoading
               ? t('settings.changelog.loadOlder.loading')
               : t('settings.changelog.loadOlder.button')}

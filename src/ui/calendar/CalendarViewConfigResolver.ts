@@ -1,9 +1,31 @@
 import { FullCalendarSettings } from '../../types/settings';
 import { ExtraRenderProps } from '../settings/sections/calendars/calendar';
+import { resolveViewSpans } from './views/ViewRegistry';
 
 export type ResolvedCalendarProps = ExtraRenderProps & {
   enableAdvancedCategorization?: boolean;
 };
+
+export const RESOLVED_CALENDAR_KEYS = [
+  'initialView',
+  'enableAdvancedCategorization',
+  'firstDay',
+  'timeFormat24h',
+  'highlightCurrentOrNextEvent',
+  'businessHours',
+  'defaultDate',
+  'slotMinTime',
+  'slotMaxTime',
+  'allDaySlot',
+  'weekends',
+  'hiddenDays',
+  'slotDuration',
+  'slotLabelInterval',
+  'headerToolbar',
+  'footerToolbar',
+  'height',
+  'weatherHide'
+] as const;
 
 /**
  * Single Source of Truth (SSOT) configuration resolver for FullCalendar rendering.
@@ -14,64 +36,53 @@ export function resolveCalendarRenderConfig(
   globalSettings: FullCalendarSettings,
   overrides: ResolvedCalendarProps = {}
 ): ResolvedCalendarProps {
+  const definedOverrides = Object.fromEntries(
+    Object.entries(overrides).filter(([, value]) => value !== undefined)
+  ) as ResolvedCalendarProps;
+
   const resolvedTimeZone =
-    overrides.timeZone ||
+    definedOverrides.timeZone ||
     calendarConfig.displayTimezone ||
     globalSettings.displayTimezone ||
     Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-  const resolvedEnableAdvancedCategorization =
-    overrides.enableAdvancedCategorization !== undefined
-      ? overrides.enableAdvancedCategorization
-      : calendarConfig.enableAdvancedCategorization !== undefined
-        ? calendarConfig.enableAdvancedCategorization
-        : globalSettings.enableAdvancedCategorization;
-
-  const resolvedFirstDay =
-    overrides.firstDay !== undefined
-      ? overrides.firstDay
-      : calendarConfig.firstDay !== undefined
-        ? calendarConfig.firstDay
-        : globalSettings.firstDay;
-
-  const resolvedTimeFormat24h =
-    overrides.timeFormat24h !== undefined
-      ? overrides.timeFormat24h
-      : calendarConfig.timeFormat24h !== undefined
-        ? calendarConfig.timeFormat24h
-        : globalSettings.timeFormat24h;
-
-  const resolvedHighlight =
-    overrides.highlightCurrentOrNextEvent !== undefined
-      ? overrides.highlightCurrentOrNextEvent
-      : calendarConfig.highlightCurrentOrNextEvent !== undefined
-        ? calendarConfig.highlightCurrentOrNextEvent
-        : globalSettings.highlightCurrentOrNextEvent;
-
   const resolvedDayHeaderFormat =
-    overrides.timeGridDayHeaderFormat ||
+    definedOverrides.timeGridDayHeaderFormat ||
     calendarConfig.timeGridDayHeaderFormat ||
     globalSettings.timeGridDayHeaderFormat;
 
-  const resolvedDayMaxEvents = overrides.dayMaxEvents !== undefined ? overrides.dayMaxEvents : true;
+  const resolvedDayMaxEvents =
+    definedOverrides.dayMaxEvents !== undefined
+      ? definedOverrides.dayMaxEvents
+      : calendarConfig.dayMaxEvents !== undefined
+        ? calendarConfig.dayMaxEvents
+        : globalSettings.dayMaxEvents !== undefined
+          ? globalSettings.dayMaxEvents
+          : true;
 
-  const resolvedDefaultDate =
-    overrides.defaultDate !== undefined ? overrides.defaultDate : calendarConfig.defaultDate;
+  const extraResolvedFields: Record<string, unknown> = {};
+  for (const key of RESOLVED_CALENDAR_KEYS) {
+    const val =
+      definedOverrides[key] !== undefined
+        ? definedOverrides[key]
+        : calendarConfig[key] !== undefined
+          ? calendarConfig[key]
+          : globalSettings[key];
+    if (val !== undefined) {
+      extraResolvedFields[key] = val;
+    }
+  }
 
   const baseResolvedProps: ResolvedCalendarProps = {
     timeZone: resolvedTimeZone,
-    enableAdvancedCategorization: resolvedEnableAdvancedCategorization,
-    firstDay: resolvedFirstDay,
-    timeFormat24h: resolvedTimeFormat24h,
-    highlightCurrentOrNextEvent: resolvedHighlight,
     dayMaxEvents: resolvedDayMaxEvents,
     timeGridDayHeaderFormat: resolvedDayHeaderFormat,
-    businessHours: calendarConfig.businessHours ?? globalSettings.businessHours,
-    defaultDate: resolvedDefaultDate
+    ...(extraResolvedFields as Partial<ResolvedCalendarProps>),
+    ...resolveViewSpans(definedOverrides, calendarConfig, globalSettings)
   };
 
   return {
     ...baseResolvedProps,
-    ...overrides
+    ...definedOverrides
   };
 }

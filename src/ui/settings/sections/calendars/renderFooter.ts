@@ -1,4 +1,5 @@
 import { t } from '../../../../features/i18n/i18n';
+import { toDocsUrl } from '../../docsLinks';
 
 export function renderFooter(containerEl: HTMLElement): void {
   const footerEl = containerEl.createDiv({ cls: 'full-calendar-settings-footer' });
@@ -13,7 +14,7 @@ export function renderFooter(containerEl: HTMLElement): void {
   linksContainer.createEl('a', {
     text: t('settings.footer.buyMeACoffee'),
     attr: {
-      href: 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/donation/ko-fi'
+      href: toDocsUrl('donation/ko-fi/')
     },
     cls: 'full-calendar-settings-footer-link'
   });

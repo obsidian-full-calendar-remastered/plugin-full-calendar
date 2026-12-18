@@ -5,6 +5,7 @@ import { EventFilterSortEngine, QueryableEvent } from '../../core/EventFilterSor
 
 export class ViewSearchHandler {
   public eventSearchQuery = '';
+  public isApplyingFilter = false;
   private eventDisplayById = new Map<string, string>();
   private pendingSearchApplyFrame: number | null = null;
 
@@ -70,29 +71,46 @@ export class ViewSearchHandler {
       }
     }
 
-    fullCalendarView.batchRendering(() => {
-      for (const event of events) {
-        if (event.extendedProps.isAgentGhost) {
-          this.setEventVisibility(event, true);
-          continue;
-        }
-        if (event.extendedProps.isShadow) {
-          const originalId = event.extendedProps.originalEventId as string | undefined;
-          const isVisible = originalId ? (visibilityById.get(originalId) ?? true) : true;
-          this.setEventVisibility(event, isVisible);
-          continue;
-        }
+    this.isApplyingFilter = true;
+    try {
+      fullCalendarView.batchRendering(() => {
+        for (const event of events) {
+          if (event.extendedProps.isAgentGhost) {
+            this.setEventVisibility(event, true);
+            continue;
+          }
+          if (event.extendedProps.isShadow) {
+            const originalId = event.extendedProps.originalEventId as string | undefined;
+            const isVisible = originalId ? (visibilityById.get(originalId) ?? true) : true;
+            this.setEventVisibility(event, isVisible);
+            continue;
+          }
 
-        this.setEventVisibility(event, visibilityById.get(event.id) ?? true);
-      }
-    });
+          this.setEventVisibility(event, visibilityById.get(event.id) ?? true);
+        }
+      });
+    } finally {
+      this.isApplyingFilter = false;
+    }
 
     (fullCalendarView as unknown as { refreshMobileAgenda?: () => void }).refreshMobileAgenda?.();
   }
 
   private setEventVisibility(event: EventApi, shouldShow: boolean): void {
     if (!this.eventDisplayById.has(event.id)) {
-      this.eventDisplayById.set(event.id, event.display || 'auto');
+      const originalId = event.extendedProps.isShadow
+        ? (event.extendedProps.originalEventId as string | undefined)
+        : event.id;
+      const storeDisplay = originalId
+        ? PluginState.getCache()?.store?.getEventDetails(originalId)?.event.display
+        : undefined;
+      const safeDisplay =
+        storeDisplay && storeDisplay !== 'none'
+          ? storeDisplay
+          : event.display && event.display !== 'none'
+            ? event.display
+            : 'auto';
+      this.eventDisplayById.set(event.id, safeDisplay);
     }
 
     if (!shouldShow) {

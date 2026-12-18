@@ -26,6 +26,7 @@ import { FullCalendarSettings } from '../types/settings';
 
 import { EventApi, EventInput } from '@fullcalendar/core';
 import { resolveSourceZone } from '../features/timezone/Timezone';
+import { shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
 
 /**
  * Functions for converting between the types used by the FullCalendar view plugin and
@@ -106,6 +107,77 @@ const combineDateTimeStrings = (date: string, time: string): string | null => {
 };
 
 const DAYS = 'UMTWRFS';
+
+/**
+ * Computes FullCalendar `EventInput.duration` for both `recurring` and `rrule` events.
+ * Uses UTC wall-clock arithmetic so DST transitions on the master anchor date do not
+ * distort occurrence durations, and uses `toFormat('hh:mm')` so >=24h timed durations
+ * never collapse to `null` (unlike `Duration.toISOTime()`).
+ *
+ * Returns `null` when timed endpoints are unparseable (caller should reject event),
+ * `undefined` when no explicit duration applies.
+ */
+function computeRecurringEventDuration(params: {
+  allDay: boolean;
+  anchorStartDate: string;
+  hasExplicitStartDate: boolean;
+  endDate?: string | null;
+  startTime?: string;
+  endTime?: string | null;
+}): { days: number } | string | undefined | null {
+  const { allDay, anchorStartDate, hasExplicitStartDate, endDate, startTime, endTime } = params;
+
+  if (allDay) {
+    if (!hasExplicitStartDate || !endDate) {
+      return undefined;
+    }
+    const startDay = DateTime.fromISO(anchorStartDate, { zone: 'utc' }).startOf('day');
+    const endDay = DateTime.fromISO(endDate, { zone: 'utc' }).startOf('day');
+    if (startDay.isValid && endDay.isValid && endDay > startDay) {
+      const days = Math.round(endDay.diff(startDay, 'days').days) + 1;
+      return days > 1 ? { days } : undefined;
+    }
+    return undefined;
+  }
+
+  const hasMultiDaySpan = Boolean(hasExplicitStartDate && endDate && endDate !== anchorStartDate);
+  const effectiveEndTime = endTime || (hasMultiDaySpan ? startTime : undefined);
+  if (!startTime || !effectiveEndTime) {
+    return undefined;
+  }
+
+  const parsedStart = parseTime(startTime);
+  const parsedEnd = parseTime(effectiveEndTime);
+  if (!parsedStart || !parsedEnd) {
+    return undefined;
+  }
+
+  const effectiveEndDate = hasExplicitStartDate && endDate ? endDate : anchorStartDate;
+  const startBaseDay = DateTime.fromISO(anchorStartDate, { zone: 'utc' });
+  const endBaseDay = DateTime.fromISO(effectiveEndDate, { zone: 'utc' });
+  if (!startBaseDay.isValid || !endBaseDay.isValid) {
+    return null;
+  }
+
+  const startDt = startBaseDay.set({
+    hour: parsedStart.hours,
+    minute: parsedStart.minutes,
+    second: 0,
+    millisecond: 0
+  });
+  let endDt = endBaseDay.set({
+    hour: parsedEnd.hours,
+    minute: parsedEnd.minutes,
+    second: 0,
+    millisecond: 0
+  });
+  if (endDt < startDt) {
+    endDt = endDt.plus({ days: 1 });
+  }
+
+  const duration = endDt.diff(startDt);
+  return duration.as('milliseconds') > 0 ? duration.toFormat('hh:mm') : undefined;
+}
 
 export function dateEndpointsToFrontmatter(
   start: Date,
@@ -290,36 +362,20 @@ export function toEventInput(
     // 6  Assemble the full iCalendar text
     baseEvent.rrule = [dtstartString, `RRULE:${rruleString}`, ...exdateStrings].join('\n');
 
-    // 7  Duration for timed events
-    if (!event.allDay && event.startTime && event.endTime) {
-      const startTime = parseTime(event.startTime);
-      const endTime = parseTime(event.endTime);
-      if (startTime && endTime) {
-        // Use Luxon to handle date math correctly, accounting for potential day crossing
-        const startDateTime = combineDateTimeStrings(
-          event.startRecur || '2025-01-01',
-          event.startTime
-        );
-        const endDateTime = combineDateTimeStrings(
-          event.endDate || event.startRecur || '2025-01-01',
-          event.endTime
-        );
-        if (!startDateTime || !endDateTime) {
-          return null;
-        }
-        const startDt = DateTime.fromISO(startDateTime);
-        let endDt = DateTime.fromISO(endDateTime);
-
-        // If end time is logically before start time, it means it's on the next day
-        if (endDt < startDt) {
-          endDt = endDt.plus({ days: 1 });
-        }
-
-        const duration = endDt.diff(startDt);
-        if (duration.as('milliseconds') > 0) {
-          baseEvent.duration = duration.toFormat('hh:mm');
-        }
-      }
+    // 7  Duration for timed or multi-day all-day recurring events
+    const recurringDuration = computeRecurringEventDuration({
+      allDay: Boolean(event.allDay),
+      anchorStartDate: startRecurDate,
+      hasExplicitStartDate: Boolean(event.startRecur),
+      endDate: event.endDate,
+      startTime: event.allDay ? undefined : event.startTime,
+      endTime: event.allDay ? undefined : event.endTime
+    });
+    if (recurringDuration === null) {
+      return null;
+    }
+    if (recurringDuration !== undefined) {
+      baseEvent.duration = recurringDuration;
     }
 
     // 8  Misc. extended props
@@ -418,38 +474,19 @@ export function toEventInput(
       console.warn('FC explicit timeZone EventInput assignment failed', e);
     }
 
-    if (!event.allDay) {
-      // Calculate duration using the source timezone times (duration is timezone-independent)
-      const startTime = parseTime(event.startTime);
-      if (startTime && event.endTime) {
-        const endTime = parseTime(event.endTime);
-        if (endTime) {
-          // Parse in source timezone to get correct duration
-          const startDateTime = combineDateTimeStrings(event.startDate, event.startTime);
-          const endDateTime = combineDateTimeStrings(
-            event.endDate || event.startDate,
-            event.endTime
-          );
-          if (!startDateTime || !endDateTime) {
-            return null;
-          }
-          const startDt = DateTime.fromISO(startDateTime, { zone: sourceZone });
-          let endDt = DateTime.fromISO(endDateTime, { zone: sourceZone });
-
-          if (endDt < startDt) {
-            endDt = endDt.plus({ days: 1 });
-          }
-
-          const duration = endDt.diff(startDt);
-          if (duration.as('milliseconds') > 0) {
-            baseEvent.duration = duration.toISOTime({
-              includePrefix: false,
-              suppressMilliseconds: true,
-              suppressSeconds: true
-            });
-          }
-        }
-      }
+    const rruleDuration = computeRecurringEventDuration({
+      allDay: Boolean(event.allDay),
+      anchorStartDate: event.startDate,
+      hasExplicitStartDate: Boolean(event.startDate),
+      endDate: event.endDate,
+      startTime: event.allDay ? undefined : event.startTime,
+      endTime: event.allDay ? undefined : event.endTime
+    });
+    if (rruleDuration === null) {
+      return null;
+    }
+    if (rruleDuration !== undefined) {
+      baseEvent.duration = rruleDuration;
     }
   } else if (event.type === 'single') {
     const sourceZone = resolveSourceZone(
@@ -467,8 +504,10 @@ export function toEventInput(
       baseEvent.start = startDt.toISO() ?? undefined; // Full absolute ISO timestamp
 
       let end: string | null | undefined = undefined;
-      if (event.endTime) {
-        const endLocalStr = combineDateTimeStrings(event.endDate || event.date, event.endTime);
+      const hasMultiDaySpan = Boolean(event.endDate && event.endDate !== event.date);
+      const effectiveEndTime = event.endTime || (hasMultiDaySpan ? event.startTime : null);
+      if (effectiveEndTime) {
+        const endLocalStr = combineDateTimeStrings(event.endDate || event.date, effectiveEndTime);
         if (!endLocalStr) {
           return null;
         }
@@ -571,8 +610,11 @@ export function fromEventApi(
       DateTime.fromJSDate(event.start as Date).toISODate() ||
       ''
     : getDate(event.start as Date, sourceZone);
+  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
+  const timedStart = event.start as Date;
+  const timedEnd = event.end ?? new Date(timedStart.getTime() + 60 * 60 * 1000);
   // Correctly calculate endDate for multi-day events.
-  // FullCalendar's end date is exclusive, so we might need to subtract a day.
+  // FullCalendar's all-day end date is exclusive (subtract 1 day), whereas timed end is an exact instant.
   const endDate = event.allDay
     ? (() => {
         const exclusiveEnd = event.endStr
@@ -585,13 +627,7 @@ export function fromEventApi(
         const inclusiveEnd = exclusiveEnd.minus({ days: 1 }).toISODate();
         return inclusiveEnd ?? startDate;
       })()
-    : event.end
-      ? getDate(new Date(event.end.getTime() - 1), sourceZone)
-      : startDate;
-
-  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
-  const timedStart = event.start as Date;
-  const timedEnd = event.end ?? new Date(timedStart.getTime() + 60 * 60 * 1000);
+    : getDate(timedEnd, sourceZone);
 
   const {
     isShadow: _isShadow,
@@ -643,10 +679,23 @@ export function fromEventApi(
   };
 
   if (isRecurring) {
+    const resolvedStartRecur = extendedProps.startRecur
+      ? typeof extendedProps.startRecur === 'string'
+        ? extendedProps.startRecur
+        : getDate(extendedProps.startRecur as Date, sourceZone)
+      : undefined;
+    const recurringEndDate =
+      resolvedStartRecur && startDate && endDate && endDate !== startDate
+        ? (() => {
+            const shifted = shiftEndDatePreservingSpan(startDate, endDate, resolvedStartRecur);
+            return shifted && shifted !== resolvedStartRecur ? shifted : null;
+          })()
+        : null;
+
     return {
       ...baseResult,
       type: 'recurring' as const,
-      endDate: null,
+      endDate: recurringEndDate,
       ...(extendedProps.fcrDaily ? { fcrDaily: true } : {}),
       ...(extendedProps.repeatInterval
         ? { repeatInterval: extendedProps.repeatInterval as number }
@@ -667,11 +716,7 @@ export function fromEventApi(
       ...(extendedProps.dayOfMonth !== undefined
         ? { dayOfMonth: extendedProps.dayOfMonth as number }
         : {}),
-      startRecur: extendedProps.startRecur
-        ? typeof extendedProps.startRecur === 'string'
-          ? extendedProps.startRecur
-          : getDate(extendedProps.startRecur as Date, sourceZone)
-        : undefined,
+      startRecur: resolvedStartRecur,
       endRecur: extendedProps.endRecur
         ? typeof extendedProps.endRecur === 'string'
           ? extendedProps.endRecur

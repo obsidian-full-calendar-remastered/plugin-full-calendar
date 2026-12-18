@@ -6,8 +6,9 @@
  * Automatically invalidates entries when Obsidian Vault triggers modify, delete, or rename events.
  */
 
-import { TFile, Vault } from 'obsidian';
+import { EventRef, TFile, Vault } from 'obsidian';
 import { OFCEvent, EventLocation } from '../../types';
+import { isPathInFolder, normalizeFolderPrefix } from '../../utils/vaultPathUtils';
 
 export type EditableEventResponse = [OFCEvent, EventLocation | null];
 
@@ -17,25 +18,85 @@ interface CachedEntry {
   events: EditableEventResponse[];
 }
 
+export interface ParseCacheStamp {
+  path: string;
+  mtime: number;
+  size: number;
+  epoch: number;
+}
+
 export class DailyNoteParseCache {
   private cache = new Map<string, CachedEntry>();
+  private vault?: Vault;
+  private eventRefs: EventRef[] = [];
+  private mutationEpoch = 0;
 
   constructor(vault?: Vault) {
+    this.vault = vault;
     if (vault && typeof vault.on === 'function') {
-      vault.on('modify', file => {
+      const modifyRef = vault.on('modify', file => {
         if (file instanceof TFile) {
-          this.cache.delete(file.path);
+          this.invalidate(file.path);
         }
       });
-      vault.on('delete', file => {
+      const deleteRef = vault.on('delete', file => {
         if (file instanceof TFile) {
-          this.cache.delete(file.path);
+          this.invalidate(file.path);
+        } else if (file && typeof file.path === 'string') {
+          this.invalidateFolder(file.path);
         }
       });
-      vault.on('rename', (file, oldPath) => {
-        this.cache.delete(oldPath);
+      const renameRef = vault.on('rename', (file, oldPath) => {
+        if (file instanceof TFile) {
+          this.invalidate(oldPath);
+        } else if (file && typeof oldPath === 'string') {
+          this.invalidateFolder(oldPath);
+        }
       });
+      if (modifyRef) this.eventRefs.push(modifyRef);
+      if (deleteRef) this.eventRefs.push(deleteRef);
+      if (renameRef) this.eventRefs.push(renameRef);
     }
+  }
+
+  public captureStamp(file: TFile): ParseCacheStamp {
+    return {
+      path: file.path,
+      mtime: file.stat?.mtime ?? 0,
+      size: file.stat?.size ?? 0,
+      epoch: this.mutationEpoch
+    };
+  }
+
+  public setIfCurrent(file: TFile, stamp: ParseCacheStamp, events: EditableEventResponse[]): void {
+    if (!file || file.path !== stamp.path) return;
+    if (this.mutationEpoch !== stamp.epoch) return;
+    const mtime = file.stat?.mtime ?? 0;
+    const size = file.stat?.size ?? 0;
+    if (mtime !== stamp.mtime || size !== stamp.size) {
+      return;
+    }
+    this.cache.set(file.path, { mtime, size, events });
+  }
+
+  private invalidateFolder(folderPath: string): void {
+    if (!normalizeFolderPrefix(folderPath)) return;
+    this.mutationEpoch++;
+    for (const key of Array.from(this.cache.keys())) {
+      if (isPathInFolder(key, folderPath)) {
+        this.cache.delete(key);
+      }
+    }
+  }
+
+  public destroy(): void {
+    if (this.vault && typeof this.vault.offref === 'function') {
+      for (const ref of this.eventRefs) {
+        this.vault.offref(ref);
+      }
+    }
+    this.eventRefs = [];
+    this.cache.clear();
   }
 
   public get(file: TFile): EditableEventResponse[] | null {
@@ -60,10 +121,12 @@ export class DailyNoteParseCache {
 
   public invalidate(file: TFile | string): void {
     const path = typeof file === 'string' ? file : file.path;
+    this.mutationEpoch++;
     this.cache.delete(path);
   }
 
   public clear(): void {
+    this.mutationEpoch++;
     this.cache.clear();
   }
 

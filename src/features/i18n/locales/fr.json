@@ -223,7 +223,8 @@
       "createViaPlugin": "Utilisez l'interface du plugin Tasks pour créer de nouvelles tâches.",
       "defaultValidation": "Cette tâche ne peut pas être planifiée à cette date.",
       "scheduledNoModal": "Tâche planifiée, mais impossible d'ouvrir le modal d'édition de Tasks.",
-      "apiUnavailable": "API du plugin Obsidian Tasks non disponible."
+      "apiUnavailable": "API du plugin Obsidian Tasks non disponible.",
+      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
     },
     "tasknotes": {
       "addSourceFirst": "Ajoutez d'abord une source de calendrier TaskNotes, puis revenez ici pour configurer l'intégration.",
@@ -271,7 +272,8 @@
     "createFailed": "Échec de la création de l'événement. La modification a été annulée.",
     "deleteFailed": "Échec de la suppression de l'événement. La modification a été annulée.",
     "updateFailed": "Échec de la mise à jour de l'événement. La modification a été annulée.",
-    "movePartialSuccess": "Événement déplacé avec succès, mais certains enfants n'ont peut-être pas été déplacés."
+    "movePartialSuccess": "Événement déplacé avec succès, mais certains enfants n'ont peut-être pas été déplacés.",
+    "tasksUnsupported": "Ce calendrier ne prend pas en charge les tâches."
   },
   "recurEvents": {
     "promotingChildren": "Promotion de {{count}} événement(s) enfant(s).",
@@ -361,10 +363,12 @@
         "label": "Enable load debug timing",
         "description": "Measure and log detailed execution timing breakdown for initial plugin startup, stage loading, and each calendar provider.",
         "viewLog": "View Load Debug Log"
-      }
+      },
+      "timeAndRegionalTitle": "Time and regional format",
+      "remindersAndTimersTitle": "Reminders and timers",
+      "aboutAndDiagnosticsTitle": "About and diagnostics"
     },
     "reminders": {
-      "title": "Rappels",
       "enableDefault": {
         "label": "Activer le rappel par défaut",
         "description": "Ajoutez automatiquement un rappel aux nouveaux événements."
@@ -372,7 +376,8 @@
       "defaultTime": {
         "label": "Heure de rappel par défaut",
         "description": "Minutes avant l'événement pour rappeler (par défaut : 10)"
-      }
+      },
+      "summary": "{{minutes}} min before event"
     },
     "appearance": {
       "enableLivePreview": {
@@ -444,21 +449,11 @@
           "label": "Afficher les week-ends",
           "description": "Afficher ou non les jours du week-end (samedi et dimanche) dans le calendrier"
         },
-        "hiddenDays": {
-          "label": "Jours cachés",
-          "description": "Sélectionnez les jours de la semaine à masquer dans le calendrier",
-          "options": {
-            "showAll": "Afficher tous les jours",
-            "hideWeekends": "Masquer les week-ends (dim, sam)",
-            "hideSunday": "Masquer uniquement le dimanche",
-            "hideSaturday": "Masquer uniquement le samedi",
-            "hideMonday": "Masquer le lundi",
-            "hideTuesday": "Masquer le mardi",
-            "hideWednesday": "Masquer le mercredi",
-            "hideThursday": "Masquer le jeudi",
-            "hideFriday": "Masquer le vendredi"
-          }
-        }
+        "visibleDays": {
+          "label": "Visible days",
+          "description": "Choose which days of the week appear on the calendar grid."
+        },
+        "minOneDayNotice": "At least one day of the week must remain visible."
       },
       "dayMaxEvents": {
         "label": "Nombre max d'événements par jour (vue mois)",
@@ -711,7 +706,14 @@
           "completed": "Completed",
           "inProgress": "In progress",
           "progress": "{{current}} done"
-        }
+        },
+        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+      },
+      "overlays": {
+        "title": "Event and header overlays"
+      },
+      "editorAndChrome": {
+        "title": "Editor and status bar"
       }
     },
     "calendars": {
@@ -887,13 +889,19 @@
         "taskNotes": "Intégration TaskNote",
         "outlook": "Outlook calendar",
         "journals": "Journals calendar",
-        "caldavTasks": "CalDAV Tasks"
+        "caldavTasks": "CalDAV Tasks",
+        "googleTasks": "Google Tasks",
+        "holidays": "Holidays calendar"
       },
       "linkedNotes": {
         "title": "Paramètres des notes liées",
         "description": "Configurez la création de notes locales Obsidian liées aux événements de calendrier distants.",
         "learnMore": "Guide des notes liées",
-        "configButton": "Configure linked note settings"
+        "configButton": "Configure linked note settings",
+        "statusFolder": "Folder: {{folder}}",
+        "statusStrategyDeadline": "Per-occurrence",
+        "statusStrategyName": "Per-series",
+        "statusPresetsCount": "{{count}} presets"
       },
       "holidays": {
         "calendarName": {
@@ -938,7 +946,7 @@
       },
       "caldavTasks": {
         "title": "CalDAV Tasks",
-        "description": "Connect VTODO-compatible CalDAV task lists, including Apple Reminders.",
+        "description": "Connect VTODO-compatible CalDAV task lists (e.g. Fastmail, Nextcloud).",
         "backlogTitle": "CalDAV Tasks backlog",
         "untitledTask": "Untitled task",
         "importButton": "Add task list",
@@ -962,7 +970,9 @@
         "label": "Default calendar for new events",
         "description": "Calendar pre-selected when you create an event. Workspaces can override this.",
         "firstAvailable": "First available calendar"
-      }
+      },
+      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
+      "defaultSectionTitle": "Default calendar"
     },
     "categorization": {
       "title": "Catégorisation avancée et Timeline",
@@ -976,8 +986,7 @@
         "buttonDisableWithoutCleanup": "Désactiver sans nettoyage",
         "buttonDisable": "Désactiver et nettoyer les notes",
         "buttonCancel": "Annuler"
-      },
-      "learnMoreLink": "ici"
+      }
     },
     "workspaces": {
       "title": "Espaces de travail",
@@ -998,7 +1007,9 @@
       "copyName": "{{name}} Copie"
     },
     "quickStart": {
-      "description": "Pour commencer, ajoutez une source de calendrier en utilisant le bouton \"+\" dans la section \"Gérer les calendriers\"."
+      "description": "Pour commencer, ajoutez une source de calendrier en utilisant le bouton \"+\" dans la section \"Gérer les calendriers\".",
+      "title": "Quick start",
+      "addCalendarButton": "Add calendar"
     },
     "viewOptions": {
       "day": "Jour",
@@ -1007,7 +1018,11 @@
       "list": "Liste",
       "threeDays": "3 jours",
       "timelineWeek": "Semaine timeline",
-      "timelineDay": "Jour timeline"
+      "timelineDay": "Jour timeline",
+      "multiWeek": "Multi-semaines (grille glissante)",
+      "multiDay": "Multi-jours (grille horaire glissante)",
+      "multiList": "Liste multi-semaines / multi-jours",
+      "timelineMulti": "Chronologie (multi-semaines / multi-jours)"
     },
     "weekdays": {
       "sunday": "Dimanche",
@@ -1097,7 +1112,8 @@
         "description": "Choisissez comment Full Calendar écrit l'heure dans les lignes de Tasks.",
         "standard": "Format standard",
         "dayPlanner": "Format Day Planner"
-      }
+      },
+      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
     },
     "footer": {
       "message": "Vous aimez ce que vous voyez ?",
@@ -1274,7 +1290,6 @@
       "keychainMissing": "Keychain credentials missing on this device"
     },
     "breakTimer": {
-      "title": "Break Timer",
       "enable": {
         "label": "Enable break timer",
         "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
@@ -1290,12 +1305,43 @@
       "duration": {
         "label": "Break duration (seconds)",
         "description": "How long the break overlay stays on screen."
-      }
+      },
+      "summary": "Every {{interval}}m · {{duration}}s break"
     },
     "search": {
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search"
+      "clearAriaLabel": "Clear search",
+      "noMatches": "No settings match \"{{query}}\"."
+    },
+    "common": {
+      "off": "Off",
+      "expandSubsettings": "Show sub-settings",
+      "collapseSubsettings": "Hide sub-settings"
+    },
+    "integrations": {
+      "sections": {
+        "cloudAccounts": "Cloud accounts",
+        "aiAndPlugins": "LLM and Obsidian plugins",
+        "companionAndSharing": "Companion apps and sharing",
+        "developerAndSecurity": "Developer API and security"
+      },
+      "status": {
+        "notConnected": "Not connected",
+        "accountsConnected": "{{count}} account(s) connected",
+        "missingTokenWarning": "Token missing on this device",
+        "configured": "Configured",
+        "addSourceFirst": "Add a calendar source first"
+      }
+    },
+    "weekdaysShort": {
+      "sun": "Sun",
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat"
     }
   },
   "modals": {
@@ -1332,7 +1378,9 @@
         "detailsNotFound": "Détails de l'événement introuvables.",
         "parentNotFound": "Impossible de trouver l'événement récurrent parent.",
         "updateError": "Erreur lors de la mise à jour de l'événement : {{message}}",
-        "deleteError": "Erreur lors de la suppression de l'événement : {{message}}"
+        "deleteError": "Erreur lors de la suppression de l'événement : {{message}}",
+        "startTimeRequired": "Veuillez saisir une heure de début pour les événements planifiés.",
+        "endBeforeStart": "La date et l’heure de fin ne peuvent pas être antérieures à celles de début."
       },
       "confirmations": {
         "editParentTitle": "Modifier l'événement parent ?",
@@ -1361,7 +1409,9 @@
           "label": "Dans le calendrier"
         },
         "date": {
-          "label": "Date"
+          "label": "Date",
+          "startLabel": "Date de début",
+          "endLabel": "Date de fin"
         },
         "time": {
           "label": "Heure"
@@ -1369,7 +1419,7 @@
         "options": {
           "label": "Options",
           "allDay": "Toute la journée",
-          "isTask": "Est une tâche",
+          "isTask": "Tâche",
           "completed": "Terminée"
         },
         "notification": {
@@ -1389,7 +1439,8 @@
             "daily": "Tous les jours",
             "weekly": "Hebdomadaire",
             "monthly": "Mensuelle",
-            "yearly": "Annuelle"
+            "yearly": "Annuelle",
+            "custom": "Personnalisée (RRULE)"
           },
           "repeatEvery": "Répéter chaque",
           "day": "jour",
@@ -1421,10 +1472,16 @@
         }
       },
       "tooltips": {
+        "task": "Ajoute une case à cocher à cet événement pour le suivre et le marquer comme tâche.",
+        "taskOnlyCalendar": "Les éléments de ce calendrier sont toujours des tâches avec une case à cocher.",
+        "tasksUnsupportedOnCalendar": "Ce calendrier ne prend pas en charge les tâches. Déplacer cet élément ici supprimera sa case à cocher et son état de complétion.",
+        "googleTaskRecurrence": "Google Tasks ne prend en charge que les tâches uniques (non récurrentes).",
         "recurringTaskCompletion": "La complétion des tâches récurrentes peut être activée sur chaque instance dans la vue calendrier.",
         "dailyNoteRecurring": "Les événements récurrents ne sont pas pris en charge dans les notes quotidiennes. Veuillez utiliser un calendrier 'Note complète' à la place.",
         "inheritedProperty": "Cette propriété est héritée. Cliquez pour modifier l'événement récurrent parent.",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported."
+        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "endDate": "Date de fin de cet événement (identique à la date de début par défaut pour un événement d’une journée).",
+        "recurringEndDate": "Date de fin de chaque occurrence (utilisez « Fin de répétition » dans les Options avancées pour arrêter la série)."
       }
     },
     "deleteRecurring": {
@@ -1586,7 +1643,28 @@
           "options": {
             "useDefault": "Use global default"
           }
-        }
+        },
+        "multiWeekCount": {
+          "label": "Semaines à afficher",
+          "description": "Nombre de semaines consécutives dans la vue multi-semaines",
+          "weeksOption": "{{count}} semaines"
+        },
+        "multiDayCount": {
+          "label": "Jours glissants à afficher",
+          "description": "Nombre de jours consécutifs dans la vue multi-jours",
+          "daysOption": "{{count}} jours"
+        },
+        "listSpan": {
+          "label": "Durée de la liste",
+          "description": "Durée affichée dans la vue liste glissante",
+          "weeksOption": "Semaines",
+          "daysOption": "Jours"
+        },
+        "timelineSpan": {
+          "label": "Durée de la chronologie",
+          "description": "Durée affichée dans la chronologie glissante"
+        },
+        "spanResetTooltip": "Effacer la durée personnalisée"
       },
       "calendarTypes": {
         "local": "Local :",
@@ -1713,7 +1791,9 @@
       "waitingModalTitle": "Waiting for Authentication",
       "waitingModalDesc": "Obsidian is waiting for you to complete the authentication in your browser. Once completed, this window will close automatically.",
       "waitingModalCancel": "Cancel",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Comptes Google",
     "customCredentials": {
@@ -1852,7 +1932,31 @@
       "timelineDropdown": "Timeline ▾",
       "timelineWeek": "Timeline week",
       "timelineDay": "Timeline day",
-      "searchEvents": "Search events"
+      "searchEvents": "Search events",
+      "timelineMultiWeeksOption": "Chronologie ({{count}}s)",
+      "timelineMultiDaysOption": "Chronologie ({{count}}j)",
+      "multiWeekOption": "{{count}} Semaines",
+      "multiDayOption": "{{count}} Jours",
+      "multiListWeeksOption": "Liste ({{count}}s)",
+      "multiListDaysOption": "Liste ({{count}}j)",
+      "jumpBackward": "Sauter en arrière",
+      "jumpForward": "Sauter en avant",
+      "units": {
+        "day": "jour",
+        "days": "jours",
+        "week": "semaine",
+        "weeks": "semaines",
+        "month": "mois",
+        "months": "mois",
+        "year": "an",
+        "years": "ans"
+      },
+      "navHints": {
+        "prev": "{{unit}} précédent(e)",
+        "next": "{{unit}} suivant(e)",
+        "jumpBack": "Reculer de {{count}} {{unit}}",
+        "jumpForward": "Avancer de {{count}} {{unit}}"
+      }
     },
     "agenda": {
       "noEvents": "No events"
@@ -1893,7 +1997,6 @@
       "troubleshooting": "Troubleshooting",
       "activityWatchIntegration": "ActivityWatch integration",
       "eventManagement": "Event management",
-      "tasksAndCategories": "Tasks and categories",
       "secureCredentialStorage": "Secure credential storage",
       "remindersAndNotifications": "Reminders and notifications",
       "workspacesGuide": "Workspaces guide",
@@ -1917,7 +2020,15 @@
       "calendarTypes": "Calendar types",
       "timezoneSupport": "Timezone support",
       "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use"
+      "onboardingAndDailyUse": "Onboarding and daily use",
+      "categoryColoring": "Category coloring",
+      "categorizationSettings": "Categorization settings",
+      "timelineView": "Timeline view",
+      "noteTemplates": "Note templates",
+      "weatherGuide": "Weather guide",
+      "statusBarGuide": "Status bar guide",
+      "livePreviewGuide": "Live Preview guide",
+      "breakTimerGuide": "Break timer guide"
     }
   },
   "api": {
@@ -1961,7 +2072,8 @@
       "patSuccessCopy": "Copy",
       "patSuccessCopied": "Copied!",
       "patSuccessClose": "I have copied the token",
-      "configureTooltip": "Configure API, REST server, and access tokens"
+      "configureTooltip": "Configure API, REST server, and access tokens",
+      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
     }
   },
   "nlp": {
@@ -2028,7 +2140,9 @@
       "failed": "Échec de la connexion du compte Outlook. Vérifiez la console développeur pour plus de détails.",
       "callbackSuccess": "Authentification réussie ! Revenez à Obsidian.",
       "callbackFailed": "Échec de l'authentification. Vérifiez la console d'Obsidian et réessayez.",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}."
+      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
+      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
+      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
     },
     "title": "Comptes Outlook",
     "docs": {
@@ -2107,7 +2221,10 @@
       "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
       "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
       "cleanupGistLink": "GitHub Gists Dashboard.",
-      "exportPathPlaceholder": "E.g., calendars/availability"
+      "exportPathPlaceholder": "E.g., calendars/availability",
+      "configureTooltip": "Configure availability sharing",
+      "statusGist": "GitHub Gist · {{range}}",
+      "statusLocal": "Local export · {{range}}"
     },
     "modal": {
       "title": "Share Availability",
@@ -2381,9 +2498,9 @@
       "prevProposal": "Previous proposal",
       "nextProposal": "Next proposal",
       "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} AI proposals",
+      "pendingCount": "{{count}} LLM proposals",
       "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 AI proposal",
+      "pendingCountSingle": "1 LLM proposal",
       "rejectBatch": "Reject batch",
       "badgeNew": "+ New",
       "badgeSkipped": "Skipped",
@@ -2398,7 +2515,7 @@
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",
       "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & AI plans",
+      "pricingPlans": "Pricing & LLM plans",
       "entitlementCtaOr": " or use ",
       "byok": "BYOK",
       "entitlementCtaSuffix": " (free forever).",
@@ -2423,7 +2540,7 @@
     },
     "managed": {
       "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU AI usage and directly funds Full Calendar Remastered development.",
+      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
       "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
@@ -2458,7 +2575,7 @@
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
         "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
-        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed AI usage and directly funds FCR development.",
+        "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
         "activateAndContinue": "Activate key and continue",
@@ -2473,7 +2590,10 @@
         "body": "Complete the quick security check in your browser to activate your free trial.",
         "openPage": "Open verification page",
         "failed": "Verification did not complete: {{message}}"
-      }
+      },
+      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
     }
   }
 }

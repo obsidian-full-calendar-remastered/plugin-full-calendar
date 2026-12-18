@@ -321,5 +321,18 @@ describe('GoogleTasksProvider ownsTaskId', () => {
       expect(items[0].id).toBe('googletasks_1::task_2');
       expect(mockRefresh).toHaveBeenCalled();
     });
+
+    it('declares task-only capabilities and disables generic task removal actions', () => {
+      expect(provider.getCapabilities()).toMatchObject({
+        canCreate: true,
+        canEdit: true,
+        canDelete: true,
+        taskSupport: 'task-only',
+        contextMenu: {
+          allowGenericTaskActions: false,
+          providesNativeTaskSemantics: true
+        }
+      });
+    });
   });
 });

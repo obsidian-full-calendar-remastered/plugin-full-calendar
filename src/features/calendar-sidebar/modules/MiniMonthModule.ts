@@ -4,7 +4,10 @@ import { ISidebarModule, SidebarContext } from '../types';
 import { PluginState } from '../../../core/PluginState';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SidebarStateStore } from '../SidebarStateStore';
-import { createTitleFilterPredicate } from '../../workspaces/titleFilter';
+import {
+  createTitleFilterPredicate,
+  getActiveWorkspaceTitleFilter
+} from '../../workspaces/titleFilter';
 
 export class MiniMonthModule implements ISidebarModule {
   public readonly id = 'mini-month';
@@ -253,7 +256,8 @@ export class MiniMonthModule implements ISidebarModule {
       if (!cache) return busy;
 
       const includeByTitle = createTitleFilterPredicate(
-        PluginState.getSettings()?.hiddenEventTitlePatterns
+        undefined,
+        getActiveWorkspaceTitleFilter(PluginState.getSettings())
       );
 
       // Check occurrences (covers single and recurring events)

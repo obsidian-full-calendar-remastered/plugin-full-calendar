@@ -11,7 +11,10 @@ import {
 } from '../../weather/Weather';
 import { OFCEvent } from '../../../types';
 import { resolveEventBaseColor } from '../../../core/interop';
-import { createTitleFilterPredicate } from '../../workspaces/titleFilter';
+import {
+  createTitleFilterPredicate,
+  getActiveWorkspaceTitleFilter
+} from '../../workspaces/titleFilter';
 
 interface UpcomingItem {
   id: string;
@@ -118,7 +121,8 @@ export class UpNextWeatherModule implements ISidebarModule {
       const now = new Date();
       const endOfWindow = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Next 24 hours
       const includeByTitle = createTitleFilterPredicate(
-        PluginState.getSettings()?.hiddenEventTitlePatterns
+        undefined,
+        getActiveWorkspaceTitleFilter(PluginState.getSettings())
       );
 
       // 1. Try occurrences from time engine

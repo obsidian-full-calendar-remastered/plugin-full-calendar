@@ -12,8 +12,6 @@ import * as Translator from './translator';
 import { TimeRecord, ProcessingError } from './types';
 // FullNoteCalendar class is no longer used directly; providers are stored instead.
 import { FullCalendarSettings } from '../../types/settings';
-import { PluginState } from '../../core/PluginState';
-import { createTitleFilterPredicate } from '../../features/workspaces/titleFilter';
 
 export class DataService {
   public processingErrors: ProcessingError[] = [];
@@ -45,13 +43,6 @@ export class DataService {
     this.dataManager.clear();
     const records: TimeRecord[] = [];
     const useCategoryFeature = this.settings.enableAdvancedCategorization;
-    let hiddenPatterns = this.settings.hiddenEventTitlePatterns;
-    try {
-      hiddenPatterns = PluginState.getSettings()?.hiddenEventTitlePatterns ?? hiddenPatterns;
-    } catch {
-      // PluginState may be uninitialized in isolated unit tests
-    }
-    const includeByTitle = createTitleFilterPredicate(hiddenPatterns);
 
     for (const [calId, provider] of this.eventCache.calendars.entries()) {
       // In legacy mode, only include local (full note) calendars
@@ -68,9 +59,6 @@ export class DataService {
       const eventsInCalendar = this.eventCache.store.getEventsInCalendar(calId);
 
       for (const storedEvent of eventsInCalendar) {
-        if (includeByTitle && !includeByTitle(storedEvent.event)) {
-          continue;
-        }
         const timeRecord = Translator.storedEventToTimeRecord(
           storedEvent,
           useCategoryFeature,

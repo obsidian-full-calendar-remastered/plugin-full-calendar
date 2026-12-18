@@ -34,7 +34,12 @@ import { createDescWithDocs } from './docsLinks';
 import { getMilestoneCards } from '../../features/milestones/milestones';
 import { canAddCalendarOfType } from './calendarSourceValidation';
 import { CredentialStore } from '../../features/credentials/CredentialStore';
-import { createSettingsCard } from './settingUiHelpers';
+import { attachSearchKeywords, createSettingsCard } from './settingUiHelpers';
+import {
+  extractCleanSettingDescription,
+  extractCleanSettingTitle,
+  scoreSettingCandidate
+} from './settingsSearch';
 
 // Import the new React components
 import './changelogs/changelog.css';
@@ -111,7 +116,7 @@ export function addCalendarButton(
 ) {
   let dropdown: DropdownComponent;
 
-  return new Setting(containerEl)
+  const setting = new Setting(containerEl)
     .setName(t('settings.calendars.addCalendar'))
     .setDesc(t('settings.calendars.addCalendarDesc'))
     .addDropdown(
@@ -343,6 +348,27 @@ export function addCalendarButton(
         modal.open();
       });
     });
+
+  if (setting.settingEl) {
+    attachSearchKeywords(setting, [
+      'google calendar',
+      'google tasks',
+      'outlook',
+      'icloud',
+      'caldav',
+      'ics',
+      'ical',
+      'daily note',
+      'full note',
+      'journals',
+      'tasks',
+      'tasknotes',
+      'bases',
+      'holidays'
+    ]);
+  }
+
+  return setting;
 }
 
 export class FullCalendarSettingTab {
@@ -462,14 +488,10 @@ export class FullCalendarSettingTab {
 
   private async _renderMainSettings(seq: number): Promise<void> {
     const shellEl = this.containerEl.createDiv('full-calendar-settings-shell');
-    const headerEl = shellEl.createDiv('full-calendar-settings-header');
-    headerEl.createEl('p', {
-      text: t('global.settingsHeader')
-    });
-
     const tabsRowEl = shellEl.createDiv('full-calendar-settings-tabs-row');
 
     const tabsEl = tabsRowEl.createDiv('full-calendar-settings-tabs');
+    tabsEl.toggleClass('is-searching', !!this.searchQuery.trim());
     SETTINGS_CATEGORIES.forEach(category => {
       const isActive = category.id === this.activeCategory;
       const button = tabsEl.createEl('button', {
@@ -477,12 +499,16 @@ export class FullCalendarSettingTab {
         text: getCategoryLabel(category.id)
       });
       button.type = 'button';
-      button.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+      button.setAttribute('aria-pressed', isActive && !this.searchQuery.trim() ? 'true' : 'false');
       button.addEventListener('click', () => {
-        if (this.activeCategory === category.id) {
+        const hadSearch = Boolean(this.searchQuery.trim());
+        if (this.activeCategory === category.id && !hadSearch) {
           return;
         }
+        this.clearSearchDebounce();
         this.activeCategory = category.id;
+        this.searchQuery = '';
+        this.searchExpanded = false;
         this.renderSettings();
       });
     });
@@ -498,10 +524,12 @@ export class FullCalendarSettingTab {
     searchButtonEl.type = 'button';
     searchButtonEl.ariaLabel = t('settings.search.ariaLabel');
     searchButtonEl.addClass('full-calendar-settings-search-button-style');
+    searchButtonEl.toggleClass('is-hidden', this.searchExpanded || !!this.searchQuery);
     setIcon(searchButtonEl, 'search');
 
     const inputWrapEl = searchWrapEl.createDiv('full-calendar-settings-search-input-wrap');
     inputWrapEl.toggleClass('is-expanded', this.searchExpanded || !!this.searchQuery);
+    inputWrapEl.toggleClass('is-active-query', !!this.searchQuery.trim());
 
     const searchInputEl = inputWrapEl.createEl('input', {
       cls: 'full-calendar-settings-search-input'
@@ -519,12 +547,24 @@ export class FullCalendarSettingTab {
     clearButtonEl.toggleClass('is-visible', !!this.searchQuery);
     setIcon(clearButtonEl, 'x');
 
+    const syncTabSearchVisuals = () => {
+      const hasQuery = !!this.searchQuery.trim();
+      tabsEl.toggleClass('is-searching', hasQuery);
+      Array.from(tabsEl.querySelectorAll<HTMLButtonElement>('.full-calendar-settings-tab')).forEach(
+        (tabBtn, idx) => {
+          const isCurrent = SETTINGS_CATEGORIES[idx]?.id === this.activeCategory;
+          tabBtn.setAttribute('aria-pressed', isCurrent && !hasQuery ? 'true' : 'false');
+        }
+      );
+    };
+
     const renderSearchResults = () => {
       void this._renderSettingsContent(contentEl);
       clearButtonEl.toggleClass('is-visible', !!this.searchQuery);
       searchButtonEl.toggleClass('is-hidden', this.searchExpanded || !!this.searchQuery);
       searchButtonEl.toggleClass('is-active', this.searchExpanded || !!this.searchQuery);
-      inputWrapEl.toggleClass('is-active-query', !!this.searchQuery);
+      inputWrapEl.toggleClass('is-active-query', !!this.searchQuery.trim());
+      syncTabSearchVisuals();
     };
 
     searchButtonEl.addEventListener('click', () => {
@@ -543,6 +583,18 @@ export class FullCalendarSettingTab {
       searchButtonEl.toggleClass('is-active', false);
     });
 
+    searchInputEl.addEventListener('keydown', evt => {
+      if (evt.key === 'Escape' && (this.searchQuery || this.searchExpanded)) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        this.clearSearchDebounce();
+        this.searchQuery = '';
+        searchInputEl.value = '';
+        renderSearchResults();
+        searchInputEl.blur();
+      }
+    });
+
     searchInputEl.addEventListener('input', () => {
       this.searchQuery = searchInputEl.value;
       if (this.searchDebounceId !== null) {
@@ -553,6 +605,7 @@ export class FullCalendarSettingTab {
 
     clearButtonEl.addEventListener('mousedown', evt => {
       evt.preventDefault();
+      this.clearSearchDebounce();
       this.searchQuery = '';
       searchInputEl.value = '';
       renderSearchResults();
@@ -652,113 +705,227 @@ export class FullCalendarSettingTab {
         introEl.createEl('p', { text: getCategoryDescription(activeCategory.id) });
       }
       const panelEl = containerEl.createDiv('full-calendar-settings-panel');
-      await this._renderActiveCategory(panelEl, this.activeCategory, contentSeq);
+      await this._renderActiveCategory(panelEl, this.activeCategory, contentSeq, false);
       if (contentSeq !== this.contentRenderSeq) {
         return;
       }
       return;
     }
 
-    let hasAnyMatches = false;
-    for (const category of SETTINGS_CATEGORIES) {
-      const sectionEl = containerEl.createDiv('full-calendar-settings-search-section');
-      const introEl = sectionEl.createDiv('full-calendar-settings-category-intro');
-      new Setting(introEl).setName(getCategoryLabel(category.id)).setHeading();
-      introEl.createEl('p', { text: getCategoryDescription(category.id) });
+    interface RankedSearchEntry {
+      element: HTMLElement;
+      score: number;
+      order: number;
+    }
 
-      const panelEl = sectionEl.createDiv('full-calendar-settings-panel');
-      await this._renderActiveCategory(panelEl, category.id, contentSeq);
+    const stagingHost = containerEl.ownerDocument.createElement('div');
+    const learnMorePrefix = t('global.learnMore');
+    const matchedEntries: RankedSearchEntry[] = [];
+    let nextOrder = 0;
+
+    for (const category of SETTINGS_CATEGORIES) {
+      const catStagingEl = stagingHost.createDiv();
+      await this._renderActiveCategory(catStagingEl, category.id, contentSeq, true);
       if (contentSeq !== this.contentRenderSeq) {
         return;
       }
 
-      const sectionHasMatches = this._applySearchFilter(panelEl, query);
-      if (!sectionHasMatches) {
-        sectionEl.remove();
-      } else {
-        hasAnyMatches = true;
+      const categoryLabel = getCategoryLabel(category.id);
+      const candidateNodes = Array.from(
+        catStagingEl.querySelectorAll<HTMLElement>('.ofc-foldable-group, .setting-item')
+      );
+
+      for (const node of candidateNodes) {
+        if (node.classList.contains('ofc-foldable-group')) {
+          const parentRow = node.querySelector<HTMLElement>(':scope > .setting-item');
+          if (!parentRow) {
+            continue;
+          }
+          const cardSectionEl = node.closest<HTMLElement>('.ofc-settings-card-section');
+          const sectionHeading = extractCleanSettingTitle(
+            cardSectionEl?.querySelector<HTMLElement>(
+              '.ofc-settings-card-header .setting-item-name'
+            ) ?? null
+          );
+
+          const parentTitleEl = parentRow.querySelector<HTMLElement>('.setting-item-name');
+          const parentDescEl = parentRow.querySelector<HTMLElement>('.setting-item-description');
+          const parentTitle = extractCleanSettingTitle(parentTitleEl);
+          const parentRes = scoreSettingCandidate(query, {
+            title: parentTitle,
+            description: extractCleanSettingDescription(parentDescEl, learnMorePrefix),
+            keywords: parentRow.dataset.searchKeywords ?? '',
+            categoryLabel,
+            sectionHeading
+          });
+
+          const drawerEl = node.querySelector<HTMLElement>(':scope > .ofc-foldable-drawer');
+          const childRows = Array.from(
+            node.querySelectorAll<HTMLElement>(
+              ':scope > .ofc-foldable-drawer > .ofc-foldable-drawer-items > .setting-item'
+            )
+          );
+          const childResults = childRows.map(childRow => {
+            const childTitleEl = childRow.querySelector<HTMLElement>('.setting-item-name');
+            const childDescEl = childRow.querySelector<HTMLElement>('.setting-item-description');
+            return {
+              row: childRow,
+              titleEl: childTitleEl,
+              descEl: childDescEl,
+              res: scoreSettingCandidate(query, {
+                title: extractCleanSettingTitle(childTitleEl),
+                description: extractCleanSettingDescription(childDescEl, learnMorePrefix),
+                keywords: childRow.dataset.searchKeywords ?? '',
+                categoryLabel,
+                sectionHeading: parentTitle || sectionHeading
+              })
+            };
+          });
+
+          const matchingChildren = childResults.filter(item => item.res.matched);
+          if (!parentRes.matched && matchingChildren.length === 0) {
+            continue;
+          }
+
+          const bestScore = Math.max(
+            parentRes.matched ? parentRes.score : 0,
+            ...matchingChildren.map(item => item.res.score)
+          );
+
+          if (parentRes.matched) {
+            this._highlightSearchTokens(parentTitleEl, parentRes.highlightTerms);
+            this._highlightSearchTokens(parentDescEl, parentRes.highlightTerms);
+          }
+
+          if (matchingChildren.length > 0) {
+            drawerEl?.classList.add('is-search-open');
+            for (const item of childResults) {
+              if (item.res.matched) {
+                this._highlightSearchTokens(item.titleEl, item.res.highlightTerms);
+                this._highlightSearchTokens(item.descEl, item.res.highlightTerms);
+              } else {
+                item.row.remove();
+              }
+            }
+          } else {
+            drawerEl?.classList.remove('is-search-open');
+          }
+
+          this._appendCategoryPill(
+            parentTitleEl,
+            category.id,
+            categoryLabel,
+            sectionHeading,
+            parentTitle
+          );
+          matchedEntries.push({
+            element: node,
+            score: bestScore,
+            order: nextOrder++
+          });
+          continue;
+        }
+
+        // Standalone .setting-item (skip children of foldable groups, headings, and nameless doc rows)
+        if (
+          node.closest('.ofc-foldable-group') ||
+          node.dataset.cardHeading === 'true' ||
+          node.classList.contains('setting-item-heading')
+        ) {
+          continue;
+        }
+
+        const titleEl = node.querySelector<HTMLElement>('.setting-item-name');
+        const descEl = node.querySelector<HTMLElement>('.setting-item-description');
+        const title = extractCleanSettingTitle(titleEl);
+        if (!title) {
+          continue;
+        }
+
+        const cardSectionEl = node.closest<HTMLElement>('.ofc-settings-card-section');
+        const sectionHeading = extractCleanSettingTitle(
+          cardSectionEl?.querySelector<HTMLElement>(
+            '.ofc-settings-card-header .setting-item-name'
+          ) ?? null
+        );
+
+        const res = scoreSettingCandidate(query, {
+          title,
+          description: extractCleanSettingDescription(descEl, learnMorePrefix),
+          keywords: node.dataset.searchKeywords ?? '',
+          categoryLabel,
+          sectionHeading
+        });
+
+        if (!res.matched) {
+          continue;
+        }
+
+        this._highlightSearchTokens(titleEl, res.highlightTerms);
+        this._highlightSearchTokens(descEl, res.highlightTerms);
+        this._appendCategoryPill(titleEl, category.id, categoryLabel, sectionHeading, title);
+
+        matchedEntries.push({
+          element: node,
+          score: res.score,
+          order: nextOrder++
+        });
       }
     }
 
-    if (!hasAnyMatches) {
+    if (matchedEntries.length === 0) {
       const emptyEl = containerEl.createDiv('full-calendar-settings-search-empty');
       emptyEl.createEl('p', {
         text: t('settings.search.noMatches', { query })
       });
+      return;
+    }
+
+    matchedEntries.sort((a, b) => b.score - a.score || a.order - b.order);
+
+    const metaEl = containerEl.createDiv('full-calendar-settings-search-meta');
+    metaEl.createSpan({
+      cls: 'full-calendar-settings-search-count',
+      text:
+        matchedEntries.length === 1
+          ? t('settings.search.resultsCountOne')
+          : t('settings.search.resultsCount', { count: matchedEntries.length })
+    });
+
+    const resultsCard = createSettingsCard(containerEl, {
+      cls: 'ofc-settings-search-results-card'
+    });
+    for (const entry of matchedEntries) {
+      resultsCard.itemsEl.appendChild(entry.element);
     }
   }
 
-  private _applySearchFilter(containerEl: HTMLElement, query: string): boolean {
-    const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
-
-    Array.from(containerEl.querySelectorAll<HTMLElement>('.ofc-foldable-drawer')).forEach(
-      drawerEl => {
-        drawerEl.classList.remove('is-search-open');
-      }
-    );
-
-    const settingEls = Array.from(containerEl.querySelectorAll<HTMLElement>('.setting-item'));
-
-    let visibleCount = 0;
-    settingEls.forEach(settingEl => {
-      if (
-        settingEl.dataset.cardHeading === 'true' ||
-        settingEl.classList.contains('setting-item-heading')
-      ) {
-        return;
-      }
-
-      const titleEl = settingEl.querySelector<HTMLElement>('.setting-item-name');
-      const descriptionEl = settingEl.querySelector<HTMLElement>('.setting-item-description');
-      const title = titleEl?.textContent ?? '';
-      const description = descriptionEl?.textContent ?? '';
-      const extraKeywords = settingEl.dataset.searchKeywords ?? '';
-      const haystack = `${title} ${description} ${extraKeywords}`.toLowerCase();
-
-      // Strict search: every token must appear in visible title/description or indexed keywords.
-      const isMatch = tokens.every(token => haystack.includes(token));
-      settingEl.setCssProps({ display: isMatch ? '' : 'none' });
-      if (isMatch) {
-        this._highlightSearchTokens(titleEl, tokens);
-        this._highlightSearchTokens(descriptionEl, tokens);
-        visibleCount += 1;
-
-        const drawerEl = settingEl.closest<HTMLElement>('.ofc-foldable-drawer');
-        if (drawerEl) {
-          drawerEl.classList.add('is-search-open');
-          const parentGroup = drawerEl.closest<HTMLElement>('.ofc-foldable-group');
-          const parentRow = parentGroup?.querySelector<HTMLElement>(':scope > .setting-item');
-          if (parentRow) {
-            parentRow.setCssProps({ display: '' });
-          }
-        }
-      }
-    });
-
-    // Hide What's New block if none of its rows matched
-    const whatsNewEl = containerEl.querySelector<HTMLElement>('.full-calendar-whats-new-container');
-    if (whatsNewEl) {
-      const whatsNewText = (whatsNewEl.textContent ?? '').toLowerCase();
-      const whatsNewMatches = tokens.every(token => whatsNewText.includes(token));
-      whatsNewEl.setCssProps({ display: whatsNewMatches ? '' : 'none' });
-      if (whatsNewMatches) {
-        visibleCount += 1;
-      }
+  private _appendCategoryPill(
+    titleEl: HTMLElement | null,
+    categoryId: SettingsCategoryId,
+    categoryLabel: string,
+    sectionHeading: string,
+    settingTitle: string
+  ): void {
+    if (!titleEl) {
+      return;
     }
+    const showSection =
+      Boolean(sectionHeading) &&
+      sectionHeading.toLowerCase() !== settingTitle.toLowerCase() &&
+      sectionHeading.toLowerCase() !== categoryLabel.toLowerCase();
+    const label = showSection ? `${categoryLabel} · ${sectionHeading}` : categoryLabel;
 
-    // Hide card sections that have zero visible non-heading items
-    const cardSections = Array.from(
-      containerEl.querySelectorAll<HTMLElement>('.ofc-settings-card-section')
-    );
-    cardSections.forEach(sectionEl => {
-      const cardItems = Array.from(
-        sectionEl.querySelectorAll<HTMLElement>('.ofc-settings-card .setting-item')
-      );
-      const hasVisibleChild = cardItems.some(itemEl => itemEl.style.display !== 'none');
-      sectionEl.setCssProps({ display: hasVisibleChild ? '' : 'none' });
+    const pillBtn = titleEl.createEl('button', {
+      cls: 'ofc-search-category-pill',
+      text: label,
+      attr: { type: 'button' }
     });
-
-    return visibleCount > 0;
+    pillBtn.addEventListener('click', evt => {
+      evt.preventDefault();
+      evt.stopPropagation();
+      this.openCategory(categoryId);
+    });
   }
 
   private _highlightSearchTokens(el: HTMLElement | null, tokens: string[]): void {
@@ -768,6 +935,7 @@ export class FullCalendarSettingTab {
 
     const escapedTokens = tokens
       .filter(Boolean)
+      .sort((a, b) => b.length - a.length)
       .map(token => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
     if (escapedTokens.length === 0) {
       return;
@@ -783,7 +951,9 @@ export class FullCalendarSettingTab {
       if (
         parentEl &&
         parentEl.tagName !== 'MARK' &&
-        !parentEl.closest('.ofc-setting-status-badge, .ofc-setting-status-pill')
+        !parentEl.closest(
+          'a, .ofc-doc-link, .ofc-setting-status-badge, .ofc-setting-status-pill, .ofc-search-category-pill'
+        )
       ) {
         textNodes.push(current as Text);
       }
@@ -829,7 +999,8 @@ export class FullCalendarSettingTab {
   private async _renderActiveCategory(
     containerEl: HTMLElement,
     categoryId: SettingsCategoryId,
-    contentSeq: number
+    contentSeq: number,
+    isSearchMode = false
   ): Promise<void> {
     switch (categoryId) {
       case 'general': {
@@ -874,10 +1045,12 @@ export class FullCalendarSettingTab {
         );
 
         renderAboutAndDiagnostics(containerEl, this.plugin);
-        renderWhatsNew(containerEl, this, () => {
-          this.showFullChangelog = true;
-          this.renderSettings();
-        });
+        if (!isSearchMode) {
+          renderWhatsNew(containerEl, this, () => {
+            this.showFullChangelog = true;
+            this.renderSettings();
+          });
+        }
         break;
       }
       case 'appearance': {
@@ -907,7 +1080,8 @@ export class FullCalendarSettingTab {
         renderCalendarManagement(
           containerEl,
           this,
-          this.calendarSettingsRef as unknown as React.RefObject<CalendarSettingsRef>
+          this.calendarSettingsRef as unknown as React.RefObject<CalendarSettingsRef>,
+          { isSearchMode }
         );
         break;
       }
@@ -915,28 +1089,30 @@ export class FullCalendarSettingTab {
         const [
           { renderWorkspaceSettings },
           { renderCategorizationSettings },
-          { renderLinkedNotesSection },
-          { renderEventFiltersSection }
+          { renderLinkedNotesSection }
         ] = await Promise.all([
           import('../../features/workspaces/ui/renderWorkspaces'),
           import('../../features/category/ui/renderCategorization'),
-          import('../../features/linked-notes/ui/renderLinkedNotes'),
-          import('../../features/workspaces/ui/renderEventFilters')
+          import('../../features/linked-notes/ui/renderLinkedNotes')
         ]);
         if (contentSeq !== this.contentRenderSeq) {
           return;
         }
 
-        renderWorkspaceSettings(containerEl, this.plugin, () => {
-          this.renderSettings();
-        });
         renderLinkedNotesSection(containerEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderCategorizationSettings(containerEl, this, () => {
+        renderWorkspaceSettings(containerEl, this.plugin, () => {
           this.renderSettings();
         });
-        renderEventFiltersSection(containerEl, this.plugin);
+        renderCategorizationSettings(
+          containerEl,
+          this,
+          () => {
+            this.renderSettings();
+          },
+          { isSearchMode }
+        );
         break;
       }
       case 'integrations': {

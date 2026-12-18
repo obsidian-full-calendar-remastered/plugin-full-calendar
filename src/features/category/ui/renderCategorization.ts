@@ -13,14 +13,16 @@ import { bulkUpdateCategories, bulkRemoveCategories } from '../bulkCategorizatio
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs, createDocsLinksFragment } from '../../../ui/settings/docsLinks';
 import { FullCalendarSettingTab } from '../../../ui/settings/SettingsTab';
-import { createSettingsCard } from '../../../ui/settings/settingUiHelpers';
+import { attachSearchKeywords, createSettingsCard } from '../../../ui/settings/settingUiHelpers';
 
 export function renderCategorizationSettings(
   containerEl: HTMLElement,
   tab: FullCalendarSettingTab,
-  rerender: () => void
+  rerender: () => void,
+  options?: { isSearchMode?: boolean }
 ): void {
   const plugin = tab.plugin;
+  const isSearchMode = Boolean(options?.isSearchMode);
   const card = createSettingsCard(containerEl, {
     heading: t('settings.categorization.title'),
     desc: createDocsLinksFragment([
@@ -30,7 +32,7 @@ export function renderCategorizationSettings(
     ])
   });
 
-  new Setting(card.itemsEl)
+  const enableSetting = new Setting(card.itemsEl)
     .setName(t('settings.categorization.enable.label'))
     .setDesc(
       createDescWithDocs(t('settings.categorization.enable.description'), [
@@ -101,7 +103,17 @@ export function renderCategorizationSettings(
         });
     });
 
-  if (PluginState.getSettings().enableAdvancedCategorization) {
+  attachSearchKeywords(enableSetting, [
+    'category',
+    'categories',
+    'subcategory',
+    'coloring',
+    'timeline',
+    'resource timeline',
+    ...PluginState.getSettings().categorySettings.map(s => s.name)
+  ]);
+
+  if (!isSearchMode && PluginState.getSettings().enableAdvancedCategorization) {
     const categoryDiv = card.itemsEl.createDiv();
     const categoryRoot = ReactDOM.createRoot(categoryDiv);
     tab.registerReactRoot(categoryRoot);

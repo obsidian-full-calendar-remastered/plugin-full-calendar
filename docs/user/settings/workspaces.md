@@ -25,7 +25,7 @@ Each workspace can store its own set of display and filtering rules:
 *   **Category Filtering**: 
     *   **Show Only**: Display only events matching the selected categories.
     *   **Hide**: Display all events *except* those matching the selected categories.
-*   <span id="title-filtering"></span>**Title Filtering**: Hide or show-only events matching title patterns (one per line), independent of Advanced Categorization. Global exclusions can also be set in **Settings → Organization → Event title filters** (hides matching events across calendar views, embedded codeblocks, Status Bar, and Up Next):
+*   <span id="title-filtering"></span>**Title Filtering**: Hide or show-only events matching title patterns (one per line) within this workspace, independent of Advanced Categorization (when active, matching events are also excluded from the Calendar Sidebar and Status Bar):
 
     | Pattern Syntax | Matching Behavior | Example |
     | :--- | :--- | :--- |

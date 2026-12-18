@@ -11,7 +11,20 @@
  */
 
 import { constructTitle } from '../category/categoryParser';
-import type { TitleFilterSettings } from '../../types/settings';
+import type { FullCalendarSettings, TitleFilterSettings } from '../../types/settings';
+
+/**
+ * Resolves the active workspace's `titleFilter` (if an active workspace is selected and has patterns).
+ */
+export function getActiveWorkspaceTitleFilter(
+  settings?: Pick<FullCalendarSettings, 'activeWorkspace' | 'workspaces'> | null
+): TitleFilterSettings | undefined {
+  if (!settings?.activeWorkspace || !Array.isArray(settings.workspaces)) {
+    return undefined;
+  }
+  const activeWs = settings.workspaces.find(w => w.id === settings.activeWorkspace);
+  return activeWs?.titleFilter?.patterns?.length ? activeWs.titleFilter : undefined;
+}
 
 export interface TitleFilterSubject {
   title?: string;

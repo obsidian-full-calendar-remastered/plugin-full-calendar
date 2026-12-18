@@ -121,7 +121,7 @@ FullCalendar (`DEFAULT_FC_EVENT_ORDER`) and the Mobile Agenda drawer (`compareMo
 3. **Completion Status**: Open items before completed items (`Boolean(taskCompleted)`), followed by alphabetical `title`.
 
 ### Title Pattern Filtering (`src/features/workspaces/titleFilter.ts`)
-Global (`hiddenEventTitlePatterns`) and workspace (`titleFilter`) rules are evaluated at projection/query time in `WorkspaceManager`, `CodeBlockQueryHelper`, `EventFilterSortEngine`, `TimeEngine`, `EventCache`, `UpNextWeatherModule`, `MiniMonthModule`, `AgentCalendarBridge`, and `DataService` using `createTitleFilterPredicate` / `shouldIncludeEventByTitle` (exact case-insensitive, `*` glob, or ReDoS-guarded `/regex/flags`).
+Workspace (`titleFilter`) and embedded codeblock rules are evaluated at projection/query time in `WorkspaceManager`, `CodeBlockQueryHelper`, `EventFilterSortEngine`, `TimeEngine`, `UpNextWeatherModule`, and `MiniMonthModule` using `createTitleFilterPredicate` / `shouldIncludeEventByTitle` (exact case-insensitive, `*` glob, or ReDoS-guarded `/regex/flags`).
 
 ---
 

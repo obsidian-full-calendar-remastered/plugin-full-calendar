@@ -22,7 +22,8 @@ import { resolveEffectiveTimezone } from '../features/timezone/Timezone';
 import { PluginState } from './PluginState';
 import {
   createTitleFilterPredicate,
-  matchesAnyTitlePattern,
+  getActiveWorkspaceTitleFilter,
+  shouldIncludeEventByTitle,
   TitleFilterSubject
 } from '../features/workspaces/titleFilter';
 
@@ -72,12 +73,8 @@ const shouldExcludeFromTimeState = (event: OFCEvent): boolean => {
     return true;
   }
   try {
-    const hiddenPatterns = PluginState.getSettings()?.hiddenEventTitlePatterns;
-    if (
-      hiddenPatterns &&
-      hiddenPatterns.length > 0 &&
-      matchesAnyTitlePattern(event, hiddenPatterns)
-    ) {
+    const wsTitleFilter = getActiveWorkspaceTitleFilter(PluginState.getSettings());
+    if (wsTitleFilter && !shouldIncludeEventByTitle(event, undefined, wsTitleFilter)) {
       return true;
     }
   } catch {
@@ -244,7 +241,8 @@ export class TimeEngine {
       let includeByTitle: ((ev: TitleFilterSubject) => boolean) | null = null;
       try {
         includeByTitle = createTitleFilterPredicate(
-          PluginState.getSettings()?.hiddenEventTitlePatterns
+          undefined,
+          getActiveWorkspaceTitleFilter(PluginState.getSettings())
         );
       } catch {
         // PluginState may be uninitialized in isolated unit tests

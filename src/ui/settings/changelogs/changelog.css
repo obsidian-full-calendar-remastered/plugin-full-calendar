@@ -245,21 +245,13 @@
 .full-calendar-settings-shell {
     display: flex;
     flex-direction: column;
-    gap: var(--size-4-5);
+    gap: var(--size-4-4);
 }
 
-.full-calendar-settings-header {
-    display: flex;
-    flex-direction: column;
-    gap: var(--size-4-2);
-}
-
-.full-calendar-settings-header h2,
 .full-calendar-settings-category-intro h3 {
     margin: 0;
 }
 
-.full-calendar-settings-header p,
 .full-calendar-settings-category-intro p {
     margin: 0;
     color: var(--text-muted);
@@ -299,11 +291,17 @@
     color: var(--text-on-accent);
 }
 
-.full-calendar-settings-search-input-wrap.is-active-query .full-calendar-settings-search-input {
-    border-color: var(--text-error);
-    box-shadow: 0 0 0 2px color-mix(in srgb, white 85%, transparent),
-        0 0 16px 5px color-mix(in srgb, var(--text-error) 66%, transparent),
-        0 0 32px 12px color-mix(in srgb, var(--text-error) 52%, transparent);
+.full-calendar-settings-tabs.is-searching .full-calendar-settings-tab.is-active {
+    background: var(--background-secondary);
+    border-color: var(--interactive-accent);
+    color: var(--text-normal);
+}
+
+.full-calendar-settings-search-input-wrap.is-active-query .full-calendar-settings-search-input,
+.full-calendar-settings-search-input:focus {
+    border-color: var(--interactive-accent);
+    box-shadow: 0 0 0 2px rgba(var(--interactive-accent-rgb), 0.2);
+    outline: none;
 }
 
 .full-calendar-settings-content {

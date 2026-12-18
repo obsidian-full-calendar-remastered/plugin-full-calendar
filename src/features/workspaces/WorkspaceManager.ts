@@ -300,7 +300,7 @@ export class WorkspaceManager {
     const filteredSources = this.filterCalendarSources(allSources, options);
     const workspaceSettings = this.getCalendarConfig() as FullCalendarSettings;
     const includeByTitle = createTitleFilterPredicate(
-      workspaceSettings.hiddenEventTitlePatterns,
+      undefined,
       this.getActiveWorkspace()?.titleFilter
     );
 

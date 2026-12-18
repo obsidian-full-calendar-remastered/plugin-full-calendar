@@ -133,7 +133,7 @@ describe('titleFilter (#374)', () => {
     expect(res.map(r => r.id)).toEqual(['2']);
   });
 
-  it('excludes globally hidden events from TimeEngine.getOccurrenceCache()', async () => {
+  it('excludes events hidden by the active workspace titleFilter from TimeEngine.getOccurrenceCache()', async () => {
     const store = new EventStore();
     const today = new Date();
     const dateStr = today.toISOString().slice(0, 10);
@@ -164,7 +164,14 @@ describe('titleFilter (#374)', () => {
 
     jest.spyOn(PluginState, 'getSettings').mockReturnValue({
       ...DEFAULT_SETTINGS,
-      hiddenEventTitlePatterns: ['Office']
+      activeWorkspace: 'ws-work',
+      workspaces: [
+        {
+          id: 'ws-work',
+          name: 'Work',
+          titleFilter: { mode: 'hide', patterns: ['Office'] }
+        }
+      ]
     });
 
     const mockCache = {

@@ -1314,7 +1314,9 @@
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
       "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\"."
+      "noMatches": "No settings match \"{{query}}\".",
+      "resultsCountOne": "1 matching setting",
+      "resultsCount": "{{count}} matching settings"
     },
     "common": {
       "off": "Off",
@@ -1344,17 +1346,6 @@
       "thu": "Thu",
       "fri": "Fri",
       "sat": "Sat"
-    },
-    "organization": {
-      "titleFilters": {
-        "title": "Event title filters",
-        "hiddenTitles": {
-          "label": "Hidden event titles",
-          "description": "Hide events matching these titles (one per line). Plain text matches exact title (case-insensitive); use * for wildcards (e.g. *Working Location*) or /pattern/i for regex.",
-          "placeholder": "Office\n*Working Location*\n/^OOO\\b/i",
-          "activeCount": "{{count}} active"
-        }
-      }
     }
   },
   "modals": {
@@ -1444,8 +1435,22 @@
             "1h": "1 小时",
             "6h": "6 小时",
             "12h": "12 小时",
-            "24h": "24 小时"
-          }
+            "24h": "24 小时",
+            "0m": "At time of event",
+            "5m": "5 minutes",
+            "10m": "10 minutes",
+            "15m": "15 minutes",
+            "2h": "2 hours",
+            "1w": "1 week"
+          },
+          "obsidianLabel": "Obsidian",
+          "providerLabel": "Calendar provider",
+          "placeholder": "Minutes before (e.g. 15)",
+          "unitMinutes": "min",
+          "clear": "Clear reminder",
+          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
+          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
+          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
         },
         "repeats": {
           "label": "重复",
@@ -2036,7 +2041,6 @@
   },
   "global": {
     "learnMore": "了解更多：",
-    "settingsHeader": "在聚焦的设置分组之间切换，以保持配置更精简、更易于浏览。",
     "learnMoreLink": "了解更多",
     "cancel": "Cancel",
     "retry": "Retry",

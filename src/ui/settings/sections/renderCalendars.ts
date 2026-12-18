@@ -19,9 +19,11 @@ import { createSettingsCard } from '../settingUiHelpers';
 export function renderCalendarManagement(
   containerEl: HTMLElement,
   tab: FullCalendarSettingTab,
-  calendarSettingsRef: RefObject<CalendarSettingsRef>
+  calendarSettingsRef: RefObject<CalendarSettingsRef>,
+  options?: { isSearchMode?: boolean }
 ): void {
   const plugin = tab.plugin;
+  const isSearchMode = Boolean(options?.isSearchMode);
 
   // Card 1: Default calendar for new events (compact, always visible at the top)
   const defaultCalendarCard = createSettingsCard(containerEl, {
@@ -63,22 +65,24 @@ export function renderCalendarManagement(
     ])
   });
 
-  const sourcesListItem = sourcesCard.itemsEl.createDiv({ cls: 'ofc-calendar-sources-host' });
-  const root = ReactDOM.createRoot(sourcesListItem);
-  tab.registerReactRoot(root);
-  root.render(
-    createElement(CalendarSettings, {
-      ref: calendarSettingsRef as React.Ref<CalendarSettings>,
-      sources: PluginState.getProviderRegistry().getAllSources(),
-      plugin: plugin,
-      submit: (settings: CalendarInfo[]): void => {
-        void (async () => {
-          PluginState.getSettings().calendarSources = settings;
-          await PluginState.saveSettings();
-        })();
-      }
-    })
-  );
+  if (!isSearchMode) {
+    const sourcesListItem = sourcesCard.itemsEl.createDiv({ cls: 'ofc-calendar-sources-host' });
+    const root = ReactDOM.createRoot(sourcesListItem);
+    tab.registerReactRoot(root);
+    root.render(
+      createElement(CalendarSettings, {
+        ref: calendarSettingsRef as React.Ref<CalendarSettings>,
+        sources: PluginState.getProviderRegistry().getAllSources(),
+        plugin: plugin,
+        submit: (settings: CalendarInfo[]): void => {
+          void (async () => {
+            PluginState.getSettings().calendarSources = settings;
+            await PluginState.saveSettings();
+          })();
+        }
+      })
+    );
+  }
 
   addCalendarButton(
     plugin,

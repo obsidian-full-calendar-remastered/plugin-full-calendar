@@ -731,7 +731,7 @@
 }
 
 .full-calendar-settings-search-input-wrap.is-expanded {
-  width: 170px;
+  width: 220px;
 }
 
 .full-calendar-settings-search-input-style {
@@ -739,6 +739,7 @@
   padding: 6px 28px 6px 10px;
   border-radius: 8px;
   border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-modifier-form-field, var(--background-secondary));
 }
 
 .full-calendar-settings-search-clear {
@@ -751,6 +752,65 @@
 
 .full-calendar-settings-search-clear.is-visible {
   display: inline-flex;
+}
+
+.full-calendar-settings-search-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.full-calendar-settings-search-count {
+  font-size: var(--font-ui-smaller, 0.82em);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.full-calendar-settings-search-empty {
+  padding: 28px 20px;
+  text-align: center;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  color: var(--text-muted);
+}
+
+.full-calendar-settings-search-empty p {
+  margin: 0;
+}
+
+.full-calendar-settings-shell mark {
+  background-color: rgba(var(--interactive-accent-rgb), 0.22);
+  color: var(--text-normal);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+.ofc-search-category-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 8px;
+  height: auto;
+  min-height: 20px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background-color: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 0.76em);
+  font-weight: 500;
+  line-height: 1.3;
+  vertical-align: middle;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.ofc-search-category-pill:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
 }
 
 /* Settings Description Links & Documentation Links */

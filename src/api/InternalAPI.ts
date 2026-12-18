@@ -145,19 +145,7 @@ export class InternalAPI {
       }
     }
 
-    const globalHiddenPatterns = PluginState.getSettings()?.hiddenEventTitlePatterns;
-    const mergedExcludePatterns =
-      globalHiddenPatterns && globalHiddenPatterns.length > 0
-        ? [...(criteria.excludeTitlePatterns ?? []), ...globalHiddenPatterns]
-        : criteria.excludeTitlePatterns;
-
-    return EventFilterSortEngine.query(
-      queryables,
-      mergedExcludePatterns
-        ? { ...criteria, excludeTitlePatterns: mergedExcludePatterns }
-        : criteria,
-      sorts
-    );
+    return EventFilterSortEngine.query(queryables, criteria, sorts);
   }
 
   public getEventSources(

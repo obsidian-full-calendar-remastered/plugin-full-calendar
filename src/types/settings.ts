@@ -191,7 +191,6 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   enableAdvancedCategorization: boolean;
   chrono_analyser_config: InsightsConfig | null;
   categorySettings: { name: string; color: string }[];
-  hiddenEventTitlePatterns: string[];
   useCustomGoogleClient: boolean;
   googleClientId: string;
   googleClientSecret: string;
@@ -347,7 +346,6 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   enableAdvancedCategorization: false,
   chrono_analyser_config: null,
   categorySettings: [],
-  hiddenEventTitlePatterns: [],
   useCustomGoogleClient: false,
   googleClientId: '',
   googleClientSecret: '',

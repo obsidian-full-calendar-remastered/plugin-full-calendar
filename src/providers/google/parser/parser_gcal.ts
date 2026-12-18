@@ -11,7 +11,7 @@
  */
 
 import { DateTime } from 'luxon';
-import { OFCEvent, AlarmSchema, OFCAlarm } from '../../../types';
+import { OFCEvent, AlarmSchema, OFCAlarm, OFCAttendee } from '../../../types';
 import { constructTitle } from '../../../features/category/categoryParser';
 import { rrulestr } from 'rrule';
 import { injectMeetingUrl } from '../../../utils/meetingUrl';
@@ -55,6 +55,9 @@ export interface GoogleEventLike {
   recurrence?: string[];
   location?: string;
   description?: string;
+  colorId?: string;
+  eventLabelId?: string;
+  hangoutLink?: string;
   reminders?: {
     useDefault?: boolean;
     overrides?: {
@@ -65,6 +68,10 @@ export interface GoogleEventLike {
   attendees?: {
     self?: boolean;
     responseStatus?: string;
+    email?: string;
+    displayName?: string;
+    organizer?: boolean;
+    resource?: boolean;
   }[];
   conferenceData?: {
     entryPoints?: {
@@ -124,7 +131,66 @@ export function formatGoogleDateTime(
   throw new Error(`Invalid Google event date/time: "${date}T${time}"`);
 }
 
-export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
+/**
+ * Google Calendar event colorId (1-11) hex palette matching the Google Calendar web/mobile app.
+ */
+export const GCAL_EVENT_COLORS: Readonly<Record<string, string>> = {
+  '1': '#7986cb',
+  '2': '#33b679',
+  '3': '#8e24aa',
+  '4': '#e67c73',
+  '5': '#f6bf26',
+  '6': '#f4511e',
+  '7': '#039be5',
+  '8': '#616161',
+  '9': '#3f51b5',
+  '10': '#0b8043',
+  '11': '#d50000'
+};
+
+export function isValidHexColor(val: unknown): val is string {
+  return typeof val === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(val.trim());
+}
+
+/**
+ * Resolves a Google Calendar event's per-event color from custom labels first,
+ * falling back to the standard 1-11 `colorId` palette.
+ */
+export function resolveGoogleEventColor(
+  gEvent: Pick<GoogleEventLike, 'colorId' | 'eventLabelId'>,
+  labelColors?: ReadonlyMap<string, string>
+): string | undefined {
+  if (gEvent.eventLabelId && labelColors) {
+    const labelColor = labelColors.get(gEvent.eventLabelId);
+    if (isValidHexColor(labelColor)) {
+      return labelColor.trim();
+    }
+  }
+  if (gEvent.colorId !== undefined && gEvent.colorId !== null) {
+    const mapped = GCAL_EVENT_COLORS[String(gEvent.colorId)];
+    if (mapped) {
+      return mapped;
+    }
+  }
+  return undefined;
+}
+
+const VALID_ATTENDEE_STATUSES = new Set<NonNullable<OFCAttendee['responseStatus']>>([
+  'accepted',
+  'declined',
+  'tentative',
+  'needsAction'
+]);
+
+export interface FromGoogleEventOptions {
+  useEventColors?: boolean;
+  labelColors?: ReadonlyMap<string, string>;
+}
+
+export function fromGoogleEvent(
+  gEvent: GoogleEventLike,
+  options?: FromGoogleEventOptions
+): OFCEvent | null {
   if (gEvent.status === 'cancelled') {
     // This is an exception marker for a deleted instance of a recurring event.
     // Its information is already incorporated into the master event's `exdates`.
@@ -169,6 +235,9 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
       meetingUrl = videoEntryPoint.uri;
     }
   }
+  if (!meetingUrl && gEvent.hangoutLink) {
+    meetingUrl = gEvent.hangoutLink;
+  }
 
   if (meetingUrl) {
     const injected = injectMeetingUrl(meetingUrl, location, description);
@@ -178,6 +247,43 @@ export function fromGoogleEvent(gEvent: GoogleEventLike): OFCEvent | null {
 
   eventData.location = location || undefined;
   eventData.description = description || undefined;
+
+  if (Array.isArray(gEvent.attendees) && gEvent.attendees.length > 0) {
+    const parsedAttendees: OFCAttendee[] = [];
+    for (const rawAttendee of gEvent.attendees) {
+      if (rawAttendee.resource === true) {
+        continue;
+      }
+      const name = rawAttendee.displayName?.trim() || undefined;
+      const email = rawAttendee.email?.trim() || undefined;
+      if (!name && !email) {
+        continue;
+      }
+      const rawStatus = rawAttendee.responseStatus;
+      const responseStatus =
+        rawStatus &&
+        VALID_ATTENDEE_STATUSES.has(rawStatus as NonNullable<OFCAttendee['responseStatus']>)
+          ? (rawStatus as OFCAttendee['responseStatus'])
+          : undefined;
+      parsedAttendees.push({
+        ...(name ? { name } : {}),
+        ...(email ? { email } : {}),
+        ...(responseStatus ? { responseStatus } : {}),
+        ...(rawAttendee.organizer ? { organizer: true } : {}),
+        ...(rawAttendee.self ? { self: true } : {})
+      });
+    }
+    if (parsedAttendees.length > 0) {
+      eventData.attendees = parsedAttendees;
+    }
+  }
+
+  if (options?.useEventColors) {
+    const resolvedColor = resolveGoogleEventColor(gEvent, options.labelColors);
+    if (resolvedColor) {
+      eventData.eventColor = resolvedColor;
+    }
+  }
 
   // Capture all overrides (popup + email), not just the first. `useDefault: true` means no
   // `overrides` at all - leave `alarms` unset (see toGoogleEvent: unset = don't touch reminders).

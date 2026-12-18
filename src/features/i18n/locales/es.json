@@ -972,7 +972,9 @@
         "firstAvailable": "First available calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "Categorización avanzada y línea de tiempo",
@@ -1342,6 +1344,17 @@
       "thu": "Thu",
       "fri": "Fri",
       "sat": "Sat"
+    },
+    "organization": {
+      "titleFilters": {
+        "title": "Event title filters",
+        "hiddenTitles": {
+          "label": "Hidden event titles",
+          "description": "Hide events matching these titles (one per line). Plain text matches exact title (case-insensitive); use * for wildcards (e.g. *Working Location*) or /pattern/i for regex.",
+          "placeholder": "Office\n*Working Location*\n/^OOO\\b/i",
+          "activeCount": "{{count}} active"
+        }
+      }
     }
   },
   "modals": {
@@ -1369,7 +1382,9 @@
       "buttons": {
         "openNote": "Abrir nota",
         "delete": "Eliminar",
-        "save": "Guardar evento"
+        "save": "Guardar evento",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "No se puede crear el evento: No hay calendarios editables disponibles.",
@@ -1469,6 +1484,17 @@
         },
         "description": {
           "placeholder": "Añadir descripción..."
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1516,7 +1542,8 @@
         "categoryFilters": "Filtros de categoría",
         "appearanceOverrides": "Anulaciones de apariencia",
         "viewClipping": "Recorte de vista y rango de tiempo",
-        "advancedBases": "Advanced Bases Filtering"
+        "advancedBases": "Advanced Bases Filtering",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1664,7 +1691,20 @@
           "label": "Rango de línea temporal",
           "description": "Duración mostrada en la línea temporal móvil"
         },
-        "spanResetTooltip": "Borrar anulación de rango móvil"
+        "spanResetTooltip": "Borrar anulación de rango móvil",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "Local:",
@@ -1848,7 +1888,14 @@
       }
     },
     "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials"
+    "configTooltip": "Configure Google accounts & credentials",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "ui": {
     "view": {
@@ -1876,7 +1923,8 @@
         "goToNote": "Ir a la nota",
         "delete": "Eliminar",
         "noActions": "No hay acciones disponibles en eventos remotos",
-        "openLocationUrl": "Open location in browser"
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -1969,7 +2017,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",

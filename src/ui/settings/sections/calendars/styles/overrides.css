@@ -1198,7 +1198,7 @@
     stroke-width: 2px;
 }
 
-.full-calendar-edit-modal .ofc-premium-input-wrap:focus-within .edit-event-icon {
+.full-calendar-edit-modal .ofc-premium-input-wrap:focus-within > .edit-event-icon {
     color: var(--interactive-accent);
 }
 

@@ -73,9 +73,15 @@ export default class EventCache {
   private activeCalendarMutations = new Map<string, number>();
   private calendarMutationEpoch = new Map<string, number>();
 
+  private lastHiddenTitlePatternsSignature: string;
+
   constructor(plugin: FullCalendarPlugin) {
     this._plugin = plugin;
-    this.enhancer = new EventEnhancer(PluginState.getSettings());
+    const initialSettings = PluginState.getSettings();
+    this.enhancer = new EventEnhancer(initialSettings);
+    this.lastHiddenTitlePatternsSignature = (initialSettings.hiddenEventTitlePatterns ?? []).join(
+      '\n'
+    );
     this.timeEngine = new TimeEngine(this);
 
     // Initialize Handlers
@@ -183,6 +189,14 @@ export default class EventCache {
 
   public updateSettings(newSettings: FullCalendarSettings): void {
     this.enhancer.updateSettings(newSettings);
+    const nextSignature = (newSettings.hiddenEventTitlePatterns ?? []).join('\n');
+    if (nextSignature !== this.lastHiddenTitlePatternsSignature) {
+      this.lastHiddenTitlePatternsSignature = nextSignature;
+      if (this.initialized) {
+        void this.timeEngine.start();
+        this.resync();
+      }
+    }
   }
 
   // ====================================================================
@@ -663,6 +677,24 @@ export default class EventCache {
   //                         GETTERS & SETTERS
   // ====================================================================
 
+  private withGlobalHiddenTitlePatterns(criteria: EventFilterCriteria): EventFilterCriteria {
+    let globalHiddenPatterns: string[] | undefined;
+    try {
+      globalHiddenPatterns = PluginState.getSettings()?.hiddenEventTitlePatterns;
+    } catch {
+      // PluginState may be uninitialized in isolated unit tests
+    }
+    if (!globalHiddenPatterns || globalHiddenPatterns.length === 0) {
+      return criteria;
+    }
+    return {
+      ...criteria,
+      excludeTitlePatterns: [
+        ...new Set([...(criteria.excludeTitlePatterns ?? []), ...globalHiddenPatterns])
+      ]
+    };
+  }
+
   /**
    * Centralized filtering and sorting of stored events.
    */
@@ -675,7 +707,11 @@ export default class EventCache {
         return source?.name || '';
       })
     );
-    const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
+    const queryResults = EventFilterSortEngine.query(
+      allQueryable,
+      this.withGlobalHiddenTitlePatterns(criteria),
+      sorts
+    );
     return queryResults
       .map(q => storeById.get(q.id))
       .filter((stored): stored is StoredEvent => stored !== undefined);
@@ -697,7 +733,11 @@ export default class EventCache {
       q.rawEvent = occ;
       return q;
     });
-    const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
+    const queryResults = EventFilterSortEngine.query(
+      allQueryable,
+      this.withGlobalHiddenTitlePatterns(criteria),
+      sorts
+    );
     return queryResults
       .map(q => q.rawEvent as EnrichedOFCEvent | undefined)
       .filter((occ): occ is EnrichedOFCEvent => occ !== undefined);

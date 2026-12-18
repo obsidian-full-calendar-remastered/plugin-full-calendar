@@ -19,6 +19,12 @@ import { isTask } from '../types/tasks';
 import EventCache from './EventCache';
 import { EventFilterSortEngine } from './EventFilterSortEngine';
 import { resolveEffectiveTimezone } from '../features/timezone/Timezone';
+import { PluginState } from './PluginState';
+import {
+  createTitleFilterPredicate,
+  matchesAnyTitlePattern,
+  TitleFilterSubject
+} from '../features/workspaces/titleFilter';
 
 // ============== INTERFACES ==============
 
@@ -62,7 +68,22 @@ const parseRecurringStart = (event: Extract<OFCEvent, { type: 'rrule' }>): DateT
 };
 
 const shouldExcludeFromTimeState = (event: OFCEvent): boolean => {
-  return event.allDay && isTask(event);
+  if (event.allDay && isTask(event)) {
+    return true;
+  }
+  try {
+    const hiddenPatterns = PluginState.getSettings()?.hiddenEventTitlePatterns;
+    if (
+      hiddenPatterns &&
+      hiddenPatterns.length > 0 &&
+      matchesAnyTitlePattern(event, hiddenPatterns)
+    ) {
+      return true;
+    }
+  } catch {
+    // PluginState may be uninitialized in isolated unit tests
+  }
+  return false;
 };
 
 const compareCurrentEventPriority = (
@@ -220,8 +241,20 @@ export class TimeEngine {
       const windowStartStr = windowStart.toISODate();
       const windowEndStr = lookaheadEnd.toISODate();
 
+      let includeByTitle: ((ev: TitleFilterSubject) => boolean) | null = null;
+      try {
+        includeByTitle = createTitleFilterPredicate(
+          PluginState.getSettings()?.hiddenEventTitlePatterns
+        );
+      } catch {
+        // PluginState may be uninitialized in isolated unit tests
+      }
+
       for (const storedEvent of allStoredEvents) {
         const { id, event, location: pathLocation } = storedEvent; // RENAMED
+        if (includeByTitle && !includeByTitle(event)) {
+          continue;
+        }
         // TRANSFORM to EventLocation shape expected by subscribers
         const location: EventLocation | null = pathLocation
           ? {

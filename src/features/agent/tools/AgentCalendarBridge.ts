@@ -13,6 +13,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { createTitleFilterPredicate } from '../../workspaces/titleFilter';
 import type { OFCEvent } from '../../../types';
 import { validateEvent } from '../../../types/schema';
 import {
@@ -262,6 +263,9 @@ export class AgentCalendarBridge {
     const normStart = startDate.trim();
     const normEnd = endDate.trim();
     const normCategory = category?.toLowerCase().trim();
+    const includeByTitle = createTitleFilterPredicate(
+      PluginState.getSettings()?.hiddenEventTitlePatterns
+    );
 
     for (const source of allSources) {
       if (calendarId && source.id !== calendarId) {
@@ -270,6 +274,9 @@ export class AgentCalendarBridge {
       for (const event of source.events) {
         const details = cache.store.getEventDetails(event.id);
         const eventData = details ? details.event : event.event;
+        if (includeByTitle && !includeByTitle(eventData)) {
+          continue;
+        }
         const evDate =
           eventData.type === 'single'
             ? eventData.date

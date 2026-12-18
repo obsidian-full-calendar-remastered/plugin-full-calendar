@@ -2251,4 +2251,152 @@ a.ofc-holiday-doc-link:focus-visible {
   color: var(--text-on-accent);
 }
 
+/* Google per-event colors toggle in calendar source row */
+.ofc-gcal-setting-row {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.ofc-gcal-setting-row .ofc-setting-input {
+  flex: 1 1 0;
+  min-width: 60px;
+}
+
+.ofc-gcal-color-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-smaller, 0.8em);
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Location URL & Join Meeting buttons in EditEvent & EventDetails */
+.ofc-location-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  padding: 2px;
+  margin: -2px -4px -2px 0;
+  color: var(--text-muted);
+}
+
+.ofc-location-open-btn:hover {
+  color: var(--text-accent);
+}
+
+.full-calendar-edit-modal .ofc-location-open-btn .edit-event-icon,
+.full-calendar-edit-modal .ofc-join-meeting-btn .edit-event-icon {
+  color: inherit;
+}
+
+.ofc-join-meeting-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.ofc-join-meeting-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--font-ui-small, 0.85em);
+}
+
+/* Read-only Attendees list in EventDetails & EditEvent */
+.ofc-attendees-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 12px;
+  align-items: flex-start;
+}
+
+.event-details-modal .ofc-attendees-row {
+  gap: 15px;
+  margin-bottom: 15px;
+}
+
+.ofc-attendees-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.ofc-attendees-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.ofc-attendees-label {
+  font-size: var(--font-ui-smaller, 0.8em);
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.ofc-attendees-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ofc-attendee-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-s, 4px);
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  font-size: var(--font-ui-smaller, 0.8em);
+  max-width: 220px;
+}
+
+.ofc-attendee-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofc-attendee-chip.is-accepted .ofc-attendee-status {
+  color: var(--color-green);
+}
+
+.ofc-attendee-chip.is-declined .ofc-attendee-status {
+  color: var(--color-red);
+}
+
+.ofc-attendee-chip.is-tentative .ofc-attendee-status {
+  color: var(--color-orange);
+}
+
+.ofc-attendee-chip.is-needsAction .ofc-attendee-status {
+  color: var(--text-faint);
+}
+
+.ofc-attendees-toggle {
+  font-size: var(--font-ui-smaller, 0.8em);
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.is-phone .full-calendar-edit-modal .ofc-join-meeting-row,
+.is-phone .full-calendar-edit-modal .ofc-attendees-row {
+  padding: 6px 20px;
+}
+
+
 

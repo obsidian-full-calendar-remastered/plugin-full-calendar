@@ -1125,7 +1125,9 @@
         "holidays": "Holidays calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "Расширенная категоризация и Timeline",
@@ -1388,6 +1390,17 @@
       "thu": "Thu",
       "fri": "Fri",
       "sat": "Sat"
+    },
+    "organization": {
+      "titleFilters": {
+        "title": "Event title filters",
+        "hiddenTitles": {
+          "label": "Hidden event titles",
+          "description": "Hide events matching these titles (one per line). Plain text matches exact title (case-insensitive); use * for wildcards (e.g. *Working Location*) or /pattern/i for regex.",
+          "placeholder": "Office\n*Working Location*\n/^OOO\\b/i",
+          "activeCount": "{{count}} active"
+        }
+      }
     }
   },
   "modals": {
@@ -1420,7 +1433,9 @@
       "buttons": {
         "openNote": "Открыть заметку",
         "delete": "Удалить",
-        "save": "Сохранить событие"
+        "save": "Сохранить событие",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "Нельзя создать событие: нет доступных календарей для записи.",
@@ -1520,6 +1535,17 @@
           },
           "yearlyText": "Повторяется каждый год {{date}}.",
           "endRepeat": "Завершить повторение"
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1583,7 +1609,8 @@
         "categoryFilters": "Фильтры категорий",
         "advancedBases": "Расширенная фильтрация Bases",
         "appearanceOverrides": "Переопределения внешнего вида",
-        "viewClipping": "Обрезка представления и диапазон времени"
+        "viewClipping": "Обрезка представления и диапазон времени",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1731,7 +1758,20 @@
           "label": "Период шкалы времени",
           "description": "Длительность скользящей шкалы времени"
         },
-        "spanResetTooltip": "Сбросить настройку периода"
+        "spanResetTooltip": "Сбросить настройку периода",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "Локальные:",
@@ -1894,7 +1934,14 @@
       "tokenRefreshFailed": "Не удалось обновить токен для {{email}}. Попробуйте подключить аккаунт заново.",
       "fetchTaskListsFailed": "Не удалось получить списки задач для {{email}}. {{message}}"
     },
-    "loading": "Загрузка..."
+    "loading": "Загрузка...",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "outlook": {
     "auth": {
@@ -1990,7 +2037,8 @@
         "goToNote": "Перейти к заметке",
         "delete": "Удалить",
         "noActions": "Для удалённых событий нет доступных действий",
-        "openLocationUrl": "Открыть местоположение в браузере"
+        "openLocationUrl": "Открыть местоположение в браузере",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -2083,7 +2131,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",

@@ -4,4 +4,6 @@ export type GoogleProviderConfig = {
   calendarId: string;
   /** Optional link to an account entry in settings (multi-account auth) */
   googleAccountId?: string;
+  /** Opt-in: use Google Calendar per-event colorId / eventLabelId instead of source color */
+  useEventColors?: boolean;
 };

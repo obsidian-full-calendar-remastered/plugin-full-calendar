@@ -915,11 +915,13 @@ export class FullCalendarSettingTab {
         const [
           { renderWorkspaceSettings },
           { renderCategorizationSettings },
-          { renderLinkedNotesSection }
+          { renderLinkedNotesSection },
+          { renderEventFiltersSection }
         ] = await Promise.all([
           import('../../features/workspaces/ui/renderWorkspaces'),
           import('../../features/category/ui/renderCategorization'),
-          import('../../features/linked-notes/ui/renderLinkedNotes')
+          import('../../features/linked-notes/ui/renderLinkedNotes'),
+          import('../../features/workspaces/ui/renderEventFilters')
         ]);
         if (contentSeq !== this.contentRenderSeq) {
           return;
@@ -934,6 +936,7 @@ export class FullCalendarSettingTab {
         renderCategorizationSettings(containerEl, this, () => {
           this.renderSettings();
         });
+        renderEventFiltersSection(containerEl, this.plugin);
         break;
       }
       case 'integrations': {

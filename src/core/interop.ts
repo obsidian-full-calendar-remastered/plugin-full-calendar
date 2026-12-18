@@ -214,6 +214,29 @@ export function dateEndpointsToFrontmatter(
  * @returns An `EventInput` object, or `null` if the event data is invalid.
  */
 
+/**
+ * Resolves the display color for an event with precedence:
+ * per-event `eventColor` > Advanced Categorization color > `fallbackColor`.
+ */
+export function resolveEventBaseColor(
+  event: Pick<OFCEvent, 'eventColor' | 'category'>,
+  fallbackColor: string | undefined,
+  settings: Pick<FullCalendarSettings, 'enableAdvancedCategorization' | 'categorySettings'>
+): string | undefined {
+  if (event.eventColor) {
+    return event.eventColor;
+  }
+  if (settings.enableAdvancedCategorization && event.category) {
+    const categorySetting = (settings.categorySettings || []).find(
+      (c: { name: string; color: string }) => c.name === event.category
+    );
+    if (categorySetting) {
+      return categorySetting.color;
+    }
+  }
+  return fallbackColor;
+}
+
 export function toEventInput(
   id: string,
   event: OFCEvent,
@@ -238,20 +261,17 @@ export function toEventInput(
     ...(event.display && { display: event.display })
   };
 
-  // Assign category-level coloring
   if (settings.enableAdvancedCategorization && event.category) {
-    const categorySetting = (settings.categorySettings || []).find(
-      (c: { name: string; color: string }) => c.name === event.category
-    );
-    if (categorySetting) {
-      const { color, textColor } = getCalendarColors(categorySetting.color);
-      baseEvent.color = color;
-      baseEvent.textColor = textColor;
-    }
-
     // NEW: Assign resource ID for timeline view
     const subCategoryName = event.subCategory || '__NONE__';
     baseEvent.resourceId = `${event.category}::${subCategoryName}`;
+  }
+
+  const resolvedColor = resolveEventBaseColor(event, undefined, settings);
+  if (resolvedColor) {
+    const { color, textColor } = getCalendarColors(resolvedColor);
+    baseEvent.color = color;
+    baseEvent.textColor = textColor;
   }
 
   // --- Main Event Logic (largely the same, but populates baseEvent) ---

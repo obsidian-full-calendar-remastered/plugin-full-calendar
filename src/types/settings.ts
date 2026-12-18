@@ -88,6 +88,11 @@ export interface BusinessHoursSettings {
   endTime: string; // Format: 'HH:mm'
 }
 
+export interface TitleFilterSettings {
+  mode: 'show-only' | 'hide';
+  patterns: string[];
+}
+
 export interface WorkspaceSettings extends ViewSpanSettings {
   id: string;
   name: string;
@@ -106,6 +111,7 @@ export interface WorkspaceSettings extends ViewSpanSettings {
     mode: 'show-only' | 'hide'; // Filter mode
     categories: string[]; // List of categories to show/hide
   };
+  titleFilter?: TitleFilterSettings;
 
   // Advanced Bases filtering integration
   basisQueryPath?: string;
@@ -185,6 +191,7 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   enableAdvancedCategorization: boolean;
   chrono_analyser_config: InsightsConfig | null;
   categorySettings: { name: string; color: string }[];
+  hiddenEventTitlePatterns: string[];
   useCustomGoogleClient: boolean;
   googleClientId: string;
   googleClientSecret: string;
@@ -340,6 +347,7 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   enableAdvancedCategorization: false,
   chrono_analyser_config: null,
   categorySettings: [],
+  hiddenEventTitlePatterns: [],
   useCustomGoogleClient: false,
   googleClientId: '',
   googleClientSecret: '',

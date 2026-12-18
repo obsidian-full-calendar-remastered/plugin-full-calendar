@@ -19,6 +19,9 @@ You can use standard Markdown syntax along with dynamic placeholders wrapped in 
 | `{{url}}` | The primary URL link associated with the event | `https://github.com/YouFoundJK/...` |
 | `{{description}}` | The full description / notes of the event | `Discuss next major features and UI remastering.` |
 | `{{calendarName}}` | The name of the calendar source in Obsidian | `Work Calendar` |
+| `{{attendees}}` | Comma-separated attendee names (falls back to email) | `Alice Smith, bob@example.com` |
+| `{{attendeesList}}` | Markdown bullet list of attendee names | `- Alice Smith<br>- bob@example.com` |
+| `{{attendeesEmails}}` | Comma-separated attendee email addresses | `alice@example.com, bob@example.com` |
 
 ---
 
@@ -52,7 +55,7 @@ If no custom template is specified, the system uses the following default layout
 4. Input your custom Markdown template into the **Custom template** text area.
 
 ### 2️⃣ For Linked Notes (Remote Calendars)
-1. Go to **Settings** → **Calendars**.
-2. Locate the **Linked Note Settings** section at the top of the tab.
+1. Go to **Settings** → **Organization**.
+2. Locate the **Linked Note Settings** card.
 3. Input your custom Markdown template into the **Linked note template** text area.
 4. Newly generated linked notes across any remote provider will use this template structure.

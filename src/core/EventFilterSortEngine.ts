@@ -16,6 +16,8 @@ import { EnrichedOFCEvent } from './TimeEngine';
 import { DateTime } from 'luxon';
 import { PluginState } from './PluginState';
 import { isTask as isOFCTask } from '../types/tasks';
+import { shouldIncludeEventByTitle } from '../features/workspaces/titleFilter';
+import type { TitleFilterSettings } from '../types/settings';
 
 // ==========================================
 //              INTERFACES
@@ -73,6 +75,8 @@ export interface EventFilterCriteria {
     startMillis?: number;
     endMillis?: number;
   };
+  excludeTitlePatterns?: string[];
+  titleFilter?: TitleFilterSettings;
   textSearch?: TextSearchOptions;
 }
 
@@ -407,6 +411,16 @@ export class EventFilterSortEngine {
         if (!matchesTag) {
           return false;
         }
+      }
+    }
+
+    // 9.5 Title Pattern Exclusion / Workspace Title Filter (#374)
+    if (
+      (criteria.excludeTitlePatterns && criteria.excludeTitlePatterns.length > 0) ||
+      (criteria.titleFilter && criteria.titleFilter.patterns.length > 0)
+    ) {
+      if (!shouldIncludeEventByTitle(event, criteria.excludeTitlePatterns, criteria.titleFilter)) {
+        return false;
       }
     }
 

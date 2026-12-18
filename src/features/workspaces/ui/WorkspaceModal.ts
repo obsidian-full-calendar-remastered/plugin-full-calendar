@@ -14,6 +14,7 @@ import { t } from '../../i18n/i18n';
 import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { parseTitlePatternLines } from '../titleFilter';
 import {
   DEFAULT_LIST_SPAN,
   DEFAULT_MULTI_DAY_COUNT,
@@ -82,6 +83,7 @@ export class WorkspaceModal extends Modal {
     this.renderViewSection(body);
     this.renderCalendarFilterSection(body);
     this.renderCategoryFilterSection(body);
+    this.renderTitleFilterSection(body);
     this.renderAdvancedBasesSection(body);
     this.renderAppearanceSection(body);
 
@@ -619,6 +621,65 @@ export class WorkspaceModal extends Modal {
     });
   }
 
+  private renderTitleFilterSection(containerEl: HTMLElement) {
+    const section = containerEl.createDiv({ cls: 'ofc-workspace-modal-section' });
+    section.createEl('h3', { text: t('modals.workspace.sections.titleFilters') });
+
+    let selectedMode: 'hide' | 'show-only' = this.workspace.titleFilter?.mode ?? 'hide';
+    const currentPatterns = this.workspace.titleFilter?.patterns ?? [];
+
+    new Setting(section)
+      .setName(t('modals.workspace.fields.titleFilterMode.label'))
+      .setDesc(t('modals.workspace.fields.titleFilterMode.description'))
+      .addDropdown(dropdown => {
+        dropdown.addOption('hide', t('modals.workspace.fields.titleFilterMode.options.hide'));
+        dropdown.addOption(
+          'show-only',
+          t('modals.workspace.fields.titleFilterMode.options.showOnly')
+        );
+        dropdown.setValue(selectedMode);
+        dropdown.onChange(value => {
+          selectedMode = value === 'show-only' ? 'show-only' : 'hide';
+          this.workspace.titleFilter = {
+            mode: selectedMode,
+            patterns: this.workspace.titleFilter?.patterns ?? []
+          };
+        });
+      });
+
+    const patternsSetting = new Setting(section)
+      .setName(t('modals.workspace.fields.titlePatterns.label'))
+      .setDesc(t('modals.workspace.fields.titlePatterns.description'));
+
+    const handlePatternsChange = (value: string) => {
+      const parsed = parseTitlePatternLines(value);
+      this.workspace.titleFilter =
+        parsed.length > 0 ? { mode: selectedMode, patterns: parsed } : undefined;
+    };
+
+    if (typeof patternsSetting.addTextArea === 'function') {
+      patternsSetting.addTextArea(text => {
+        text
+          .setPlaceholder(t('modals.workspace.fields.titlePatterns.placeholder'))
+          .setValue(currentPatterns.join('\n'))
+          .onChange(handlePatternsChange);
+        text.inputEl.rows = 3;
+        text.inputEl.cols = 40;
+        text.inputEl.addClass('u-w-full');
+      });
+    } else if (patternsSetting.controlEl) {
+      const textarea = patternsSetting.controlEl.createEl('textarea', {
+        cls: 'u-w-full',
+        attr: {
+          rows: '3',
+          placeholder: t('modals.workspace.fields.titlePatterns.placeholder')
+        }
+      });
+      textarea.value = currentPatterns.join('\n');
+      textarea.addEventListener('input', () => handlePatternsChange(textarea.value));
+    }
+  }
+
   private renderAdvancedBasesSection(containerEl: HTMLElement) {
     const section = containerEl.createDiv({ cls: 'ofc-workspace-modal-section' });
     section.createEl('h3', { text: t('modals.workspace.sections.advancedBases') });
@@ -954,6 +1015,9 @@ export class WorkspaceModal extends Modal {
             if (this.workspace.categoryFilter) {
               const deduped = Array.from(new Set(this.workspace.categoryFilter.categories || []));
               this.workspace.categoryFilter.categories = deduped;
+            }
+            if (this.workspace.titleFilter && this.workspace.titleFilter.patterns.length === 0) {
+              this.workspace.titleFilter = undefined;
             }
 
             this.onSave(this.workspace);

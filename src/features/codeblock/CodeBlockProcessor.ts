@@ -3,6 +3,7 @@ import { t } from '../i18n/i18n';
 import { Calendar, EventSourceInput, EventClickArg, EventApi } from '@fullcalendar/core';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
+import type { TitleFilterSettings } from '../../types/settings';
 import { ViewContext } from '../../ui/calendar/ViewContext';
 import { ViewEnhancer } from '../../core/ViewEnhancer';
 import { ViewEventInteractionHandler } from '../../ui/calendar/ViewEventInteractionHandler';
@@ -46,7 +47,7 @@ export interface ViewConfig extends ViewSpanSettings {
   isTask?: boolean;
   excludeAllDayTasks?: boolean;
   textSearch?: string;
-  titleFilter?: string;
+  titleFilter?: string | TitleFilterSettings;
   tagFilter?: string;
   pathFilter?: string;
   sortBy?: 'start' | 'end' | 'title' | 'category' | 'priority';

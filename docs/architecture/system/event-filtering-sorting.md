@@ -74,6 +74,8 @@ export interface EventFilterCriteria {
     startMillis?: number;
     endMillis?: number;
   };
+  excludeTitlePatterns?: string[];
+  titleFilter?: TitleFilterSettings;
   textSearch?: {
     query: string;
     mode: 'default' | 'backlog' | 'embedded';
@@ -111,6 +113,15 @@ For current/active event selection, the engine implements a unified **Priority S
 1. **Timed vs All-Day**: Timed events have higher priority than all-day events.
 2. **End Time**: Events ending sooner have priority.
 3. **Start Time**: Events starting earlier have priority.
+
+### Same-Time Calendar & Mobile Agenda Ordering (`src/ui/settings/sections/calendars/calendarEventOrder.ts`)
+FullCalendar (`DEFAULT_FC_EVENT_ORDER`) and the Mobile Agenda drawer (`compareMobileDayEvents`) break same-time ties lexicographically via `compareSameTimeEvents` using O(1) capability and `EventStore` lookups without mutating `extendedProps`:
+1. **Source Group**: Task-only sources (`resolveProviderTaskSupport(capabilities) === 'task-only'`) before event calendars.
+2. **Source Index**: Order in `settings.calendarSources`.
+3. **Completion Status**: Open items before completed items (`Boolean(taskCompleted)`), followed by alphabetical `title`.
+
+### Title Pattern Filtering (`src/features/workspaces/titleFilter.ts`)
+Global (`hiddenEventTitlePatterns`) and workspace (`titleFilter`) rules are evaluated at projection/query time in `WorkspaceManager`, `CodeBlockQueryHelper`, `EventFilterSortEngine`, `TimeEngine`, `EventCache`, `UpNextWeatherModule`, `MiniMonthModule`, `AgentCalendarBridge`, and `DataService` using `createTitleFilterPredicate` / `shouldIncludeEventByTitle` (exact case-insensitive, `*` glob, or ReDoS-guarded `/regex/flags`).
 
 ---
 

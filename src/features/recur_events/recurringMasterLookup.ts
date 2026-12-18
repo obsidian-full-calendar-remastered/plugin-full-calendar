@@ -21,6 +21,8 @@ export function stripCrossCalendarIdentity<T extends Partial<OFCEvent>>(
   delete copy.caldavHref;
   delete copy.etag;
   delete copy.recurrenceId;
+  delete copy.attendees;
+  delete copy.eventColor;
   if (!keepRecurringLink) {
     delete copy.recurringEventId;
   }

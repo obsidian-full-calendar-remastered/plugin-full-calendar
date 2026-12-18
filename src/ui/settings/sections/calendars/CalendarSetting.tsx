@@ -17,6 +17,7 @@ import * as React from 'react';
 import { PluginState } from '../../../../core/PluginState';
 import { CalendarInfo } from '../../../../types/calendar_settings';
 import FullCalendarPlugin from '../../../../main';
+import { t } from '../../../../features/i18n/i18n';
 
 // Define props for the new stable component
 interface CalendarSettingRowProps {
@@ -35,9 +36,20 @@ const CalendarSettingRow = ({
   onNameChange,
   deleteCalendar
 }: CalendarSettingRowProps) => {
+  const usesPerEventColors = Boolean((setting as { useEventColors?: boolean }).useEventColors);
+  const colorLabel = usesPerEventColors
+    ? t('google.settings.useEventColors.fallbackColorTooltip')
+    : t('settings.calendars.colorPicker');
+
   return (
     <div className="setting-item">
-      <button type="button" onClick={deleteCalendar} className="ofc-setting-delete-btn">
+      <button
+        type="button"
+        onClick={deleteCalendar}
+        className="ofc-setting-delete-btn"
+        title={t('settings.calendars.removeCalendar')}
+        aria-label={t('settings.calendars.removeCalendar')}
+      >
         ✕
       </button>
       <div className="setting-item-control u-flex-1">
@@ -53,6 +65,8 @@ const CalendarSettingRow = ({
         type="color"
         value={setting.color}
         className="ofc-setting-color-input"
+        title={colorLabel}
+        aria-label={colorLabel}
         onChange={e => onColorChange(e.target.value)}
       />
     </div>
@@ -184,7 +198,7 @@ export class CalendarSettings
       <div className="u-w-full">
         {this.state.sources.map((s, idx) => (
           <ProviderAwareCalendarSettingRow
-            key={idx}
+            key={s.id || idx}
             setting={s}
             plugin={this.props.plugin}
             onSourceChange={(changes: Partial<CalendarInfo>) =>

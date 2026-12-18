@@ -37,6 +37,10 @@ import {
   toHtmlTimeInputValue
 } from '../../utils/eventTimeUtils';
 import { normalizeRRuleUntil } from '../../providers/utils/recurrenceRule';
+import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
+import { extractMeetingUrl } from '../../utils/meetingUrl';
+import { openExternalUrl } from '../../utils/openExternalUrl';
+import { EventAttendeesList } from './EventAttendeesList';
 
 const Icon = ({ name }: { name: string }) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -756,6 +760,12 @@ export const EditEvent = ({
       ...(mode === 'edit' && effectiveIsTask && initialEvent?.icalTask !== undefined
         ? { icalTask: initialEvent.icalTask }
         : {}),
+      ...(mode === 'edit' && isSameCalendarEdit && initialEvent?.eventColor !== undefined
+        ? { eventColor: initialEvent.eventColor }
+        : {}),
+      ...(mode === 'edit' && isSameCalendarEdit && initialEvent?.attendees !== undefined
+        ? { attendees: initialEvent.attendees }
+        : {}),
 
       notify: notifyValue !== '' ? { value: Number(notifyValue) } : undefined,
       alarms: computeSubmittedAlarms(
@@ -839,9 +849,49 @@ export const EditEvent = ({
                 placeholder={t('modals.editEvent.fields.location.placeholder') || 'Add location...'}
                 onChange={e => setLocation(e.target.value)}
               />
+              {(() => {
+                const normalizedLoc = normalizeEventLocation(location);
+                if (!normalizedLoc || !isHttpLocationUrl(normalizedLoc)) {
+                  return null;
+                }
+                return (
+                  <button
+                    type="button"
+                    className="clickable-icon ofc-location-open-btn"
+                    title={t('modals.editEvent.buttons.openLocationUrl')}
+                    aria-label={t('modals.editEvent.buttons.openLocationUrl')}
+                    onClick={() => openExternalUrl(normalizedLoc)}
+                  >
+                    <Icon name="external-link" />
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
+
+        {(() => {
+          const meetingUrl = extractMeetingUrl({
+            location,
+            description,
+            url: initialEvent?.url
+          });
+          if (!meetingUrl) {
+            return null;
+          }
+          return (
+            <div className="ofc-join-meeting-row">
+              <button
+                type="button"
+                className="ofc-join-meeting-btn"
+                onClick={() => openExternalUrl(meetingUrl)}
+              >
+                <Icon name="video" />
+                <span>{t('modals.editEvent.buttons.joinMeeting')}</span>
+              </button>
+            </div>
+          );
+        })()}
 
         <div className="premium-field-full">
           <div className="ofc-premium-input-wrap ofc-premium-textarea-wrap">
@@ -856,6 +906,10 @@ export const EditEvent = ({
             />
           </div>
         </div>
+
+        {mode === 'edit' && isSameCalendarEdit && (
+          <EventAttendeesList attendees={initialEvent?.attendees} />
+        )}
 
         <div className="setting-item">
           <div className="setting-item-info">

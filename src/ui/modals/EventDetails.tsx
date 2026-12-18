@@ -4,7 +4,9 @@ import { t } from '../../features/i18n/i18n';
 import { DateTime } from 'luxon';
 import { setIcon } from 'obsidian';
 import { rrulestr } from 'rrule';
-import { linkify } from '../../utils/meetingUrl';
+import { getEventUrlActions, linkify } from '../../utils/meetingUrl';
+import { openExternalUrl } from '../../utils/openExternalUrl';
+import { EventAttendeesList } from './EventAttendeesList';
 import { resolveEffectiveTimezone } from '../../features/timezone/Timezone';
 import { getRecurringEventRule } from '../../providers/utils/recurrenceRule';
 import {
@@ -227,6 +229,37 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
         </div>
       )}
 
+      {(() => {
+        const { locationUrl, meetingUrl } = getEventUrlActions(event);
+        if (!meetingUrl && !locationUrl) {
+          return null;
+        }
+        return (
+          <div className="ofc-join-meeting-row">
+            {locationUrl && locationUrl !== meetingUrl && (
+              <button
+                type="button"
+                className="ofc-join-meeting-btn"
+                onClick={() => openExternalUrl(locationUrl)}
+              >
+                <Icon name="external-link" />
+                <span>{t('modals.editEvent.buttons.openLocationUrl')}</span>
+              </button>
+            )}
+            {meetingUrl && (
+              <button
+                type="button"
+                className="ofc-join-meeting-btn"
+                onClick={() => openExternalUrl(meetingUrl)}
+              >
+                <Icon name="video" />
+                <span>{t('modals.editEvent.buttons.joinMeeting')}</span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
       {(event.url || (location && location.path)) && (
         <div className="event-details-row">
           <Icon name="link" />
@@ -238,6 +271,12 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
                   target="_blank"
                   rel="noopener noreferrer"
                   className="event-link"
+                  onClick={e => {
+                    e.preventDefault();
+                    if (event.url) {
+                      openExternalUrl(event.url);
+                    }
+                  }}
                 >
                   {event.url}
                 </a>
@@ -265,6 +304,8 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
           </div>
         </div>
       )}
+
+      <EventAttendeesList attendees={event.attendees} />
 
       <div className="event-details-row">
         <Icon name="calendar-days" />

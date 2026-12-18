@@ -624,6 +624,12 @@ export class CacheMutationHandler {
     if (oldEvent.etag && !('etag' in newEvent)) {
       newEvent = { ...newEvent, etag: oldEvent.etag };
     }
+    if (oldEvent.eventColor && !('eventColor' in newEvent)) {
+      newEvent = { ...newEvent, eventColor: oldEvent.eventColor };
+    }
+    if (oldEvent.attendees && !('attendees' in newEvent)) {
+      newEvent = { ...newEvent, attendees: oldEvent.attendees };
+    }
     if (oldEvent.type === 'single' && newEvent.type === 'single') {
       const explicitRecurringClear =
         'recurringEventId' in newEvent && newEvent.recurringEventId === undefined;

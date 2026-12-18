@@ -62,6 +62,9 @@ export interface OutlookEventLike {
   bodyPreview?: string;
   isOnlineMeeting?: boolean;
   onlineMeetingUrl?: string;
+  onlineMeeting?: {
+    joinUrl?: string;
+  } | null;
 }
 
 const OUTLOOK_DAY_TO_CHAR: Record<string, 'U' | 'M' | 'T' | 'W' | 'R' | 'F' | 'S'> = {
@@ -192,9 +195,13 @@ export function fromOutlookEvent(event: OutlookEventLike): OFCEvent | null {
   }
 
   let location = event.location?.displayName || '';
-  let description = event.bodyPreview || event.body?.content || '';
-  if (event.onlineMeetingUrl) {
-    const injected = injectMeetingUrl(event.onlineMeetingUrl, location, description);
+  let description =
+    event.body?.contentType?.toLowerCase() === 'text' && event.body.content
+      ? event.body.content
+      : event.bodyPreview || event.body?.content || '';
+  const meetingUrl = event.onlineMeetingUrl || event.onlineMeeting?.joinUrl || '';
+  if (meetingUrl) {
+    const injected = injectMeetingUrl(meetingUrl, location, description);
     location = injected.location;
     description = injected.description;
   }

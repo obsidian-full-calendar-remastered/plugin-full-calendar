@@ -14,6 +14,7 @@
 
 import type {
   Calendar,
+  CalendarOptions,
   EventApi,
   EventClickArg,
   EventSourceInput,
@@ -63,8 +64,10 @@ import {
   getNowInTimezone,
   resolveDateAnchor
 } from '../../../../features/common/date/DateAnchorResolver';
+import { DEFAULT_FC_EVENT_ORDER } from './calendarEventOrder';
 
 export interface ExtraRenderProps extends ViewSpanSettings {
+  eventOrder?: CalendarOptions['eventOrder'];
   eventClick?: (info: EventClickArg) => void;
   customButtons?: {
     [key: string]: {
@@ -557,6 +560,7 @@ export async function renderCalendar(
       }
     }),
     eventSources,
+    eventOrder: settings?.eventOrder ?? DEFAULT_FC_EVENT_ORDER,
     eventClick: wrappedEventClick,
 
     selectable: select && true,

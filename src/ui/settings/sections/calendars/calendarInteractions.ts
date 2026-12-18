@@ -15,6 +15,7 @@ import { isLightColor } from '../../../calendar/utils';
 import { createCalendarChildElement } from './calendarDom';
 import { appendEventLocationElement } from './calendarEventLocation';
 import type { ExtraRenderProps } from './calendar';
+import { compareMobileDayEvents } from './calendarEventOrder';
 
 export { createCalendarChildElement } from './calendarDom';
 
@@ -193,9 +194,9 @@ export function createMobileAgendaManager(
         }
 
         const { startOfDay, endOfDay } = getDayBoundsInZone(cellDateKey, settings?.timeZone);
-        const matchingEvents = allEvents.filter((event: EventApi) =>
-          eventOccursOnDay(event, cellDateKey, startOfDay, endOfDay)
-        );
+        const matchingEvents = allEvents
+          .filter((event: EventApi) => eventOccursOnDay(event, cellDateKey, startOfDay, endOfDay))
+          .sort((a: EventApi, b: EventApi) => compareMobileDayEvents(a, b));
 
         if (matchingEvents.length === 0) {
           existingDots?.remove();
@@ -340,13 +341,7 @@ export function createMobileAgendaManager(
       return;
     }
 
-    dayEvents.sort((a: EventApi, b: EventApi) => {
-      if (a.allDay && !b.allDay) return -1;
-      if (!a.allDay && b.allDay) return 1;
-      const aStart = a.start?.getTime() || 0;
-      const bStart = b.start?.getTime() || 0;
-      return aStart - bStart;
-    });
+    dayEvents.sort((a: EventApi, b: EventApi) => compareMobileDayEvents(a, b));
 
     dayEvents.forEach((event: EventApi) => {
       const itemEl = createCalendarChildElement(listEl, 'div', { cls: 'ofc-mobile-agenda-item' });

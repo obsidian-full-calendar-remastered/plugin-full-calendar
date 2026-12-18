@@ -21,6 +21,7 @@ import { openFileForEvent } from '../../utils/eventActions';
 import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 import { extractMeetingUrl } from '../../utils/meetingUrl';
 import { openExternalUrl } from '../../utils/openExternalUrl';
+import { setCssProps } from '../../utils/domUtils';
 
 // Helper for relative time display
 function formatRelativeTime(duration: Duration, prefix: 'starts' | 'ends'): string {
@@ -37,12 +38,6 @@ function formatRelativeTime(duration: Duration, prefix: 'starts' | 'ends'): stri
   }
   return `${prefix} in ${Math.floor(duration.as('days'))}d`;
 }
-
-const setCssProps = (element: HTMLElement, props: Record<string, string>): void => {
-  Object.entries(props).forEach(([property, value]) => {
-    element.style.setProperty(property, value);
-  });
-};
 
 export class StatusBarManager {
   private plugin: FullCalendarPlugin;

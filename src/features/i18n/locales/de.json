@@ -141,15 +141,6 @@
         "title": "📋 Verarbeitungsprotokoll & Probleme",
         "noIssues": "Keine Probleme gefunden."
       },
-      "details": {
-        "title": "Kategoriedetails",
-        "close": "Schließen",
-        "project": "Projekt",
-        "subproject": "Unterprojekt (voll)",
-        "duration": "Dauer (Std.)",
-        "date": "Datum",
-        "filePath": "Dateipfad"
-      },
       "demo": {
         "title": "DEMO-MODUS",
         "description": "Sie betrachten Beispieldaten des ChronoAnalysers. Konfigurieren Sie Ihre eigenen Insight-Gruppen, um dauerhaft auf Live-Daten zu wechseln.",

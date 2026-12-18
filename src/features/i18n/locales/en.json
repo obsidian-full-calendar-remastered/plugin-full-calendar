@@ -191,15 +191,6 @@
         "title": "📋 Processing log & issues",
         "noIssues": "No issues found."
       },
-      "details": {
-        "title": "Category details",
-        "close": "Close",
-        "project": "Project",
-        "subproject": "Sub-project (full)",
-        "duration": "Duration (hrs)",
-        "date": "Date",
-        "filePath": "File path"
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {

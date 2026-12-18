@@ -141,15 +141,6 @@
         "title": "📋 journal de traitement & problèmes",
         "noIssues": "Aucun problème trouvé."
       },
-      "details": {
-        "title": "Détails de la catégorie",
-        "close": "Fermer",
-        "project": "Projet",
-        "subproject": "Sous-projet (complet)",
-        "duration": "Durée (h)",
-        "date": "Date",
-        "filePath": "Chemin du fichier"
-      },
       "demo": {
         "title": "MODE DÉMO",
         "description": "Vous explorez des données d'exemple de ChronoAnalyser. Configurez vos propres groupes d'insights pour basculer définitivement vers les données en direct.",

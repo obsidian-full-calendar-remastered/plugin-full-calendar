@@ -141,15 +141,6 @@
         "title": "📋 Log di elaborazione e problemi",
         "noIssues": "Nessun problema trovato."
       },
-      "details": {
-        "title": "Dettagli categoria",
-        "close": "Chiudi",
-        "project": "Progetto",
-        "subproject": "Sottoprogetto (completo)",
-        "duration": "Durata (ore)",
-        "date": "Data",
-        "filePath": "Percorso file"
-      },
       "demo": {
         "title": "MODALITÀ DEMO",
         "description": "Stai esplorando dati di esempio di ChronoAnalyser. Configura i tuoi gruppi di insight per passare permanentemente ai dati in tempo reale.",

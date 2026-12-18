@@ -39,7 +39,7 @@ import { renderCalendar } from './calendar';
 import { getToolbarLayout } from './calendarToolbar';
 import { PluginState } from '../../../../core/PluginState';
 import { DEFAULT_SETTINGS } from '../../../../types/settings';
-import { setCssProps } from '../../../../features/agent/ui/domUtils';
+import { setCssProps } from '../../../../utils/domUtils';
 
 interface MockEvent {
   id: string;
@@ -407,8 +407,8 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     expect(containerEl.classList.contains('ofc-mobile-agenda-open')).toBe(false);
   });
 
-  it('uses FullCalendar v6 .fc-dayGridMonth-view selector instead of dead .fc-daygrid-month in overrides.css', () => {
-    const cssPath = path.resolve(__dirname, 'styles/overrides.css');
+  it('uses FullCalendar v6 .fc-dayGridMonth-view selector instead of dead .fc-daygrid-month in calendar.css', () => {
+    const cssPath = path.resolve(__dirname, '../../../calendar/styles/calendar.css');
     const css = fs.readFileSync(cssPath, 'utf8');
     expect(css).not.toContain('.fc-daygrid-month');
     expect(css).toContain('.fc-dayGridMonth-view');

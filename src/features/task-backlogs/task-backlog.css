@@ -1,5 +1,4 @@
-/* Task backlog feature styles.
-   Scoped to the task backlog view wrapper to stay theme-compatible and avoid global bleed. */
+/* Task Backlog Feature Styles (Standalone View, Sidebar Compact & Embedded Codeblock) */
 
 .fcr-task-backlog.tasks-backlog-view {
   display: flex;
@@ -9,7 +8,7 @@
   overflow: hidden;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-content {
+.fcr-task-backlog .tasks-backlog-content {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -19,20 +18,20 @@
   padding: 12px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-header {
+.fcr-task-backlog .tasks-backlog-header {
   display: flex;
   flex-direction: column;
   gap: 8px;
   margin-bottom: 4px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-controls-row {
+.fcr-task-backlog .tasks-backlog-controls-row {
   align-items: center;
   display: flex;
   justify-content: flex-end;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-header h3 {
+.fcr-task-backlog .tasks-backlog-header h3 {
   color: var(--text-normal);
   font-size: 1rem;
   font-weight: 600;
@@ -40,7 +39,7 @@
   margin: 0;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-title-row {
+.fcr-task-backlog .tasks-backlog-header .tasks-backlog-title-row {
   align-items: center;
   display: flex;
   flex-wrap: wrap;
@@ -48,7 +47,7 @@
   justify-content: space-between;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-target {
+.fcr-task-backlog .tasks-backlog-target {
   align-items: center;
   color: var(--text-muted);
   display: inline-flex;
@@ -57,13 +56,13 @@
   margin-left: auto;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-target-select {
+.fcr-task-backlog .tasks-backlog-target-select {
   font-size: 0.85rem;
   min-height: 28px;
   width: 128px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-row {
+.fcr-task-backlog .tasks-backlog-search-row {
   align-items: center;
   display: grid;
   gap: 8px;
@@ -71,7 +70,7 @@
   margin-top: 2px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-advanced-toggle {
+.fcr-task-backlog .tasks-backlog-advanced-toggle {
   align-items: center;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
@@ -88,24 +87,24 @@
   padding: 0 8px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-advanced-toggle:hover {
+.fcr-task-backlog .tasks-backlog-advanced-toggle:hover {
   background: var(--background-modifier-hover);
   border-color: var(--background-modifier-border-hover);
   color: var(--text-normal);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-advanced-panel {
+.fcr-task-backlog .tasks-backlog-advanced-panel {
   background: var(--background-primary);
   border: 1px dashed var(--background-modifier-border);
   border-radius: 8px;
   padding: 8px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-advanced-panel .tasks-backlog-target {
+.fcr-task-backlog .tasks-backlog-advanced-panel .tasks-backlog-target {
   margin-left: 0;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-shell {
+.fcr-task-backlog .tasks-backlog-search-shell {
   align-items: center;
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
@@ -118,17 +117,17 @@
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-shell:focus-within {
+.fcr-task-backlog .tasks-backlog-search-shell:focus-within {
   border-color: var(--interactive-accent);
   box-shadow: 0 0 0 1px var(--interactive-accent);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-icon {
+.fcr-task-backlog .tasks-backlog-search-icon {
   color: var(--text-faint);
   display: inline-flex;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-input {
+.fcr-task-backlog .tasks-backlog-search-input {
   background: transparent;
   border: 0;
   box-shadow: none;
@@ -138,12 +137,12 @@
   width: 100%;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-input:focus {
+.fcr-task-backlog .tasks-backlog-search-input:focus {
   box-shadow: none;
   outline: none;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-clear {
+.fcr-task-backlog .tasks-backlog-search-clear {
   align-items: center;
   background: transparent;
   border: 0;
@@ -157,42 +156,42 @@
   width: 22px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-clear:hover:not(:disabled) {
+.fcr-task-backlog .tasks-backlog-search-clear:hover:not(:disabled) {
   background: var(--background-modifier-hover);
   color: var(--text-muted);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-clear:disabled {
+.fcr-task-backlog .tasks-backlog-search-clear:disabled {
   cursor: default;
   opacity: 0.45;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-count {
+.fcr-task-backlog .tasks-backlog-count {
   color: var(--text-muted);
   font-size: 0.82rem;
   line-height: 1.3;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-empty {
+.fcr-task-backlog .tasks-backlog-empty {
   color: var(--text-muted);
   line-height: 1.4;
   padding: 28px 14px;
   text-align: center;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-help {
+.fcr-task-backlog .tasks-backlog-help {
   color: var(--text-faint);
   font-size: 0.82rem;
   margin-top: 8px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-list {
+.fcr-task-backlog .tasks-backlog-list {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-item {
+.fcr-task-backlog .tasks-backlog-item {
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
@@ -204,28 +203,23 @@
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-item:hover {
+.fcr-task-backlog .tasks-backlog-item:hover {
   background: var(--background-secondary);
   border-color: var(--background-modifier-border-hover);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-item.tasks-backlog-dragging {
-  opacity: 0.56;
-  transform: scale(0.985);
-}
-
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-title-row {
+.fcr-task-backlog .tasks-backlog-item .tasks-backlog-title-row {
   align-items: flex-start;
   display: grid;
   gap: 8px;
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-checkbox {
+.fcr-task-backlog .tasks-backlog-checkbox {
   margin-top: 2px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-title {
+.fcr-task-backlog .tasks-backlog-title {
   color: var(--text-normal);
   font-size: 0.92rem;
   font-weight: 500;
@@ -235,21 +229,21 @@
   white-space: nowrap;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-title:hover {
+.fcr-task-backlog .tasks-backlog-title:hover {
   color: var(--text-accent);
   cursor: help;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-title.tasks-backlog-done {
+.fcr-task-backlog .tasks-backlog-title.tasks-backlog-done {
   color: var(--text-muted);
   text-decoration: line-through;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-actions {
+.fcr-task-backlog .tasks-backlog-actions {
   display: inline-flex;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-action {
+.fcr-task-backlog .tasks-backlog-action {
   align-items: center;
   background: var(--background-modifier-hover);
   border: 1px solid transparent;
@@ -263,12 +257,12 @@
   width: 24px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-action:hover {
+.fcr-task-backlog .tasks-backlog-action:hover {
   border-color: var(--background-modifier-border-hover);
   color: var(--text-normal);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-meta-row {
+.fcr-task-backlog .tasks-backlog-meta-row {
   align-items: center;
   display: flex;
   gap: 8px;
@@ -276,7 +270,7 @@
   padding-left: 24px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-source-badge {
+.fcr-task-backlog .tasks-backlog-source-badge {
   background: var(--background-modifier-hover);
   border: 1px solid var(--background-modifier-border);
   border-radius: 999px;
@@ -288,7 +282,7 @@
   padding: 3px 8px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-location {
+.fcr-task-backlog .tasks-backlog-location {
   color: var(--text-faint);
   font-size: 0.78rem;
   overflow: hidden;
@@ -296,13 +290,13 @@
   white-space: nowrap;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-location:hover {
+.fcr-task-backlog .tasks-backlog-location:hover {
   color: var(--text-normal);
   cursor: help;
   border-bottom: 1px dotted;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-pagination {
+.fcr-task-backlog .tasks-backlog-pagination {
   align-items: center;
   border-top: 1px solid var(--background-modifier-border);
   display: flex;
@@ -313,8 +307,8 @@
   padding-top: 10px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-nav-btn,
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-load-more {
+.fcr-task-backlog .tasks-backlog-nav-btn,
+.fcr-task-backlog .tasks-backlog-load-more {
   background: var(--interactive-normal);
   border: 1px solid var(--interactive-normal);
   border-radius: 7px;
@@ -326,52 +320,52 @@
   padding: 4px 10px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-nav-btn:hover,
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-load-more:hover {
+.fcr-task-backlog .tasks-backlog-nav-btn:hover,
+.fcr-task-backlog .tasks-backlog-load-more:hover {
   background: var(--interactive-hover);
   border-color: var(--interactive-hover);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-nav-btn:disabled {
+.fcr-task-backlog .tasks-backlog-nav-btn:disabled {
   background: var(--background-modifier-border);
   border-color: var(--background-modifier-border);
   color: var(--text-faint);
   cursor: not-allowed;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-page-info {
+.fcr-task-backlog .tasks-backlog-page-info {
   color: var(--text-muted);
   font-size: 0.8rem;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-load-more {
+.fcr-task-backlog .tasks-backlog-load-more {
   background: var(--interactive-accent);
   border-color: var(--interactive-accent);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-load-more:hover {
+.fcr-task-backlog .tasks-backlog-load-more:hover {
   background: var(--interactive-accent-hover);
   border-color: var(--interactive-accent-hover);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-create-form {
+.fcr-task-backlog .tasks-backlog-create-form {
   display: grid;
   gap: 8px;
   grid-template-columns: minmax(0, 1fr) 32px;
   margin-bottom: 12px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-create-source {
+.fcr-task-backlog .tasks-backlog-create-source {
   grid-column: 1 / -1;
   width: 100%;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-new-title {
+.fcr-task-backlog .tasks-backlog-new-title {
   min-width: 0;
   width: 100%;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-add {
+.fcr-task-backlog .tasks-backlog-add {
   align-items: center;
   border-radius: 8px;
   display: inline-flex;
@@ -381,14 +375,14 @@
   width: 32px;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-footer {
+.fcr-task-backlog .tasks-backlog-footer {
   flex-shrink: 0;
   padding: 12px;
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-primary);
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-footer-heading {
+.fcr-task-backlog .tasks-backlog-footer-heading {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -398,32 +392,93 @@
   line-height: 1.2;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-footer .tasks-backlog-create-form {
+.fcr-task-backlog .tasks-backlog-footer .tasks-backlog-create-form {
   margin-bottom: 0;
 }
 
-.fcr-task-backlog.tasks-backlog-view .tasks-backlog-footer-help {
+.fcr-task-backlog .tasks-backlog-footer-help {
   font-size: 0.75rem;
   color: var(--text-faint);
   margin-top: 8px;
   line-height: 1.35;
 }
 
+/* Sidebar Compact Backlog Overrides */
+.ofc-sidebar-backlog-container {
+  display: flex;
+  flex-direction: column;
+  max-height: 360px;
+  min-height: 0;
+}
+
+.ofc-sidebar-backlog-container .fcr-task-backlog.tasks-backlog-view {
+  height: auto;
+  max-height: 360px;
+  overflow: hidden;
+  padding: 0;
+}
+
+.ofc-sidebar-backlog-container .tasks-backlog-content {
+  padding: 0;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.ofc-sidebar-backlog-container .tasks-backlog-content::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ofc-sidebar-backlog-container .tasks-backlog-content::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb-bg, var(--background-modifier-border-hover));
+  border-radius: 2px;
+}
+
+.ofc-sidebar-backlog-container .tasks-backlog-header {
+  margin-bottom: 2px;
+}
+
+/* Embedded Backlog Widget Overrides */
+.ofc-embedded-backlog-container {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background-color: var(--background-primary);
+  overflow: hidden;
+}
+
+.ofc-embedded-backlog-container .tasks-backlog-footer {
+  padding-bottom: 20px;
+  background-color: var(--background-secondary);
+}
+
+.ofc-embedded-backlog-container .tasks-backlog-header {
+  padding: 12px 12px 6px 12px;
+  border-bottom: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+}
+
+.ofc-embedded-backlog-container .tasks-backlog-search-row {
+  margin-top: 8px;
+}
+
+.ofc-embedded-backlog-container .tasks-backlog-count {
+  margin-top: 6px;
+}
+
 @media (max-width: 560px) {
-  .fcr-task-backlog.tasks-backlog-view .tasks-backlog-target {
+  .fcr-task-backlog .tasks-backlog-target {
     margin-left: 0;
     width: 100%;
   }
 
-  .fcr-task-backlog.tasks-backlog-view .tasks-backlog-target-select {
+  .fcr-task-backlog .tasks-backlog-target-select {
     width: 100%;
   }
 
-  .fcr-task-backlog.tasks-backlog-view .tasks-backlog-search-row {
+  .fcr-task-backlog .tasks-backlog-search-row {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .fcr-task-backlog.tasks-backlog-view .tasks-backlog-controls-row {
+  .fcr-task-backlog .tasks-backlog-controls-row {
     justify-content: flex-start;
   }
 }

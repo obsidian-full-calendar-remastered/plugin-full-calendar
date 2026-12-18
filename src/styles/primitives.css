@@ -1,0 +1,426 @@
+/* Shared Primitives, Keyframes, Utilities, Settings Cards & Doc Links */
+
+@keyframes ofc-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ofc-fade-in-down {
+  from {
+    opacity: 0;
+    transform: translateY(-20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Shared Utility Classes */
+.u-clickable-accent {
+  cursor: pointer;
+  color: var(--text-accent);
+}
+
+.u-flex-1 {
+  flex: 1;
+}
+
+.u-flex-grow-1 {
+  flex-grow: 1;
+}
+
+.u-w-full {
+  width: 100%;
+}
+
+.u-w-60px {
+  width: 60px;
+}
+
+.u-min-w-3rem {
+  min-width: 3rem;
+}
+
+.u-flex-align-center {
+  display: flex;
+  align-items: center;
+}
+
+.u-gap-8px {
+  gap: 8px;
+}
+
+.u-mt-8px {
+  margin-top: 8px;
+}
+
+.u-mt-1rem {
+  margin-top: 1rem;
+}
+
+.u-mt-1-5rem {
+  margin-top: 1.5rem;
+}
+
+.u-ml-10px {
+  margin-left: 10px;
+}
+
+.u-ml-auto {
+  margin-left: auto;
+}
+
+.u-display-block {
+  display: block;
+}
+
+.ofc-u-muted {
+  color: var(--text-muted);
+}
+
+/* Shared Settings Modal Shell & Typography */
+.ofc-settings-modal-wide {
+  width: min(900px, 88vw);
+  max-width: 900px;
+  max-height: min(860px, 88vh);
+}
+
+.ofc-settings-modal-wide .modal-content {
+  padding: 0;
+  overflow: hidden;
+}
+
+.ofc-settings-modal-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: min(860px, 88vh);
+  min-height: min(620px, 82vh);
+}
+
+.ofc-settings-modal-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.ofc-settings-modal-footer {
+  align-items: center;
+  background-color: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex: 0 0 auto;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 12px 22px;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+}
+
+.ofc-settings-modal .modal-title {
+  font-size: var(--font-ui-large, 1.25rem);
+  font-weight: var(--font-semibold, 600);
+  color: var(--text-normal);
+  margin-bottom: var(--size-4-2, 8px);
+}
+
+.ofc-settings-modal-docs {
+  font-size: var(--font-ui-smaller, 0.85em);
+  color: var(--text-muted);
+  line-height: var(--line-height-normal, 1.5);
+  margin-bottom: var(--size-4-4, 16px);
+  padding-bottom: var(--size-4-3, 12px);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.ofc-settings-modal-docs a {
+  color: var(--text-accent);
+}
+
+/* Settings Description Links & Documentation Links */
+:is(
+    .full-calendar-settings-shell,
+    .full-calendar-settings-panel,
+    .full-calendar-changelog-wrapper,
+    .full-calendar-initial-setup-notice,
+    .ofc-settings-modal-shell,
+    .activitywatch-settings-shell,
+    .chrono-analyser-modal,
+    .ofc-availability-share-modal
+  )
+  .setting-item-description
+  a,
+.full-calendar-initial-setup-notice a,
+a.ofc-doc-link,
+a.ofc-holiday-doc-link {
+  color: var(--link-external-color, var(--link-color, var(--text-accent, var(--interactive-accent))));
+  text-decoration: var(--link-external-decoration, var(--link-decoration, underline));
+  cursor: var(--cursor-link, pointer);
+  transition: color 0.15s ease-in-out;
+}
+
+:is(
+    .full-calendar-settings-shell,
+    .full-calendar-settings-panel,
+    .full-calendar-changelog-wrapper,
+    .full-calendar-initial-setup-notice,
+    .ofc-settings-modal-shell,
+    .activitywatch-settings-shell,
+    .chrono-analyser-modal,
+    .ofc-availability-share-modal
+  )
+  .setting-item-description
+  a:hover,
+.full-calendar-initial-setup-notice a:hover,
+a.ofc-doc-link:hover,
+a.ofc-holiday-doc-link:hover {
+  color: var(
+    --link-external-color-hover,
+    var(--link-color-hover, var(--text-accent-hover, var(--interactive-accent-hover)))
+  );
+  text-decoration: underline;
+}
+
+:is(
+    .full-calendar-settings-shell,
+    .full-calendar-settings-panel,
+    .full-calendar-changelog-wrapper,
+    .full-calendar-initial-setup-notice,
+    .ofc-settings-modal-shell,
+    .activitywatch-settings-shell,
+    .chrono-analyser-modal,
+    .ofc-availability-share-modal
+  )
+  .setting-item-description
+  a:focus-visible,
+.full-calendar-initial-setup-notice a:focus-visible,
+a.ofc-doc-link:focus-visible,
+a.ofc-holiday-doc-link:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-s, 2px);
+}
+
+/* Settings Card Groups, Foldable Drawers, Status Badges & Weekday Pills */
+.ofc-settings-card-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.ofc-settings-card-header .setting-item.setting-item-heading {
+  border: none;
+  padding: 0 4px 2px 4px;
+}
+
+.ofc-settings-card {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  background-color: var(--background-secondary);
+  overflow: hidden;
+}
+
+.ofc-settings-card-items > .setting-item,
+.ofc-settings-card-items > .ofc-foldable-group > .setting-item {
+  padding: 14px 18px;
+  border-top: 1px solid var(--background-modifier-border);
+  background: transparent;
+}
+
+.ofc-settings-card-items > .setting-item:first-child,
+.ofc-settings-card-items > .ofc-foldable-group:first-child > .setting-item {
+  border-top: none;
+}
+
+.ofc-foldable-drawer {
+  padding: 4px 18px 12px 28px;
+  background-color: var(--background-primary-alt, var(--background-primary));
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ofc-foldable-drawer.is-collapsed:not(.is-search-open) {
+  display: none;
+}
+
+.ofc-foldable-drawer-items {
+  border-left: 2px solid var(--interactive-accent);
+  padding-left: 14px;
+}
+
+.ofc-foldable-drawer-items > .setting-item {
+  padding: 10px 0;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.ofc-foldable-drawer-items > .setting-item:first-child {
+  border-top: none;
+}
+
+.ofc-fold-chevron {
+  transition: transform 0.16s ease;
+}
+
+.ofc-fold-chevron.is-open {
+  transform: rotate(90deg);
+}
+
+.ofc-fold-chevron.is-hidden {
+  display: none;
+}
+
+.ofc-setting-status-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller, 0.78em);
+  font-weight: 500;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.ofc-setting-status-pill.is-active {
+  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+  color: var(--text-accent);
+}
+
+.ofc-setting-status-pill.is-muted {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+  cursor: default;
+}
+
+.ofc-setting-status-badge {
+  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: var(--font-ui-smaller, 0.8em);
+  font-weight: 500;
+}
+
+.ofc-setting-status-badge.is-success {
+  background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
+  color: var(--color-green);
+}
+
+.ofc-setting-status-badge.is-warning {
+  background-color: color-mix(in srgb, var(--color-orange) 16%, transparent);
+  color: var(--color-orange);
+}
+
+.ofc-setting-status-badge.is-muted {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-muted);
+}
+
+.ofc-weekday-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ofc-weekday-pill {
+  min-width: 36px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius-m, 6px);
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-primary);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 0.8em);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ofc-weekday-pill:hover {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.ofc-weekday-pill.is-selected {
+  background-color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+/* Shared Cards, Warning Boxes & Preset Items */
+.ofc-warning-box {
+  padding: 10px 14px;
+  background-color: rgba(var(--mono-rgb-100), 0.03);
+  border-left: 3px solid var(--text-error);
+  border-radius: var(--radius-s);
+  margin-top: 0.5rem;
+  font-size: var(--font-smaller);
+  line-height: 1.3;
+}
+
+.ofc-setup-card {
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary-alt);
+  border-radius: var(--radius-m);
+  padding: 1.25rem;
+  margin-bottom: 1.25rem;
+  animation: ofc-fade-in-down 0.2s ease-out;
+}
+
+.ofc-setup-card h3 {
+  margin-top: 0;
+  margin-bottom: 0.5rem;
+  font-size: 1.1em;
+}
+
+.ofc-preset-item {
+  padding: 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  transition: background-color 0.2s;
+}
+
+.ofc-preset-item:hover {
+  background-color: var(--background-modifier-hover);
+}
+
+.ofc-settings-preset-container {
+  padding-left: 16px;
+  border-left: 2px solid var(--interactive-accent);
+  margin-bottom: 16px;
+}
+
+@media (max-width: 640px) {
+  .ofc-settings-modal-wide {
+    width: 96vw;
+    max-height: 94vh;
+  }
+
+  .ofc-settings-modal-shell {
+    max-height: 94vh;
+    min-height: 80vh;
+  }
+
+  .ofc-settings-modal-body {
+    padding: 14px;
+  }
+
+  .ofc-settings-modal-footer {
+    padding: 10px 14px;
+  }
+
+  .ofc-settings-modal-footer button {
+    flex: 1 1 0;
+  }
+}

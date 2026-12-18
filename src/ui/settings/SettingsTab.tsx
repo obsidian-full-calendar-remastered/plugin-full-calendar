@@ -516,14 +516,12 @@ export class FullCalendarSettingTab {
     const contentEl = shellEl.createDiv('full-calendar-settings-content');
 
     const searchWrapEl = tabsRowEl.createDiv('full-calendar-settings-search-wrap');
-    searchWrapEl.addClass('full-calendar-settings-search-wrap-style');
 
     const searchButtonEl = searchWrapEl.createEl('button', {
       cls: 'clickable-icon full-calendar-settings-search-trigger'
     });
     searchButtonEl.type = 'button';
     searchButtonEl.ariaLabel = t('settings.search.ariaLabel');
-    searchButtonEl.addClass('full-calendar-settings-search-button-style');
     searchButtonEl.toggleClass('is-hidden', this.searchExpanded || !!this.searchQuery);
     setIcon(searchButtonEl, 'search');
 
@@ -537,7 +535,6 @@ export class FullCalendarSettingTab {
     searchInputEl.type = 'text';
     searchInputEl.placeholder = t('settings.search.placeholder');
     searchInputEl.value = this.searchQuery;
-    searchInputEl.addClass('full-calendar-settings-search-input-style');
 
     const clearButtonEl = inputWrapEl.createEl('button', {
       cls: 'clickable-icon full-calendar-settings-search-clear'

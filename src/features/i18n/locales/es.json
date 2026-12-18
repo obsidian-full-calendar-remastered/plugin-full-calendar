@@ -141,15 +141,6 @@
         "title": "📋 registro de procesamiento y problemas",
         "noIssues": "No se encontraron problemas."
       },
-      "details": {
-        "title": "Detalles de la categoría",
-        "close": "Cerrar",
-        "project": "Proyecto",
-        "subproject": "Subproyecto (completo)",
-        "duration": "Duración (h)",
-        "date": "Fecha",
-        "filePath": "Ruta del archivo"
-      },
       "demo": {
         "title": "MODO DEMO",
         "description": "Está explorando datos de ejemplo de ChronoAnalyser. Configure sus propios grupos de insights para cambiar permanentemente a datos en vivo.",

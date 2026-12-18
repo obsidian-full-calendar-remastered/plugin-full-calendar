@@ -38,7 +38,7 @@ import { AgentStepTraceView } from './AgentStepTraceView';
 import { AgentLiveActivityBar } from './AgentLiveActivityBar';
 import { ProposalBulkActionBar } from './ProposalBulkActionBar';
 import { FollowUpChipsView } from './FollowUpChipsView';
-import { setCssProps } from './domUtils';
+import { setCssProps } from '../../../utils/domUtils';
 import { openAgentSidebarLeaf } from './openAgentSidebar';
 import {
   getPricingPlanUrl,

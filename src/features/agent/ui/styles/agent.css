@@ -1,41 +1,13 @@
 /**
  * @file agent.css
- * @brief Theme-native styles for Full Calendar Agent write bar, proposals, and audit modal.
- *
+ * @brief Theme-native styles for Full Calendar Agent chat, sidebar, compact HUD, proposals, and audit modal.
  * @license See LICENSE.md
  */
 
-/* ==========================================================================
-   AGENT WRITE BAR (DOCKED IN CALENDAR VIEW)
-   ========================================================================== */
-
-.ofc-agent-write-bar-wrapper {
-  display: flex;
-  flex-direction: column;
-  border-top: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary);
-  transition: all 0.2s ease-in-out;
-  z-index: 20;
-  width: 100%;
-}
-
-.ofc-agent-drawer {
-  display: flex;
-  flex-direction: column;
-  max-height: 380px;
-  overflow-y: auto;
-  padding: 12px 16px;
-  gap: 12px;
-  border-bottom: 1px solid var(--background-modifier-border);
-  background-color: var(--background-primary);
-}
-
-.ofc-agent-sidebar-view .is-hidden,
-.ofc-agent-chat-view .is-hidden,
-.ofc-agent-drawer.is-hidden,
-.ofc-agent-status-indicator.is-hidden,
+:is(.ofc-agent-sidebar-view, .ofc-agent-chat-view) .is-hidden,
 .ofc-agent-btn-stop.is-hidden,
-.ofc-agent-btn-send.is-hidden {
+.ofc-agent-btn-send.is-hidden,
+.ofc-agent-live-bar.is-hidden {
   display: none;
 }
 
@@ -68,64 +40,6 @@
   min-width: 0;
   box-sizing: border-box;
   overflow-x: hidden;
-}
-
-.ofc-agent-status-indicator {
-  font-size: 0.8em;
-  color: var(--text-muted);
-  font-style: italic;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-}
-
-/* Write Bar Controls */
-.ofc-agent-bar-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-}
-
-.ofc-agent-icon-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--interactive-accent);
-  font-size: 1.2em;
-  cursor: pointer;
-  padding: 4px;
-  border-radius: 4px;
-}
-
-.ofc-agent-icon-badge:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-.ofc-agent-input {
-  flex: 1;
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  padding: 8px 12px;
-  color: var(--text-normal);
-  font-size: 0.95em;
-  height: 38px;
-  max-height: 120px;
-  outline: none;
-  font-family: inherit;
-}
-
-.ofc-agent-input:focus {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
-}
-
-.ofc-agent-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 
 .ofc-agent-btn {
@@ -190,10 +104,7 @@
   border-color: var(--interactive-accent);
 }
 
-/* ==========================================================================
-   PROPOSAL APPROVAL CARDS (STRICT WRITE GATE)
-   ========================================================================== */
-
+/* Proposal Approval Cards */
 .ofc-proposal-card {
   display: flex;
   flex-direction: column;
@@ -335,7 +246,6 @@
   padding: 6px 8px;
 }
 
-/* Stacked inset diff rows for UPDATE proposals */
 .ofc-proposal-diff-list {
   display: flex;
   flex-direction: column;
@@ -410,7 +320,6 @@
   flex: 1;
 }
 
-/* Batch item list */
 .ofc-proposal-batch-list {
   max-height: 180px;
   overflow-y: auto;
@@ -501,10 +410,112 @@
   border: 1px solid rgba(245, 108, 108, 0.3);
 }
 
-/* ==========================================================================
-   AUDIT MODAL
-   ========================================================================== */
+.ofc-proposal-status-expired {
+  background-color: var(--background-secondary-alt);
+  color: var(--text-muted);
+  border: 1px solid var(--background-modifier-border);
+}
 
+.ofc-proposal-card-resolved {
+  border-color: var(--background-modifier-border);
+  opacity: 0.85;
+  padding: 7px 10px;
+  gap: 0;
+}
+
+.ofc-proposal-resolved {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ofc-proposal-card-resolved.is-approved .ofc-proposal-resolved-icon,
+.ofc-proposal-card-resolved.is-applied .ofc-proposal-resolved-icon {
+  color: #67c23a;
+}
+
+.ofc-proposal-card-resolved.is-rejected .ofc-proposal-resolved-icon {
+  color: var(--text-error);
+}
+
+.ofc-proposal-resolved-title {
+  font-size: 0.88em;
+  font-weight: 500;
+  color: var(--text-normal);
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ofc-proposal-resolved-schedule {
+  font-size: 0.76em;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ofc-proposal-error {
+  font-size: 0.82em;
+  color: var(--text-error);
+  background-color: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.ofc-proposal-locate-btn {
+  padding: 2px;
+  color: var(--text-muted);
+}
+
+.ofc-proposal-locate-btn:hover {
+  color: var(--interactive-accent);
+}
+
+.ofc-proposal-card.is-ghost-hovered {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 1px var(--interactive-accent);
+}
+
+.ofc-proposal-card.is-ghost-pulsing {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px var(--interactive-accent);
+}
+
+/* Shared Icon-Status Primitives */
+.ofc-agent-trace-status-icon,
+.ofc-agent-trace-step-icon,
+.ofc-proposal-resolved-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.ofc-agent-live-bar-text,
+.ofc-agent-trace-phase {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--text-normal);
+}
+
+.ofc-agent-live-bar-timer,
+.ofc-agent-trace-timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9em;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* Audit Modal */
 .ofc-audit-modal-content {
   display: flex;
   flex-direction: column;
@@ -539,10 +550,18 @@
   font-weight: 600;
 }
 
-.ofc-audit-level-INFO { color: var(--interactive-accent); }
-.ofc-audit-level-WARN { color: #e6a23c; }
-.ofc-audit-level-ERROR { color: var(--text-error); }
-.ofc-audit-level-PROPOSAL { color: #67c23a; }
+.ofc-audit-level-INFO {
+  color: var(--interactive-accent);
+}
+.ofc-audit-level-WARN {
+  color: #e6a23c;
+}
+.ofc-audit-level-ERROR {
+  color: var(--text-error);
+}
+.ofc-audit-level-PROPOSAL {
+  color: #67c23a;
+}
 
 .modal-content.ofc-agent-modal-content {
   padding: 0;
@@ -554,16 +573,7 @@
   margin-bottom: 12px;
 }
 
-.ofc-agent-settings-desc {
-  color: var(--text-muted);
-  font-size: 0.9em;
-  margin-bottom: 16px;
-}
-
-/* ==========================================================================
-   AGENT SHARED CHAT VIEW & RIGHT SIDEBAR VIEW
-   ========================================================================== */
-
+/* Shared Chat View, Sidebar & Compact Cockpit Wrapper */
 .ofc-agent-chat-view {
   display: flex;
   flex-direction: column;
@@ -573,12 +583,20 @@
   overflow: hidden;
 }
 
+.ofc-sidebar-agent-wrapper {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
+}
+
 .ofc-agent-chat-view-compact {
   padding: 0;
   flex: unset;
 }
 
-.ofc-agent-chat-view-compact .ofc-agent-sidebar-messages {
+.ofc-agent-chat-view-compact .ofc-agent-sidebar-messages,
+.ofc-sidebar-agent-wrapper .ofc-agent-sidebar-messages {
   max-height: 260px;
   min-height: 48px;
   overflow-y: auto;
@@ -588,16 +606,49 @@
   border-radius: 6px;
   margin-bottom: 8px;
   flex: unset;
+  gap: 8px;
 }
 
-.ofc-agent-chat-view-compact .ofc-agent-sidebar-input-area {
+.ofc-sidebar-agent-wrapper .ofc-agent-sidebar-messages {
+  max-height: 220px;
+  margin-bottom: 6px;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-sidebar-messages::-webkit-scrollbar {
+  width: 4px;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-sidebar-messages::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb-bg, var(--background-modifier-border-hover));
+  border-radius: 2px;
+}
+
+:is(.ofc-agent-chat-view-compact, .ofc-sidebar-agent-wrapper) .ofc-agent-sidebar-input-area {
   padding: 0;
   border-top: none;
   background: transparent;
+  flex-shrink: 0;
 }
 
-.ofc-agent-chat-view-compact .ofc-agent-pills-row {
-  padding: 2px 0 6px 0;
+.ofc-agent-chat-view-compact .ofc-agent-pills-row,
+.ofc-sidebar-agent-wrapper .ofc-agent-pills-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 6px 0;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-pills-row::-webkit-scrollbar {
+  display: none;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-pill {
+  font-size: 0.75em;
+  padding: 2px 6px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ofc-agent-chat-view-compact .ofc-agent-live-bar {
@@ -607,8 +658,26 @@
   margin-bottom: 6px;
 }
 
-.ofc-agent-chat-view-compact .ofc-agent-input-wrapper {
-  padding: 4px 6px;
+.ofc-agent-chat-view-compact .ofc-agent-input-wrapper,
+.ofc-sidebar-agent-wrapper .ofc-agent-input-wrapper {
+  padding: 6px 8px;
+  gap: 6px;
+  box-sizing: border-box;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-textarea {
+  font-size: 0.85em;
+  min-height: 32px;
+  box-sizing: border-box;
+}
+
+.ofc-sidebar-agent-wrapper .ofc-agent-btn-send {
+  padding: 4px 10px;
+  flex-shrink: 0;
+}
+
+.ofc-sidebar-retry-btn {
+  margin-top: 8px;
 }
 
 .workspace-leaf-content[data-type='full-calendar-agent-view'] .view-content,
@@ -819,38 +888,6 @@
   border: 1px solid var(--background-modifier-border);
 }
 
-.ofc-agent-empty-notice {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  margin: auto;
-  padding: 24px 16px;
-  color: var(--text-muted);
-  gap: 8px;
-}
-
-.ofc-agent-empty-icon {
-  color: var(--interactive-accent);
-  opacity: 0.8;
-  margin-bottom: 4px;
-}
-
-.ofc-agent-empty-title {
-  font-weight: 600;
-  font-size: 1.05em;
-  color: var(--text-normal);
-  margin: 0;
-}
-
-.ofc-agent-empty-desc {
-  font-size: 0.85em;
-  line-height: 1.4;
-  max-width: 260px;
-  margin: 0;
-}
-
 .ofc-agent-sidebar-input-area {
   border-top: 1px solid var(--background-modifier-border);
   background-color: var(--background-secondary);
@@ -1016,10 +1053,7 @@
   flex: 1;
 }
 
-/* ==========================================================================
-   COPILOT WELCOME SCREEN, STEP TRACE, BULK BAR & FOLLOW-UP CHIPS
-   ========================================================================== */
-
+/* Copilot Welcome Screen, Step Trace, Bulk Bar & Follow-Up Chips */
 .ofc-agent-welcome {
   display: flex;
   flex-direction: column;
@@ -1086,15 +1120,6 @@
   border-color: var(--interactive-accent);
 }
 
-.ofc-agent-welcome-placeholder {
-  color: var(--text-muted);
-  font-weight: 600;
-  background-color: var(--background-primary);
-  padding: 1px 6px;
-  border-radius: 4px;
-  border: 1px dashed var(--background-modifier-border);
-}
-
 .ofc-agent-welcome-compact {
   padding: 4px 2px;
   gap: 6px;
@@ -1113,7 +1138,6 @@
   gap: 6px;
 }
 
-/* Docked Live Activity Bar (anchored above input & Stop button) */
 .ofc-agent-live-bar {
   display: flex;
   align-items: center;
@@ -1127,22 +1151,8 @@
   cursor: pointer;
 }
 
-.ofc-agent-live-bar.is-hidden {
-  display: none;
-}
-
 .ofc-agent-live-bar:hover {
   background-color: var(--background-modifier-hover);
-}
-
-.ofc-agent-live-bar-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--text-normal);
-  font-weight: 500;
 }
 
 .ofc-agent-live-bar-steps {
@@ -1151,14 +1161,6 @@
   flex-shrink: 0;
 }
 
-.ofc-agent-live-bar-timer {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.9em;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
-/* Live Process & Collapsible Step Trace */
 .ofc-agent-trace {
   align-self: flex-start;
   flex-shrink: 0;
@@ -1206,36 +1208,14 @@
   }
 }
 
-.ofc-agent-trace-status-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.ofc-agent-trace.is-done .ofc-agent-trace-status-icon {
+.ofc-agent-trace.is-done .ofc-agent-trace-status-icon,
+.ofc-agent-trace-step.is-done .ofc-agent-trace-step-icon {
   color: #67c23a;
 }
 
-.ofc-agent-trace.is-error .ofc-agent-trace-status-icon {
+.ofc-agent-trace.is-error .ofc-agent-trace-status-icon,
+.ofc-agent-trace-step.is-error .ofc-agent-trace-step-icon {
   color: var(--text-error);
-}
-
-.ofc-agent-trace-phase {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-  color: var(--text-normal);
-}
-
-.ofc-agent-trace-timer {
-  font-variant-numeric: tabular-nums;
-  font-size: 0.9em;
-  color: var(--text-muted);
-  flex-shrink: 0;
 }
 
 .ofc-agent-trace-steps {
@@ -1255,21 +1235,6 @@
   line-height: 1.35;
 }
 
-.ofc-agent-trace-step-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.ofc-agent-trace-step.is-done .ofc-agent-trace-step-icon {
-  color: #67c23a;
-}
-
-.ofc-agent-trace-step.is-error .ofc-agent-trace-step-icon {
-  color: var(--text-error);
-}
-
 .ofc-agent-trace-step-label {
   flex: 1;
   min-width: 0;
@@ -1282,7 +1247,6 @@
   white-space: nowrap;
 }
 
-/* Bulk Proposal Bar */
 .ofc-agent-bulk-bar {
   display: flex;
   align-items: center;
@@ -1311,7 +1275,6 @@
   font-size: 0.8em;
 }
 
-/* Dynamic Follow-Up Chips */
 .ofc-agent-followups {
   display: flex;
   flex-wrap: wrap;
@@ -1340,75 +1303,7 @@
   background-color: var(--background-modifier-hover);
 }
 
-/* In-Place Resolved / Expired / Error Proposal States */
-.ofc-proposal-card-resolved {
-  border-color: var(--background-modifier-border);
-  opacity: 0.85;
-  padding: 7px 10px;
-  gap: 0;
-}
-
-.ofc-proposal-resolved {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.ofc-proposal-resolved-icon {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.ofc-proposal-card-resolved.is-approved .ofc-proposal-resolved-icon,
-.ofc-proposal-card-resolved.is-applied .ofc-proposal-resolved-icon {
-  color: #67c23a;
-}
-
-.ofc-proposal-card-resolved.is-rejected .ofc-proposal-resolved-icon {
-  color: var(--text-error);
-}
-
-.ofc-proposal-resolved-title {
-  font-size: 0.88em;
-  font-weight: 500;
-  color: var(--text-normal);
-  min-width: 0;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ofc-proposal-resolved-schedule {
-  font-size: 0.76em;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.ofc-proposal-error {
-  font-size: 0.82em;
-  color: var(--text-error);
-  background-color: rgba(239, 68, 68, 0.1);
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  border-radius: 4px;
-  padding: 4px 8px;
-}
-
-.ofc-proposal-status-expired {
-  background-color: var(--background-secondary-alt);
-  color: var(--text-muted);
-  border: 1px solid var(--background-modifier-border);
-}
-
-/* ============================================================================
- * INLINE CHRONO ANALYTICS CARDS
- * ============================================================================ */
-
+/* Inline Chrono Analytics Cards */
 .ofc-agent-analytics-card {
   margin: 10px 0;
   padding: 10px 12px;
@@ -1420,7 +1315,8 @@
   gap: 8px;
 }
 
-.ofc-agent-analytics-header {
+.ofc-agent-analytics-header,
+.ofc-agent-analytics-toolbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1484,14 +1380,6 @@
   color: var(--color-orange);
 }
 
-.ofc-agent-analytics-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
 .ofc-agent-analytics-toolbar-group {
   display: inline-flex;
   align-items: center;
@@ -1543,14 +1431,7 @@
   width: 100%;
 }
 
-
-
-
-
-/* ==========================================================================
- * Plan Status Strip, 2-Card First-Run Onboarding, Error Recovery & Settings
- * ========================================================================== */
-
+/* Plan Status Strip & 2-Card First-Run Onboarding */
 .ofc-agent-plan-strip {
   display: flex;
   align-items: center;
@@ -1771,23 +1652,4 @@
 .ofc-managed-plan-cta {
   width: 100%;
   margin-top: 8px;
-}
-
-.ofc-proposal-locate-btn {
-  padding: 2px;
-  color: var(--text-muted);
-}
-
-.ofc-proposal-locate-btn:hover {
-  color: var(--interactive-accent);
-}
-
-.ofc-proposal-card.is-ghost-hovered {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 1px var(--interactive-accent);
-}
-
-.ofc-proposal-card.is-ghost-pulsing {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px var(--interactive-accent);
 }

@@ -15,12 +15,8 @@
 
 import flatpickr from 'flatpickr';
 import { Instance as FlatpickrInstance } from 'flatpickr/dist/types/instance';
-
-const setCssProps = (element: HTMLElement, props: Record<string, string>): void => {
-  Object.entries(props).forEach(([key, value]) => {
-    element.style.setProperty(key, value);
-  });
-};
+import '../../../styles/flatpickr.css';
+import { setCssProps } from '../../../utils/domUtils';
 
 export interface DatePickerOptions {
   /** Mode: 'single' for single date selection, 'range' for date range selection */
@@ -98,9 +94,9 @@ export class DatePicker {
   /**
    * Clear the selected date(s)
    */
-  public clear(triggerChange = true): void {
+  public clear(triggerChange = true, toInitial?: boolean): void {
     if (this.instance) {
-      this.instance.clear(triggerChange);
+      this.instance.clear(triggerChange, toInitial);
     }
   }
 

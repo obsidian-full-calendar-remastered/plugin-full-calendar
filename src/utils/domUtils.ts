@@ -1,6 +1,6 @@
 /**
  * @file domUtils.ts
- * @brief Shared Obsidian-safe DOM style utility helpers for agent UI components.
+ * @brief Shared Obsidian-safe DOM style utility helpers.
  */
 
 /**

@@ -141,15 +141,6 @@
         "title": "📋 处理日志与问题",
         "noIssues": "未发现问题。"
       },
-      "details": {
-        "title": "分类详情",
-        "close": "关闭",
-        "project": "项目",
-        "subproject": "子项目（完整）",
-        "duration": "持续时间（小时）",
-        "date": "日期",
-        "filePath": "文件路径"
-      },
       "demo": {
         "title": "演示模式",
         "description": "您正在查看 ChronoAnalyser 的示例数据。配置您自己的分析组以永久切换到实时数据。",

@@ -22,7 +22,7 @@ import { ItemView, WorkspaceLeaf } from 'obsidian';
 
 import type { Calendar } from '@fullcalendar/core';
 
-import './settings/sections/calendars/styles/overrides.css';
+import './calendar/styles/calendar.css';
 import FullCalendarPlugin from '../main';
 import { renderOnboarding } from './onboard';
 import { CalendarInfo } from '../types';

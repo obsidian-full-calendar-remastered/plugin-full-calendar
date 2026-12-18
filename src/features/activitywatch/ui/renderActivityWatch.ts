@@ -1,15 +1,37 @@
+import * as React from 'react';
 import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
-import { ActivityWatchSettingsModal } from './ActivityWatchSettingsModal';
+import ReactModal from '../../../ui/ReactModal';
+import { ActivityWatchConfigComponent } from './ActivityWatchConfigComponent';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import {
   appendStatusBadge,
   attachSearchKeywords,
   type StatusTone
 } from '../../../ui/settings/settingUiHelpers';
+
+export function openActivityWatchSettingsModal(
+  plugin: FullCalendarPlugin,
+  onChange: () => void
+): void {
+  const modal = new ReactModal(plugin.app, closeModal =>
+    Promise.resolve(
+      React.createElement(ActivityWatchConfigComponent, {
+        plugin,
+        onClose: () => {
+          closeModal();
+          onChange();
+        }
+      })
+    )
+  );
+  modal.modalEl.addClass('ofc-settings-modal-wide');
+  modal.modalEl.addClass('activitywatch-settings-modal');
+  modal.open();
+}
 
 export function renderActivityWatchSettings(
   containerEl: HTMLElement,
@@ -46,7 +68,6 @@ export function renderActivityWatchSettings(
         await PluginState.saveSettings();
         onChange();
 
-        // If they just toggled it ON and no target calendar is set, prompt them
         if (value && (!awSettings.targetCalendarId || awSettings.targetCalendarId === '')) {
           showNotice(t('settings.activityWatch.sync.enabledPrompt'));
         }
@@ -57,7 +78,7 @@ export function renderActivityWatchSettings(
         .setIcon('gear')
         .setTooltip(t('settings.activityWatch.configButton'))
         .onClick(() => {
-          new ActivityWatchSettingsModal(plugin, onChange).open();
+          openActivityWatchSettingsModal(plugin, onChange);
         });
     });
 

@@ -178,7 +178,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
   return (
     <div className="full-calendar-event-details">
       <div className="modal-header event-details-header">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="u-flex-align-center u-gap-8px">
           <div className="event-details-icon-box">
             <Icon name="calendar" />
           </div>
@@ -317,7 +317,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
       <hr className="modal-hr" />
 
       <div className="modal-footer">
-        <div className="footer-actions-right" style={{ marginLeft: 'auto' }}>
+        <div className="footer-actions-right u-ml-auto">
           <button type="button" className="mod-cta" onClick={onClose}>
             Close
           </button>

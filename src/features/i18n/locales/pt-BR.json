@@ -191,15 +191,6 @@
         "title": "📋 Log de processamento e problemas",
         "noIssues": "Nenhum problema encontrado."
       },
-      "details": {
-        "title": "Detalhes da categoria",
-        "close": "Fechar",
-        "project": "Projeto",
-        "subproject": "Subprojeto (completo)",
-        "duration": "Duração (h)",
-        "date": "Data",
-        "filePath": "Caminho do arquivo"
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {

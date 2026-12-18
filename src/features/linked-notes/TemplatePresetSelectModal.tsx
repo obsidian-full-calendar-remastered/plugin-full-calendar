@@ -26,12 +26,12 @@ export const TemplatePresetSelectModal: React.FC<Props> = ({ presets, onSelect, 
         <h2 className="modal-title">{t('modals.linkedNotePreset.title')}</h2>
       </div>
 
-      <div className="modal-content" style={{ marginTop: '16px' }}>
-        <p className="ofc-u-muted" style={{ marginBottom: '16px' }}>
+      <div className="modal-content">
+        <p className="ofc-u-muted ofc-template-select-modal-desc">
           {t('modals.linkedNotePreset.description')}
         </p>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div className="ofc-template-select-list">
           {/* Preset Options */}
           {presets.map(presetPath => {
             const filename = presetPath.split('/').pop()?.replace(/\.md$/, '') || presetPath;
@@ -42,11 +42,9 @@ export const TemplatePresetSelectModal: React.FC<Props> = ({ presets, onSelect, 
                 onClick={() => onSelect(presetPath)}
               >
                 <Icon name="file" />
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <div className="ofc-template-select-item-text">
                   <strong>{filename}</strong>
-                  <span className="ofc-u-muted" style={{ fontSize: 'var(--font-smaller)' }}>
-                    {presetPath}
-                  </span>
+                  <span className="ofc-u-muted ofc-template-select-item-path">{presetPath}</span>
                 </div>
               </div>
             );
@@ -54,10 +52,8 @@ export const TemplatePresetSelectModal: React.FC<Props> = ({ presets, onSelect, 
         </div>
       </div>
 
-      <hr className="modal-hr" />
-
       <div className="modal-footer">
-        <div className="footer-actions-right" style={{ marginLeft: 'auto' }}>
+        <div className="footer-actions-right u-ml-auto">
           <button type="button" className="mod-subtle" onClick={onClose}>
             {t('modals.linkedNotePreset.cancel')}
           </button>

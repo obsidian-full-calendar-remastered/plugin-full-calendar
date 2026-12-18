@@ -397,8 +397,11 @@ describe('attachListEventLocation & renderCalendar list integration', () => {
     container.remove();
   });
 
-  it('enforces table-cell, RTL logical spacing, overflow-wrap: anywhere, and mobile agenda CSS specificity in overrides.css', () => {
-    const css = fs.readFileSync(path.resolve(__dirname, 'styles/overrides.css'), 'utf8');
+  it('enforces table-cell, RTL logical spacing, overflow-wrap: anywhere, and mobile agenda CSS specificity in calendar.css', () => {
+    const css = fs.readFileSync(
+      path.resolve(__dirname, '../../../calendar/styles/calendar.css'),
+      'utf8'
+    );
     expect(css).toContain('display: table-cell;');
     expect(css).toContain('.fc-list-event-title.ofc-has-location > a');
     expect(css).toContain('margin-inline-end: 8px;');

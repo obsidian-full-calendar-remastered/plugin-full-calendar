@@ -946,7 +946,8 @@ END:VCALENDAR`;
         statusText: 'No Content'
       } as Response);
 
-    await provider.scheduleTask('task-1', new Date(2026, 5, 15, 14, 30), false);
+    // 12:30 UTC == 14:30 Europe/Amsterdam (CEST, UTC+2)
+    await provider.scheduleTask('task-1', new Date('2026-06-15T12:30:00Z'), false);
 
     const body = mockObsidianFetch.mock.calls[2][1]?.body;
     if (typeof body !== 'string') {

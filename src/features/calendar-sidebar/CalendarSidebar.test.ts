@@ -786,59 +786,66 @@ describe('Calendar Left Panel (Sidebar) Feature', () => {
         weatherLongitude: 13.4
       });
 
-      const now = new Date();
-      const soonStart = new Date(now.getTime() + 15 * 60 * 1000);
-      const soonEnd = new Date(now.getTime() + 45 * 60 * 1000);
-      let currentEvents: unknown[] = [];
-      PluginState.setCache({
-        getOccurrenceCache: () => [],
-        store: {
-          getAllEvents: () => currentEvents,
-          getEventDetails: () => null
-        }
-      } as unknown as import('../../core/EventCache').default);
-
-      const mod = new UpNextWeatherModule(new SidebarStateStore());
-      const containerEl = document.createElement('div');
-      const context = {
-        plugin: { app: {} } as unknown as FullCalendarPlugin,
-        parentComponent: new Component(),
-        calendarApi: () => null,
-        sidebarContainerEl: containerEl,
-        triggerResize: jest.fn(),
-        gotoDate: jest.fn(),
-        getActiveDate: () => now
-      };
-
-      // Mount while cache is empty -> starts slow weather fetch
-      mod.mount(containerEl, context);
-      expect(containerEl.textContent).not.toContain('Fresh Event');
-
-      // Stage 1 populates cache and notifies UpNextWeatherModule before weather resolves
-      const pad = (n: number) => String(n).padStart(2, '0');
-      currentEvents = [
-        {
-          id: 'ev-1',
-          calendarId: 'cal-1',
-          event: {
-            type: 'single',
-            title: 'Fresh Event',
-            date: `${soonStart.getFullYear()}-${pad(soonStart.getMonth() + 1)}-${pad(soonStart.getDate())}`,
-            startTime: `${pad(soonStart.getHours())}:${pad(soonStart.getMinutes())}`,
-            endTime: `${pad(soonEnd.getHours())}:${pad(soonEnd.getMinutes())}`,
-            allDay: false,
-            endDate: null
+      jest
+        .useFakeTimers({ doNotFake: ['setTimeout'] })
+        .setSystemTime(new Date(2026, 4, 15, 13, 0, 0));
+      try {
+        const now = new Date();
+        const soonStart = new Date(now.getTime() + 15 * 60 * 1000);
+        const soonEnd = new Date(now.getTime() + 45 * 60 * 1000);
+        let currentEvents: unknown[] = [];
+        PluginState.setCache({
+          getOccurrenceCache: () => [],
+          store: {
+            getAllEvents: () => currentEvents,
+            getEventDetails: () => null
           }
-        }
-      ];
-      mod.onCacheUpdate();
-      resolveWeather({});
-      await new Promise(resolve => setTimeout(resolve, 0));
-      await new Promise(resolve => setTimeout(resolve, 0));
+        } as unknown as import('../../core/EventCache').default);
 
-      expect(containerEl.textContent).toContain('Fresh Event');
-      mod.destroy();
-      weatherSpy.mockRestore();
+        const mod = new UpNextWeatherModule(new SidebarStateStore());
+        const containerEl = document.createElement('div');
+        const context = {
+          plugin: { app: {} } as unknown as FullCalendarPlugin,
+          parentComponent: new Component(),
+          calendarApi: () => null,
+          sidebarContainerEl: containerEl,
+          triggerResize: jest.fn(),
+          gotoDate: jest.fn(),
+          getActiveDate: () => now
+        };
+
+        // Mount while cache is empty -> starts slow weather fetch
+        mod.mount(containerEl, context);
+        expect(containerEl.textContent).not.toContain('Fresh Event');
+
+        // Stage 1 populates cache and notifies UpNextWeatherModule before weather resolves
+        const pad = (n: number) => String(n).padStart(2, '0');
+        currentEvents = [
+          {
+            id: 'ev-1',
+            calendarId: 'cal-1',
+            event: {
+              type: 'single',
+              title: 'Fresh Event',
+              date: `${soonStart.getFullYear()}-${pad(soonStart.getMonth() + 1)}-${pad(soonStart.getDate())}`,
+              startTime: `${pad(soonStart.getHours())}:${pad(soonStart.getMinutes())}`,
+              endTime: `${pad(soonEnd.getHours())}:${pad(soonEnd.getMinutes())}`,
+              allDay: false,
+              endDate: null
+            }
+          }
+        ];
+        mod.onCacheUpdate();
+        resolveWeather({});
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await new Promise(resolve => setTimeout(resolve, 0));
+
+        expect(containerEl.textContent).toContain('Fresh Event');
+        mod.destroy();
+      } finally {
+        jest.useRealTimers();
+        weatherSpy.mockRestore();
+      }
     });
 
     it('matches HH:mm hourly weather keys for upcoming events instead of falling back to 00:00', async () => {
@@ -865,7 +872,13 @@ describe('Calendar Left Panel (Sidebar) Feature', () => {
           emoji: '☀️',
           label: 'Clear',
           hourly: [
-            { time: '00:00', temp: 10, weatherCode: 3, emoji: '☁️', precipProb: 0 },
+            {
+              time: hourKey === '00:00' ? '01:00' : '00:00',
+              temp: 10,
+              weatherCode: 3,
+              emoji: '☁️',
+              precipProb: 0
+            },
             { time: hourKey, temp: 21, weatherCode: 0, emoji: '☀️', precipProb: 0 }
           ]
         }

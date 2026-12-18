@@ -1,8 +1,7 @@
 import { ItemView, App, WorkspaceLeaf } from 'obsidian';
-import { createDOMStructure } from './ui/dom';
-import { AnalysisController } from './AnalysisController';
-import { FilterPayload } from './ui/UIService';
-import FullCalendarPlugin from '../main';
+import type { AnalysisController } from './AnalysisController';
+import type { FilterPayload } from './ui/UIService';
+import type FullCalendarPlugin from '../main';
 
 // Importing styles for the AnalysisView
 import './ui/styles/main_styles.css';
@@ -14,6 +13,8 @@ let queuedActivationFilter: FilterPayload | null = null;
 export class AnalysisView extends ItemView {
   private controller: AnalysisController | null = null;
   private pendingInitialFilter: FilterPayload | null = null;
+  private openGeneration = 0;
+  private isClosed = false;
 
   constructor(
     leaf: WorkspaceLeaf,
@@ -43,17 +44,31 @@ export class AnalysisView extends ItemView {
   }
 
   protected async onOpen(): Promise<void> {
-    const container = this.containerEl.children[1];
-    container.empty();
-    container.addClass('chrono-analyser-view');
-    createDOMStructure(container as HTMLElement);
+    const gen = ++this.openGeneration;
+    this.isClosed = false;
+    this.controller?.destroy();
+    this.controller = null;
 
-    const controller = new AnalysisController(this.app, container as HTMLElement, this.plugin);
-    this.controller = controller;
     if (!this.pendingInitialFilter && queuedActivationFilter) {
       this.pendingInitialFilter = queuedActivationFilter;
       queuedActivationFilter = null;
     }
+
+    const container = this.containerEl.children[1] as HTMLElement;
+    container.empty();
+    container.addClass('chrono-analyser-view');
+
+    const [{ createDOMStructure }, { AnalysisController }] = await Promise.all([
+      import('./ui/dom'),
+      import('./AnalysisController')
+    ]);
+    if (this.isClosed || gen !== this.openGeneration) {
+      return;
+    }
+
+    createDOMStructure(container);
+    const controller = new AnalysisController(this.app, container, this.plugin);
+    this.controller = controller;
     if (this.pendingInitialFilter) {
       const initial = this.pendingInitialFilter;
       this.pendingInitialFilter = null;
@@ -63,6 +78,8 @@ export class AnalysisView extends ItemView {
   }
 
   protected onClose(): Promise<void> {
+    this.isClosed = true;
+    this.openGeneration++;
     this.controller?.destroy();
     this.controller = null;
     return Promise.resolve();

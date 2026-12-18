@@ -16,7 +16,7 @@
 
 import { Calendar, ViewApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
-import { DatePicker, createHiddenDatePicker } from '../../ui/components/forms/DatePicker';
+import type { DatePicker } from '../../ui/components/forms/DatePicker';
 import { t } from '../i18n/i18n';
 import {
   isDayGridView,
@@ -95,6 +95,8 @@ export function getNavigationView(option: NavigationOption, isNarrow: boolean): 
 export class DateNavigation {
   private calendar: Calendar;
   private datePicker: DatePicker | null = null;
+  private isDestroyed = false;
+  private pickerRequestGeneration = 0;
   private container: HTMLElement;
 
   constructor(calendar: Calendar, container: HTMLElement) {
@@ -332,26 +334,37 @@ export class DateNavigation {
   }
 
   private showCustomDatePicker(context: NavigationContext): void {
+    const gen = ++this.pickerRequestGeneration;
     // Clean up existing picker
     if (this.datePicker) {
       this.datePicker.destroy();
+      this.datePicker = null;
     }
 
-    // Create a hidden date picker for date selection
-    this.datePicker = createHiddenDatePicker(this.container, {
-      mode: 'single',
-      defaultDate: context.currentDate,
-      onChange: (selectedDates: Date[]) => {
-        if (selectedDates.length > 0) {
-          const view = getNavigationView('customDate', context.isNarrow);
-          this.navigateToDate(selectedDates[0], view);
-          this.datePicker?.close();
-        }
+    void import('../../ui/components/forms/DatePicker').then(({ createHiddenDatePicker }) => {
+      if (this.isDestroyed || gen !== this.pickerRequestGeneration) {
+        return;
       }
-    });
+      if (this.datePicker) {
+        this.datePicker.destroy();
+        this.datePicker = null;
+      }
+      // Create a hidden date picker for date selection
+      this.datePicker = createHiddenDatePicker(this.container, {
+        mode: 'single',
+        defaultDate: context.currentDate,
+        onChange: (selectedDates: Date[]) => {
+          if (selectedDates.length > 0) {
+            const view = getNavigationView('customDate', context.isNarrow);
+            this.navigateToDate(selectedDates[0], view);
+            this.datePicker?.close();
+          }
+        }
+      });
 
-    // Open the picker immediately
-    this.datePicker.open();
+      // Open the picker immediately
+      this.datePicker.open();
+    });
   }
 
   private navigateToDate(date: Date, viewType?: string): void {
@@ -368,6 +381,8 @@ export class DateNavigation {
    * Clean up resources
    */
   public destroy(): void {
+    this.isDestroyed = true;
+    this.pickerRequestGeneration++;
     if (this.datePicker) {
       this.datePicker.destroy();
       this.datePicker = null;

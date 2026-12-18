@@ -234,7 +234,6 @@
     "cacheReset": "O Full Calendar foi redefinido.",
     "chronoAnalyserMobileDisabled": "O recurso ChronoAnalyser só está disponível na versão desktop do Obsidian.",
     "chronoAnalyserInitializing": "ChronoAnalyser: Inicializando o cache de eventos...",
-    "chronoAnalyserLoadFailed": "Falha ao carregar o ChronoAnalyser. Verifique o console.",
     "chronoAnalyserChartLoadFailed": "Falha ao carregar a biblioteca de gráficos. Verifique sua conexão com a internet.",
     "chronoAnalyserConfigureFirst": "Configure primeiro seus grupos de insights usando o ícone ⚙️.",
     "chronoAnalyserGeneratingInsights": "Gerando insights (isso pode levar um momento)...",

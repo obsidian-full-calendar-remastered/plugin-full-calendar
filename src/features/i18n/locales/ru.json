@@ -234,7 +234,6 @@
     "cacheReset": "Full Calendar был сброшен.",
     "chronoAnalyserMobileDisabled": "Функция ChronoAnalyser доступна только в настольной версии Obsidian.",
     "chronoAnalyserInitializing": "ChronoAnalyser: инициализация кэша событий...",
-    "chronoAnalyserLoadFailed": "Не удалось загрузить ChronoAnalyser. Проверьте консоль.",
     "chronoAnalyserChartLoadFailed": "Не удалось загрузить библиотеку диаграмм. Проверьте подключение к интернету.",
     "chronoAnalyserConfigureFirst": "Сначала настройте группы инсайтов с помощью значка ⚙️.",
     "chronoAnalyserGeneratingInsights": "Генерация инсайтов (это может занять некоторое время)...",

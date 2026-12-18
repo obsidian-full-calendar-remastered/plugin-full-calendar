@@ -452,6 +452,7 @@ export async function renderCalendar(
     }
   };
 
+  let isInitialRender = true;
   cal = new CalendarCtor(fcMountEl, {
     dayHeaderDidMount: weatherDecorator.handleDayHeaderDidMount,
     dayCellDidMount: weatherDecorator.handleDayCellDidMount,
@@ -465,7 +466,9 @@ export async function renderCalendar(
       };
     }) => {
       void weatherDecorator.handleViewChangeAndFetchWeather(info.view);
-      highlightManager.updateCurrentOrNextEventHighlight();
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight();
+      }
       onDatesSet?.(info.view.activeStart, info.view.activeEnd);
       syncMobileAgendaForView(info.view);
       syncNavigationUiForActiveView(info.view);
@@ -683,12 +686,16 @@ export async function renderCalendar(
 
     viewDidMount: () => {
       onViewChange?.();
-      highlightManager.updateCurrentOrNextEventHighlight();
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight();
+      }
       window.requestAnimationFrame(() => searchController.ensureToolbarSearchControl());
     },
 
     eventsSet: (events?: EventApi[]) => {
-      highlightManager.updateCurrentOrNextEventHighlight(events);
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight(events);
+      }
       onEventsSet?.();
       if (isNarrow && isDayGridView(cal?.view?.type)) {
         mobileAgendaManager.refreshIfOpen(cal, wrappedEventClick);
@@ -739,6 +746,7 @@ export async function renderCalendar(
   resizeObserver.observe(containerEl);
 
   cal.render();
+  isInitialRender = false;
   searchController.ensureToolbarSearchControl();
   if (!hasSyncedNavUi) {
     syncNavigationUiForActiveView(cal.view);

@@ -222,7 +222,10 @@ export async function dispatchNLPAction(action: NLPActionObject): Promise<void> 
       return;
     }
     const plugin = PluginState.getPlugin();
-    await plugin.fcrReminderManager.syncToCompanion();
+    if (typeof plugin.ensureManagersInitialized === 'function') {
+      await plugin.ensureManagersInitialized();
+    }
+    await plugin.fcrReminderManager?.syncToCompanion();
     showNotice(t('nlp.parseSuccess'));
     return;
   }

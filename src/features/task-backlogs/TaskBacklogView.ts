@@ -1,12 +1,14 @@
 import { ItemView, WorkspaceLeaf, EventRef } from 'obsidian';
 import FullCalendarPlugin from '../../main';
-import { EmbeddedTaskBacklog } from './EmbeddedTaskBacklog';
+import type { EmbeddedTaskBacklog } from './EmbeddedTaskBacklog';
 
 export const TASK_BACKLOG_VIEW_TYPE = 'task-backlog-view';
 
 export class TaskBacklogView extends ItemView {
   private plugin: FullCalendarPlugin;
   private backlogWidget: EmbeddedTaskBacklog | null = null;
+  private openGeneration = 0;
+  private isClosed = false;
 
   constructor(leaf: WorkspaceLeaf, plugin: FullCalendarPlugin) {
     super(leaf);
@@ -26,12 +28,18 @@ export class TaskBacklogView extends ItemView {
   }
 
   onOpen(): Promise<void> {
+    const gen = ++this.openGeneration;
+    this.isClosed = false;
     return (async () => {
       if (this.backlogWidget) {
         this.removeChild(this.backlogWidget);
         this.backlogWidget = null;
       }
       this.contentEl.empty();
+      const { EmbeddedTaskBacklog } = await import('./EmbeddedTaskBacklog');
+      if (this.isClosed || gen !== this.openGeneration) {
+        return;
+      }
       this.backlogWidget = new EmbeddedTaskBacklog(this.plugin, this.contentEl, {}, callback => {
         interface AppWorkspaceEvents {
           on(name: 'full-calendar:settings-updated', callback: () => void): EventRef;
@@ -44,6 +52,8 @@ export class TaskBacklogView extends ItemView {
   }
 
   onClose(): Promise<void> {
+    this.isClosed = true;
+    this.openGeneration++;
     if (this.backlogWidget) {
       this.removeChild(this.backlogWidget);
       this.backlogWidget = null;

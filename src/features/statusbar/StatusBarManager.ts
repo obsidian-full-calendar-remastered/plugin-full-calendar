@@ -71,7 +71,12 @@ export class StatusBarManager {
         this.statusBarItemEl.onClickEvent(ev => this.handleClick(ev));
       }
       this.timeTickCallback = (state: TimeState) => this.handleTimeTick(state);
-      PluginState.getCache().on('time-tick', this.timeTickCallback);
+      const cache = PluginState.getCache();
+      cache.on('time-tick', this.timeTickCallback);
+      const lastState = cache.getLastTimeState?.();
+      if (lastState) {
+        this.handleTimeTick(lastState);
+      }
     } else if (!shouldBeRunning && isRunning) {
       if (this.timeTickCallback) {
         PluginState.getCache().off('time-tick', this.timeTickCallback);

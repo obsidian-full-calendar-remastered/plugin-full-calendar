@@ -26,7 +26,8 @@ import { FullCalendarSettings } from '../types/settings';
 
 import { EventApi, EventInput } from '@fullcalendar/core';
 import { resolveSourceZone } from '../features/timezone/Timezone';
-import { shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
+import { getCategoryLookup } from '../features/category/categoryParser';
+import { parseWallTimeParts, shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
 
 /**
  * Functions for converting between the types used by the FullCalendar view plugin and
@@ -34,36 +35,12 @@ import { shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
  *
  */
 const parseTime = (time: string): Duration | null => {
-  let parsed = DateTime.fromFormat(time, 'h:mm a');
-  if (parsed.invalidReason) {
-    parsed = DateTime.fromFormat(time, 'HH:mm');
-  }
-  if (parsed.invalidReason) {
-    parsed = DateTime.fromFormat(time, 'H:mm');
-  }
-  if (parsed.invalidReason) {
-    parsed = DateTime.fromFormat(time, 'HH:mm:ss');
-  }
-  if (parsed.invalidReason) {
-    parsed = DateTime.fromFormat(time, 'H:mm:ss');
-  }
-
-  if (parsed.invalidReason) {
-    console.error(`FC: Error parsing time string '${time}': ${parsed.invalidReason}'`);
+  const parts = parseWallTimeParts(time);
+  if (!parts) {
+    console.error(`FC: Error parsing time string '${time}'`);
     return null;
   }
-
-  const isoTime = parsed.toISOTime({
-    includeOffset: false,
-    includePrefix: false
-  });
-
-  if (!isoTime) {
-    console.error(`FC: Could not convert parsed time to ISO for '${time}'`);
-    return null;
-  }
-
-  return Duration.fromISOTime(isoTime);
+  return Duration.fromObject(parts);
 };
 
 const add = (date: DateTime, time: Duration): DateTime => {
@@ -226,12 +203,10 @@ export function resolveEventBaseColor(
   if (event.eventColor) {
     return event.eventColor;
   }
-  if (settings.enableAdvancedCategorization && event.category) {
-    const categorySetting = (settings.categorySettings || []).find(
-      (c: { name: string; color: string }) => c.name === event.category
-    );
-    if (categorySetting) {
-      return categorySetting.color;
+  if (settings.enableAdvancedCategorization && event.category && settings.categorySettings) {
+    const color = getCategoryLookup(settings.categorySettings).colors.get(event.category);
+    if (color !== undefined) {
+      return color;
     }
   }
   return fallbackColor;

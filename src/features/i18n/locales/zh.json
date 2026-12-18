@@ -189,7 +189,6 @@
     "cacheReset": "日历已重置。",
     "chronoAnalyserMobileDisabled": "数据分析功能仅在 Obsidian 桌面版中可用。",
     "chronoAnalyserInitializing": "数据分析器：正在初始化事件缓存...",
-    "chronoAnalyserLoadFailed": "加载数据分析器失败。请检查控制台。",
     "chronoAnalyserConfigureFirst": "请先使用 ⚙️ 图标配置您的数据分析组。",
     "chronoAnalyserGeneratingInsights": "正在生成分析（这可能需要一些时间）...",
     "chronoAnalyserInsightsFailed": "生成分析失败。请检查开发者控制台获取错误信息。",

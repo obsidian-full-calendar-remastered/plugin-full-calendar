@@ -15,14 +15,14 @@ import { showNotice } from './utils/showNotice';
 
 import { PluginState } from './core/PluginState';
 import { SettingsPersistence, deepClone } from './core/SettingsPersistence';
-import { NotificationManager } from './features/notifications/NotificationManager';
-import { FcrReminderManager } from './features/fcr_reminder/FcrReminderManager';
-import { StatusBarManager } from './features/statusbar/StatusBarManager';
+import type { NotificationManager } from './features/notifications/NotificationManager';
+import type { FcrReminderManager } from './features/fcr_reminder/FcrReminderManager';
+import type { StatusBarManager } from './features/statusbar/StatusBarManager';
 import { LazySettingsTab } from './ui/settings/LazySettingsTab';
-import { BreakTimerManager } from './features/break_timer/BreakTimerManager';
+import type { BreakTimerManager } from './features/break_timer/BreakTimerManager';
 import { migrateAndSanitizeSettings } from './ui/settings/utilsSettings';
 import { PLUGIN_SLUG } from './types';
-import { AgentManager } from './features/agent';
+import type { AgentManager } from './features/agent';
 import { DEPRECATED_PROVIDERS } from './ui/settings/deprecations';
 import EventCache from './core/EventCache';
 import { manageTimezone } from './features/timezone/Timezone';
@@ -33,7 +33,7 @@ import './styles.css';
 import { livePreviewCoordinator } from './features/livepreview/LivePreviewCoordinator';
 import { LoadDebugProfiler } from './utils/LoadDebugProfiler';
 import { isPathInFolder } from './utils/vaultPathUtils';
-import { yieldToMainThread } from './utils/async';
+import { cancelIdle, runWhenIdle, yieldToMainThread } from './utils/async';
 import { resetOAuthProxyNoticeState } from './providers/utils/oauthProxyNotice';
 
 import { AppWithSettings } from './types/obsidian-ext';
@@ -42,7 +42,6 @@ import { ProviderRegistry } from './providers/ProviderRegistry';
 import { PublicAPI, InternalAPI } from './api/FullCalendarAPI';
 import { openNLPCommandModal, registerNLPCommand } from './features/nlp/registerNLPCommand';
 import { registerCodeBlockProcessor } from './features/codeblock/CodeBlockProcessor';
-import { triggerDevMilestoneIfActive } from './features/milestones/milestones';
 /* Unplugged monthly report imports
 import {
   registerMilestoneProtocolHandler,
@@ -61,28 +60,29 @@ export default class FullCalendarPlugin extends Plugin {
   #activityWatchAutoSyncTimer: number | null = null;
   #activityWatchAutoSyncInFlight = false;
   #lazyPopulateTimer: number | null = null;
-  #initManagersIdleId: number | null = null;
-  #initManagersTimeoutId: number | null = null;
+  #initManagersIdleHandle: number | null = null;
+  #initManagersPromise: Promise<void> | null = null;
+  #isPluginUnloaded = false;
 
-  #notificationManager!: NotificationManager;
-  #statusBarManager!: StatusBarManager;
-  #fcrReminderManager!: FcrReminderManager;
-  #breakTimerManager!: BreakTimerManager;
-  #agentManager!: AgentManager;
+  #notificationManager?: NotificationManager;
+  #statusBarManager?: StatusBarManager;
+  #fcrReminderManager?: FcrReminderManager;
+  #breakTimerManager?: BreakTimerManager;
+  #agentManager?: AgentManager;
 
   #isMobile: boolean = false;
   #settingsTab?: LazySettingsTab;
   api!: PublicAPI;
 
-  get agentManager(): AgentManager {
+  get agentManager(): AgentManager | undefined {
     return this.#agentManager;
   }
 
-  get fcrReminderManager(): FcrReminderManager {
+  get fcrReminderManager(): FcrReminderManager | undefined {
     return this.#fcrReminderManager;
   }
 
-  get notificationManager(): NotificationManager {
+  get notificationManager(): NotificationManager | undefined {
     return this.#notificationManager;
   }
 
@@ -227,54 +227,10 @@ export default class FullCalendarPlugin extends Plugin {
 
     const workspaceEvents = this.app.workspace as WorkspaceEvents;
 
-    const initManagers = () => {
-      this.#notificationManager = new NotificationManager(this);
-      this.#notificationManager.update(PluginState.getSettings());
-      this.#statusBarManager = new StatusBarManager(this);
-      this.#statusBarManager.update(PluginState.getSettings());
-      this.#fcrReminderManager = new FcrReminderManager(this);
-      this.#fcrReminderManager.update(PluginState.getSettings());
-      this.#breakTimerManager = new BreakTimerManager(this);
-      this.#breakTimerManager.update(PluginState.getSettings());
-      this.#agentManager = new AgentManager(this);
-      void this.#agentManager.init();
-
-      this.registerEvent(
-        workspaceEvents.on('full-calendar:settings-updated', (settings: FullCalendarSettings) =>
-          this.#notificationManager?.update(settings)
-        )
-      );
-      this.registerEvent(
-        workspaceEvents.on('full-calendar:settings-updated', (settings: FullCalendarSettings) =>
-          this.#statusBarManager?.update(settings)
-        )
-      );
-      this.registerEvent(
-        workspaceEvents.on('full-calendar:settings-updated', (settings: FullCalendarSettings) =>
-          this.#fcrReminderManager?.update(settings)
-        )
-      );
-      this.registerEvent(
-        workspaceEvents.on('full-calendar:settings-updated', (settings: FullCalendarSettings) =>
-          this.#breakTimerManager?.update(settings)
-        )
-      );
-    };
-
-    if (typeof requestIdleCallback !== 'undefined') {
-      this.#initManagersIdleId = window.requestIdleCallback(
-        () => {
-          this.#initManagersIdleId = null;
-          initManagers();
-        },
-        { timeout: 1000 }
-      );
-    } else {
-      this.#initManagersTimeoutId = window.setTimeout(() => {
-        this.#initManagersTimeoutId = null;
-        initManagers();
-      }, 50);
-    }
+    this.#initManagersIdleHandle = runWhenIdle(() => {
+      this.#initManagersIdleHandle = null;
+      void this.#ensureManagersInitialized();
+    }, 1000);
     this.registerEvent(
       workspaceEvents.on(
         'full-calendar:settings-updated',
@@ -412,21 +368,16 @@ export default class FullCalendarPlugin extends Plugin {
     */
 
     const { CalendarView } = await import('./ui/view');
+    if (this.#isPluginUnloaded) return;
 
     this.registerView(FULL_CALENDAR_VIEW_TYPE, leaf => new CalendarView(leaf, this, false));
 
     this.registerView(FULL_CALENDAR_SIDEBAR_VIEW_TYPE, leaf => new CalendarView(leaf, this, true));
 
     if (!this.#isMobile) {
-      // Lazily import the view to avoid loading plotly on mobile.
-      import('./chrono_analyser/AnalysisView')
-        .then(({ AnalysisView, ANALYSIS_VIEW_TYPE }) => {
-          this.registerView(ANALYSIS_VIEW_TYPE, leaf => new AnalysisView(leaf, this));
-        })
-        .catch(err => {
-          console.error('Full Calendar: Failed to load Chrono Analyser view', err);
-          showNotice(t('notices.chronoAnalyserLoadFailed'));
-        });
+      const { AnalysisView, ANALYSIS_VIEW_TYPE } = await import('./chrono_analyser/AnalysisView');
+      if (this.#isPluginUnloaded) return;
+      this.registerView(ANALYSIS_VIEW_TYPE, leaf => new AnalysisView(leaf, this));
     }
 
     // Register the calendar icon on left-side bar
@@ -481,7 +432,9 @@ export default class FullCalendarPlugin extends Plugin {
       id: 'full-calendar-trigger-break-timer',
       name: 'Trigger break timer overlay',
       callback: () => {
-        this.#breakTimerManager.triggerBreak();
+        void this.#ensureManagersInitialized().then(() => {
+          this.#breakTimerManager?.triggerBreak();
+        });
       }
     });
     this.addCommand({
@@ -527,7 +480,8 @@ export default class FullCalendarPlugin extends Plugin {
         }
         if (!checking) {
           void (async () => {
-            await this.#fcrReminderManager.syncToCompanion();
+            await this.#ensureManagersInitialized();
+            await this.#fcrReminderManager?.syncToCompanion();
             showNotice(
               t('notices.fcrReminderSynced') || 'FCR Reminder Companion synchronized successfully.'
             );
@@ -609,7 +563,11 @@ export default class FullCalendarPlugin extends Plugin {
       LoadDebugProfiler.markLayoutReady();
       // void startupCleanupTempNote(this.app);
       // void runMonthlyReportScheduler(this.app, this);
-      void triggerDevMilestoneIfActive();
+      void import('./features/milestones/milestones').then(m => {
+        if (!this.#isPluginUnloaded) {
+          void m.triggerDevMilestoneIfActive();
+        }
+      });
       this.#lazyPopulateTimer = window.setTimeout(() => {
         this.#lazyPopulateTimer = null;
         const cache = PluginState.getCache();
@@ -625,15 +583,78 @@ export default class FullCalendarPlugin extends Plugin {
    * This method is called when the plugin is disabled.
    * It cleans up by detaching all calendar and sidebar views.
    */
-  onunload() {
-    LoadDebugProfiler.setEnabled(false);
-    if (this.#initManagersIdleId !== null) {
-      window.cancelIdleCallback?.(this.#initManagersIdleId);
-      this.#initManagersIdleId = null;
+  public ensureManagersInitialized(): Promise<void> {
+    return this.#ensureManagersInitialized();
+  }
+
+  #ensureManagersInitialized(): Promise<void> {
+    if (this.#initManagersIdleHandle !== null) {
+      cancelIdle(this.#initManagersIdleHandle);
+      this.#initManagersIdleHandle = null;
     }
-    if (this.#initManagersTimeoutId !== null) {
-      window.clearTimeout(this.#initManagersTimeoutId);
-      this.#initManagersTimeoutId = null;
+    if (this.#initManagersPromise) {
+      return this.#initManagersPromise;
+    }
+    const events = this.app.workspace as unknown as {
+      on: (name: string, cb: (settings: FullCalendarSettings) => void) => EventRef;
+    };
+    this.#initManagersPromise = (async () => {
+      const [
+        { NotificationManager },
+        { StatusBarManager },
+        { FcrReminderManager },
+        { BreakTimerManager },
+        { AgentManager }
+      ] = await Promise.all([
+        import('./features/notifications/NotificationManager'),
+        import('./features/statusbar/StatusBarManager'),
+        import('./features/fcr_reminder/FcrReminderManager'),
+        import('./features/break_timer/BreakTimerManager'),
+        import('./features/agent')
+      ]);
+      if (this.#isPluginUnloaded) return;
+      const settings = PluginState.getSettings();
+      this.#notificationManager = new NotificationManager(this);
+      this.#notificationManager.update(settings);
+      this.#statusBarManager = new StatusBarManager(this);
+      this.#statusBarManager.update(settings);
+      this.#fcrReminderManager = new FcrReminderManager(this);
+      this.#fcrReminderManager.update(settings);
+      this.#breakTimerManager = new BreakTimerManager(this);
+      this.#breakTimerManager.update(settings);
+      this.#agentManager = new AgentManager(this);
+      void this.#agentManager.init();
+
+      this.registerEvent(
+        events.on('full-calendar:settings-updated', (s: FullCalendarSettings) =>
+          this.#notificationManager?.update(s)
+        )
+      );
+      this.registerEvent(
+        events.on('full-calendar:settings-updated', (s: FullCalendarSettings) =>
+          this.#statusBarManager?.update(s)
+        )
+      );
+      this.registerEvent(
+        events.on('full-calendar:settings-updated', (s: FullCalendarSettings) =>
+          this.#fcrReminderManager?.update(s)
+        )
+      );
+      this.registerEvent(
+        events.on('full-calendar:settings-updated', (s: FullCalendarSettings) =>
+          this.#breakTimerManager?.update(s)
+        )
+      );
+    })();
+    return this.#initManagersPromise;
+  }
+
+  onunload() {
+    this.#isPluginUnloaded = true;
+    LoadDebugProfiler.setEnabled(false);
+    if (this.#initManagersIdleHandle !== null) {
+      cancelIdle(this.#initManagersIdleHandle);
+      this.#initManagersIdleHandle = null;
     }
     if (this.#lazyPopulateTimer !== null) {
       window.clearTimeout(this.#lazyPopulateTimer);
@@ -698,8 +719,13 @@ export default class FullCalendarPlugin extends Plugin {
     }
 
     // Check if we need to show the changelog
-    const { checkAndShowWhatsNew } = await import('./ui/settings/changelogs/renderWhatsNew');
-    checkAndShowWhatsNew(this);
+    if (
+      migratedSettings.currentVersion === null ||
+      migratedSettings.currentVersion !== this.manifest.version
+    ) {
+      const { checkAndShowWhatsNew } = await import('./ui/settings/changelogs/renderWhatsNew');
+      checkAndShowWhatsNew(this);
+    }
 
     // Check for deprecated provider types in calendar sources
     const deprecatedItems: import('./ui/modals/DeprecationWarningModal').DeprecatedSourceItem[] =

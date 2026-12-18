@@ -1153,6 +1153,12 @@ export class FullCalendarSettingTab {
         });
         if (this.plugin.agentManager) {
           this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl);
+        } else if (typeof this.plugin.ensureManagersInitialized === 'function') {
+          void this.plugin.ensureManagersInitialized().then(() => {
+            if (aiAndPluginsCard.itemsEl.isConnected && this.plugin.agentManager) {
+              this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl);
+            }
+          });
         }
         renderTasksIntegrationSettings(aiAndPluginsCard.itemsEl, this.plugin, () => {
           this.renderSettings();

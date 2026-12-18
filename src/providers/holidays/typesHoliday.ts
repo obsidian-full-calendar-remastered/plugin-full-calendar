@@ -10,7 +10,7 @@
  * @license See LICENSE.md
  */
 
-import { HolidaysTypes } from 'date-holidays';
+import type { HolidaysTypes } from 'date-holidays';
 
 /**
  * The five user-facing tiers for holiday type filtering.

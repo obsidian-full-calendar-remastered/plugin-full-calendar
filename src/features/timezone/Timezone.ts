@@ -19,7 +19,7 @@ import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
 
 import { DateTime, FixedOffsetZone, Settings } from 'luxon';
-import ical from 'ical.js';
+import type ical from 'ical.js';
 
 import type FullCalendarPlugin from '../../main';
 import { t } from '../i18n/i18n';

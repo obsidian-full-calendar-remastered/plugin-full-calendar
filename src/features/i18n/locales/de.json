@@ -189,7 +189,6 @@
     "cacheReset": "Full Calendar wurde zurückgesetzt.",
     "chronoAnalyserMobileDisabled": "Die Chrono-Analyser-Funktion ist nur in der Desktop-Version von Obsidian verfügbar.",
     "chronoAnalyserInitializing": "Chrono-Analyser: Ereignis-Cache wird initialisiert...",
-    "chronoAnalyserLoadFailed": "Chrono-Analyser konnte nicht geladen werden. Bitte überprüfen Sie die Konsole.",
     "chronoAnalyserConfigureFirst": "Bitte konfigurieren Sie zuerst Ihre Insight-Gruppen mit dem ⚙️ Symbol.",
     "chronoAnalyserGeneratingInsights": "Erkenntnisse werden generiert (dies kann einen Moment dauern)...",
     "chronoAnalyserInsightsFailed": "Erkenntnisse konnten nicht generiert werden. Überprüfen Sie die Entwicklerkonsole auf Fehler.",

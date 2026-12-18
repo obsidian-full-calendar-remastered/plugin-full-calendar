@@ -136,7 +136,8 @@ describe('titleFilter (#374)', () => {
   it('excludes events hidden by the active workspace titleFilter from TimeEngine.getOccurrenceCache()', async () => {
     const store = new EventStore();
     const today = new Date();
-    const dateStr = today.toISOString().slice(0, 10);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const dateStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
     store.add({
       calendarId: 'gcal-1',
       location: null,

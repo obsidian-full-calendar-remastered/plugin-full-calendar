@@ -26,6 +26,213 @@ const icalEsmEntry = path.join(
 );
 const inflateHelperPath = path.resolve('./src/utils/inflateRaw.ts');
 
+function loadInflateBuildCodec() {
+  const tsSource = fs.readFileSync(inflateHelperPath, 'utf8');
+  const cjs = esbuild.transformSync(tsSource, { loader: 'ts', format: 'cjs' }).code;
+  const mod = { exports: {} };
+  new Function('exports', 'require', 'module', cjs)(
+    mod.exports,
+    createRequire(inflateHelperPath),
+    mod
+  );
+  return mod.exports;
+}
+
+export const { encodeBase91 } = loadInflateBuildCodec();
+
+function isRegexStart(source, slashIdx) {
+  let j = slashIdx - 1;
+  while (j >= 0 && (source[j] === ' ' || source[j] === '\t' || source[j] === '\r' || source[j] === '\n')) {
+    j--;
+  }
+  if (j < 0) return true;
+  const prev = source[j];
+  if ('(,=:[!&|?{};~^%+-*<>'.includes(prev)) return true;
+  if (/[a-zA-Z0-9_$]/.test(prev)) {
+    let k = j;
+    while (k >= 0 && /[a-zA-Z0-9_$]/.test(source[k])) k--;
+    const word = source.slice(k + 1, j + 1);
+    return (
+      word === 'return' ||
+      word === 'throw' ||
+      word === 'case' ||
+      word === 'typeof' ||
+      word === 'void' ||
+      word === 'delete' ||
+      word === 'in' ||
+      word === 'of' ||
+      word === 'yield' ||
+      word === 'await' ||
+      word === 'else'
+    );
+  }
+  return false;
+}
+
+export function replaceBracedBlock(source, signatureRegex, replacement) {
+  const match = signatureRegex.exec(source);
+  if (!match) return { code: source, matched: false };
+  const start = match.index;
+  const openBrace = source.indexOf('{', start + match[0].length - 1);
+  if (openBrace === -1) return { code: source, matched: false };
+
+  let depth = 0;
+  let i = openBrace;
+  const len = source.length;
+  const templateDepthStack = [];
+
+  while (i < len) {
+    const ch = source[i];
+    if (ch === "'" || ch === '"') {
+      const quote = ch;
+      i++;
+      while (i < len) {
+        if (source[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (source[i] === quote) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '`') {
+      i++;
+      while (i < len) {
+        if (source[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (source[i] === '$' && source[i + 1] === '{') {
+          templateDepthStack.push(depth);
+          depth++;
+          i += 2;
+          break;
+        }
+        if (source[i] === '`') {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '/') {
+      i += 2;
+      while (i < len && source[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && source[i + 1] === '*') {
+      i += 2;
+      while (i < len && !(source[i] === '*' && source[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === '/' && isRegexStart(source, i)) {
+      i++;
+      let inCharClass = false;
+      while (i < len) {
+        if (source[i] === '\\') {
+          i += 2;
+          continue;
+        }
+        if (source[i] === '[' && !inCharClass) {
+          inCharClass = true;
+          i++;
+          continue;
+        }
+        if (source[i] === ']' && inCharClass) {
+          inCharClass = false;
+          i++;
+          continue;
+        }
+        if (source[i] === '/' && !inCharClass) {
+          i++;
+          while (i < len && /[a-zA-Z]/.test(source[i])) i++;
+          break;
+        }
+        if (source[i] === '\n') break;
+        i++;
+      }
+      continue;
+    }
+    if (ch === '{') {
+      depth++;
+    } else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        return {
+          code: source.slice(0, start) + replacement + source.slice(i + 1),
+          matched: true
+        };
+      }
+      if (
+        templateDepthStack.length > 0 &&
+        depth === templateDepthStack[templateDepthStack.length - 1]
+      ) {
+        templateDepthStack.pop();
+        i++;
+        while (i < len) {
+          if (source[i] === '\\') {
+            i += 2;
+            continue;
+          }
+          if (source[i] === '$' && source[i + 1] === '{') {
+            templateDepthStack.push(depth);
+            depth++;
+            i += 2;
+            break;
+          }
+          if (source[i] === '`') {
+            i++;
+            break;
+          }
+          i++;
+        }
+        continue;
+      }
+    }
+    i++;
+  }
+  return { code: source, matched: false };
+}
+
+export function pruneLuxonSource(raw) {
+  let out = raw;
+  const classRes = replaceBracedBlock(out, /\bclass Interval\s*\{/, 'class Interval {}');
+  if (!classRes.matched) {
+    console.warn('Full Calendar: pruneLuxonSource could not match class Interval; skipping Luxon pruning.');
+    return raw;
+  }
+  out = classRes.code;
+
+  const methodStubs = [
+    [/\bstatic fromRFC2822\([^)]*\)\s*\{/, 'static fromRFC2822() { return DateTime.invalid("unsupported"); }'],
+    [/\bstatic fromHTTP\([^)]*\)\s*\{/, 'static fromHTTP() { return DateTime.invalid("unsupported"); }'],
+    [/\bstatic fromSQL\([^)]*\)\s*\{/, 'static fromSQL() { return DateTime.invalid("unsupported"); }'],
+    [/\btoRFC2822\(\)\s*\{/, 'toRFC2822() { return null; }'],
+    [/\btoHTTP\(\)\s*\{/, 'toHTTP() { return null; }'],
+    [/\btoSQL\([^)]*\)\s*\{/, 'toSQL() { return null; }'],
+    [/\btoBSON\(\)\s*\{/, 'toBSON() { return this.toJSDate(); }'],
+    [/\btoRelative\([^)]*\)\s*\{/, 'toRelative() { return null; }'],
+    [/\btoRelativeCalendar\([^)]*\)\s*\{/, 'toRelativeCalendar() { return null; }'],
+    [/\btoHuman\([^)]*\)\s*\{/, 'toHuman() { return ""; }'],
+    [/\buntil\([^)]*\)\s*\{/, 'until() { return null; }'],
+  ];
+  for (const [pattern, stub] of methodStubs) {
+    const res = replaceBracedBlock(out, pattern, stub);
+    if (!res.matched) {
+      console.warn(`Full Calendar: pruneLuxonSource missed ${pattern}; skipping Luxon pruning.`);
+      return raw;
+    }
+    out = res.code;
+  }
+  return out;
+}
+
 /**
  * Prunes unused vCard 3/4 schemas from `ical.js/lib/ical/design.js` while preserving `icalSet`.
  * Returns `null` if the upstream file layout does not match, so callers can fall back safely.
@@ -159,48 +366,7 @@ export function createOptimizeBundlePlugin({ prod: isProd = prod } = {}) {
   return {
     name: 'optimize-bundle-plugin',
     setup(build) {
-    // 1. Zod: stub unused JSON-Schema conversion modules (runtime validation schemas are unaffected)
-    build.onLoad({ filter: /zod[\\/]v4[\\/]core[\\/]to-json-schema\.js$/ }, () => ({
-      contents: `
-        const noop = () => ({});
-        export const initializeContext = noop;
-        export const handleUnrepresentable = noop;
-        export const processSchema = noop;
-        export { noop as process };
-        export const extractDefs = noop;
-        export const finalize = noop;
-        export const createToJSONSchemaMethod = () => noop;
-        export const createStandardJSONSchemaMethod = () => noop;
-      `,
-      loader: 'js'
-    }));
-
-    build.onLoad({ filter: /zod[\\/]v4[\\/]core[\\/]json-schema-processors\.js$/ }, () => {
-      const procNames = [
-        'stringProcessor', 'numberProcessor', 'booleanProcessor', 'bigintProcessor',
-        'symbolProcessor', 'nullProcessor', 'undefinedProcessor', 'voidProcessor',
-        'neverProcessor', 'anyProcessor', 'unknownProcessor', 'dateProcessor',
-        'enumProcessor', 'literalProcessor', 'nanProcessor', 'templateLiteralProcessor',
-        'fileProcessor', 'successProcessor', 'customProcessor', 'functionProcessor',
-        'transformProcessor', 'mapProcessor', 'setProcessor', 'arrayProcessor',
-        'objectProcessor', 'unionProcessor', 'intersectionProcessor', 'tupleProcessor',
-        'recordProcessor', 'nullableProcessor', 'nonoptionalProcessor', 'defaultProcessor',
-        'prefaultProcessor', 'catchProcessor', 'pipeProcessor', 'readonlyProcessor',
-        'promiseProcessor', 'optionalProcessor', 'lazyProcessor'
-      ];
-      return {
-        contents: [
-          'const noop = () => {};',
-          'export const aggregateChecks = () => ({});',
-          ...procNames.map(n => `export const ${n} = noop;`),
-          'export const allProcessors = {};',
-          'export const toJSONSchema = () => ({});'
-        ].join('\n'),
-        loader: 'js'
-      };
-    });
-
-    // 2. ical.js: stub unused vCard contact schemas (keep all iCalendar VEVENT/VTODO/VTIMEZONE/VALARM sets)
+    // 1. ical.js: stub unused vCard contact schemas (keep all iCalendar VEVENT/VTODO/VTIMEZONE/VALARM sets)
     build.onLoad({ filter: /ical\.js[\\/]lib[\\/]ical[\\/]vcard_time\.js$/ }, () => ({
       contents: 'export default {};',
       loader: 'js'
@@ -221,51 +387,42 @@ export function createOptimizeBundlePlugin({ prod: isProd = prod } = {}) {
       loader: 'js'
     }));
 
-    // 4. color-convert: keep only CSS color models (rgb, hsl, hsv, hwb, hex, keyword)
-    build.onLoad({ filter: /color-convert[\\/]conversions\.js$/ }, (args) => {
-      const orig = require(args.path);
-      const keepModels = ['rgb', 'hsl', 'hsv', 'hwb', 'hex', 'keyword'];
-      const meta = {
-        rgb: '{ channels: 3, labels: "rgb" }',
-        hsl: '{ channels: 3, labels: "hsl" }',
-        hsv: '{ channels: 3, labels: "hsv" }',
-        hwb: '{ channels: 3, labels: "hwb" }',
-        hex: '{ channels: 1, labels: ["hex"] }',
-        keyword: '{ channels: 1, labels: ["keyword"] }'
-      };
-      const fnLines = [];
-      for (const from of keepModels) {
-        for (const [to, fn] of Object.entries(orig[from] || {})) {
-          if (keepModels.includes(to) && typeof fn === 'function') {
-            fnLines.push(`convert.${from}.${to} = ${fn.toString()};`);
-          }
-        }
-      }
-      const contents = [
-        'const cssKeywords = require("color-name");',
-        'const reverseKeywords = {};',
-        'for (const key of Object.keys(cssKeywords)) reverseKeywords[cssKeywords[key]] = key;',
-        `const convert = { ${keepModels.map(m => `${m}: ${meta[m]}`).join(', ')} };`,
-        'for (const model of Object.keys(convert)) {',
-        '  const { channels, labels } = convert[model];',
-        '  delete convert[model].channels; delete convert[model].labels;',
-        '  Object.defineProperty(convert[model], "channels", { value: channels });',
-        '  Object.defineProperty(convert[model], "labels", { value: labels });',
-        '}',
-        ...fnLines,
-        'module.exports = convert;'
-      ].join('\n');
-      return { contents, loader: 'js' };
+    // 3b. luxon: prune unused Interval class and RFC2822/HTTP/SQL/relative/human formatters
+    build.onLoad({ filter: /luxon[\\/]build[\\/](es6|node)[\\/]luxon\.(mjs|js)$/ }, (args) => {
+      const raw = fs.readFileSync(args.path, 'utf8');
+      return { contents: pruneLuxonSource(raw), loader: 'js' };
     });
 
-    // 5. Deflate-compress large embedded static JSON payloads in production builds
+    // 5. Deflate + Base91-compress large embedded static payloads in production builds
     if (isProd) {
+      const helperImport = inflateHelperPath.replace(/\\/g, '/');
       build.onLoad({ filter: /src[\\/]features[\\/](i18n[\\/]locales|nlp[\\/]payloads)[\\/]en\.json$/ }, (args) => {
         const jsonMin = JSON.stringify(JSON.parse(fs.readFileSync(args.path, 'utf8')));
-        const b64 = zlib.deflateRawSync(Buffer.from(jsonMin, 'utf8'), { level: 9 }).toString('base64');
-        const helperImport = inflateHelperPath.replace(/\\/g, '/');
+        const b91 = encodeBase91(zlib.deflateRawSync(Buffer.from(jsonMin, 'utf8'), { level: 9 }));
         return {
-          contents: `import { inflateBase64Json } from ${JSON.stringify(helperImport)};\nexport default inflateBase64Json(${JSON.stringify(b64)});`,
+          contents: `import { inflateBase91Json } from ${JSON.stringify(helperImport)};\nexport default inflateBase91Json(${JSON.stringify(b91)});`,
+          loader: 'js'
+        };
+      });
+
+      build.onLoad({ filter: /src[\\/]ui[\\/]settings[\\/]changelogs[\\/]changelogData\.ts$/ }, (args) => {
+        const tsSource = fs.readFileSync(args.path, 'utf8');
+        const cjs = esbuild.transformSync(tsSource, { loader: 'ts', format: 'cjs' }).code;
+        const mod = { exports: {} };
+        new Function('exports', 'require', 'module', '__filename', '__dirname', cjs)(
+          mod.exports,
+          createRequire(args.path),
+          mod,
+          args.path,
+          path.dirname(args.path)
+        );
+        if (!Array.isArray(mod.exports.changelogData)) {
+          return undefined;
+        }
+        const jsonMin = JSON.stringify(mod.exports.changelogData);
+        const b91 = encodeBase91(zlib.deflateRawSync(Buffer.from(jsonMin, 'utf8'), { level: 9 }));
+        return {
+          contents: `import { inflateBase91Json } from ${JSON.stringify(helperImport)};\nexport const changelogData = inflateBase91Json(${JSON.stringify(b91)});`,
           loader: 'js'
         };
       });
@@ -290,7 +447,7 @@ export function createEsbuildOptions({
           if (isProd) {
             try {
               console.log(" | Running Terser minification...");
-              execSync('npx -y terser@latest main.js --ecma 2022 --compress passes=2,toplevel,pure_getters --mangle toplevel -o main.js');
+              execSync('npx -y terser@latest main.js --ecma 2022 --compress passes=3,toplevel,pure_getters --mangle toplevel -o main.js');
               console.log(" | Terser minification completed successfully.");
             } catch (err) {
               console.warn("⚠️ Terser minification failed:", err);
@@ -428,9 +585,16 @@ export function createEsbuildOptions({
       "__FCR_BUILD_ENV__": JSON.stringify(isProd ? "production" : "staging"),
     },
     alias: {
-      'react': 'preact/compat',
-      'react-dom/client': 'preact/compat/client',
-      'react-dom': 'preact/compat',
+      'zod': path.resolve('./src/stubs/zod-lite.ts'),
+      'preact': path.resolve('./node_modules/preact'),
+      'preact/hooks': path.resolve('./node_modules/preact/hooks'),
+      'preact/compat': path.resolve('./node_modules/preact/compat'),
+      'preact/compat/client': path.resolve('./node_modules/preact/compat/client'),
+      'preact/jsx-runtime': path.resolve('./node_modules/preact/jsx-runtime'),
+      'react': path.resolve('./node_modules/preact/compat'),
+      'react-dom/client': path.resolve('./node_modules/preact/compat/client'),
+      'react-dom': path.resolve('./node_modules/preact/compat'),
+      '@fullcalendar/luxon3': path.resolve('./src/stubs/fullcalendar-luxon3-fast.ts'),
       'ical.js': icalEsmEntry,
       'moment': path.resolve('./src/stubs/moment-shim.ts'),
       'moment-timezone': path.resolve('./src/stubs/moment-timezone-shim.ts'),

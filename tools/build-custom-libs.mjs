@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
+import { encodeBase91 } from '../esbuild.config.mjs';
 
 const rootDir = process.cwd();
 const require = createRequire(path.join(rootDir, 'package.json'));
@@ -18,121 +19,6 @@ const vendorDir = path.join(rootDir, 'vendor');
 if (!fs.existsSync(vendorDir)) {
   fs.mkdirSync(vendorDir, { recursive: true });
 }
-
-// Shared compact synchronous RFC 1951 raw-deflate decoder (~1.1 KB minified, zero dependencies, CSP-safe)
-const INFLATE_RAW_SOURCE = `
-function inflateRaw(buf) {
-  const FIXED_LIT = new Uint8Array(288);
-  for (let i = 0; i < 144; i++) FIXED_LIT[i] = 8;
-  for (let i = 144; i < 256; i++) FIXED_LIT[i] = 9;
-  for (let i = 256; i < 280; i++) FIXED_LIT[i] = 7;
-  for (let i = 280; i < 288; i++) FIXED_LIT[i] = 8;
-  const FIXED_DIST = new Uint8Array(32).fill(5);
-  const CLEN_ORDER = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
-  const LEN_BASE = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
-  const LEN_EXTRA = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
-  const DIST_BASE = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
-  const DIST_EXTRA = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
-  let pos = 0, bitBuf = 0, bitCnt = 0;
-  function bits(n) {
-    while (bitCnt < n) { bitBuf |= buf[pos++] << bitCnt; bitCnt += 8; }
-    const v = bitBuf & ((1 << n) - 1);
-    bitBuf >>>= n; bitCnt -= n;
-    return v;
-  }
-  function buildTree(lengths) {
-    const counts = new Uint16Array(16), nextCode = new Uint16Array(16);
-    let maxBits = 0;
-    for (let i = 0; i < lengths.length; i++) if (lengths[i]) { counts[lengths[i]]++; if (lengths[i] > maxBits) maxBits = lengths[i]; }
-    let code = 0;
-    for (let b = 1; b <= 15; b++) { code = (code + counts[b - 1]) << 1; nextCode[b] = code; }
-    const table = new Int32Array(1 << (maxBits || 1)).fill(-1);
-    for (let sym = 0; sym < lengths.length; sym++) {
-      const len = lengths[sym];
-      if (!len) continue;
-      let c = nextCode[len]++, rev = 0;
-      for (let i = 0; i < len; i++) { rev = (rev << 1) | (c & 1); c >>>= 1; }
-      const fill = 1 << len, val = (len << 16) | sym;
-      for (let idx = rev; idx < table.length; idx += fill) table[idx] = val;
-    }
-    return { table, mask: (1 << (maxBits || 1)) - 1, maxBits: maxBits || 1 };
-  }
-  function decode(tree) {
-    while (bitCnt < tree.maxBits && pos < buf.length) { bitBuf |= buf[pos++] << bitCnt; bitCnt += 8; }
-    const entry = tree.table[bitBuf & tree.mask];
-    const len = entry >>> 16;
-    bitBuf >>>= len; bitCnt -= len;
-    return entry & 0xffff;
-  }
-  const fixedLitTree = buildTree(FIXED_LIT), fixedDistTree = buildTree(FIXED_DIST);
-  let out = new Uint8Array(buf.length * 4), outPos = 0;
-  function ensure(n) {
-    if (outPos + n > out.length) {
-      const next = new Uint8Array(Math.max(out.length * 2, outPos + n));
-      next.set(out); out = next;
-    }
-  }
-  let bfinal = 0;
-  while (!bfinal) {
-    bfinal = bits(1);
-    const btype = bits(2);
-    if (btype === 0) {
-      bitBuf = 0; bitCnt = 0;
-      const len = buf[pos++] | (buf[pos++] << 8); pos += 2;
-      ensure(len); out.set(buf.subarray(pos, pos + len), outPos); pos += len; outPos += len;
-    } else {
-      let litTree = fixedLitTree, distTree = fixedDistTree;
-      if (btype === 2) {
-        const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4;
-        const clen = new Uint8Array(19);
-        for (let i = 0; i < hclen; i++) clen[CLEN_ORDER[i]] = bits(3);
-        const cTree = buildTree(clen);
-        const lens = new Uint8Array(hlit + hdist);
-        for (let i = 0; i < lens.length;) {
-          const s = decode(cTree);
-          if (s < 16) lens[i++] = s;
-          else if (s === 16) { const prev = lens[i - 1]; for (let r = bits(2) + 3; r-- > 0;) lens[i++] = prev; }
-          else if (s === 17) { for (let r = bits(3) + 3; r-- > 0;) lens[i++] = 0; }
-          else { for (let r = bits(7) + 11; r-- > 0;) lens[i++] = 0; }
-        }
-        litTree = buildTree(lens.subarray(0, hlit));
-        distTree = buildTree(lens.subarray(hlit));
-      }
-      while (true) {
-        const sym = decode(litTree);
-        if (sym === 256) break;
-        if (sym < 256) { ensure(1); out[outPos++] = sym; }
-        else {
-          const li = sym - 257;
-          const length = LEN_BASE[li] + (LEN_EXTRA[li] ? bits(LEN_EXTRA[li]) : 0);
-          const di = decode(distTree);
-          const dist = DIST_BASE[di] + (DIST_EXTRA[di] ? bits(DIST_EXTRA[di]) : 0);
-          ensure(length);
-          let src = outPos - dist;
-          for (let i = 0; i < length; i++) out[outPos++] = out[src++];
-        }
-      }
-    }
-  }
-  return out.subarray(0, outPos);
-}
-function decodeUtf8(bytes) {
-  if (typeof TextDecoder !== 'undefined') return new TextDecoder().decode(bytes);
-  if (typeof Buffer !== 'undefined') return Buffer.from(bytes).toString('utf8');
-  let out = '';
-  for (let i = 0; i < bytes.length;) {
-    const c = bytes[i++];
-    if (c < 0x80) out += String.fromCharCode(c);
-    else if (c < 0xe0) out += String.fromCharCode(((c & 0x1f) << 6) | (bytes[i++] & 0x3f));
-    else if (c < 0xf0) out += String.fromCharCode(((c & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f));
-    else {
-      const cp = (((c & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f)) - 0x10000;
-      out += String.fromCharCode(0xd800 + (cp >> 10), 0xdc00 + (cp & 0x3ff));
-    }
-  }
-  return out;
-}
-`;
 
 // ============================================================================
 // 1. BUILD CUSTOM date-holidays (`vendor/date-holidays-custom.min.js`)
@@ -183,7 +69,15 @@ async function buildCustomDateHolidays() {
         ? [...new Set([...node.langs, ...activeLangs, 'en'])]
         : activeLangs;
 
-    delete node.names;
+    if (node.names && typeof node.names === 'object') {
+      const keptNames = {};
+      if (node.names.en !== undefined) keptNames.en = node.names.en;
+      else {
+        const fk = Object.keys(node.names)[0];
+        if (fk) keptNames[fk] = node.names[fk];
+      }
+      node.names = keptNames;
+    }
     delete node.sources;
 
     if (node.days && typeof node.days === 'object') {
@@ -244,13 +138,6 @@ async function buildCustomDateHolidays() {
     pruneHolidayNode(countryObj, [...new Set(['en', ...extraLangs])]);
   }
 
-  // Normalize curly apostrophes (\u2019) to ASCII apostrophes (') to preserve stable holiday UIDs
-  const normalizedJson = JSON.stringify(fullData).replace(/\u2019/g, "'");
-  const deflatedData = zlib.deflateRawSync(Buffer.from(normalizedJson, 'utf8'), {
-    level: 9
-  });
-  const b64Payload = deflatedData.toString('base64');
-
   // Prune VSOP87B Earth orbital harmonic terms below 1e-5 rad (~2 arcsec, zero calendar date impact)
   const astDir = path.dirname(dhReq.resolve('astronomia/package.json'));
   const vsopMod = await import(
@@ -267,6 +154,29 @@ async function buildCustomDateHolidays() {
       if (filtered.length > 0) prunedVsop[coord][deg] = filtered;
     }
   }
+
+  // Load hebrew & hijri calendar lookup tables so all static data shares one compressed payload
+  const parserDir = path.dirname(dhReq.resolve('date-holidays-parser/package.json'));
+  const hebrewMod = await import(
+    'file:///' + path.join(parserDir, 'src/internal/hebrew-calendar.js').replace(/\\/g, '/')
+  );
+  const hijriMod = await import(
+    'file:///' + path.join(parserDir, 'src/internal/hijri-calendar.js').replace(/\\/g, '/')
+  );
+  const deltatMod = await import(
+    'file:///' + path.join(astDir, 'data/deltat.js').replace(/\\/g, '/')
+  );
+
+  // Normalize curly apostrophes (\u2019) to ASCII apostrophes (') to preserve stable holiday UIDs
+  const packedJson = JSON.stringify({
+    data: fullData,
+    vsop: prunedVsop,
+    hebrew: hebrewMod.calendar,
+    hijri: hijriMod.calendar,
+    deltat: deltatMod.default,
+  }).replace(/\u2019/g, "'");
+  const deflatedPacked = zlib.deflateRawSync(Buffer.from(packedJson, 'utf8'), { level: 9 });
+  const b91Payload = encodeBase91(deflatedPacked);
 
   const outPath = path.join(vendorDir, 'date-holidays-custom.min.js');
   await esbuild.build({
@@ -285,22 +195,40 @@ async function buildCustomDateHolidays() {
       {
         name: 'prune-date-holidays',
         setup(b) {
+          const inflatePath = path.resolve(rootDir, 'src/utils/inflateRaw.ts').replace(/\\/g, '/');
+          b.onResolve({ filter: /^virtual:dh-packed$/ }, () => ({
+            path: 'virtual:dh-packed',
+            namespace: 'dh-packed',
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'dh-packed' }, () => ({
+            contents: `import { inflateBase91Json } from ${JSON.stringify(inflatePath)};\nconst packed = inflateBase91Json(${JSON.stringify(b91Payload)});\nexport default packed;`,
+            loader: 'js',
+            resolveDir: rootDir,
+          }));
           b.onLoad({ filter: /date-holidays[\\/]src[\\/]data\.js$/ }, () => ({
-            contents: `
-              ${INFLATE_RAW_SOURCE}
-              const b64 = ${JSON.stringify(b64Payload)};
-              const bin = typeof Buffer !== 'undefined'
-                ? new Uint8Array(Buffer.from(b64, 'base64'))
-                : Uint8Array.from(atob(b64), c => c.charCodeAt(0));
-              export const data = JSON.parse(decodeUtf8(inflateRaw(bin)));
-            `,
+            contents: `import packed from 'virtual:dh-packed'; export const data = packed.data;`,
             loader: 'js'
           }));
           b.onLoad({ filter: /vsop87Bearth\.js$/ }, args => {
             if (args.path.includes('astronomia')) {
-              return { contents: `export default ${JSON.stringify(prunedVsop)};`, loader: 'js' };
+              return {
+                contents: `import packed from 'virtual:dh-packed'; export default packed.vsop;`,
+                loader: 'js'
+              };
             }
           });
+          b.onLoad({ filter: /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hebrew-calendar\.(js|cjs)$/ }, () => ({
+            contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hebrew;`,
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hijri-calendar\.(js|cjs)$/ }, () => ({
+            contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hijri;`,
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /astronomia[\\/]data[\\/]deltat\.js$/ }, () => ({
+            contents: `import packed from 'virtual:dh-packed'; export default packed.deltat;`,
+            loader: 'js'
+          }));
           b.onLoad({ filter: /astronomia[\\/]src[\\/]index\.js$/ }, () => ({
             contents: `
               export { default as base } from './base.js';
@@ -560,15 +488,13 @@ exports.Snapshot = require('./snapshot');
           });
           b.onLoad({ filter: /@plotly[\\/]d3[\\/]d3\.js$/ }, args => {
             let code = fs.readFileSync(args.path, 'utf8');
+            code = code.replace(/  d3\.xhr = d3_xhrType\(d3_identity\);[\s\S]*?(?=  d3\.timer = function)/, '');
+            code = code.replace(/  d3\.geom = \{\};[\s\S]*?(?=  d3\.interpolateRgb = d3_interpolateRgb;)/, '');
             code = code.replace(/  d3\.layout = \{\};[\s\S]*?(?=  d3\.scale = \{\};)/, '');
-            code = code.replace(
-              /  d3\.dsv = function\(delimiter, mimeType\) \{[\s\S]*?(?=  d3\.timer = function)/,
-              ''
-            );
-            code = code.replace(
-              /  d3\.geom = \{\};[\s\S]*?(?=  d3\.interpolateRgb = d3_interpolateRgb;)/,
-              ''
-            );
+            code = code.replace(/  d3\.scale\.log = [\s\S]*?(?=  d3\.scale\.ordinal = )/, '');
+            code = code.replace(/  d3\.scale\.category10 = [\s\S]*?(?=  d3\.svg = )/, '');
+            code = code.replace(/  d3\.svg\.line = [\s\S]*?(?=  d3_selectionPrototype\.transition = )/, '');
+            code = code.replace(/  d3\.svg\.brush = [\s\S]*?(?=  if \(typeof define === "function")/, '');
             return { contents: code, loader: 'js' };
           });
           b.onLoad({ filter: /plotly\.js[\\/]src[\\/].*\.js$/ }, args => {

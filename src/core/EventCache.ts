@@ -170,6 +170,7 @@ export default class EventCache {
   }
 
   public stopListening(): void {
+    this.subscriptionManager.clearLastTimeState();
     if (this.viewConfigListener && this.workspaceEmitter) {
       const emitter = this.workspaceEmitter as unknown as {
         off: (name: string, cb: () => void) => void;
@@ -219,6 +220,7 @@ export default class EventCache {
     this.calendarMutationEpoch.clear();
     registry.clearIdentifierMap?.();
     this.subscriptionManager.clearUpdateQueue();
+    this.subscriptionManager.clearLastTimeState();
     this.populatePromise = null;
 
     infos.forEach(info => {
@@ -577,6 +579,10 @@ export default class EventCache {
 
   resync(): void {
     this.subscriptionManager.resync();
+  }
+
+  public getLastTimeState(): TimeState | null {
+    return this.subscriptionManager.getLastTimeState();
   }
 
   /**

@@ -161,7 +161,7 @@ export class FcrReminderManager {
     }
 
     try {
-      const payload = this.#plugin.notificationManager.getUpcomingRemindersPayload();
+      const payload = this.#plugin.notificationManager?.getUpcomingRemindersPayload() ?? [];
 
       // Execute Sync POST
       const apiUrl = companionSettings.apiUrl || 'http://127.0.0.1:45677';

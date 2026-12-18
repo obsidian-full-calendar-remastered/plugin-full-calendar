@@ -1,6 +1,7 @@
 import esbuild from "esbuild";
 import process from "process";
 import { builtinModules, createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -25,11 +26,138 @@ const icalEsmEntry = path.join(
 const inflateHelperPath = path.resolve('./src/utils/inflateRaw.ts');
 
 /**
+ * Prunes unused vCard 3/4 schemas from `ical.js/lib/ical/design.js` while preserving `icalSet`.
+ * Returns `null` if the upstream file layout does not match, so callers can fall back safely.
+ */
+export function pruneIcalDesignSource(raw) {
+  const vcardStart = raw.indexOf('const vcardValues = extend(commonValues, {');
+  const icalSetStart = vcardStart !== -1 ? raw.indexOf('let icalSet = {', vcardStart) : -1;
+  const vcardSetStart = icalSetStart !== -1 ? raw.indexOf('let vcardSet = {', icalSetStart) : -1;
+  const designStart = vcardSetStart !== -1 ? raw.indexOf('const design = {', vcardSetStart) : -1;
+  if (
+    vcardStart !== -1 &&
+    icalSetStart > vcardStart &&
+    vcardSetStart > icalSetStart &&
+    designStart > vcardSetStart
+  ) {
+    const pruned =
+      raw.slice(0, vcardStart) +
+      raw.slice(icalSetStart, vcardSetStart) +
+      'let vcardSet = icalSet;\nlet vcard3Set = icalSet;\n' +
+      raw.slice(designStart);
+    if (pruned.includes('let icalSet = {')) {
+      return pruned;
+    }
+  }
+  return null;
+}
+
+/**
+ * Standard IEEE 802.3 CRC-32 for ZIP entries (uses native `zlib.crc32` when available).
+ */
+function computeCrc32(buf) {
+  if (typeof zlib.crc32 === 'function') {
+    return zlib.crc32(buf) >>> 0;
+  }
+  let crc = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) {
+    crc ^= buf[i];
+    for (let bit = 0; bit < 8; bit++) {
+      crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+/**
+ * Builds a standard PKZIP archive using Deflate (level 9) for universal compatibility
+ * with Windows Explorer, macOS Archive Utility, 7-Zip, and `unzip`.
+ *
+ * @param {Array<{ name: string, data: Buffer, mtime?: Date }>} entries
+ */
+export function createZipBuffer(entries) {
+  const localChunks = [];
+  const centralChunks = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const nameBuf = Buffer.from(entry.name, 'utf8');
+    const rawData = Buffer.isBuffer(entry.data) ? entry.data : Buffer.from(entry.data);
+    const compressed = zlib.deflateRawSync(rawData, { level: 9 });
+    const useDeflate = compressed.length < rawData.length;
+    const payload = useDeflate ? compressed : rawData;
+    const method = useDeflate ? 8 : 0;
+    const crc = computeCrc32(rawData);
+
+    const mtime = entry.mtime instanceof Date ? entry.mtime : new Date();
+    const dosTime =
+      ((mtime.getHours() & 0x1f) << 11) |
+      ((mtime.getMinutes() & 0x3f) << 5) |
+      ((mtime.getSeconds() >> 1) & 0x1f);
+    const dosDate =
+      ((Math.max(1980, mtime.getFullYear()) - 1980) << 9) |
+      (((mtime.getMonth() + 1) & 0x0f) << 5) |
+      (mtime.getDate() & 0x1f);
+
+    const localHeader = Buffer.alloc(30);
+    localHeader.writeUInt32LE(0x04034b50, 0); // Local file header signature
+    localHeader.writeUInt16LE(20, 4); // Version needed to extract (2.0)
+    localHeader.writeUInt16LE(0x0800, 6); // UTF-8 filename flag
+    localHeader.writeUInt16LE(method, 8);
+    localHeader.writeUInt16LE(dosTime, 10);
+    localHeader.writeUInt16LE(dosDate, 12);
+    localHeader.writeUInt32LE(crc, 14);
+    localHeader.writeUInt32LE(payload.length, 18);
+    localHeader.writeUInt32LE(rawData.length, 22);
+    localHeader.writeUInt16LE(nameBuf.length, 26);
+    localHeader.writeUInt16LE(0, 28); // Extra field length
+
+    localChunks.push(localHeader, nameBuf, payload);
+
+    const centralHeader = Buffer.alloc(46);
+    centralHeader.writeUInt32LE(0x02014b50, 0); // Central directory file header signature
+    centralHeader.writeUInt16LE(20, 4); // Version made by
+    centralHeader.writeUInt16LE(20, 6); // Version needed to extract
+    centralHeader.writeUInt16LE(0x0800, 8); // UTF-8 filename flag
+    centralHeader.writeUInt16LE(method, 10);
+    centralHeader.writeUInt16LE(dosTime, 12);
+    centralHeader.writeUInt16LE(dosDate, 14);
+    centralHeader.writeUInt32LE(crc, 16);
+    centralHeader.writeUInt32LE(payload.length, 20);
+    centralHeader.writeUInt32LE(rawData.length, 24);
+    centralHeader.writeUInt16LE(nameBuf.length, 28);
+    centralHeader.writeUInt16LE(0, 30); // Extra field length
+    centralHeader.writeUInt16LE(0, 32); // File comment length
+    centralHeader.writeUInt16LE(0, 34); // Disk number start
+    centralHeader.writeUInt16LE(0, 36); // Internal file attributes
+    centralHeader.writeUInt32LE(0, 38); // External file attributes
+    centralHeader.writeUInt32LE(offset, 42); // Relative offset of local header
+
+    centralChunks.push(centralHeader, nameBuf);
+    offset += localHeader.length + nameBuf.length + payload.length;
+  }
+
+  const centralDir = Buffer.concat(centralChunks);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // End of central directory signature
+  eocd.writeUInt16LE(0, 4); // Number of this disk
+  eocd.writeUInt16LE(0, 6); // Disk where central directory starts
+  eocd.writeUInt16LE(entries.length, 8);
+  eocd.writeUInt16LE(entries.length, 10);
+  eocd.writeUInt32LE(centralDir.length, 12);
+  eocd.writeUInt32LE(offset, 16);
+  eocd.writeUInt16LE(0, 20); // Comment length
+
+  return Buffer.concat([...localChunks, centralDir, eocd]);
+}
+
+/**
  * Strips unused sub-modules from embedded dependencies and compresses static JSON payloads in prod.
  */
-const optimizeBundlePlugin = {
-  name: 'optimize-bundle-plugin',
-  setup(build) {
+export function createOptimizeBundlePlugin({ prod: isProd = prod } = {}) {
+  return {
+    name: 'optimize-bundle-plugin',
+    setup(build) {
     // 1. Zod: stub unused JSON-Schema conversion modules (runtime validation schemas are unaffected)
     build.onLoad({ filter: /zod[\\/]v4[\\/]core[\\/]to-json-schema\.js$/ }, () => ({
       contents: `
@@ -79,13 +207,8 @@ const optimizeBundlePlugin = {
 
     build.onLoad({ filter: /ical\.js[\\/]lib[\\/]ical[\\/]design\.js$/ }, (args) => {
       const raw = fs.readFileSync(args.path, 'utf8');
-      const vcardStart = raw.indexOf('const vcardValues = extend(commonValues, {');
-      const vcardEnd = raw.indexOf('const design = {');
-      if (vcardStart !== -1 && vcardEnd > vcardStart) {
-        const pruned =
-          raw.slice(0, vcardStart) +
-          'let vcardSet = icalSet;\nlet vcard3Set = icalSet;\n' +
-          raw.slice(vcardEnd);
+      const pruned = pruneIcalDesignSource(raw);
+      if (pruned !== null) {
         return { contents: pruned, loader: 'js' };
       }
       return undefined;
@@ -135,7 +258,7 @@ const optimizeBundlePlugin = {
     });
 
     // 5. Deflate-compress large embedded static JSON payloads in production builds
-    if (prod) {
+    if (isProd) {
       build.onLoad({ filter: /src[\\/]features[\\/](i18n[\\/]locales|nlp[\\/]payloads)[\\/]en\.json$/ }, (args) => {
         const jsonMin = JSON.stringify(JSON.parse(fs.readFileSync(args.path, 'utf8')));
         const b64 = zlib.deflateRawSync(Buffer.from(jsonMin, 'utf8'), { level: 9 }).toString('base64');
@@ -147,15 +270,112 @@ const optimizeBundlePlugin = {
       });
     }
   }
-};
+  };
+}
 
-async function build() {
-  const context = await esbuild.context({
+export function createEsbuildOptions({
+  prod: isProd = prod,
+  isLean: leanBuild = isLean,
+  write = true
+} = {}) {
+  const plugins = [createOptimizeBundlePlugin({ prod: isProd })];
+  if (write) {
+    plugins.push({
+      name: 'rename-css-plugin',
+      setup(build) {
+        build.onEnd(() => {
+          const rootDir = process.cwd();
+
+          if (isProd) {
+            try {
+              console.log(" | Running Terser minification...");
+              execSync('npx -y terser@latest main.js --ecma 2022 --compress passes=2,toplevel,pure_getters --mangle toplevel -o main.js');
+              console.log(" | Terser minification completed successfully.");
+            } catch (err) {
+              console.warn("⚠️ Terser minification failed:", err);
+            }
+          }
+          const devEnvDir = "obsidian-dev-vault/.obsidian/plugins/full-calendar-remastered";
+          const oldCssPath = path.join(rootDir, "main.css");
+          const newCssPath = path.join(rootDir, "styles.css");
+
+          // Rename CSS file
+          if (fs.existsSync(oldCssPath)) {
+            fs.renameSync(oldCssPath, newCssPath);
+            console.log(" | Renamed CSS to styles.css");
+          } else {
+            console.warn("⚠️ CSS file not found to rename");
+          }
+
+          // Ensure output directory exists
+          try {
+            if (!fs.existsSync(devEnvDir)) {
+              fs.mkdirSync(devEnvDir, { recursive: true });
+            }
+          } catch (err) {
+            console.warn("⚠️ Could not create output directory:", err);
+          }
+
+          // Copy main.js and styles.css to dev environment
+          try {
+            fs.copyFileSync(path.join(rootDir, "main.js"), path.join(devEnvDir, "main.js"));
+            if (fs.existsSync(newCssPath)) {
+              fs.copyFileSync(newCssPath, path.join(devEnvDir, "styles.css"));
+            }
+            console.log(" | Copied main.js and styles.css to dev vault");
+          } catch (err) {
+            console.warn("⚠️ Could not copy build files to dev vault:", err);
+          }
+
+          // Copy manifest.json
+          const manifestSrc = path.join(rootDir, "manifest-beta.json");
+          const manifestDest = path.join(devEnvDir, "manifest.json");
+          try {
+            fs.copyFileSync(manifestSrc, manifestDest);
+            console.log(" | Copied manifest.json to dev vault");
+          } catch (err) {
+            console.warn("⚠️ Could not copy manifest.json:", err);
+          }
+
+          // Package production release zip alongside the 3 copied files in dev vault
+          if (isProd) {
+            try {
+              const manifest = JSON.parse(fs.readFileSync(manifestSrc, "utf8"));
+              const version = String(manifest?.version || "unknown").replace(/[^a-zA-Z0-9._-]/g, "");
+              const zipName = `full-calendar-remastered-plugin_${version}.zip`;
+              const zipPath = path.join(devEnvDir, zipName);
+              const packageFiles = ["main.js", "styles.css", "manifest.json"];
+              const entries = packageFiles
+                .map((fileName) => {
+                  const fullPath = path.join(devEnvDir, fileName);
+                  if (!fs.existsSync(fullPath)) return null;
+                  const stat = fs.statSync(fullPath);
+                  return { name: fileName, data: fs.readFileSync(fullPath), mtime: stat.mtime };
+                })
+                .filter(Boolean);
+
+              if (entries.length > 0) {
+                const zipBuf = createZipBuffer(entries);
+                fs.writeFileSync(zipPath, zipBuf);
+                const sizeKb = (zipBuf.length / 1024).toFixed(1);
+                console.log(` | Packaged ${zipName} (${sizeKb} KB) in dev vault`);
+              }
+            } catch (err) {
+              console.warn("⚠️ Could not create production zip:", err);
+            }
+          }
+        });
+      }
+    });
+  }
+
+  return {
     banner: {
       js: banner,
     },
     entryPoints: ["src/main.ts"],
     bundle: true,
+    write,
     loader: {
       ".md": "text"
     },
@@ -187,15 +407,15 @@ async function build() {
     ],
     format: "cjs",
     target: "es2022",
-    logLevel: "info",
-    minify: prod,
-    legalComments: prod ? 'none' : 'eof',
-    pure: prod ? ['console.log'] : [],
-    drop: prod ? ['debugger'] : [],
+    logLevel: write ? "info" : "silent",
+    minify: isProd,
+    legalComments: isProd ? 'none' : 'eof',
+    pure: isProd ? ['console.log'] : [],
+    drop: isProd ? ['debugger'] : [],
     define: {
-      "process.env.BUILD_LEAN": JSON.stringify(isLean ? "true" : "false"),
-      "process.env.BUILD_ENV": JSON.stringify(prod ? "production" : "development"),
-      "__FCR_BUILD_ENV__": JSON.stringify(prod ? "production" : "staging"),
+      "process.env.BUILD_LEAN": JSON.stringify(leanBuild ? "true" : "false"),
+      "process.env.BUILD_ENV": JSON.stringify(isProd ? "production" : "development"),
+      "__FCR_BUILD_ENV__": JSON.stringify(isProd ? "production" : "staging"),
     },
     alias: {
       'react': 'preact/compat',
@@ -204,7 +424,7 @@ async function build() {
       'ical.js': icalEsmEntry,
       'moment': path.resolve('./src/stubs/moment-shim.ts'),
       'moment-timezone': path.resolve('./src/stubs/moment-timezone-shim.ts'),
-      ...(isLean ? {
+      ...(leanBuild ? {
         'plotly.js': path.resolve('./src/stubs/plotly-stub.ts'),
         'date-holidays': path.resolve('./src/stubs/holidays-stub.ts'),
       } : {
@@ -212,84 +432,39 @@ async function build() {
         'date-holidays': path.resolve('./vendor/date-holidays-custom.min.js'),
       }),
     },
-    sourcemap: prod ? false : "inline",
+    sourcemap: isProd ? false : "inline",
     treeShaking: true,
     entryNames: "[name]", // Use the entry name as the output name
-    plugins: [
-      optimizeBundlePlugin,
-      {
-        name: 'rename-css-plugin',
-        setup(build) {
-          build.onEnd(() => {
+    plugins,
+    ...(write ? { outfile: "main.js", metafile: true } : {}),
+  };
+}
 
-            const rootDir = process.cwd();
-
-            if (prod) {
-              try {
-                console.log(" | Running Terser minification...");
-                execSync('npx -y terser@latest main.js --ecma 2022 --compress passes=2,toplevel,pure_getters --mangle toplevel -o main.js');
-                console.log(" | Terser minification completed successfully.");
-              } catch (err) {
-                console.warn("⚠️ Terser minification failed:", err);
-              }
-            }
-            const devEnvDir = "obsidian-dev-vault/.obsidian/plugins/full-calendar-remastered";
-            const oldCssPath = path.join(rootDir, "main.css");
-            const newCssPath = path.join(rootDir, "styles.css");
-
-            // Rename CSS file
-            if (fs.existsSync(oldCssPath)) {
-              fs.renameSync(oldCssPath, newCssPath);
-              console.log(" | Renamed CSS to styles.css");
-            } else {
-              console.warn("⚠️ CSS file not found to rename");
-            }
-
-            // Ensure output directory exists
-            try {
-              if (!fs.existsSync(devEnvDir)) {
-                fs.mkdirSync(devEnvDir, { recursive: true });
-              }
-            } catch (err) {
-              console.warn("⚠️ Could not create output directory:", err);
-            }
-
-            // Copy main.js and styles.css to dev environment
-            try {
-              fs.copyFileSync(path.join(rootDir, "main.js"), path.join(devEnvDir, "main.js"));
-              if (fs.existsSync(newCssPath)) {
-                fs.copyFileSync(newCssPath, path.join(devEnvDir, "styles.css"));
-              }
-              console.log(" | Copied main.js and styles.css to dev vault");
-            } catch (err) {
-              console.warn("⚠️ Could not copy build files to dev vault:", err);
-            }
-
-            // Copy manifest.json
-            const manifestSrc = path.join(rootDir, "manifest-beta.json");
-            const manifestDest = path.join(devEnvDir, "manifest.json");
-            try {
-              fs.copyFileSync(manifestSrc, manifestDest);
-              console.log(" | Copied manifest.json to dev vault");
-            } catch (err) {
-              console.warn("⚠️ Could not copy manifest.json:", err);
-            }
-          });
-        }
-      }
-    ],
-    outfile: "main.js",
-    metafile: true,
-  });
+async function build() {
+  const context = await esbuild.context(createEsbuildOptions({ prod, isLean, write: true }));
 
   if (!prod) {
     context.watch();
     console.log('Watching for changes...');
   } else {
-    const result = await context.rebuild();
+    await context.rebuild();
     // fs.writeFileSync("metafile.json", JSON.stringify(result.metafile));
     context.dispose();
   }
 }
 
-build().catch(() => process.exit(1));
+const isMainModule = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return (
+      fs.realpathSync(path.resolve(process.argv[1])) ===
+      fs.realpathSync(fileURLToPath(import.meta.url))
+    );
+  } catch {
+    return path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  }
+})();
+
+if (isMainModule) {
+  build().catch(() => process.exit(1));
+}

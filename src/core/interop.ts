@@ -33,6 +33,12 @@ import { shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
  * types used internally by Obsidian Full Calendar.
  *
  */
+function formatRRuleDate(name: 'DTSTART' | 'EXDATE', zone: string, date: DateTime): string {
+  // rrule.js treats the first colon as the value separator even inside
+  // a quoted TZID. Escape it only for the internal FullCalendar rule.
+  return `${name};TZID=${zone.replace(':', '%3A')}:${date.toFormat("yyyyMMdd'T'HHmmss")}`;
+}
+
 const parseTime = (time: string): Duration | null => {
   let parsed = DateTime.fromFormat(time, 'h:mm a');
   if (parsed.invalidReason) {
@@ -262,7 +268,7 @@ export function toEventInput(
 
     // 1  Pick the zone
     const sourceZone = resolveSourceZone(
-      event.timezone,
+      event.allDay ? undefined : event.timezone,
       settings.displayTimezone || DateTime.local().zoneName
     );
 
@@ -337,14 +343,14 @@ export function toEventInput(
     }
 
     // 4  DTSTART – always include TZID to avoid floating-date bugs
-    const dtstartString = `DTSTART;TZID=${sourceZone}:${dtstart.toFormat("yyyyMMdd'T'HHmmss")}`;
+    const dtstartString = formatRRuleDate('DTSTART', sourceZone, dtstart);
 
     // 5  EXDATEs – also anchored to the same zone
     const exdateStrings = (event.skipDates || [])
       .map((skipDate: string) => {
         if (event.allDay) {
           const exDt = DateTime.fromISO(skipDate, { zone: sourceZone }).startOf('day');
-          return `EXDATE;TZID=${sourceZone}:${exDt.toFormat("yyyyMMdd'T'HHmmss")}`;
+          return formatRRuleDate('EXDATE', sourceZone, exDt);
         }
         const startTimeDt = parseTime(event.startTime);
         if (!startTimeDt) return null;
@@ -355,7 +361,7 @@ export function toEventInput(
           second: 0,
           millisecond: 0
         });
-        return `EXDATE;TZID=${sourceZone}:${exDt.toFormat("yyyyMMdd'T'HHmmss")}`;
+        return formatRRuleDate('EXDATE', sourceZone, exDt);
       })
       .filter(Boolean) as string[];
 
@@ -399,7 +405,7 @@ export function toEventInput(
 
     // Determine source and display timezones
     const sourceZone = resolveSourceZone(
-      event.timezone,
+      event.allDay ? undefined : event.timezone,
       settings.displayTimezone || DateTime.local().zoneName
     );
 
@@ -434,7 +440,7 @@ export function toEventInput(
             console.warn(`Invalid skip date "${d}" for all-day event: ${exDate.invalidReason}`);
             return null;
           }
-          return `EXDATE;TZID=${sourceZone}:${exDate.toFormat("yyyyMMdd'T'HHmmss")}`;
+          return formatRRuleDate('EXDATE', sourceZone, exDate);
         }
 
         if (!fm.startTime) {
@@ -450,13 +456,13 @@ export function toEventInput(
           return null;
         }
 
-        return `EXDATE;TZID=${sourceZone}:${exInSource.toFormat("yyyyMMdd'T'HHmmss")}`;
+        return formatRRuleDate('EXDATE', sourceZone, exInSource);
       })
       .filter(Boolean) as string[];
 
     // Construct the rrule string with SOURCE timezone
     // FullCalendar's luxon plugin will expand occurrences in SourceTZ and shift to DisplayTZ natively
-    const dtstartString = `DTSTART;TZID=${sourceZone}:${dtInSource.toFormat("yyyyMMdd'T'HHmmss")}`;
+    const dtstartString = formatRRuleDate('DTSTART', sourceZone, dtInSource);
     const rruleString = event.rrule;
 
     baseEvent.rrule = [dtstartString, rruleString, ...exdateStrings].join('\n');

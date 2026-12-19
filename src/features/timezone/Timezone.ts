@@ -413,7 +413,7 @@ export function patchRRuleTimezoneExpansion(
     const rawTzid = hasTzidMethod ? rsetLike?.tzid() : rsetLike?.options?.tzid;
     const tzid =
       rawTzid && typeof rawTzid === 'string' && rawTzid.trim() !== ''
-        ? resolveSourceZone(rawTzid)
+        ? resolveSourceZone(rawTzid.replace('%3A', ':'))
         : null;
 
     if (tzid) {

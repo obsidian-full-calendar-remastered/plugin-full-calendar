@@ -25,6 +25,7 @@ The plugin works to find the "source of truth" for an event's time and then conv
 
 -   **Remote Calendars (ICS/CalDAV):** Events from sources like [Google Calendar](../calendars/gcal.md) almost always have timezone information embedded in them (e.g., `TZID=America/New_York`). The plugin reads this information and performs a precise conversion. UTC events are also handled correctly.
     -   **Recurring Events:** To prevent time drift during Daylight Saving Time (DST) transitions, recurring patterns are passed directly to the calendar view to be expanded dynamically using the *source* timezone, guaranteeing precision.
+    -   **Fixed offsets** such as `UTC+05:45` keep the same offset all year. A weekly meeting at 14:30 in that zone appears at 08:45 when your display timezone is UTC. All-day series keep their calendar dates even if the note includes a timezone.
 -   **Authoritative Resolution Pipeline:** Timezone resolution across the entire plugin (calendar rendering, [Event Linked Notes](../features/event-linked-notes.md), [Event Reminders](../features/reminders.md), and [TimeEngine](../../architecture/system/performance.md#streamlined-lookahead-window-filtering-timeengine)) follows a strict three-tier fallback hierarchy:  
     1. Event-specific timezone (`event.timezone` or CalDAV/ICS `TZID`)
     2. Configured **Display Timezone**

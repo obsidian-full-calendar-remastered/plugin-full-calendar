@@ -65,19 +65,21 @@ describe('bindDailyNoteLink', () => {
     getDailyNoteForDateMock.mockReturnValue(null);
   });
 
-  it('stops primary presses and click on the date label from reaching the day cell', () => {
+  it('stops primary mouse/touch presses and click on the date label from reaching the day cell', () => {
     const { containerEl, el, dateLabel } = setupDom();
     const seen: string[] = [];
-    el.addEventListener('pointerdown', event => seen.push(event.type));
-    el.addEventListener('mousedown', event => seen.push(event.type));
-    el.addEventListener('click', event => seen.push(event.type));
+    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click']) {
+      el.addEventListener(type, event => seen.push(event.type));
+    }
 
     bindDailyNoteLink(el, new Date(2026, 11, 9), '.fc-daygrid-day-number', containerEl);
     dispatchPress(dateLabel, 'pointerdown');
     dispatchPress(dateLabel, 'mousedown');
+    dateLabel.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }));
     dateLabel.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-    expect(seen).toEqual([]);
+    // pointerdown stays free for the calendar shell's focus handler.
+    expect(seen).toEqual(['pointerdown']);
     expect(openDailyNoteForDateMock).toHaveBeenCalledWith(
       expect.anything(),
       new Date(2026, 11, 9),
@@ -88,12 +90,12 @@ describe('bindDailyNoteLink', () => {
   it('keeps right-click presses bubbling to the date navigation menu', () => {
     const { containerEl, el, dateLabel } = setupDom();
     const seen: string[] = [];
-    el.addEventListener('pointerdown', event => seen.push(event.type));
+    el.addEventListener('mousedown', event => seen.push(event.type));
 
     bindDailyNoteLink(el, new Date(2026, 11, 9), '.fc-daygrid-day-number', containerEl);
-    dispatchPress(dateLabel, 'pointerdown', 2);
+    dispatchPress(dateLabel, 'mousedown', 2);
 
-    expect(seen).toEqual(['pointerdown']);
+    expect(seen).toEqual(['mousedown']);
     expect(openDailyNoteForDateMock).not.toHaveBeenCalled();
   });
 

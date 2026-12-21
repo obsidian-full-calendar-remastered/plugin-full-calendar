@@ -33,7 +33,7 @@ export function getDailyNoteForDate(date: Date): TFile | null {
 }
 
 function formatDailyNoteFileName(date: Date): string {
-  const { format } = getDailyNoteSettings();
+  const format = getDailyNoteSettings()?.format ?? 'YYYY-MM-DD';
   return moment(date).format(format);
 }
 

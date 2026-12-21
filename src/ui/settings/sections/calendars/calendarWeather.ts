@@ -46,17 +46,18 @@ export const bindDailyNoteLink = (
   dateLabel.dataset.ofcDailyNoteBound = 'true';
   dateLabel.addClass('ofc-daily-note-link');
 
-  // FullCalendar starts day selection on pointerdown/mousedown, before a click.
-  // Stopping these primary-button presses keeps the date label from also opening
-  // the month-view create-event modal; right-click stays on the date menu.
+  // FullCalendar starts day selection on mousedown/touchstart, before a click, so
+  // stopping primary presses here keeps the date label from also opening the
+  // month-view create-event modal without swallowing keyboard-focus pointerdown.
+  // Right-click and non-primary buttons stay on FullCalendar's date menu path.
   const stopPrimaryPress = (event: Event): void => {
-    if ((event as MouseEvent).button !== 0) {
+    if ('button' in event && (event as MouseEvent).button !== 0) {
       return;
     }
     event.stopPropagation();
   };
-  dateLabel.addEventListener('pointerdown', stopPrimaryPress);
   dateLabel.addEventListener('mousedown', stopPrimaryPress);
+  dateLabel.addEventListener('touchstart', stopPrimaryPress, { passive: true });
 
   dateLabel.addEventListener('click', event => {
     event.preventDefault();

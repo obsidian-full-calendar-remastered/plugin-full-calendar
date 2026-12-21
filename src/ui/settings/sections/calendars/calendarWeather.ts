@@ -45,10 +45,25 @@ export const bindDailyNoteLink = (
 
   dateLabel.dataset.ofcDailyNoteBound = 'true';
   dateLabel.addClass('ofc-daily-note-link');
+
+  // FullCalendar starts day selection on pointerdown/mousedown, before a click.
+  // Stopping these primary-button presses keeps the date label from also opening
+  // the month-view create-event modal; right-click stays on the date menu.
+  const stopPrimaryPress = (event: Event): void => {
+    if ((event as MouseEvent).button !== 0) {
+      return;
+    }
+    event.stopPropagation();
+  };
+  dateLabel.addEventListener('pointerdown', stopPrimaryPress);
+  dateLabel.addEventListener('mousedown', stopPrimaryPress);
+
   dateLabel.addEventListener('click', event => {
     event.preventDefault();
     event.stopPropagation();
-    void openDailyNoteForDate(PluginState.getPlugin().app, date);
+    void openDailyNoteForDate(PluginState.getPlugin().app, date, {
+      confirmBeforeCreate: PluginState.getSettings().confirmBeforeCreatingDailyNote
+    });
   });
   dateLabel.addEventListener('mouseover', event => {
     const file = getDailyNoteForDate(date);

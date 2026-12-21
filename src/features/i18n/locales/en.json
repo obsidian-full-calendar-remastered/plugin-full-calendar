@@ -385,7 +385,11 @@
       },
       "openDailyNoteOnDateClick": {
         "label": "Open daily note on date click",
-        "description": "Left-click on date column headers or Month view day numbers to open or create the daily note."
+        "description": "Left-click on date column headers or Month view day numbers to open the daily note, or ask to create it when it does not exist yet."
+      },
+      "confirmBeforeCreatingDailyNote": {
+        "label": "Confirm before creating a daily note",
+        "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
       },
       "loadDebugTiming": {
         "label": "Enable load debug timing",
@@ -1391,6 +1395,12 @@
     }
   },
   "modals": {
+    "newDailyNote": {
+      "title": "New Daily Note",
+      "message": "File {{fileName}} does not exist. Would you like to create it?",
+      "createButton": "Create",
+      "cancelButton": "Never mind"
+    },
     "linkedNotePreset": {
       "title": "Select a Template Preset",
       "description": "Choose a template to use for creating this linked note:",

@@ -141,6 +141,24 @@ export function renderGeneralSettings(
       });
     });
 
+  new Setting(coreCard.itemsEl)
+    .setName(t('settings.general.confirmBeforeCreatingDailyNote.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.confirmBeforeCreatingDailyNote.description'), [
+        {
+          text: t('settings.calendars.docs.dailyNote'),
+          path: 'user/calendars/dailynote/#click-behavior'
+        }
+      ])
+    )
+    .addToggle(toggle => {
+      toggle.setValue(PluginState.getSettings().confirmBeforeCreatingDailyNote);
+      toggle.onChange(async val => {
+        PluginState.getSettings().confirmBeforeCreatingDailyNote = val;
+        await PluginState.saveSettings();
+      });
+    });
+
   // Card 2: Time & regional format (unified locale card)
   const regionalCard = createSettingsCard(containerEl, {
     heading: t('settings.general.timeAndRegionalTitle')

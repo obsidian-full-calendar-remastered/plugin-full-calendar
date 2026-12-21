@@ -7,7 +7,7 @@ import {
   getDailyNoteSettings
 } from 'obsidian-daily-notes-interface';
 import { t } from '../i18n/i18n';
-import { NewDailyNoteModal } from '../../ui/modals/NewDailyNoteModal';
+import { ConfirmModal } from '../../ui/modals/ConfirmModal';
 
 type MomentFactory = typeof import('moment');
 type Moment = ReturnType<MomentFactory>;
@@ -45,7 +45,7 @@ async function createAndOpenDailyNote(app: App, day: Moment): Promise<void> {
 }
 
 function confirmAndCreateDailyNote(app: App, date: Date, day: Moment): void {
-  new NewDailyNoteModal(
+  new ConfirmModal(
     app,
     t('modals.newDailyNote.title'),
     t('modals.newDailyNote.message', { fileName: formatDailyNoteFileName(date) }),
@@ -53,7 +53,9 @@ function confirmAndCreateDailyNote(app: App, date: Date, day: Moment): void {
       void createAndOpenDailyNote(app, day);
     },
     t('modals.newDailyNote.createButton'),
-    t('modals.newDailyNote.cancelButton')
+    t('modals.newDailyNote.cancelButton'),
+    false,
+    { variant: 'plain', cancelFirst: true }
   ).open();
 }
 

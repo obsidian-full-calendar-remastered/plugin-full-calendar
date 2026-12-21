@@ -65,21 +65,21 @@ describe('bindDailyNoteLink', () => {
     getDailyNoteForDateMock.mockReturnValue(null);
   });
 
-  it('stops primary mouse/touch presses and click on the date label from reaching the day cell', () => {
+  it('stops primary mousedown and click on the date label while leaving pointer and touch events free', () => {
     const { containerEl, el, dateLabel } = setupDom();
     const seen: string[] = [];
-    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'click']) {
+    for (const type of ['pointerdown', 'touchstart', 'mousedown', 'click']) {
       el.addEventListener(type, event => seen.push(event.type));
     }
 
     bindDailyNoteLink(el, new Date(2026, 11, 9), '.fc-daygrid-day-number', containerEl);
     dispatchPress(dateLabel, 'pointerdown');
-    dispatchPress(dateLabel, 'mousedown');
     dateLabel.dispatchEvent(new Event('touchstart', { bubbles: true, cancelable: true }));
+    dispatchPress(dateLabel, 'mousedown');
     dateLabel.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
 
-    // pointerdown stays free for the calendar shell's focus handler.
-    expect(seen).toEqual(['pointerdown']);
+    // pointerdown keeps the calendar shell's focus handler; touchstart keeps swipe navigation.
+    expect(seen).toEqual(['pointerdown', 'touchstart']);
     expect(openDailyNoteForDateMock).toHaveBeenCalledWith(
       expect.anything(),
       new Date(2026, 11, 9),

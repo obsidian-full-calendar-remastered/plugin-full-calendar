@@ -21,6 +21,14 @@
  */
 
 import { App, ButtonComponent, Modal, Setting } from 'obsidian';
+
+export interface ConfirmModalOptions {
+  /** `warning` applies the red confirmation style; `plain` keeps the native modal look. */
+  variant?: 'warning' | 'plain';
+  /** Render the cancel button before the confirm button. */
+  cancelFirst?: boolean;
+}
+
 export class ConfirmModal extends Modal {
   constructor(
     app: App,
@@ -29,33 +37,42 @@ export class ConfirmModal extends Modal {
     private onConfirm: () => void,
     private confirmButtonText = 'Yes, open parent',
     private cancelButtonText = 'Cancel',
-    private isDestructive = false
+    private isDestructive = false,
+    private options: ConfirmModalOptions = {}
   ) {
     super(app);
   }
 
   onOpen() {
-    this.modalEl.addClass('full-calendar-confirm-modal');
+    const { variant = 'warning', cancelFirst = false } = this.options;
+    if (variant === 'warning') {
+      this.modalEl.addClass('full-calendar-confirm-modal');
+    }
     const { contentEl } = this;
     contentEl.createEl('h2', { text: this.titleText });
     contentEl.createEl('p', { text: this.bodyText });
 
-    new Setting(contentEl)
-      .addButton((btn: ButtonComponent) => {
-        btn.setButtonText(this.confirmButtonText);
-        if (this.isDestructive) {
-          btn.buttonEl.addClass('mod-warning');
-        } else {
-          btn.setCta();
-        }
-        btn.onClick(() => {
-          this.close();
-          this.onConfirm();
-        });
-      })
-      .addButton((btn: ButtonComponent) =>
-        btn.setButtonText(this.cancelButtonText).onClick(() => this.close())
-      );
+    const setting = new Setting(contentEl);
+    const addConfirm = (btn: ButtonComponent): void => {
+      btn.setButtonText(this.confirmButtonText);
+      if (this.isDestructive) {
+        btn.buttonEl.addClass('mod-warning');
+      } else {
+        btn.setCta();
+      }
+      btn.onClick(() => {
+        this.close();
+        this.onConfirm();
+      });
+    };
+    const addCancel = (btn: ButtonComponent): void => {
+      btn.setButtonText(this.cancelButtonText).onClick(() => this.close());
+    };
+    if (cancelFirst) {
+      setting.addButton(addCancel).addButton(addConfirm);
+    } else {
+      setting.addButton(addConfirm).addButton(addCancel);
+    }
   }
 
   onClose() {

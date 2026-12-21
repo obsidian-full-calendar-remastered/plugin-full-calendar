@@ -565,6 +565,13 @@ export async function renderCalendar(
       select &&
       ((info): void => {
         gestures.cancelSwipeGesture();
+        const startedOnDailyNoteLink =
+          info.jsEvent?.target instanceof Element &&
+          info.jsEvent.target.closest('.ofc-daily-note-link') !== null;
+        if (startedOnDailyNoteLink) {
+          info.view.calendar.unselect();
+          return;
+        }
         const isSingleDaySelection =
           info.allDay && Math.abs(info.end.getTime() - info.start.getTime()) <= 25 * 60 * 60 * 1000;
         if (

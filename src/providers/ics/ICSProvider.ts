@@ -253,12 +253,6 @@ export class ICSProvider
     );
   }
 
-  revalidate(): Promise<void> {
-    // This method's existence signals to the adapter that this is a remote-style provider.
-    // The actual fetching is always done in getEvents.
-    return Promise.resolve();
-  }
-
   getConfigurationComponent(): FCReactComponent<ICSConfigProps> {
     return ICSConfigWrapper;
   }

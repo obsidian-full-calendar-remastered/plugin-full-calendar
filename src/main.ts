@@ -32,6 +32,7 @@ import { initializeI18n, t } from './features/i18n/i18n';
 import './styles.css';
 import { livePreviewCoordinator } from './features/livepreview/LivePreviewCoordinator';
 import { LoadDebugProfiler } from './utils/LoadDebugProfiler';
+import { triggerDevMilestoneIfActive } from './features/milestones/milestones';
 import { isPathInFolder } from './utils/vaultPathUtils';
 import { cancelIdle, runWhenIdle, yieldToMainThread } from './utils/async';
 import { resetOAuthProxyNoticeState } from './providers/utils/oauthProxyNotice';
@@ -563,11 +564,9 @@ export default class FullCalendarPlugin extends Plugin {
       LoadDebugProfiler.markLayoutReady();
       // void startupCleanupTempNote(this.app);
       // void runMonthlyReportScheduler(this.app, this);
-      void import('./features/milestones/milestones').then(m => {
-        if (!this.#isPluginUnloaded) {
-          void m.triggerDevMilestoneIfActive();
-        }
-      });
+      if (!this.#isPluginUnloaded) {
+        void triggerDevMilestoneIfActive();
+      }
       this.#lazyPopulateTimer = window.setTimeout(() => {
         this.#lazyPopulateTimer = null;
         const cache = PluginState.getCache();

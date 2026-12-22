@@ -19,173 +19,37 @@ import { DateTime, FixedOffsetZone, Zone } from 'luxon';
  * default zone for each Windows ID), with renamed IANA zones written by their current name.
  * Hoisted to module scope so it is allocated once at startup.
  */
-export const WINDOWS_TO_IANA: Readonly<Record<string, string>> = {
-  // Dateline / UTC Offsets
-  'Dateline Standard Time': 'Etc/GMT+12',
-  'UTC-11': 'Etc/GMT+11',
-  'UTC-09': 'Etc/GMT+9',
-  'UTC-08': 'Etc/GMT+8',
-  'UTC-02': 'Etc/GMT+2',
-  UTC: 'Etc/UTC',
-  'UTC+12': 'Etc/GMT-12',
-  'UTC+13': 'Etc/GMT-13',
+const TZ_PREFIXES = [
+  'America/',
+  'Asia/',
+  'Europe/',
+  'Pacific/',
+  'Africa/',
+  'Australia/',
+  'Atlantic/',
+  'Etc/GMT',
+  'Indian/'
+] as const;
 
-  // North America
-  'Aleutian Standard Time': 'America/Adak',
-  'Hawaiian Standard Time': 'Pacific/Honolulu',
-  'Alaskan Standard Time': 'America/Anchorage',
-  'Pacific Standard Time': 'America/Los_Angeles',
-  'Pacific Standard Time (Mexico)': 'America/Tijuana',
-  'US Mountain Standard Time': 'America/Phoenix',
-  'Mountain Standard Time': 'America/Denver',
-  'Mountain Standard Time (Mexico)': 'America/Mazatlan',
-  'Yukon Standard Time': 'America/Whitehorse',
-  'Central Standard Time': 'America/Chicago',
-  'Central Standard Time (Mexico)': 'America/Mexico_City',
-  'Canada Central Standard Time': 'America/Regina',
-  'Mexico Standard Time': 'America/Mexico_City',
-  'Eastern Standard Time': 'America/New_York',
-  'Eastern Standard Time (Mexico)': 'America/Cancun',
-  'US Eastern Standard Time': 'America/Indianapolis',
-  'Atlantic Standard Time': 'America/Halifax',
-  'Newfoundland Standard Time': 'America/St_Johns',
+const PACKED_WINDOWS_TO_IANA =
+  'Dateline$=7+12|UTC-11=7+11|UTC-09=7+9|UTC-08=7+8|UTC-02=7+2|UTC=Etc/UTC|UTC+12=7-12|UTC+13=7-13|Aleutian$=0Adak|Hawaiian$=3Honolulu|Alaskan$=0Anchorage|Pacific$=0Los_Angeles|Pacific Standard Time (Mexico)=0Tijuana|US Mountain$=0Phoenix|Mountain$=0Denver|Mountain Standard Time (Mexico)=0Mazatlan|Yukon$=0Whitehorse|Central$=0Chicago|Central Standard Time (Mexico)=0Mexico_City|Canada Central$=0Regina|Mexico$=0Mexico_City|Eastern$=0New_York|Eastern Standard Time (Mexico)=0Cancun|US Eastern$=0Indianapolis|Atlantic$=0Halifax|Newfoundland$=0St_Johns|Central America$=0Guatemala|Cuba$=0Havana|Haiti$=0Port-au-Prince|Turks And Caicos$=0Grand_Turk|SA Pacific$=0Bogota|Venezuela$=0Caracas|SA Western$=0Caracas|Central Brazilian$=0Cuiaba|Pacific SA$=0Santiago|Paraguay$=0Asuncion|E. South America$=0Sao_Paulo|SA Eastern$=0Sao_Paulo|Argentina$=0Buenos_Aires|Montevideo$=0Montevideo|Magallanes$=0Punta_Arenas|Bahia$=0Bahia|Tocantins$=0Araguaina|GMT$=2London|Greenwich$=6Reykjavik|W. Europe$=2Berlin|Central Europe$=2Budapest|Romance$=2Paris|Central European$=2Warsaw|E. Europe$=2Bucharest|GTB$=2Bucharest|FLE$=2Kyiv|Kaliningrad$=2Kaliningrad|Russian$=2Moscow|Belarus$=2Minsk|Volgograd$=2Volgograd|Astrakhan$=2Astrakhan|Russia Time Zone 3=2Samara|Saratov$=2Saratov|Turkey$=2Istanbul|Morocco$=4Casablanca|Sao Tome$=4Sao_Tome|W. Central Africa$=4Lagos|South Africa$=4Johannesburg|Egypt$=4Cairo|E. Africa$=4Nairobi|South Sudan$=4Juba|Sudan$=4Khartoum|Libya$=4Tripoli|Namibia$=4Windhoek|Jordan$=1Amman|Middle East$=1Beirut|Syria$=1Damascus|West Bank$=1Hebron|Israel$=1Jerusalem|Arabic$=1Baghdad|Arab$=1Riyadh|Iran$=1Tehran|Arabian$=1Dubai|Azerbaijan$=1Baku|Georgian$=1Tbilisi|Caucasus$=1Yerevan|Afghanistan$=1Kabul|West Asia$=1Tashkent|Ekaterinburg$=1Yekaterinburg|Pakistan$=1Karachi|Qyzylorda$=1Qyzylorda|Central Asia$=1Almaty|India$=1Kolkata|Sri Lanka$=1Colombo|Nepal$=1Kathmandu|Bangladesh$=1Dhaka|Myanmar$=1Yangon|SE Asia$=1Bangkok|China$=1Shanghai|Singapore$=1Singapore|Taipei$=1Taipei|Ulaanbaatar$=1Ulaanbaatar|Tokyo$=1Tokyo|North Korea$=1Pyongyang|Korea$=1Seoul|Omsk$=1Omsk|Altai$=1Barnaul|W. Mongolia$=1Hovd|North Asia$=1Krasnoyarsk|N. Central Asia$=1Novosibirsk|Tomsk$=1Tomsk|North Asia East$=1Irkutsk|Transbaikal$=1Chita|Yakutsk$=1Yakutsk|Vladivostok$=1Vladivostok|Russia Time Zone 10=1Srednekolymsk|Magadan$=1Magadan|Sakhalin$=1Sakhalin|Russia Time Zone 11=1Kamchatka|W. Australia$=5Perth|Aus Central W.$=5Eucla|Cen. Australia$=5Adelaide|AUS Central$=5Darwin|E. Australia$=5Brisbane|AUS Eastern$=5Sydney|Tasmania$=5Hobart|Lord Howe$=5Lord_Howe|West Pacific$=3Port_Moresby|Bougainville$=3Bougainville|Norfolk$=3Norfolk|Central Pacific$=3Guadalcanal|New Zealand$=3Auckland|Fiji$=3Fiji|Chatham Islands$=3Chatham|Tonga$=3Tongatapu|Samoa$=3Apia|Line Islands$=3Kiritimati|Easter Island$=3Easter|Marquesas$=3Marquesas|Azores$=6Azores|Cape Verde$=6Cape_Verde|Greenland$=0Godthab|Saint Pierre$=0Miquelon|Mauritius$=8Mauritius';
 
-  // Central America & Caribbean
-  'Central America Standard Time': 'America/Guatemala',
-  'Cuba Standard Time': 'America/Havana',
-  'Haiti Standard Time': 'America/Port-au-Prince',
-  'Turks And Caicos Standard Time': 'America/Grand_Turk',
-
-  // South America
-  'SA Pacific Standard Time': 'America/Bogota',
-  'Venezuela Standard Time': 'America/Caracas',
-  'SA Western Standard Time': 'America/Caracas',
-  'Central Brazilian Standard Time': 'America/Cuiaba',
-  'Pacific SA Standard Time': 'America/Santiago',
-  'Paraguay Standard Time': 'America/Asuncion',
-  'E. South America Standard Time': 'America/Sao_Paulo',
-  'SA Eastern Standard Time': 'America/Sao_Paulo',
-  'Argentina Standard Time': 'America/Buenos_Aires',
-  'Montevideo Standard Time': 'America/Montevideo',
-  'Magallanes Standard Time': 'America/Punta_Arenas',
-  'Bahia Standard Time': 'America/Bahia',
-  'Tocantins Standard Time': 'America/Araguaina',
-
-  // Europe
-  'GMT Standard Time': 'Europe/London',
-  'Greenwich Standard Time': 'Atlantic/Reykjavik',
-  'W. Europe Standard Time': 'Europe/Berlin',
-  'Central Europe Standard Time': 'Europe/Budapest',
-  'Romance Standard Time': 'Europe/Paris',
-  'Central European Standard Time': 'Europe/Warsaw',
-  'E. Europe Standard Time': 'Europe/Bucharest',
-  'GTB Standard Time': 'Europe/Bucharest',
-  'FLE Standard Time': 'Europe/Kyiv',
-  'Kaliningrad Standard Time': 'Europe/Kaliningrad',
-  'Russian Standard Time': 'Europe/Moscow',
-  'Belarus Standard Time': 'Europe/Minsk',
-  'Volgograd Standard Time': 'Europe/Volgograd',
-  'Astrakhan Standard Time': 'Europe/Astrakhan',
-  'Russia Time Zone 3': 'Europe/Samara',
-  'Saratov Standard Time': 'Europe/Saratov',
-  'Turkey Standard Time': 'Europe/Istanbul',
-
-  // Africa
-  'Morocco Standard Time': 'Africa/Casablanca',
-  'Sao Tome Standard Time': 'Africa/Sao_Tome',
-  'W. Central Africa Standard Time': 'Africa/Lagos',
-  'South Africa Standard Time': 'Africa/Johannesburg',
-  'Egypt Standard Time': 'Africa/Cairo',
-  'E. Africa Standard Time': 'Africa/Nairobi',
-  'South Sudan Standard Time': 'Africa/Juba',
-  'Sudan Standard Time': 'Africa/Khartoum',
-  'Libya Standard Time': 'Africa/Tripoli',
-  'Namibia Standard Time': 'Africa/Windhoek',
-
-  // Middle East
-  'Jordan Standard Time': 'Asia/Amman',
-  'Middle East Standard Time': 'Asia/Beirut',
-  'Syria Standard Time': 'Asia/Damascus',
-  'West Bank Standard Time': 'Asia/Hebron',
-  'Israel Standard Time': 'Asia/Jerusalem',
-  'Arabic Standard Time': 'Asia/Baghdad',
-  'Arab Standard Time': 'Asia/Riyadh',
-  'Iran Standard Time': 'Asia/Tehran',
-  'Arabian Standard Time': 'Asia/Dubai',
-
-  // Caucasus & Central Asia
-  'Azerbaijan Standard Time': 'Asia/Baku',
-  'Georgian Standard Time': 'Asia/Tbilisi',
-  'Caucasus Standard Time': 'Asia/Yerevan',
-  'Afghanistan Standard Time': 'Asia/Kabul',
-  'West Asia Standard Time': 'Asia/Tashkent',
-  'Ekaterinburg Standard Time': 'Asia/Yekaterinburg',
-  'Pakistan Standard Time': 'Asia/Karachi',
-  'Qyzylorda Standard Time': 'Asia/Qyzylorda',
-  'Central Asia Standard Time': 'Asia/Almaty',
-
-  // South Asia
-  'India Standard Time': 'Asia/Kolkata',
-  'Sri Lanka Standard Time': 'Asia/Colombo',
-  'Nepal Standard Time': 'Asia/Kathmandu',
-  'Bangladesh Standard Time': 'Asia/Dhaka',
-
-  // East & Southeast Asia
-  'Myanmar Standard Time': 'Asia/Yangon',
-  'SE Asia Standard Time': 'Asia/Bangkok',
-  'China Standard Time': 'Asia/Shanghai',
-  'Singapore Standard Time': 'Asia/Singapore',
-  'Taipei Standard Time': 'Asia/Taipei',
-  'Ulaanbaatar Standard Time': 'Asia/Ulaanbaatar',
-  'Tokyo Standard Time': 'Asia/Tokyo',
-  'North Korea Standard Time': 'Asia/Pyongyang',
-  'Korea Standard Time': 'Asia/Seoul',
-
-  // North Asia (Russia)
-  'Omsk Standard Time': 'Asia/Omsk',
-  'Altai Standard Time': 'Asia/Barnaul',
-  'W. Mongolia Standard Time': 'Asia/Hovd',
-  'North Asia Standard Time': 'Asia/Krasnoyarsk',
-  'N. Central Asia Standard Time': 'Asia/Novosibirsk',
-  'Tomsk Standard Time': 'Asia/Tomsk',
-  'North Asia East Standard Time': 'Asia/Irkutsk',
-  'Transbaikal Standard Time': 'Asia/Chita',
-  'Yakutsk Standard Time': 'Asia/Yakutsk',
-  'Vladivostok Standard Time': 'Asia/Vladivostok',
-  'Russia Time Zone 10': 'Asia/Srednekolymsk',
-  'Magadan Standard Time': 'Asia/Magadan',
-  'Sakhalin Standard Time': 'Asia/Sakhalin',
-  'Russia Time Zone 11': 'Asia/Kamchatka',
-
-  // Australia & Pacific
-  'W. Australia Standard Time': 'Australia/Perth',
-  'Aus Central W. Standard Time': 'Australia/Eucla',
-  'Cen. Australia Standard Time': 'Australia/Adelaide',
-  'AUS Central Standard Time': 'Australia/Darwin',
-  'E. Australia Standard Time': 'Australia/Brisbane',
-  'AUS Eastern Standard Time': 'Australia/Sydney',
-  'Tasmania Standard Time': 'Australia/Hobart',
-  'Lord Howe Standard Time': 'Australia/Lord_Howe',
-  'West Pacific Standard Time': 'Pacific/Port_Moresby',
-  'Bougainville Standard Time': 'Pacific/Bougainville',
-  'Norfolk Standard Time': 'Pacific/Norfolk',
-  'Central Pacific Standard Time': 'Pacific/Guadalcanal',
-  'New Zealand Standard Time': 'Pacific/Auckland',
-  'Fiji Standard Time': 'Pacific/Fiji',
-  'Chatham Islands Standard Time': 'Pacific/Chatham',
-  'Tonga Standard Time': 'Pacific/Tongatapu',
-  'Samoa Standard Time': 'Pacific/Apia',
-  'Line Islands Standard Time': 'Pacific/Kiritimati',
-  'Easter Island Standard Time': 'Pacific/Easter',
-  'Marquesas Standard Time': 'Pacific/Marquesas',
-
-  // Atlantic & Indian Oceans
-  'Azores Standard Time': 'Atlantic/Azores',
-  'Cape Verde Standard Time': 'Atlantic/Cape_Verde',
-  'Greenland Standard Time': 'America/Godthab',
-  'Saint Pierre Standard Time': 'America/Miquelon',
-  'Mauritius Standard Time': 'Indian/Mauritius'
-};
+export const WINDOWS_TO_IANA: Readonly<Record<string, string>> = (() => {
+  const out: Record<string, string> = {};
+  for (const entry of PACKED_WINDOWS_TO_IANA.split('|')) {
+    const eq = entry.indexOf('=');
+    const rawKey = entry.slice(0, eq);
+    const rawVal = entry.slice(eq + 1);
+    const key = rawKey.endsWith('$') ? `${rawKey.slice(0, -1)} Standard Time` : rawKey;
+    const prefixIdx = rawVal.charCodeAt(0) - 48;
+    const val =
+      prefixIdx >= 0 && prefixIdx < TZ_PREFIXES.length
+        ? `${TZ_PREFIXES[prefixIdx]}${rawVal.slice(1)}`
+        : rawVal;
+    out[key] = val;
+  }
+  return out;
+})();
 
 export type ClassifiedTimezone =
   | { kind: 'floating' }

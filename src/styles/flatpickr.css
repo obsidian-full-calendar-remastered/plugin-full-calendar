@@ -20,14 +20,10 @@
   width: 312px;
 }
 
-.flatpickr-calendar.open,
-.flatpickr-calendar.inline {
+.flatpickr-calendar.open {
   max-height: 640px;
   opacity: 1;
   visibility: visible;
-}
-
-.flatpickr-calendar.open {
   display: inline-block;
   z-index: 99999;
 }

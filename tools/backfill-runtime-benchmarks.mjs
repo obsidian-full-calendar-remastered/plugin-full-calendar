@@ -1,19 +1,19 @@
-import fs from "node:fs";
-import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { loadBenchmarks, compareVersionsDesc, updateMetricsDoc } from "./record-build-metrics.mjs";
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { loadBenchmarks, compareVersionsDesc, updateMetricsDoc } from './record-build-metrics.mjs';
 
-const REPO = "obsidian-full-calendar-remastered/plugin-full-calendar";
-const BENCH_VAULT_NAME = "obsidian-bench-vault";
-const PLUGIN_DIR_NAME = "full-calendar-remastered";
+const REPO = 'obsidian-full-calendar-remastered/plugin-full-calendar';
+const BENCH_VAULT_NAME = 'obsidian-bench-vault';
+const PLUGIN_DIR_NAME = 'full-calendar-remastered';
 
 function resolveObsidianCli() {
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     const candidates = [
-      "D:\\ProgramFiles\\Obsidian\\Obsidian.com",
+      'D:\\ProgramFiles\\Obsidian\\Obsidian.com',
       process.env.LOCALAPPDATA
-        ? path.join(process.env.LOCALAPPDATA, "Programs", "Obsidian", "Obsidian.com")
-        : null,
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Obsidian', 'Obsidian.com')
+        : null
     ].filter(Boolean);
     for (const candidate of candidates) {
       if (fs.existsSync(candidate)) {
@@ -21,19 +21,19 @@ function resolveObsidianCli() {
       }
     }
   }
-  return "obsidian";
+  return 'obsidian';
 }
 
 function obsidianEval(cliBin, code, timeoutMs = 30000) {
-  return execFileSync(cliBin, ["eval", `code=${code}`], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: timeoutMs,
+  return execFileSync(cliBin, ['eval', `code=${code}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: timeoutMs
   }).trim();
 }
 
 function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function median(values) {
@@ -46,10 +46,10 @@ function getObsidianEnv(cliBin) {
   let obsidianVersion = null;
   let obsidianInstallerVersion = null;
   try {
-    const versionOut = execFileSync(cliBin, ["version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 10000,
+    const versionOut = execFileSync(cliBin, ['version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 10000
     }).trim();
     const appMatch = versionOut.match(/^([\d.]+)/);
     const instMatch = versionOut.match(/installer\s+([\d.]+)/i);
@@ -77,16 +77,19 @@ function getObsidianEnv(cliBin) {
 }
 
 function parseEvalJson(raw) {
-  const marker = "__FCR_BENCH__:";
+  const marker = '__FCR_BENCH__:';
   const markerIdx = raw.lastIndexOf(marker);
   if (markerIdx !== -1) {
     const candidate = raw.slice(markerIdx + marker.length).trim();
     const firstLine = candidate.split(/\r?\n/)[0].trim();
     return JSON.parse(firstLine);
   }
-  const lines = raw.split(/\r?\n/).map((l) => l.replace(/^=>\s*/, "").trim()).filter(Boolean);
+  const lines = raw
+    .split(/\r?\n/)
+    .map(l => l.replace(/^=>\s*/, '').trim())
+    .filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i -= 1) {
-    if (lines[i].startsWith("{") && lines[i].endsWith("}")) {
+    if (lines[i].startsWith('{') && lines[i].endsWith('}')) {
       try {
         return JSON.parse(lines[i]);
       } catch {
@@ -98,7 +101,7 @@ function parseEvalJson(raw) {
 }
 
 async function downloadFile(url, destPath) {
-  const res = await fetch(url, { headers: { "User-Agent": "fcr-runtime-backfill" } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'fcr-runtime-backfill' } });
   if (!res.ok) {
     throw new Error(`Download failed (${res.status}) for ${url}`);
   }
@@ -116,8 +119,12 @@ async function reloadObsidianAndWait(cliBin) {
   const deadline = Date.now() + 25000;
   while (Date.now() < deadline) {
     try {
-      const ready = obsidianEval(cliBin, "Boolean(window.app && app.vault && app.plugins && app.workspace.layoutReady)", 5000);
-      if (ready.includes("true")) {
+      const ready = obsidianEval(
+        cliBin,
+        'Boolean(window.app && app.vault && app.plugins && app.workspace.layoutReady)',
+        5000
+      );
+      if (ready.includes('true')) {
         await sleep(1500);
         return;
       }
@@ -126,7 +133,7 @@ async function reloadObsidianAndWait(cliBin) {
     }
     await sleep(1000);
   }
-  throw new Error("Timed out waiting for Obsidian to become ready after reload.");
+  throw new Error('Timed out waiting for Obsidian to become ready after reload.');
 }
 
 async function measureVersion(cliBin, pluginId, runs, envInfo) {
@@ -200,24 +207,26 @@ async function measureVersion(cliBin, pluginId, runs, envInfo) {
     await sleep(1000);
   }
 
-  const loadVals = samples.map((s) => s.pluginLoadMs).filter((v) => typeof v === "number");
-  const uiVals = samples.map((s) => s.calendarUiMs).filter((v) => typeof v === "number");
-  const loadHeaps = samples.map((s) => s.pluginLoadHeapDeltaKb).filter((v) => typeof v === "number");
-  const uiHeaps = samples.map((s) => s.calendarUiHeapDeltaKb).filter((v) => typeof v === "number");
+  const loadVals = samples.map(s => s.pluginLoadMs).filter(v => typeof v === 'number');
+  const uiVals = samples.map(s => s.calendarUiMs).filter(v => typeof v === 'number');
+  const loadHeaps = samples.map(s => s.pluginLoadHeapDeltaKb).filter(v => typeof v === 'number');
+  const uiHeaps = samples.map(s => s.calendarUiHeapDeltaKb).filter(v => typeof v === 'number');
 
   const summary = {
     runs,
     vault: BENCH_VAULT_NAME,
     obsidianVersion: envInfo?.obsidianVersion ?? null,
-    ...(envInfo?.obsidianInstallerVersion ? { obsidianInstallerVersion: envInfo.obsidianInstallerVersion } : {}),
+    ...(envInfo?.obsidianInstallerVersion
+      ? { obsidianInstallerVersion: envInfo.obsidianInstallerVersion }
+      : {}),
     platform: envInfo?.platform ?? process.platform,
     measuredAt: new Date().toISOString().slice(0, 10),
     pluginLoadMs: loadVals.length ? Number(median(loadVals).toFixed(2)) : null,
-    calendarUiMs: uiVals.length ? Number(median(uiVals).toFixed(2)) : null,
+    calendarUiMs: uiVals.length ? Number(median(uiVals).toFixed(2)) : null
   };
   if (loadHeaps.length) summary.pluginLoadHeapDeltaKb = Number(median(loadHeaps).toFixed(1));
   if (uiHeaps.length) summary.calendarUiHeapDeltaKb = Number(median(uiHeaps).toFixed(1));
-  summary.gcExposed = samples.some((s) => s.gcExposed === true);
+  summary.gcExposed = samples.some(s => s.gcExposed === true);
   return summary;
 }
 
@@ -225,12 +234,12 @@ function parseArgs(argv) {
   const opts = { runs: 3, force: false, limit: null };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
-    if (a === "--runs" && argv[i + 1]) {
+    if (a === '--runs' && argv[i + 1]) {
       opts.runs = Math.max(1, Number.parseInt(argv[i + 1], 10) || 3);
       i += 1;
-    } else if (a === "--force") {
+    } else if (a === '--force') {
       opts.force = true;
-    } else if (a === "--limit" && argv[i + 1]) {
+    } else if (a === '--limit' && argv[i + 1]) {
       opts.limit = Math.max(1, Number.parseInt(argv[i + 1], 10) || 1);
       i += 1;
     }
@@ -242,69 +251,80 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const cliBin = resolveObsidianCli();
-  const pluginDir = path.join(rootDir, BENCH_VAULT_NAME, ".obsidian", "plugins", PLUGIN_DIR_NAME);
-  const dataPath = path.join(rootDir, "docs", "assets", "meta", "benchmarks.json");
-  const docPath = path.join(rootDir, "docs", "architecture", "system", "build-metrics.md");
+  const pluginDir = path.join(rootDir, BENCH_VAULT_NAME, '.obsidian', 'plugins', PLUGIN_DIR_NAME);
+  const dataPath = path.join(rootDir, 'docs', 'assets', 'meta', 'benchmarks.json');
+  const docPath = path.join(rootDir, 'docs', 'architecture', 'system', 'build-metrics.md');
 
-  const activeVault = obsidianEval(cliBin, "app.vault.getName()").replace(/^=>\s*/, "").trim();
+  const activeVault = obsidianEval(cliBin, 'app.vault.getName()')
+    .replace(/^=>\s*/, '')
+    .trim();
   if (activeVault !== BENCH_VAULT_NAME) {
     throw new Error(`Expected active vault "${BENCH_VAULT_NAME}", got "${activeVault}".`);
   }
   const envInfo = getObsidianEnv(cliBin);
-  console.log(`Environment: Obsidian ${envInfo.obsidianVersion ?? "unknown"} (${envInfo.platform})`);
+  console.log(
+    `Environment: Obsidian ${envInfo.obsidianVersion ?? 'unknown'} (${envInfo.platform})`
+  );
 
   // Backup current bench vault plugin files (main.js, styles.css, manifest.json)
-  const backupDir = path.join(rootDir, BENCH_VAULT_NAME, ".fcr-plugin-backup");
+  const backupDir = path.join(rootDir, BENCH_VAULT_NAME, '.fcr-plugin-backup');
   fs.mkdirSync(backupDir, { recursive: true });
-  for (const fname of ["main.js", "styles.css", "manifest.json"]) {
+  for (const fname of ['main.js', 'styles.css', 'manifest.json']) {
     const src = path.join(pluginDir, fname);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(backupDir, fname));
   }
 
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`, {
-    headers: { "User-Agent": "fcr-runtime-backfill", Accept: "application/vnd.github+json" },
+    headers: { 'User-Agent': 'fcr-runtime-backfill', Accept: 'application/vnd.github+json' }
   });
   if (!res.ok) throw new Error(`GitHub API HTTP ${res.status}`);
   const releases = await res.json();
 
   const targets = releases
-    .map((r) => {
-      const version = String(r.tag_name || "").replace(/^v/i, "").trim();
+    .map(r => {
+      const version = String(r.tag_name || '')
+        .replace(/^v/i, '')
+        .trim();
       const assets = r.assets || [];
       return {
         version,
-        mainAsset: assets.find((a) => a.name === "main.js"),
-        cssAsset: assets.find((a) => a.name === "styles.css"),
-        manifestAsset: assets.find((a) => a.name === "manifest.json"),
+        mainAsset: assets.find(a => a.name === 'main.js'),
+        cssAsset: assets.find(a => a.name === 'styles.css'),
+        manifestAsset: assets.find(a => a.name === 'manifest.json')
       };
     })
-    .filter((t) => t.version && t.mainAsset)
+    .filter(t => t.version && t.mainAsset)
     .sort((a, b) => compareVersionsDesc(a.version, b.version));
 
   const data = loadBenchmarks(dataPath);
-  const filtered = targets.filter((t) => opts.force || !data.entries[t.version]?.runtime?.prod);
+  const filtered = targets.filter(t => opts.force || !data.entries[t.version]?.runtime?.prod);
   const queue = opts.limit ? filtered.slice(0, opts.limit) : filtered;
 
-  console.log(`Found ${targets.length} releases with main.js; ${queue.length} queued for runtime backfill (runs=${opts.runs}).`);
+  console.log(
+    `Found ${targets.length} releases with main.js; ${queue.length} queued for runtime backfill (runs=${opts.runs}).`
+  );
 
   try {
     for (let idx = 0; idx < queue.length; idx += 1) {
       const t = queue[idx];
       console.log(`\n[${idx + 1}/${queue.length}] Testing v${t.version}...`);
       try {
-        await downloadFile(t.mainAsset.browser_download_url, path.join(pluginDir, "main.js"));
+        await downloadFile(t.mainAsset.browser_download_url, path.join(pluginDir, 'main.js'));
         if (t.cssAsset) {
-          await downloadFile(t.cssAsset.browser_download_url, path.join(pluginDir, "styles.css"));
+          await downloadFile(t.cssAsset.browser_download_url, path.join(pluginDir, 'styles.css'));
         }
         if (t.manifestAsset) {
-          await downloadFile(t.manifestAsset.browser_download_url, path.join(pluginDir, "manifest.json"));
+          await downloadFile(
+            t.manifestAsset.browser_download_url,
+            path.join(pluginDir, 'manifest.json')
+          );
         }
 
         let pluginId = PLUGIN_DIR_NAME;
-        const manifestPath = path.join(pluginDir, "manifest.json");
+        const manifestPath = path.join(pluginDir, 'manifest.json');
         if (fs.existsSync(manifestPath)) {
           try {
-            pluginId = JSON.parse(fs.readFileSync(manifestPath, "utf8")).id || PLUGIN_DIR_NAME;
+            pluginId = JSON.parse(fs.readFileSync(manifestPath, 'utf8')).id || PLUGIN_DIR_NAME;
           } catch {
             pluginId = PLUGIN_DIR_NAME;
           }
@@ -314,25 +334,30 @@ async function main() {
         const summary = await measureVersion(cliBin, pluginId, opts.runs, envInfo);
 
         const fresh = loadBenchmarks(dataPath);
-        const existing = fresh.entries[t.version] ?? { date: summary.measuredAt, commit: null, builds: {}, runtime: null };
-        const existingRuntime = existing.runtime && typeof existing.runtime === "object" ? existing.runtime : {};
+        const existing = fresh.entries[t.version] ?? {
+          date: summary.measuredAt,
+          builds: {},
+          runtime: null
+        };
+        const existingRuntime =
+          existing.runtime && typeof existing.runtime === 'object' ? existing.runtime : {};
         fresh.entries[t.version] = {
           ...existing,
           runtime: {
             ...existingRuntime,
-            prod: summary,
-          },
+            prod: summary
+          }
         };
         const sortedEntries = {};
         for (const key of Object.keys(fresh.entries).sort(compareVersionsDesc)) {
           sortedEntries[key] = fresh.entries[key];
         }
         fresh.entries = sortedEntries;
-        fs.writeFileSync(dataPath, `${JSON.stringify(fresh, null, 2)}\n`, "utf8");
+        fs.writeFileSync(dataPath, `${JSON.stringify(fresh, null, 2)}\n`, 'utf8');
         updateMetricsDoc(docPath, fresh);
 
         console.log(
-          `  -> SAVED v${t.version}: load=${summary.pluginLoadMs} ms | UI=${summary.calendarUiMs} ms | heap=${summary.pluginLoadHeapDeltaKb ?? "—"} KB / ${summary.calendarUiHeapDeltaKb ?? "—"} KB`
+          `  -> SAVED v${t.version}: load=${summary.pluginLoadMs} ms | UI=${summary.calendarUiMs} ms | heap=${summary.pluginLoadHeapDeltaKb ?? '—'} KB / ${summary.calendarUiHeapDeltaKb ?? '—'} KB`
         );
       } catch (err) {
         console.warn(`  -> SKIPPED v${t.version}: ${err.message}`);
@@ -340,12 +365,12 @@ async function main() {
     }
   } finally {
     // Always restore the original plugin files in obsidian-bench-vault
-    for (const fname of ["main.js", "styles.css", "manifest.json"]) {
+    for (const fname of ['main.js', 'styles.css', 'manifest.json']) {
       const bak = path.join(backupDir, fname);
       if (fs.existsSync(bak)) fs.copyFileSync(bak, path.join(pluginDir, fname));
     }
     fs.rmSync(backupDir, { recursive: true, force: true });
-    console.log("\nRestored original plugin files in obsidian-bench-vault.");
+    console.log('\nRestored original plugin files in obsidian-bench-vault.');
     try {
       await reloadObsidianAndWait(cliBin);
     } catch {

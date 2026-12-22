@@ -1,15 +1,6 @@
-import { DateTime as LuxonDateTime, Duration as LuxonDuration } from 'luxon';
+import { DateTime as LuxonDateTime } from 'luxon';
 import { createPlugin } from '@fullcalendar/core';
-import { CalendarImpl, NamedTimeZoneImpl } from '@fullcalendar/core/internal';
-
-interface CalendarWithData {
-  getCurrentData(): {
-    dateEnv: {
-      timeZone: string;
-      locale: { codes: string[] };
-    };
-  };
-}
+import { NamedTimeZoneImpl } from '@fullcalendar/core/internal';
 
 function luxonToArray(datetime: LuxonDateTime): number[] {
   return [
@@ -78,29 +69,6 @@ class FastLuxonNamedTimeZone extends NamedTimeZoneImpl {
   timestampToArray(ms: number): number[] {
     return luxonToArray(LuxonDateTime.fromMillis(ms, { zone: this.timeZoneName }));
   }
-}
-
-export function toLuxonDateTime(date: Date, calendar: unknown): LuxonDateTime {
-  if (!(calendar instanceof CalendarImpl)) {
-    throw new Error('must supply a CalendarApi instance');
-  }
-  const { dateEnv } = (calendar as unknown as CalendarWithData).getCurrentData();
-  return LuxonDateTime.fromJSDate(date, {
-    zone: dateEnv.timeZone
-  }).setLocale(dateEnv.locale.codes[0]);
-}
-
-export function toLuxonDuration(
-  duration: Record<string, number>,
-  calendar: unknown
-): LuxonDuration {
-  if (!(calendar instanceof CalendarImpl)) {
-    throw new Error('must supply a CalendarApi instance');
-  }
-  const { dateEnv } = (calendar as unknown as CalendarWithData).getCurrentData();
-  return LuxonDuration.fromObject(duration, {
-    locale: dateEnv.locale.codes[0]
-  });
 }
 
 interface ParsedCmdStr {

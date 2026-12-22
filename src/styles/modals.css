@@ -1,7 +1,12 @@
 /* Consolidated Modal Styles: EventDetails, EditEvent, Reminder, Confirm, NLP, Availability, Workspace, TemplatePreset */
 
 /* Shared Modal Header & Footer */
-:is(.full-calendar-event-details, .full-calendar-edit-modal, .full-calendar-reminder-modal, .ofc-template-select-modal)
+:is(
+    .full-calendar-event-details,
+    .full-calendar-edit-modal,
+    .full-calendar-reminder-modal,
+    .ofc-template-select-modal
+  )
   .modal-header {
   display: flex;
   justify-content: space-between;
@@ -13,13 +18,23 @@
   padding-right: 24px;
 }
 
-:is(.full-calendar-event-details, .full-calendar-edit-modal, .full-calendar-reminder-modal, .ofc-template-select-modal)
+:is(
+    .full-calendar-event-details,
+    .full-calendar-edit-modal,
+    .full-calendar-reminder-modal,
+    .ofc-template-select-modal
+  )
   .modal-header
   h2 {
   margin: 0;
 }
 
-:is(.full-calendar-event-details, .full-calendar-edit-modal, .full-calendar-reminder-modal, .ofc-template-select-modal)
+:is(
+    .full-calendar-event-details,
+    .full-calendar-edit-modal,
+    .full-calendar-reminder-modal,
+    .ofc-template-select-modal
+  )
   .modal-footer {
   display: flex;
   justify-content: space-between;
@@ -368,7 +383,9 @@
   background-color: var(--background-modifier-form-field, var(--background-secondary));
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--input-radius, 5px);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .full-calendar-edit-modal .ofc-reminder-input-shell:hover {
@@ -381,10 +398,7 @@
   box-shadow: 0 0 0 2px rgba(var(--interactive-accent-rgb), 0.18);
 }
 
-.full-calendar-edit-modal
-  .setting-item-control
-  .ofc-reminder-input-shell
-  input.ofc-reminder-input {
+.full-calendar-edit-modal .setting-item-control .ofc-reminder-input-shell input.ofc-reminder-input {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -432,7 +446,9 @@
   box-shadow: none;
   color: var(--text-muted);
   cursor: pointer;
-  transition: color 0.15s ease, background-color 0.15s ease;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .full-calendar-edit-modal .ofc-reminder-clear-btn:hover,
@@ -581,7 +597,10 @@
   border-radius: 8px;
   padding: 10px 14px;
   box-sizing: border-box;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .full-calendar-edit-modal .ofc-premium-input-wrap:hover {
@@ -654,7 +673,9 @@
   white-space: nowrap;
   font-size: 0.9em;
   font-weight: 500;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
   box-sizing: border-box;
 }
 
@@ -683,7 +704,10 @@
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
   background-color: var(--background-secondary-alt);
-  transition: border-color 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+  transition:
+    border-color 0.25s ease,
+    background-color 0.25s ease,
+    box-shadow 0.25s ease;
   overflow: hidden;
 }
 
@@ -706,7 +730,9 @@
   color: var(--text-muted);
   outline: none;
   list-style: none;
-  transition: color 0.2s ease, background-color 0.2s ease;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .full-calendar-edit-modal details.ofc-advanced-options-details summary::-webkit-details-marker {
@@ -718,7 +744,9 @@
   display: inline-block;
   margin-right: 10px;
   font-size: 0.8em;
-  transition: transform 0.2s ease, color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    color 0.2s ease;
   color: var(--text-muted);
 }
 
@@ -798,7 +826,11 @@
 }
 
 .is-phone .full-calendar-edit-modal .modal-header {
-  background: linear-gradient(135deg, var(--interactive-accent) 0%, var(--interactive-accent-hover) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--interactive-accent) 0%,
+    var(--interactive-accent-hover) 100%
+  );
   color: var(--text-on-accent);
   padding: 20px 20px 16px 20px;
   margin: 0;
@@ -880,7 +912,9 @@
   border: 2px solid var(--background-modifier-border);
   background: var(--background-secondary);
   color: var(--text-normal);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .is-phone .full-calendar-edit-modal .setting-item-control input:focus,
@@ -950,7 +984,11 @@
 }
 
 .is-phone .full-calendar-edit-modal .modal-footer button.mod-cta {
-  background: linear-gradient(135deg, var(--interactive-accent) 0%, var(--interactive-accent-hover) 100%);
+  background: linear-gradient(
+    135deg,
+    var(--interactive-accent) 0%,
+    var(--interactive-accent-hover) 100%
+  );
   color: var(--text-on-accent);
   border: none;
   box-shadow: 0 4px 12px rgba(var(--interactive-accent-rgb), 0.3);
@@ -1333,11 +1371,17 @@
   justify-content: flex-end;
 }
 
-.ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control input[type='date'] {
+.ofc-availability-share-modal
+  .ofc-responsive-range-setting
+  .setting-item-control
+  input[type='date'] {
   width: 135px;
 }
 
-.ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control input[type='time'] {
+.ofc-availability-share-modal
+  .ofc-responsive-range-setting
+  .setting-item-control
+  input[type='time'] {
   width: 110px;
 }
 

@@ -1,45 +1,47 @@
-import fs from "node:fs";
-import path from "node:path";
-import readline from "node:readline/promises";
-import { execSync, execFileSync, spawn } from "node:child_process";
+import fs from 'node:fs';
+import path from 'node:path';
+import readline from 'node:readline/promises';
+import { execSync, execFileSync, spawn } from 'node:child_process';
 
-const PLUGIN_ID = "full-calendar-remastered";
-const BENCH_VAULT_NAME = "obsidian-bench-vault";
+const PLUGIN_ID = 'full-calendar-remastered';
+const BENCH_VAULT_NAME = 'obsidian-bench-vault';
 
 function resolveObsidianBinary(ext) {
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     const candidates = [
       `D:\\ProgramFiles\\Obsidian\\Obsidian.${ext}`,
       process.env.LOCALAPPDATA
-        ? path.join(process.env.LOCALAPPDATA, "Programs", "Obsidian", `Obsidian.${ext}`)
-        : null,
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Obsidian', `Obsidian.${ext}`)
+        : null
     ].filter(Boolean);
     for (const candidate of candidates) {
       if (fs.existsSync(candidate)) return candidate;
     }
   }
-  return "obsidian";
+  return 'obsidian';
 }
 
 function obsidianEval(cliBin, code, timeoutMs = 10000) {
-  return execFileSync(cliBin, ["eval", `code=${code}`], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: timeoutMs,
+  return execFileSync(cliBin, ['eval', `code=${code}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: timeoutMs
   }).trim();
 }
 
 function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+  return new Promise(resolve => setTimeout(resolve, ms));
 }
 
 function getActiveVaultName(cliBin) {
-  return obsidianEval(cliBin, "app.vault.getName()").replace(/^=>\s*/, "").trim();
+  return obsidianEval(cliBin, 'app.vault.getName()')
+    .replace(/^=>\s*/, '')
+    .trim();
 }
 
 function isGcExposed(cliBin) {
   try {
-    return obsidianEval(cliBin, "typeof window.gc === 'function'").includes("true");
+    return obsidianEval(cliBin, "typeof window.gc === 'function'").includes('true');
   } catch {
     return false;
   }
@@ -51,10 +53,10 @@ async function waitForObsidianReady(cliBin, timeoutMs = 30000) {
     try {
       const ready = obsidianEval(
         cliBin,
-        "Boolean(window.app && app.vault && app.plugins && app.workspace.layoutReady)",
+        'Boolean(window.app && app.vault && app.plugins && app.workspace.layoutReady)',
         5000
       );
-      if (ready.includes("true")) {
+      if (ready.includes('true')) {
         await sleep(1500);
         return true;
       }
@@ -69,14 +71,14 @@ async function waitForObsidianReady(cliBin, timeoutMs = 30000) {
 async function launchObsidianWithGc(cliBin, exeBin) {
   console.log(` | Launching Obsidian with --js-flags=--expose-gc (${exeBin})...`);
   const uri = `obsidian://open?vault=${encodeURIComponent(BENCH_VAULT_NAME)}`;
-  const child = spawn(exeBin, ["--js-flags=--expose-gc", uri], {
+  const child = spawn(exeBin, ['--js-flags=--expose-gc', uri], {
     detached: true,
-    stdio: "ignore",
+    stdio: 'ignore'
   });
   child.unref();
   const ready = await waitForObsidianReady(cliBin, 35000);
   if (!ready) {
-    throw new Error("Timed out waiting for Obsidian to start and enable CLI.");
+    throw new Error('Timed out waiting for Obsidian to start and enable CLI.');
   }
 }
 
@@ -89,17 +91,17 @@ async function reloadObsidianAndWait(cliBin) {
   await sleep(2500);
   const ready = await waitForObsidianReady(cliBin, 30000);
   if (!ready) {
-    throw new Error("Timed out waiting for Obsidian to reload.");
+    throw new Error('Timed out waiting for Obsidian to reload.');
   }
 }
 
 function copyBuiltPluginToBenchVault(rootDir) {
-  const destDir = path.join(rootDir, BENCH_VAULT_NAME, ".obsidian", "plugins", PLUGIN_ID);
+  const destDir = path.join(rootDir, BENCH_VAULT_NAME, '.obsidian', 'plugins', PLUGIN_ID);
   fs.mkdirSync(destDir, { recursive: true });
   for (const [srcName, dstName] of [
-    ["main.js", "main.js"],
-    ["styles.css", "styles.css"],
-    ["manifest-beta.json", "manifest.json"],
+    ['main.js', 'main.js'],
+    ['styles.css', 'styles.css'],
+    ['manifest-beta.json', 'manifest.json']
   ]) {
     fs.copyFileSync(path.join(rootDir, srcName), path.join(destDir, dstName));
   }
@@ -110,9 +112,9 @@ function parseArgs(argv) {
   const opts = { yes: false, runs: 3 };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--yes" || arg === "-y") {
+    if (arg === '--yes' || arg === '-y') {
       opts.yes = true;
-    } else if (arg === "--runs" && argv[i + 1]) {
+    } else if (arg === '--runs' && argv[i + 1]) {
       opts.runs = Math.max(1, Number.parseInt(argv[i + 1], 10) || 3);
       i += 1;
     }
@@ -128,8 +130,8 @@ async function confirmVaultOpen(vaultDir) {
         `Please close any running Obsidian window first so the GC flag takes effect.\n` +
         `Press Enter when ready (or type "n" to cancel): `
     );
-    if (answer.trim().toLowerCase() === "n") {
-      console.log("Benchmark cancelled.");
+    if (answer.trim().toLowerCase() === 'n') {
+      console.log('Benchmark cancelled.');
       process.exit(0);
     }
   } finally {
@@ -141,8 +143,8 @@ async function main() {
   const opts = parseArgs(process.argv.slice(2));
   const rootDir = process.cwd();
   const vaultDir = path.join(rootDir, BENCH_VAULT_NAME);
-  const cliBin = resolveObsidianBinary("com");
-  const exeBin = resolveObsidianBinary("exe");
+  const cliBin = resolveObsidianBinary('com');
+  const exeBin = resolveObsidianBinary('exe');
 
   if (!opts.yes) {
     await confirmVaultOpen(vaultDir);
@@ -161,8 +163,8 @@ async function main() {
     await launchObsidianWithGc(cliBin, exeBin);
   } else if (!isGcExposed(cliBin)) {
     console.warn(
-      "  ⚠️ Obsidian is already running WITHOUT --js-flags=--expose-gc.\n" +
-        "     Close Obsidian and re-run `pnpm benchmark` for clean GC-settled RAM readings."
+      '  ⚠️ Obsidian is already running WITHOUT --js-flags=--expose-gc.\n' +
+        '     Close Obsidian and re-run `pnpm benchmark` for clean GC-settled RAM readings.'
     );
   }
 
@@ -175,26 +177,40 @@ async function main() {
   }
 
   console.log(`\n=== Preparing deterministic ${BENCH_VAULT_NAME} ===`);
-  execSync("python tools/generate_bench_vault.py --skip-plugin-copy", { stdio: "inherit", cwd: rootDir });
+  execSync('python tools/generate_bench_vault.py --skip-plugin-copy', {
+    stdio: 'inherit',
+    cwd: rootDir
+  });
 
-  for (const variant of ["prod", "lean"]) {
-    const buildCmd = variant === "prod" ? "pnpm run prod" : "pnpm run prod:lean";
+  for (const variant of ['prod', 'lean']) {
+    const buildCmd = variant === 'prod' ? 'pnpm run prod' : 'pnpm run prod:lean';
     console.log(`\n=== [${variant.toUpperCase()}] Building (${buildCmd}) ===`);
-    execSync(buildCmd, { stdio: "inherit", cwd: rootDir });
+    execSync(buildCmd, { stdio: 'inherit', cwd: rootDir });
 
     copyBuiltPluginToBenchVault(rootDir);
     console.log(` | Reloading Obsidian cleanly for ${variant}...`);
     await reloadObsidianAndWait(cliBin);
 
-    console.log(`\n=== [${variant.toUpperCase()}] Benchmarking in Obsidian (${opts.runs} runs, GC=${isGcExposed(cliBin)}) ===`);
+    console.log(
+      `\n=== [${variant.toUpperCase()}] Benchmarking in Obsidian (${opts.runs} runs, GC=${isGcExposed(cliBin)}) ===`
+    );
     execFileSync(
       process.execPath,
-      [path.join("tools", "benchmark-obsidian-cli.mjs"), "--runs", String(opts.runs), "--record", "--variant", variant],
-      { stdio: "inherit", cwd: rootDir }
+      [
+        path.join('tools', 'benchmark-obsidian-cli.mjs'),
+        '--runs',
+        String(opts.runs),
+        '--record',
+        '--variant',
+        variant
+      ],
+      { stdio: 'inherit', cwd: rootDir }
     );
   }
 
-  console.log(`\nAll done! Updated docs/assets/meta/benchmarks.json and docs/architecture/system/build-metrics.md.`);
+  console.log(
+    `\nAll done! Updated docs/assets/meta/benchmarks.json and docs/architecture/system/build-metrics.md.`
+  );
 }
 
 main();

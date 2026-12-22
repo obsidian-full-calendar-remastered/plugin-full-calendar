@@ -365,16 +365,4 @@ export function createDOMStructure(rootEl: HTMLElement): void {
     attr: { id: 'mainChartContainer' }
   });
   mainChartContainer.createDiv({ attr: { id: 'mainChart' } });
-
-  const logContainer = container.createDiv({
-    cls: 'log-container hidden-controls',
-    attr: { id: 'errorLogContainer' }
-  });
-  logContainer.createEl('h2', { text: t('chrono.analyser.log.title') });
-  logContainer.createDiv({
-    cls: 'log-summary',
-    attr: { id: 'errorLogSummary' },
-    text: t('chrono.analyser.log.noIssues')
-  });
-  logContainer.createDiv({ attr: { id: 'errorLogEntries' } });
 }

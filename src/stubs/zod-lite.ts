@@ -21,10 +21,6 @@ export class ZodError extends Error {
     this.name = 'ZodError';
     this.issues = issues;
   }
-
-  get errors(): ZodIssue[] {
-    return this.issues;
-  }
 }
 
 export type SafeParseReturnType<T> =
@@ -158,22 +154,6 @@ export class ZodString extends ZodType<string> {
           origin: 'string',
           path: [...path],
           message: message ?? `Too small: expected string to have >=${length} characters`
-        });
-        return false;
-      }
-      return true;
-    });
-  }
-
-  max(length: number, message?: string): ZodString {
-    return this.withCheck((val, path, issues) => {
-      if (val.length > length) {
-        issues.push({
-          code: 'too_big',
-          maximum: length,
-          origin: 'string',
-          path: [...path],
-          message: message ?? `Too big: expected string to have <=${length} characters`
         });
         return false;
       }
@@ -626,18 +606,6 @@ export class ZodDiscriminatedUnion<
   }
 }
 
-export const NEVER = undefined as never;
-
-export const ZodIssueCode = {
-  custom: 'custom',
-  invalid_type: 'invalid_type',
-  invalid_value: 'invalid_value',
-  invalid_format: 'invalid_format',
-  invalid_union: 'invalid_union',
-  too_small: 'too_small',
-  too_big: 'too_big'
-} as const;
-
 export const string = () => new ZodString();
 export const url = (message?: string) => new ZodString().url(message);
 export const number = () => new ZodNumber();
@@ -659,8 +627,6 @@ export const discriminatedUnion = <
 export const z = {
   ZodError,
   ZodType,
-  ZodIssueCode,
-  NEVER,
   string,
   url,
   number,
@@ -678,5 +644,3 @@ export type infer<T extends ZodType<unknown>> = T['_output'];
 export namespace z {
   export type infer<T extends ZodType<unknown>> = T['_output'];
 }
-
-export default z;

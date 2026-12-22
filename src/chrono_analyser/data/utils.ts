@@ -51,11 +51,6 @@ export function getHourFromTimeStr(
   return null;
 }
 
-export function getDayOfWeekNumber(dayChar: string): number | undefined {
-  const mapping: { [key: string]: number } = { U: 0, M: 1, T: 2, W: 3, R: 4, F: 5, S: 6 };
-  return mapping[String(dayChar).trim().toUpperCase()];
-}
-
 export function calculateDuration(
   startTime: string | number | Date | null | undefined,
   endTime: string | number | Date | null | undefined,

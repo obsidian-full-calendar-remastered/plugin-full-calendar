@@ -5,7 +5,8 @@
  * @license See LICENSE.md
  */
 
-import { initializeI18n, i18n, t } from './i18n';
+import { initializeI18n, i18n, t, resolveI18nKey } from './i18n';
+import en from './locales/en.json';
 import { getLanguage } from 'obsidian';
 
 // Mock Obsidian App
@@ -151,6 +152,46 @@ describe('i18n Module', () => {
       // Test a key that doesn't exist - should return the key itself as fallback
       const result = t('nonexistent.key');
       expect(result).toBe('nonexistent.key');
+    });
+  });
+
+  describe('Numeric key indexing equivalence', () => {
+    it('resolves every en.json leaf and plural base key identically by numeric index', async () => {
+      const mockApp = createMockApp('en');
+      await initializeI18n(mockApp, 'full-calendar-remastered');
+
+      const keys = new Set<string>();
+      const walk = (node: Record<string, unknown>, prefix: string) => {
+        for (const k of Object.keys(node)) {
+          const p = prefix ? `${prefix}.${k}` : k;
+          const v = node[k];
+          if (v && typeof v === 'object' && !Array.isArray(v)) {
+            walk(v as Record<string, unknown>, p);
+          } else {
+            keys.add(p);
+            if (p.endsWith('_one')) keys.add(p.slice(0, -4));
+            else if (p.endsWith('_other')) keys.add(p.slice(0, -6));
+          }
+        }
+      };
+      walk(en, '');
+      const sorted = [...keys].sort();
+
+      for (let i = 0; i < sorted.length; i++) {
+        const strKey = sorted[i];
+        expect(resolveI18nKey(i)).toBe(strKey);
+        if (strKey === 'chrono.analyser.charts.foundIssues') {
+          expect(t(i, { count: 1 })).toBe(t(strKey, { count: 1 }));
+          expect(t(i, { count: 5 })).toBe(t(strKey, { count: 5 }));
+        } else {
+          expect(t(i)).toBe(t(strKey));
+        }
+      }
+
+      i18n.addResourceBundle('de', 'translation', { commands: { newEvent: 'Neues Ereignis' } });
+      await i18n.changeLanguage('de');
+      const idx = sorted.indexOf('commands.newEvent');
+      expect(t(idx)).toBe('Neues Ereignis');
     });
   });
 });

@@ -42,11 +42,7 @@
 
 .fc-event.ofc-ghost-event.ofc-ghost-update-dest {
   border-color: var(--color-orange, #e09145);
-  background-color: color-mix(
-    in srgb,
-    var(--color-orange, #e09145) 16%,
-    var(--background-primary)
-  );
+  background-color: color-mix(in srgb, var(--color-orange, #e09145) 16%, var(--background-primary));
 }
 
 .fc-event.ofc-ghost-event.ofc-ghost-unselected {

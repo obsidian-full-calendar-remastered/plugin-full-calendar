@@ -1,4 +1,9 @@
-import { classifyTimezone, normalizeTimezone, sanitizeTimezoneInput } from './timezoneUtils';
+import {
+  WINDOWS_TO_IANA,
+  classifyTimezone,
+  normalizeTimezone,
+  sanitizeTimezoneInput
+} from './timezoneUtils';
 
 describe('timezoneUtils', () => {
   describe('sanitizeTimezoneInput', () => {
@@ -112,6 +117,14 @@ describe('timezoneUtils', () => {
         });
       }
       expect(classifyTimezone('Europe/Vienna').kind).toBe('iana');
+    });
+
+    it('expands all 140 WINDOWS_TO_IANA entries cleanly', () => {
+      expect(Object.keys(WINDOWS_TO_IANA)).toHaveLength(140);
+      expect(WINDOWS_TO_IANA['Pacific Standard Time']).toBe('America/Los_Angeles');
+      expect(WINDOWS_TO_IANA['Pacific Standard Time (Mexico)']).toBe('America/Tijuana');
+      expect(WINDOWS_TO_IANA['Mauritius Standard Time']).toBe('Indian/Mauritius');
+      expect(WINDOWS_TO_IANA['UTC']).toBe('Etc/UTC');
     });
   });
 });

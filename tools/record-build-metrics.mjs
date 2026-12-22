@@ -1,18 +1,17 @@
-import fs from "node:fs";
-import path from "node:path";
-import { execSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const DEFAULT_DATA_REL_PATH = path.join("docs", "assets", "meta", "benchmarks.json");
-const DEFAULT_DOC_REL_PATH = path.join("docs", "architecture", "system", "build-metrics.md");
-const TABLE_START_MARKER = "<!-- BUILD_METRICS_TABLE:START -->";
-const TABLE_END_MARKER = "<!-- BUILD_METRICS_TABLE:END -->";
-const CHART_START_MARKER = "<!-- BUILD_METRICS_CHART:START -->";
-const CHART_END_MARKER = "<!-- BUILD_METRICS_CHART:END -->";
-const RUNTIME_CHART_START_MARKER = "<!-- RUNTIME_METRICS_CHART:START -->";
-const RUNTIME_CHART_END_MARKER = "<!-- RUNTIME_METRICS_CHART:END -->";
-const RUNTIME_START_MARKER = "<!-- RUNTIME_METRICS_TABLE:START -->";
-const RUNTIME_END_MARKER = "<!-- RUNTIME_METRICS_TABLE:END -->";
+const DEFAULT_DATA_REL_PATH = path.join('docs', 'assets', 'meta', 'benchmarks.json');
+const DEFAULT_DOC_REL_PATH = path.join('docs', 'architecture', 'system', 'build-metrics.md');
+const TABLE_START_MARKER = '<!-- BUILD_METRICS_TABLE:START -->';
+const TABLE_END_MARKER = '<!-- BUILD_METRICS_TABLE:END -->';
+const CHART_START_MARKER = '<!-- BUILD_METRICS_CHART:START -->';
+const CHART_END_MARKER = '<!-- BUILD_METRICS_CHART:END -->';
+const RUNTIME_CHART_START_MARKER = '<!-- RUNTIME_METRICS_CHART:START -->';
+const RUNTIME_CHART_END_MARKER = '<!-- RUNTIME_METRICS_CHART:END -->';
+const RUNTIME_START_MARKER = '<!-- RUNTIME_METRICS_TABLE:START -->';
+const RUNTIME_END_MARKER = '<!-- RUNTIME_METRICS_TABLE:END -->';
 
 /**
  * Formats a byte count into a human-readable string (KB or MB).
@@ -22,8 +21,8 @@ const RUNTIME_END_MARKER = "<!-- RUNTIME_METRICS_TABLE:END -->";
  * @returns {string}
  */
 export function formatBytes(bytes) {
-  if (typeof bytes !== "number" || !Number.isFinite(bytes)) {
-    return "—";
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes)) {
+    return '—';
   }
   if (bytes >= 1024 * 1024) {
     return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
@@ -39,33 +38,18 @@ export function formatBytes(bytes) {
  * @returns {number}
  */
 export function compareVersionsDesc(a, b) {
-  const partsA = String(a).split(".").map((n) => Number.parseInt(n, 10) || 0);
-  const partsB = String(b).split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const partsA = String(a)
+    .split('.')
+    .map(n => Number.parseInt(n, 10) || 0);
+  const partsB = String(b)
+    .split('.')
+    .map(n => Number.parseInt(n, 10) || 0);
   const maxLen = Math.max(partsA.length, partsB.length);
   for (let i = 0; i < maxLen; i += 1) {
     const diff = (partsB[i] ?? 0) - (partsA[i] ?? 0);
     if (diff !== 0) return diff;
   }
   return String(b).localeCompare(String(a));
-}
-
-/**
- * Returns the short git commit SHA for the current working directory, or null if unavailable.
- *
- * @param {string} rootDir
- * @returns {string | null}
- */
-function getShortCommitSha(rootDir) {
-  try {
-    return execSync("git rev-parse --short HEAD", {
-      cwd: rootDir,
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-      .toString("utf8")
-      .trim() || null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -78,13 +62,18 @@ export function loadBenchmarks(dataPath) {
   if (!fs.existsSync(dataPath)) {
     return { schemaVersion: 1, entries: {} };
   }
-  const parsed = JSON.parse(fs.readFileSync(dataPath, "utf8"));
-  if (!parsed || typeof parsed !== "object" || typeof parsed.entries !== "object" || parsed.entries === null) {
+  const parsed = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  if (
+    !parsed ||
+    typeof parsed !== 'object' ||
+    typeof parsed.entries !== 'object' ||
+    parsed.entries === null
+  ) {
     return { schemaVersion: 1, entries: {} };
   }
   return {
-    schemaVersion: typeof parsed.schemaVersion === "number" ? parsed.schemaVersion : 1,
-    entries: parsed.entries,
+    schemaVersion: typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 1,
+    entries: parsed.entries
   };
 }
 
@@ -95,8 +84,8 @@ export function loadBenchmarks(dataPath) {
  * @returns {string}
  */
 function formatCompactBuildCell(build) {
-  if (!build || typeof build.totalBytes !== "number") {
-    return "—";
+  if (!build || typeof build.totalBytes !== 'number') {
+    return '—';
   }
   const total = formatBytes(build.totalBytes);
   const js = formatBytes(build.mainJsBytes);
@@ -115,30 +104,30 @@ export function renderMetricsTable(data) {
   if (versions.length === 0) {
     return [
       TABLE_START_MARKER,
-      "",
-      "_No production builds recorded yet. Run `pnpm prod` or `pnpm prod:lean` to populate this table._",
-      "",
-      TABLE_END_MARKER,
-    ].join("\n");
+      '',
+      '_No production builds recorded yet. Run `pnpm prod` or `pnpm prod:lean` to populate this table._',
+      '',
+      TABLE_END_MARKER
+    ].join('\n');
   }
 
   const lines = [
     TABLE_START_MARKER,
-    "",
-    "| Version | Date | Prod Total | Lean Total |",
-    "| :--- | :---: | :---: | :---: |",
+    '',
+    '| Version | Date | Prod Total | Lean Total |',
+    '| :--- | :---: | :---: | :---: |'
   ];
 
   for (const version of versions) {
     const entry = data.entries[version] ?? {};
-    const dateStr = entry.date || "—";
+    const dateStr = entry.date || '—';
     lines.push(
       `| \`${version}\` | ${dateStr} | ${formatCompactBuildCell(entry.builds?.prod)} | ${formatCompactBuildCell(entry.builds?.lean)} |`
     );
   }
 
-  lines.push("", TABLE_END_MARKER);
-  return lines.join("\n");
+  lines.push('', TABLE_END_MARKER);
+  return lines.join('\n');
 }
 
 /**
@@ -148,8 +137,8 @@ export function renderMetricsTable(data) {
  * @returns {string}
  */
 function formatMs(ms) {
-  if (typeof ms !== "number" || !Number.isFinite(ms)) {
-    return "—";
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) {
+    return '—';
   }
   return `${ms.toFixed(1)} ms`;
 }
@@ -161,10 +150,10 @@ function formatMs(ms) {
  * @returns {string}
  */
 function formatHeapKb(kb) {
-  if (typeof kb !== "number" || !Number.isFinite(kb)) {
-    return "—";
+  if (typeof kb !== 'number' || !Number.isFinite(kb)) {
+    return '—';
   }
-  const sign = kb >= 0 ? "+" : "";
+  const sign = kb >= 0 ? '+' : '';
   return `${sign}${(kb / 1024).toFixed(2)} MB`;
 }
 
@@ -176,24 +165,27 @@ function formatHeapKb(kb) {
  */
 export function renderRuntimeTable(data) {
   const versions = Object.keys(data.entries)
-    .filter((v) => data.entries[v]?.runtime && (data.entries[v].runtime.prod || data.entries[v].runtime.lean))
+    .filter(
+      v =>
+        data.entries[v]?.runtime && (data.entries[v].runtime.prod || data.entries[v].runtime.lean)
+    )
     .sort(compareVersionsDesc);
 
   if (versions.length === 0) {
     return [
       RUNTIME_START_MARKER,
-      "",
-      "_No runtime benchmarks recorded yet. Run `pnpm benchmark` with `obsidian-bench-vault` open to populate this table._",
-      "",
-      RUNTIME_END_MARKER,
-    ].join("\n");
+      '',
+      '_No runtime benchmarks recorded yet. Run `pnpm benchmark` with `obsidian-bench-vault` open to populate this table._',
+      '',
+      RUNTIME_END_MARKER
+    ].join('\n');
   }
 
   const lines = [
     RUNTIME_START_MARKER,
-    "",
-    "| Version | Obsidian | Prod Load | Prod UI | Prod Heap (Load / UI) | Lean Load | Lean UI | Lean Heap (Load / UI) | Runs |",
-    "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    '',
+    '| Version | Obsidian | Prod Load | Prod UI | Prod Heap (Load / UI) | Lean Load | Lean UI | Lean Heap (Load / UI) | Runs |',
+    '| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |'
   ];
 
   for (const version of versions) {
@@ -202,23 +194,23 @@ export function renderRuntimeTable(data) {
     const lean = rt.lean;
     const envSource = prod ?? lean;
     const obsidianEnv = envSource?.obsidianVersion
-      ? `\`${envSource.obsidianVersion}\` (${envSource.platform || "unknown"})`
-      : envSource?.platform || "—";
+      ? `\`${envSource.obsidianVersion}\` (${envSource.platform || 'unknown'})`
+      : envSource?.platform || '—';
     const prodHeap = prod
       ? `${formatHeapKb(prod.pluginLoadHeapDeltaKb)} / ${formatHeapKb(prod.calendarUiHeapDeltaKb)}`
-      : "—";
+      : '—';
     const leanHeap = lean
       ? `${formatHeapKb(lean.pluginLoadHeapDeltaKb)} / ${formatHeapKb(lean.calendarUiHeapDeltaKb)}`
-      : "—";
-    const runs = prod?.runs ?? lean?.runs ?? "—";
+      : '—';
+    const runs = prod?.runs ?? lean?.runs ?? '—';
 
     lines.push(
       `| \`${version}\` | ${obsidianEnv} | ${formatMs(prod?.pluginLoadMs)} | ${formatMs(prod?.calendarUiMs)} | ${prodHeap} | ${formatMs(lean?.pluginLoadMs)} | ${formatMs(lean?.calendarUiMs)} | ${leanHeap} | ${runs} |`
     );
   }
 
-  lines.push("", RUNTIME_END_MARKER);
-  return lines.join("\n");
+  lines.push('', RUNTIME_END_MARKER);
+  return lines.join('\n');
 }
 
 /**
@@ -229,10 +221,10 @@ export function renderRuntimeTable(data) {
  */
 function escapeXml(s) {
   return String(s)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /**
@@ -258,17 +250,17 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
   const plotW = width - pad.left - pad.right;
   const plotH = height - pad.top - pad.bottom;
 
-  const xFor = (i) =>
+  const xFor = i =>
     labels.length <= 1 ? pad.left + plotW / 2 : pad.left + (i / (labels.length - 1)) * plotW;
-  const yFor = (v) => pad.top + plotH - (Math.max(0, Math.min(yMax, v)) / yMax) * plotH;
+  const yFor = v => pad.top + plotH - (Math.max(0, Math.min(yMax, v)) / yMax) * plotH;
 
   const parts = [
     `<div style="margin:1.25rem 0;border-radius:12px;border:1px solid var(--fc-border-subtle,rgba(128,128,140,0.22));background:var(--fc-bg-surface,transparent);padding:0.75rem 0.75rem 0.4rem;overflow-x:auto;">`,
-    `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${escapeXml(title)}" style="display:block;min-width:640px;font-family:var(--md-text-font-family,system-ui,-apple-system,sans-serif);">`,
+    `<svg viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${escapeXml(title)}" style="display:block;min-width:640px;font-family:var(--md-text-font-family,system-ui,-apple-system,sans-serif);">`
   ];
 
   // Optional area gradient for the primary series
-  const fillSeries = series.find((s) => s.fill);
+  const fillSeries = series.find(s => s.fill);
   if (fillSeries) {
     parts.push(
       `  <defs>`,
@@ -303,7 +295,7 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
     const y = yFor(val);
     const isBase = val === 0;
     parts.push(
-      `  <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" stroke="var(--md-default-fg-color--lightest,rgba(148,163,184,0.22))" stroke-width="${isBase ? "1.2" : "1"}"${isBase ? "" : ' stroke-dasharray="4 4"'}/>`,
+      `  <line x1="${pad.left}" y1="${y.toFixed(1)}" x2="${width - pad.right}" y2="${y.toFixed(1)}" stroke="var(--md-default-fg-color--lightest,rgba(148,163,184,0.22))" stroke-width="${isBase ? '1.2' : '1'}"${isBase ? '' : ' stroke-dasharray="4 4"'}/>`,
       `  <text x="${pad.left - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--md-default-fg-color--light,#94a3b8)" font-size="11.5">${escapeXml(formatTick(val))}</text>`
     );
   }
@@ -332,7 +324,9 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
   // Series area fills, polylines, and hoverable data points
   for (const s of series) {
     const pts = s.values
-      .map((v, i) => (typeof v === "number" && Number.isFinite(v) ? { i, v, x: xFor(i), y: yFor(v) } : null))
+      .map((v, i) =>
+        typeof v === 'number' && Number.isFinite(v) ? { i, v, x: xFor(i), y: yFor(v) } : null
+      )
       .filter(Boolean);
     if (pts.length === 0) continue;
 
@@ -340,15 +334,15 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
       const baseY = pad.top + plotH;
       const areaD =
         `M ${pts[0].x.toFixed(1)} ${baseY.toFixed(1)} ` +
-        pts.map((p) => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(" ") +
+        pts.map(p => `L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ') +
         ` L ${pts[pts.length - 1].x.toFixed(1)} ${baseY.toFixed(1)} Z`;
       parts.push(`  <path d="${areaD}" fill="url(#${escapeXml(idPrefix)}-grad)"/>`);
     }
 
     if (pts.length >= 2) {
       const lineD = pts
-        .map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-        .join(" ");
+        .map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+        .join(' ');
       parts.push(
         `  <path d="${lineD}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`
       );
@@ -363,7 +357,7 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
   }
 
   parts.push(`</svg>`, `</div>`);
-  return parts.join("\n");
+  return parts.join('\n');
 }
 
 /**
@@ -374,15 +368,15 @@ function buildSvgLineChart({ title, yLabel, labels, yMax, yStep, formatTick, ser
  * @returns {string}
  */
 export function renderSizeChart(data) {
-  const safeJson = JSON.stringify(data).replace(/</g, "\\u003c");
+  const safeJson = JSON.stringify(data).replace(/</g, '\\u003c');
   return [
     CHART_START_MARKER,
-    "",
+    '',
     `<div id="fcr-metrics-chart-app"></div>`,
     `<script type="application/json" id="fcr-metrics-data">${safeJson}</script>`,
-    "",
-    CHART_END_MARKER,
-  ].join("\n");
+    '',
+    CHART_END_MARKER
+  ].join('\n');
 }
 
 /**
@@ -394,63 +388,63 @@ export function renderSizeChart(data) {
 export function renderRuntimeChart(data) {
   const versionsAsc = Object.keys(data.entries)
     .filter(
-      (v) =>
-        typeof data.entries[v]?.runtime?.prod?.pluginLoadMs === "number" ||
-        typeof data.entries[v]?.runtime?.prod?.calendarUiMs === "number"
+      v =>
+        typeof data.entries[v]?.runtime?.prod?.pluginLoadMs === 'number' ||
+        typeof data.entries[v]?.runtime?.prod?.calendarUiMs === 'number'
     )
     .sort((a, b) => compareVersionsDesc(b, a));
 
   if (versionsAsc.length < 2) {
     return [
       RUNTIME_CHART_START_MARKER,
-      "",
-      "_Not enough recorded runtime benchmarks to render a chart yet._",
-      "",
-      RUNTIME_CHART_END_MARKER,
-    ].join("\n");
+      '',
+      '_Not enough recorded runtime benchmarks to render a chart yet._',
+      '',
+      RUNTIME_CHART_END_MARKER
+    ].join('\n');
   }
 
-  const loadVals = versionsAsc.map((v) =>
-    typeof data.entries[v]?.runtime?.prod?.pluginLoadMs === "number"
+  const loadVals = versionsAsc.map(v =>
+    typeof data.entries[v]?.runtime?.prod?.pluginLoadMs === 'number'
       ? data.entries[v].runtime.prod.pluginLoadMs
       : null
   );
-  const uiVals = versionsAsc.map((v) =>
-    typeof data.entries[v]?.runtime?.prod?.calendarUiMs === "number"
+  const uiVals = versionsAsc.map(v =>
+    typeof data.entries[v]?.runtime?.prod?.calendarUiMs === 'number'
       ? data.entries[v].runtime.prod.calendarUiMs
       : null
   );
-  const maxRaw = Math.max(...loadVals.filter((v) => v !== null), ...uiVals.filter((v) => v !== null));
+  const maxRaw = Math.max(...loadVals.filter(v => v !== null), ...uiVals.filter(v => v !== null));
   const yStep = maxRaw > 4000 ? 1000 : maxRaw > 1500 ? 500 : 250;
   const yMax = Math.ceil(maxRaw / yStep) * yStep;
 
   const svgHtml = buildSvgLineChart({
-    title: "Runtime Startup & Calendar UI Paint (Prod, ms)",
-    yLabel: "Time (ms)",
+    title: 'Runtime Startup & Calendar UI Paint (Prod, ms)',
+    yLabel: 'Time (ms)',
     labels: versionsAsc,
     yMax,
     yStep,
-    formatTick: (v) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}s` : `${v}`),
+    formatTick: v => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 === 0 ? 0 : 1)}s` : `${v}`),
     series: [
       {
-        name: "Prod Load",
-        color: "#8b5cf6",
+        name: 'Prod Load',
+        color: '#8b5cf6',
         fill: true,
         values: loadVals,
-        formatValue: (v) => `${v.toFixed(1)} ms`,
+        formatValue: v => `${v.toFixed(1)} ms`
       },
       {
-        name: "Prod Calendar UI",
-        color: "#10b981",
+        name: 'Prod Calendar UI',
+        color: '#10b981',
         fill: false,
         values: uiVals,
-        formatValue: (v) => `${v.toFixed(1)} ms`,
-      },
+        formatValue: v => `${v.toFixed(1)} ms`
+      }
     ],
-    idPrefix: "fcr-rt",
+    idPrefix: 'fcr-rt'
   });
 
-  return [RUNTIME_CHART_START_MARKER, "", svgHtml, "", RUNTIME_CHART_END_MARKER].join("\n");
+  return [RUNTIME_CHART_START_MARKER, '', svgHtml, '', RUNTIME_CHART_END_MARKER].join('\n');
 }
 
 /**
@@ -464,7 +458,7 @@ export function updateMetricsDoc(docPath, data) {
   if (!fs.existsSync(docPath)) {
     throw new Error(`Metrics documentation file not found: ${docPath}`);
   }
-  let updated = fs.readFileSync(docPath, "utf8");
+  let updated = fs.readFileSync(docPath, 'utf8');
   const startIdx = updated.indexOf(TABLE_START_MARKER);
   const endIdx = updated.indexOf(TABLE_END_MARKER);
   if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
@@ -473,9 +467,7 @@ export function updateMetricsDoc(docPath, data) {
     );
   }
   updated =
-    updated.slice(0, startIdx) +
-    tableBlock +
-    updated.slice(endIdx + TABLE_END_MARKER.length);
+    updated.slice(0, startIdx) + tableBlock + updated.slice(endIdx + TABLE_END_MARKER.length);
 
   const chartStartIdx = updated.indexOf(CHART_START_MARKER);
   const chartEndIdx = updated.indexOf(CHART_END_MARKER);
@@ -507,7 +499,7 @@ export function updateMetricsDoc(docPath, data) {
       updated.slice(rtEndIdx + RUNTIME_END_MARKER.length);
   }
 
-  fs.writeFileSync(docPath, updated, "utf8");
+  fs.writeFileSync(docPath, updated, 'utf8');
 }
 
 /**
@@ -521,24 +513,24 @@ export function recordBuildMetrics({
   variant,
   rootDir = process.cwd(),
   dataPath = path.join(rootDir, DEFAULT_DATA_REL_PATH),
-  docPath = path.join(rootDir, DEFAULT_DOC_REL_PATH),
+  docPath = path.join(rootDir, DEFAULT_DOC_REL_PATH)
 }) {
-  if (variant !== "prod" && variant !== "lean") {
+  if (variant !== 'prod' && variant !== 'lean') {
     throw new Error(`Invalid build variant "${variant}". Expected "prod" or "lean".`);
   }
 
-  const manifestPath = path.join(rootDir, "manifest-beta.json");
+  const manifestPath = path.join(rootDir, 'manifest-beta.json');
   if (!fs.existsSync(manifestPath)) {
     throw new Error(`manifest-beta.json not found at ${manifestPath}`);
   }
-  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
-  const version = String(manifest?.version || "").trim();
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const version = String(manifest?.version || '').trim();
   if (!version) {
-    throw new Error("manifest-beta.json is missing a valid version field.");
+    throw new Error('manifest-beta.json is missing a valid version field.');
   }
 
-  const mainJsPath = path.join(rootDir, "main.js");
-  const stylesCssPath = path.join(rootDir, "styles.css");
+  const mainJsPath = path.join(rootDir, 'main.js');
+  const stylesCssPath = path.join(rootDir, 'styles.css');
   if (!fs.existsSync(mainJsPath)) {
     throw new Error(`Build artifact not found: ${mainJsPath}`);
   }
@@ -549,20 +541,20 @@ export function recordBuildMetrics({
 
   const data = loadBenchmarks(dataPath);
   const existing = data.entries[version] ?? {};
-  const existingBuilds = existing.builds && typeof existing.builds === "object" ? existing.builds : {};
+  const existingBuilds =
+    existing.builds && typeof existing.builds === 'object' ? existing.builds : {};
 
   data.entries[version] = {
     date: new Date().toISOString().slice(0, 10),
-    commit: getShortCommitSha(rootDir) ?? existing.commit ?? null,
     builds: {
       ...existingBuilds,
       [variant]: {
         mainJsBytes,
         stylesCssBytes,
-        totalBytes,
-      },
+        totalBytes
+      }
     },
-    runtime: existing.runtime ?? null,
+    runtime: existing.runtime ?? null
   };
 
   // Sort keys descending so the JSON stays clean and diff-friendly.
@@ -573,7 +565,7 @@ export function recordBuildMetrics({
   data.entries = sortedEntries;
 
   fs.mkdirSync(path.dirname(dataPath), { recursive: true });
-  fs.writeFileSync(dataPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+  fs.writeFileSync(dataPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
   updateMetricsDoc(docPath, data);
 
   console.log(
@@ -586,11 +578,11 @@ function parseCliArgs(argv) {
   let variant = null;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--variant" && argv[i + 1]) {
+    if (arg === '--variant' && argv[i + 1]) {
       variant = argv[i + 1];
       i += 1;
-    } else if (arg.startsWith("--variant=")) {
-      variant = arg.slice("--variant=".length);
+    } else if (arg.startsWith('--variant=')) {
+      variant = arg.slice('--variant='.length);
     }
   }
   return { variant };
@@ -610,8 +602,8 @@ const isMainModule = (() => {
 
 if (isMainModule) {
   const { variant } = parseCliArgs(process.argv.slice(2));
-  if (variant !== "prod" && variant !== "lean") {
-    console.error("Usage: node tools/record-build-metrics.mjs --variant <prod|lean>");
+  if (variant !== 'prod' && variant !== 'lean') {
+    console.error('Usage: node tools/record-build-metrics.mjs --variant <prod|lean>');
     process.exit(1);
   }
   recordBuildMetrics({ variant });

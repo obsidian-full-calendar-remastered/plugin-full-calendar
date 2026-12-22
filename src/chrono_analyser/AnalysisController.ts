@@ -319,8 +319,6 @@ export class AnalysisController {
     isNewChartType: boolean,
     metric: 'duration' | 'count'
   ): void {
-    Plotter.renderErrorLog(this.rootEl, [], this.dataManager.getTotalRecordCount());
-
     if (this.dataManager.getTotalRecordCount() === 0) {
       this.uiService.hideMainContainers();
       Plotter.renderChartMessage(

@@ -15,80 +15,105 @@ declare const app: ObsidianApp;
  * Deterministic keys for storing secrets in Obsidian's SecretStorage.
  * Obsidian's SecretStorage requires lowercase alphanumeric IDs with optional dashes.
  */
+const sanitizeKeyPart = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, '-');
+
 const getSecretKey = {
-  googleRefreshToken: (accountId: string) =>
-    `fcr-gcal-ref-${accountId.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-  googleAccessToken: (accountId: string) =>
-    `fcr-gcal-acc-${accountId.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+  googleRefreshToken: (id: string) => `fcr-gcal-ref-${sanitizeKeyPart(id)}`,
+  googleAccessToken: (id: string) => `fcr-gcal-acc-${sanitizeKeyPart(id)}`,
   googleClientSecret: () => `fcr-gcal-custom-secret`,
-  microsoftRefreshToken: (accountId: string) =>
-    `fcr-ms-ref-${accountId.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-  microsoftAccessToken: (accountId: string) =>
-    `fcr-ms-acc-${accountId.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-  caldavPassword: (sourceId: string) =>
-    `fcr-caldav-pwd-${sourceId.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
+  microsoftRefreshToken: (id: string) => `fcr-ms-ref-${sanitizeKeyPart(id)}`,
+  microsoftAccessToken: (id: string) => `fcr-ms-acc-${sanitizeKeyPart(id)}`,
+  caldavPassword: (id: string) => `fcr-caldav-pwd-${sanitizeKeyPart(id)}`,
   githubToken: () => `fcr-github-token`,
   agentApiKey: () => `fcr-agent-api-key`
 };
 
+interface LegacySlot<T = string | null> {
+  read: () => T | undefined;
+  write: (val: T) => void;
+  cleared: T;
+}
+
+const findGoogleAccount = (id: string) =>
+  PluginState.getSettings().googleAccounts.find(a => a.id === id);
+const findMicrosoftAccount = (id: string) =>
+  PluginState.getSettings().microsoftAccounts.find(a => a.id === id);
+const findCalDAVSource = (id: string) => {
+  const s = PluginState.getSettings().calendarSources.find(c => c.id === id);
+  return s && (s.type === 'caldav' || s.type === 'caldavtasks') ? s : undefined;
+};
+
 export class CredentialStore {
-  /**
-   * Helper to check if the Obsidian SecretStorage API is supported in the current environment.
-   */
   static isSecretStorageSupported(): boolean {
     return typeof app !== 'undefined' && !!app.secretStorage;
   }
 
-  /**
-   * Checks if we should bypass SecretStorage and use legacy plaintext storage in data.json.
-   */
   private static useLegacy(): boolean {
     try {
       return PluginState.getSettings().useLegacyPlaintextCredentials;
     } catch {
-      return false; // Safely default to secure if settings aren't loaded yet
+      return false;
     }
   }
 
-  // ==========================================================================
-  // GOOGLE ACCOUNTS
-  // ==========================================================================
-
-  static getGoogleRefreshToken(accountId: string): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
+  private static getSlot(
+    secretKey: string,
+    legacy: LegacySlot,
+    fallbackLegacyOnEmptySecret = false
+  ): string | null {
+    const readLegacy = () => {
       try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        return acc?.refreshToken ?? null;
+        return legacy.read() ?? null;
       } catch {
         return null;
       }
+    };
+    if (this.useLegacy() || !this.isSecretStorageSupported()) {
+      return readLegacy();
     }
-    const secret = app.secretStorage?.getSecret(getSecretKey.googleRefreshToken(accountId));
-    return secret && secret !== '' ? secret : null;
+    const secret = app.secretStorage?.getSecret(secretKey);
+    if (secret && secret !== '') {
+      return secret;
+    }
+    return fallbackLegacyOnEmptySecret ? readLegacy() : null;
+  }
+
+  private static setSlot(secretKey: string, value: string | null, legacy: LegacySlot): void {
+    const writeLegacy = (val: string | null) => {
+      try {
+        legacy.write(val);
+      } catch {
+        /* ignore */
+      }
+    };
+    if (this.useLegacy() || !this.isSecretStorageSupported()) {
+      writeLegacy(value);
+      return;
+    }
+    app.secretStorage?.setSecret(secretKey, value ?? '');
+    writeLegacy(legacy.cleared);
+  }
+
+  static getGoogleRefreshToken(accountId: string): string | null {
+    return this.getSlot(getSecretKey.googleRefreshToken(accountId), {
+      read: () => findGoogleAccount(accountId)?.refreshToken ?? null,
+      write: v => {
+        const acc = findGoogleAccount(accountId);
+        if (acc) acc.refreshToken = v;
+      },
+      cleared: null
+    });
   }
 
   static setGoogleRefreshToken(accountId: string, token: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.refreshToken = token;
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.googleRefreshToken(accountId), token ?? '');
-      // Clear from settings
-      try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.refreshToken = null;
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.googleRefreshToken(accountId), token, {
+      read: () => findGoogleAccount(accountId)?.refreshToken ?? null,
+      write: v => {
+        const acc = findGoogleAccount(accountId);
+        if (acc) acc.refreshToken = v;
+      },
+      cleared: null
+    });
   }
 
   static hasGoogleRefreshToken(accountId: string): boolean {
@@ -96,114 +121,69 @@ export class CredentialStore {
   }
 
   static getGoogleAccessToken(accountId: string): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        return acc?.accessToken ?? null;
-      } catch {
-        return null;
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.googleAccessToken(accountId));
-    return secret && secret !== '' ? secret : null;
+    return this.getSlot(getSecretKey.googleAccessToken(accountId), {
+      read: () => findGoogleAccount(accountId)?.accessToken ?? null,
+      write: v => {
+        const acc = findGoogleAccount(accountId);
+        if (acc) acc.accessToken = v;
+      },
+      cleared: null
+    });
   }
 
   static setGoogleAccessToken(accountId: string, token: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.accessToken = token;
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.googleAccessToken(accountId), token ?? '');
-      // Clear from settings
-      try {
-        const acc = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.accessToken = null;
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.googleAccessToken(accountId), token, {
+      read: () => findGoogleAccount(accountId)?.accessToken ?? null,
+      write: v => {
+        const acc = findGoogleAccount(accountId);
+        if (acc) acc.accessToken = v;
+      },
+      cleared: null
+    });
   }
 
-  // ==========================================================================
-  // GOOGLE CUSTOM CLIENT SECRET
-  // ==========================================================================
-
   static getGoogleClientSecret(): string {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        return PluginState.getSettings().googleClientSecret || '';
-      } catch {
-        return '';
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.googleClientSecret());
-    return secret || '';
+    return (
+      this.getSlot(getSecretKey.googleClientSecret(), {
+        read: () => PluginState.getSettings().googleClientSecret || '',
+        write: v => {
+          PluginState.getSettings().googleClientSecret = v ?? '';
+        },
+        cleared: ''
+      }) || ''
+    );
   }
 
   static setGoogleClientSecret(secret: string): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        PluginState.getSettings().googleClientSecret = secret;
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.googleClientSecret(), secret);
-      try {
-        PluginState.getSettings().googleClientSecret = '';
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.googleClientSecret(), secret, {
+      read: () => PluginState.getSettings().googleClientSecret || '',
+      write: v => {
+        PluginState.getSettings().googleClientSecret = v ?? '';
+      },
+      cleared: ''
+    });
   }
 
-  // ==========================================================================
-  // MICROSOFT ACCOUNTS
-  // ==========================================================================
-
   static getMicrosoftRefreshToken(accountId: string): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        return acc?.refreshToken ?? null;
-      } catch {
-        return null;
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.microsoftRefreshToken(accountId));
-    return secret && secret !== '' ? secret : null;
+    return this.getSlot(getSecretKey.microsoftRefreshToken(accountId), {
+      read: () => findMicrosoftAccount(accountId)?.refreshToken ?? null,
+      write: v => {
+        const acc = findMicrosoftAccount(accountId);
+        if (acc) acc.refreshToken = v;
+      },
+      cleared: null
+    });
   }
 
   static setMicrosoftRefreshToken(accountId: string, token: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.refreshToken = token;
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.microsoftRefreshToken(accountId), token ?? '');
-      // Clear from settings
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.refreshToken = null;
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.microsoftRefreshToken(accountId), token, {
+      read: () => findMicrosoftAccount(accountId)?.refreshToken ?? null,
+      write: v => {
+        const acc = findMicrosoftAccount(accountId);
+        if (acc) acc.refreshToken = v;
+      },
+      cleared: null
+    });
   }
 
   static hasMicrosoftRefreshToken(accountId: string): boolean {
@@ -211,161 +191,99 @@ export class CredentialStore {
   }
 
   static getMicrosoftAccessToken(accountId: string): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        return acc?.accessToken ?? null;
-      } catch {
-        return null;
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.microsoftAccessToken(accountId));
-    return secret && secret !== '' ? secret : null;
+    return this.getSlot(getSecretKey.microsoftAccessToken(accountId), {
+      read: () => findMicrosoftAccount(accountId)?.accessToken ?? null,
+      write: v => {
+        const acc = findMicrosoftAccount(accountId);
+        if (acc) acc.accessToken = v;
+      },
+      cleared: null
+    });
   }
 
   static setMicrosoftAccessToken(accountId: string, token: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.accessToken = token;
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.microsoftAccessToken(accountId), token ?? '');
-      // Clear from settings
-      try {
-        const acc = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
-        if (acc) {
-          acc.accessToken = null;
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.microsoftAccessToken(accountId), token, {
+      read: () => findMicrosoftAccount(accountId)?.accessToken ?? null,
+      write: v => {
+        const acc = findMicrosoftAccount(accountId);
+        if (acc) acc.accessToken = v;
+      },
+      cleared: null
+    });
   }
 
-  // ==========================================================================
-  // CALDAV PASSWORDS
-  // ==========================================================================
-
   static getCalDAVPassword(sourceId: string): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const source = PluginState.getSettings().calendarSources.find(s => s.id === sourceId);
-        if (source && (source.type === 'caldav' || source.type === 'caldavtasks')) {
-          return source.password ?? null;
-        }
-      } catch {
-        /* ignore */
-      }
-      return null;
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.caldavPassword(sourceId));
-    return secret && secret !== '' ? secret : null;
+    return this.getSlot(getSecretKey.caldavPassword(sourceId), {
+      read: () => findCalDAVSource(sourceId)?.password ?? null,
+      write: v => {
+        const s = findCalDAVSource(sourceId);
+        if (s) s.password = v ?? '';
+      },
+      cleared: ''
+    });
   }
 
   static setCalDAVPassword(sourceId: string, password: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const source = PluginState.getSettings().calendarSources.find(s => s.id === sourceId);
-        if (source && (source.type === 'caldav' || source.type === 'caldavtasks')) {
-          source.password = password ?? '';
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.caldavPassword(sourceId), password ?? '');
-      // Clear from settings
-      try {
-        const source = PluginState.getSettings().calendarSources.find(s => s.id === sourceId);
-        if (source && (source.type === 'caldav' || source.type === 'caldavtasks')) {
-          source.password = '';
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.caldavPassword(sourceId), password, {
+      read: () => findCalDAVSource(sourceId)?.password ?? null,
+      write: v => {
+        const s = findCalDAVSource(sourceId);
+        if (s) s.password = v ?? '';
+      },
+      cleared: ''
+    });
   }
 
-  // ==========================================================================
-  // GITHUB TOKEN
-  // ==========================================================================
-
   static getGitHubToken(): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        return PluginState.getSettings().githubToken ?? null;
-      } catch {
-        return null;
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.githubToken());
-    return secret && secret !== '' ? secret : null;
+    return this.getSlot(getSecretKey.githubToken(), {
+      read: () => PluginState.getSettings().githubToken ?? null,
+      write: v => {
+        PluginState.getSettings().githubToken = v;
+      },
+      cleared: null
+    });
   }
 
   static setGitHubToken(token: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        PluginState.getSettings().githubToken = token;
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.githubToken(), token ?? '');
-      // Clear from settings
-      try {
-        PluginState.getSettings().githubToken = null;
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.githubToken(), token, {
+      read: () => PluginState.getSettings().githubToken ?? null,
+      write: v => {
+        PluginState.getSettings().githubToken = v;
+      },
+      cleared: null
+    });
   }
 
   static hasGitHubToken(): boolean {
     return !!this.getGitHubToken();
   }
 
-  // ==========================================================================
-  // AGENT API KEY (BYOK)
-  // ==========================================================================
-
   static getAgentApiKey(): string | null {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        return PluginState.getSettings().agent?.apiKey ?? null;
-      } catch {
-        return null;
-      }
-    }
-    const secret = app.secretStorage?.getSecret(getSecretKey.agentApiKey());
-    return secret && secret !== '' ? secret : PluginState.getSettings().agent?.apiKey || null;
+    return (
+      this.getSlot(
+        getSecretKey.agentApiKey(),
+        {
+          read: () => PluginState.getSettings().agent?.apiKey ?? null,
+          write: v => {
+            const agent = PluginState.getSettings().agent;
+            if (agent) agent.apiKey = v ?? '';
+          },
+          cleared: ''
+        },
+        true
+      ) || null
+    );
   }
 
   static setAgentApiKey(apiKey: string | null): void {
-    if (this.useLegacy() || !this.isSecretStorageSupported()) {
-      try {
-        const settings = PluginState.getSettings();
-        if (settings.agent) {
-          settings.agent.apiKey = apiKey ?? '';
-        }
-      } catch {
-        /* ignore */
-      }
-    } else {
-      app.secretStorage?.setSecret(getSecretKey.agentApiKey(), apiKey ?? '');
-      try {
-        const settings = PluginState.getSettings();
-        if (settings.agent) {
-          settings.agent.apiKey = '';
-        }
-      } catch {
-        /* ignore */
-      }
-    }
+    this.setSlot(getSecretKey.agentApiKey(), apiKey, {
+      read: () => PluginState.getSettings().agent?.apiKey ?? null,
+      write: v => {
+        const agent = PluginState.getSettings().agent;
+        if (agent) agent.apiKey = v ?? '';
+      },
+      cleared: ''
+    });
   }
 
   static hasAgentApiKey(): boolean {

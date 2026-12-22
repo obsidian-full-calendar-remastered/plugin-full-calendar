@@ -47,7 +47,6 @@
         "saveAndClose": "保存并关闭",
         "discard": "放弃更改"
       },
-      "folderSelectPlaceholder": "选择一个包含时间追踪文件的文件夹...",
       "errors": {
         "groupExists": "组名称\"{{name}}\"已存在。"
       },
@@ -137,10 +136,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 处理日志与问题",
-        "noIssues": "未发现问题。"
-      },
       "demo": {
         "title": "演示模式",
         "description": "您正在查看 ChronoAnalyser 的示例数据。配置您自己的分析组以永久切换到实时数据。",
@@ -159,13 +154,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -2551,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

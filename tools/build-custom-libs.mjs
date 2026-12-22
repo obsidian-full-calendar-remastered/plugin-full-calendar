@@ -31,43 +31,97 @@ async function buildCustomDateHolidays() {
 
   const rawDhJs = fs.readFileSync(path.join(dhDir, 'src/data.js'), 'utf8');
   const fullData = JSON.parse(rawDhJs.slice(rawDhJs.indexOf('{')).replace(/;\s*$/, ''));
+  delete fullData.version;
+  delete fullData.license;
 
-  const usedPrimaryLangs = new Set(['en']);
-  function collectPrimaryLangs(node) {
-    if (!node || typeof node !== 'object') return;
-    if (Array.isArray(node.langs)) {
-      for (const l of node.langs) usedPrimaryLangs.add(l);
+  // Determine the exact winning language(s) for every (country, state, region) node
+  // by running unpruned date-holidays at build time, including _days inheritance.
+  const RealHolidays = dhReq(dhDir);
+  const neededLangsByNode = new Map();
+  const allUsedLangs = new Set(['en']);
+
+  function resolveRefTarget(ref) {
+    const parts = Array.isArray(ref) ? ref : String(ref).split('.');
+    let cur = fullData.holidays[parts[0]];
+    let key = parts[0];
+    if (parts[1] && cur?.states?.[parts[1]]) {
+      cur = cur.states[parts[1]];
+      key += '.' + parts[1];
+      if (parts[2] && cur?.regions?.[parts[2]]) {
+        cur = cur.regions[parts[2]];
+        key += '.' + parts[2];
+      }
     }
-    for (const k of ['states', 'regions']) {
-      if (node[k] && typeof node[k] === 'object') {
-        for (const child of Object.values(node[k])) collectPrimaryLangs(child);
+    return key;
+  }
+
+  function addLang(pathKey, lang) {
+    if (!lang) return;
+    let s = neededLangsByNode.get(pathKey);
+    if (!s) {
+      s = new Set();
+      neededLangsByNode.set(pathKey, s);
+    }
+    s.add(lang);
+    allUsedLangs.add(lang);
+  }
+
+  for (const [cc, cNode] of Object.entries(fullData.holidays)) {
+    for (const langC of new RealHolidays(cc).getLanguages()) {
+      addLang(cc, langC);
+      if (cNode._days) addLang(resolveRefTarget(cNode._days), langC);
+    }
+
+    if (cNode.states) {
+      for (const [st, sNode] of Object.entries(cNode.states)) {
+        const stKey = `${cc}.${st}`;
+        for (const langS of new RealHolidays(cc, st).getLanguages()) {
+          addLang(stKey, langS);
+          addLang(cc, langS);
+          if (cNode._days) addLang(resolveRefTarget(cNode._days), langS);
+          if (sNode._days) addLang(resolveRefTarget(sNode._days), langS);
+        }
+
+        if (sNode.regions) {
+          for (const [rg, rNode] of Object.entries(sNode.regions)) {
+            const rgKey = `${cc}.${st}.${rg}`;
+            for (const langR of new RealHolidays(cc, st, rg).getLanguages()) {
+              addLang(rgKey, langR);
+              addLang(stKey, langR);
+              addLang(cc, langR);
+              if (cNode._days) addLang(resolveRefTarget(cNode._days), langR);
+              if (sNode._days) addLang(resolveRefTarget(sNode._days), langR);
+              if (rNode._days) addLang(resolveRefTarget(rNode._days), langR);
+            }
+          }
+        }
       }
     }
   }
-  for (const countryObj of Object.values(fullData.holidays)) {
-    collectPrimaryLangs(countryObj);
-  }
 
+  // Fix: fullData.names entries have shape { name: { en: '...', ... } }
   for (const [key, transObj] of Object.entries(fullData.names)) {
-    if (transObj && typeof transObj === 'object') {
+    const nameMap = transObj?.name;
+    if (nameMap && typeof nameMap === 'object') {
       const next = {};
-      for (const l of Object.keys(transObj)) {
-        if (usedPrimaryLangs.has(l)) next[l] = transObj[l];
+      for (const l of Object.keys(nameMap)) {
+        if (allUsedLangs.has(l)) next[l] = nameMap[l];
       }
       if (Object.keys(next).length === 0) {
-        const firstKey = Object.keys(transObj)[0];
-        if (firstKey) next[firstKey] = transObj[firstKey];
+        const fk = Object.keys(nameMap)[0];
+        if (fk) next[fk] = nameMap[fk];
       }
-      fullData.names[key] = next;
+      transObj.name = next;
     }
   }
 
-  function pruneHolidayNode(node, activeLangs = ['en']) {
+  function pruneHolidayNode(node, pathKey) {
     if (!node || typeof node !== 'object') return;
-    const nodeLangs =
-      Array.isArray(node.langs) && node.langs.length > 0
-        ? [...new Set([...node.langs, ...activeLangs, 'en'])]
-        : activeLangs;
+    const nodeLangs = [...(neededLangsByNode.get(pathKey) || ['en'])];
+
+    if (Array.isArray(node.zones) && node.zones.length > 1) node.zones = [node.zones[0]];
+    delete node.dayoff;
+    delete node.sources;
 
     if (node.names && typeof node.names === 'object') {
       const keptNames = {};
@@ -78,7 +132,6 @@ async function buildCustomDateHolidays() {
       }
       node.names = keptNames;
     }
-    delete node.sources;
 
     if (node.days && typeof node.days === 'object') {
       for (const ruleVal of Object.values(node.days)) {
@@ -90,7 +143,8 @@ async function buildCustomDateHolidays() {
               if (ruleVal.name[l] !== undefined) nextName[l] = ruleVal.name[l];
             }
             if (Object.keys(nextName).length === 0) {
-              const fk = Object.keys(ruleVal.name)[0];
+              const matchGlobal = Object.keys(ruleVal.name).find(k => fullData.names[k]);
+              const fk = matchGlobal || Object.keys(ruleVal.name)[0];
               if (fk) nextName[fk] = ruleVal.name[fk];
             }
             ruleVal.name = nextName;
@@ -99,43 +153,20 @@ async function buildCustomDateHolidays() {
       }
     }
 
-    for (const k of ['states', 'regions']) {
-      if (node[k] && typeof node[k] === 'object') {
-        for (const child of Object.values(node[k])) pruneHolidayNode(child, nodeLangs);
+    if (node.states && typeof node.states === 'object') {
+      for (const [st, child] of Object.entries(node.states)) {
+        pruneHolidayNode(child, `${pathKey}.${st}`);
       }
     }
-  }
-  // Propagate languages from countries/nodes that inherit rules via `_days` (e.g. PR -> US)
-  const inheritedLangsByTarget = new Map();
-  function collectInheritedRefs(node, currentLangs = ['en']) {
-    if (!node || typeof node !== 'object') return;
-    const nodeLangs =
-      Array.isArray(node.langs) && node.langs.length > 0
-        ? [...new Set([...node.langs, ...currentLangs])]
-        : currentLangs;
-    if (node._days) {
-      const refCountry = Array.isArray(node._days)
-        ? node._days[0]
-        : String(node._days).split('.')[0];
-      if (refCountry) {
-        const set = inheritedLangsByTarget.get(refCountry) || new Set();
-        nodeLangs.forEach(l => set.add(l));
-        inheritedLangsByTarget.set(refCountry, set);
+    if (node.regions && typeof node.regions === 'object') {
+      for (const [rg, child] of Object.entries(node.regions)) {
+        pruneHolidayNode(child, `${pathKey}.${rg}`);
       }
     }
-    for (const k of ['states', 'regions']) {
-      if (node[k] && typeof node[k] === 'object') {
-        for (const child of Object.values(node[k])) collectInheritedRefs(child, nodeLangs);
-      }
-    }
-  }
-  for (const countryObj of Object.values(fullData.holidays)) {
-    collectInheritedRefs(countryObj, ['en']);
   }
 
   for (const [cc, countryObj] of Object.entries(fullData.holidays)) {
-    const extraLangs = inheritedLangsByTarget.get(cc) ? [...inheritedLangsByTarget.get(cc)] : [];
-    pruneHolidayNode(countryObj, [...new Set(['en', ...extraLangs])]);
+    pruneHolidayNode(countryObj, cc);
   }
 
   // Prune VSOP87B Earth orbital harmonic terms below 1e-5 rad (~2 arcsec, zero calendar date impact)
@@ -173,7 +204,7 @@ async function buildCustomDateHolidays() {
     vsop: prunedVsop,
     hebrew: hebrewMod.calendar,
     hijri: hijriMod.calendar,
-    deltat: deltatMod.default,
+    deltat: deltatMod.default
   }).replace(/\u2019/g, "'");
   const deflatedPacked = zlib.deflateRawSync(Buffer.from(packedJson, 'utf8'), { level: 9 });
   const b91Payload = encodeBase91(deflatedPacked);
@@ -189,21 +220,20 @@ async function buildCustomDateHolidays() {
     alias: {
       'moment-timezone': path.resolve(rootDir, 'src/stubs/moment-timezone-shim.ts')
     },
-    external: ['obsidian'],
+    external: ['obsidian', '../src/utils/inflateRaw'],
     outfile: outPath,
     plugins: [
       {
         name: 'prune-date-holidays',
         setup(b) {
-          const inflatePath = path.resolve(rootDir, 'src/utils/inflateRaw.ts').replace(/\\/g, '/');
           b.onResolve({ filter: /^virtual:dh-packed$/ }, () => ({
             path: 'virtual:dh-packed',
-            namespace: 'dh-packed',
+            namespace: 'dh-packed'
           }));
           b.onLoad({ filter: /.*/, namespace: 'dh-packed' }, () => ({
-            contents: `import { inflateBase91Json } from ${JSON.stringify(inflatePath)};\nconst packed = inflateBase91Json(${JSON.stringify(b91Payload)});\nexport default packed;`,
+            contents: `const { inflateBase91Json } = require("../src/utils/inflateRaw");\nconst packed = inflateBase91Json(${JSON.stringify(b91Payload)});\nexport default packed;`,
             loader: 'js',
-            resolveDir: rootDir,
+            resolveDir: rootDir
           }));
           b.onLoad({ filter: /date-holidays[\\/]src[\\/]data\.js$/ }, () => ({
             contents: `import packed from 'virtual:dh-packed'; export const data = packed.data;`,
@@ -217,18 +247,46 @@ async function buildCustomDateHolidays() {
               };
             }
           });
-          b.onLoad({ filter: /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hebrew-calendar\.(js|cjs)$/ }, () => ({
-            contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hebrew;`,
-            loader: 'js'
-          }));
-          b.onLoad({ filter: /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hijri-calendar\.(js|cjs)$/ }, () => ({
-            contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hijri;`,
-            loader: 'js'
-          }));
+          b.onLoad(
+            {
+              filter:
+                /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hebrew-calendar\.(js|cjs)$/
+            },
+            () => ({
+              contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hebrew;`,
+              loader: 'js'
+            })
+          );
+          b.onLoad(
+            {
+              filter:
+                /date-holidays-parser[\\/](src|lib)[\\/]internal[\\/]hijri-calendar\.(js|cjs)$/
+            },
+            () => ({
+              contents: `import packed from 'virtual:dh-packed'; export const calendar = packed.hijri;`,
+              loader: 'js'
+            })
+          );
           b.onLoad({ filter: /astronomia[\\/]data[\\/]deltat\.js$/ }, () => ({
             contents: `import packed from 'virtual:dh-packed'; export default packed.deltat;`,
             loader: 'js'
           }));
+          b.onLoad({ filter: /date-holidays-parser[\\/]src[\\/]utils\.js$/ }, args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            const replaced = raw.replace("import deepmerge from 'deepmerge'", '').replace(
+              'export const merge = (...args) => deepmerge.all(args)',
+              `const isPlain = v => v && typeof v === 'object' && !Array.isArray(v);
+const mergeTwo = (t, s) => {
+  const out = { ...t };
+  for (const k of Object.keys(s)) {
+    out[k] = isPlain(out[k]) && isPlain(s[k]) ? mergeTwo(out[k], s[k]) : s[k];
+  }
+  return out;
+};
+export const merge = (...args) => args.reduce((acc, cur) => (cur ? mergeTwo(acc, cur) : acc), {});`
+            );
+            return { contents: replaced, loader: 'js' };
+          });
           b.onLoad({ filter: /astronomia[\\/]src[\\/]index\.js$/ }, () => ({
             contents: `
               export { default as base } from './base.js';
@@ -311,22 +369,25 @@ async function buildCustomPlotly() {
   const plPkgPath = fs.realpathSync(path.join(rootDir, 'node_modules/plotly.js/package.json'));
   const plDir = path.dirname(plPkgPath);
   const plReq = createRequire(plPkgPath);
-  const d3HierEsm = path.join(
-    path.dirname(plReq.resolve('d3-hierarchy/package.json')),
-    'src/index.js'
-  );
+  const d3HierDir = path.dirname(plReq.resolve('d3-hierarchy/package.json'));
 
   const customPlotlyEntry = `
 const Registry = require('./registry');
-const register = exports.register = Registry.register;
-exports.version = require('./version').version;
+const register = Registry.register;
 require('../build/plotcss');
 
-const plotApi = require('./plot_api');
-for (const name of Object.keys(plotApi)) {
-  if (name.charAt(0) !== '_') exports[name] = plotApi[name];
+const plotApi = require('./plot_api/plot_api');
+const internalApi = ['_doPlot', 'relayout', 'redraw', '_guiRelayout', '_guiRestyle', '_guiUpdate', '_storeDirectGUIEdit', 'animate'];
+for (const name of internalApi) {
   register({ moduleType: 'apiMethod', name, fn: plotApi[name] });
 }
+register({ moduleType: 'apiMethod', name: 'downloadImage', fn: require('./snapshot/download') });
+
+exports.newPlot = plotApi.newPlot;
+exports.react = plotApi.react;
+exports.purge = plotApi.purge;
+exports.relayout = plotApi.relayout;
+exports.redraw = plotApi.redraw;
 
 register([
   require('./traces/scatter'),
@@ -365,17 +426,8 @@ register([
   require('./locale-en-us'),
 ]);
 
-exports.Icons = require('./fonts/ploticon');
-const Fx = require('./components/fx');
 const Plots = require('./plots/plots');
 exports.Plots = { resize: Plots.resize };
-exports.Fx = {
-  hover: Fx.hover,
-  unhover: Fx.unhover,
-  loneHover: Fx.loneHover,
-  loneUnhover: Fx.loneUnhover,
-};
-exports.Snapshot = require('./snapshot');
 `;
 
   const outPath = path.join(vendorDir, 'plotly-custom.min.js');
@@ -393,14 +445,79 @@ exports.Snapshot = require('./snapshot');
     define: {
       'define.amd': 'false'
     },
-    alias: {
-      'd3-hierarchy': d3HierEsm
-    },
     outfile: outPath,
     plugins: [
       {
         name: 'prune-plotly-internals',
         setup(b) {
+          b.onResolve({ filter: /^d3-hierarchy$/ }, () => ({
+            path: 'virtual:d3-hierarchy',
+            namespace: 'plotly-shims'
+          }));
+          b.onResolve({ filter: /^d3-interpolate$/ }, () => ({
+            path: 'virtual:d3-interpolate',
+            namespace: 'plotly-shims'
+          }));
+          b.onResolve({ filter: /^events$/ }, () => ({
+            path: 'virtual:events',
+            namespace: 'plotly-shims'
+          }));
+          b.onResolve({ filter: /^base64-arraybuffer$/ }, () => ({
+            path: 'virtual:base64-arraybuffer',
+            namespace: 'plotly-shims'
+          }));
+          b.onLoad({ filter: /^virtual:d3-hierarchy$/, namespace: 'plotly-shims' }, () => ({
+            contents: `
+              export { default as hierarchy } from ${JSON.stringify(path.join(d3HierDir, 'src/hierarchy/index.js'))};
+              export { default as stratify } from ${JSON.stringify(path.join(d3HierDir, 'src/stratify.js'))};
+              export { default as partition } from ${JSON.stringify(path.join(d3HierDir, 'src/partition.js'))};
+            `,
+            loader: 'js',
+            resolveDir: d3HierDir
+          }));
+          b.onLoad({ filter: /^virtual:d3-interpolate$/, namespace: 'plotly-shims' }, () => ({
+            contents: `
+              function interpolate(a, b) {
+                if (typeof b === 'number') {
+                  const na = +a;
+                  return t => na + (b - na) * t;
+                }
+                const fns = {};
+                for (const k in b) fns[k] = interpolate(a[k], b[k]);
+                return t => {
+                  const out = {};
+                  for (const k in fns) out[k] = fns[k](t);
+                  return out;
+                };
+              }
+              module.exports = { interpolate };
+            `,
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /^virtual:events$/, namespace: 'plotly-shims' }, () => ({
+            contents: `
+              class EventEmitter {
+                constructor() { this._events = Object.create(null); }
+                setMaxListeners() { return this; }
+                on(e, fn) { (this._events[e] || (this._events[e] = [])).push(fn); return this; }
+                addListener(e, fn) { return this.on(e, fn); }
+                once(e, fn) { const w = (...a) => { this.off(e, w); fn.apply(this, a); }; w._fn = fn; return this.on(e, w); }
+                off(e, fn) { const l = this._events[e]; if (l) this._events[e] = l.filter(x => x !== fn && x._fn !== fn); return this; }
+                removeListener(e, fn) { return this.off(e, fn); }
+                removeAllListeners(e) { if (e) delete this._events[e]; else this._events = Object.create(null); return this; }
+                listeners(e) { return (this._events[e] || []).slice(); }
+                listenerCount(e) { return (this._events[e] || []).length; }
+                emit(e, ...args) { const l = this._events[e]; if (!l || !l.length) return false; for (const fn of l.slice()) fn.apply(this, args); return true; }
+              }
+              EventEmitter.EventEmitter = EventEmitter;
+              module.exports = EventEmitter;
+            `,
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /^virtual:base64-arraybuffer$/, namespace: 'plotly-shims' }, () => ({
+            contents: 'module.exports = { decode: () => new ArrayBuffer(0) };',
+            loader: 'js'
+          }));
           b.onLoad({ filter: /\.css$/ }, () => ({ contents: '', loader: 'js' }));
           b.onLoad({ filter: /components[\\/]shapes[\\/]handle_outline\.js$/ }, () => ({
             contents:
@@ -431,10 +548,97 @@ exports.Snapshot = require('./snapshot');
               'module.exports = { moduleType: "component", name: "selections", supplyLayoutDefaults: function(_i, o){ o.selections = []; }, selectOnClick: function(){}, prepSelect: function(){}, clearOutline: function(){}, reselect: function(){} };',
             loader: 'js'
           }));
+          b.onLoad({ filter: /plots[\\/]command\.js$/ }, () => ({
+            contents:
+              'module.exports = { manageCommandObserver: function(){ return { remove: function(){} }; }, hasSimpleAPICommandBindings: function(){ return false; }, executeAPICommand: function(){ return Promise.resolve(); }, computeAPICommandBindings: function(){ return []; } };',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /plots[\\/]cartesian[\\/]constraints\.js$/ }, () => ({
+            contents:
+              'module.exports = { handleDefaults: function(_i, o){ o._axisConstraintGroups = []; o._axisMatchGroups = []; }, enforce: function(){}, getAxisGroup: function(_fl, id){ return id; }, clean: function(){} };',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /plots[\\/]cartesian[\\/]transition_axes\.js$/ }, () => ({
+            contents:
+              'module.exports = function(_gd, _e, _t, cb){ if (cb) { var d = cb(); if (d) d(); } return Promise.resolve(); };',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /plots[\\/]cartesian[\\/]align_period\.js$/ }, () => ({
+            contents: 'module.exports = function(_t, _ax, _l, vals){ return { vals: vals }; };',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /traces[\\/]scatter[\\/]period_defaults\.js$/ }, () => ({
+            contents: 'module.exports = function(){};',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /traces[\\/]bar[\\/]uniform_text\.js$/ }, () => ({
+            contents:
+              'module.exports = { recordMinTextSize: function(){}, clearMinTextSize: function(){}, resizeText: function(){} };',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /traces[\\/]heatmap[\\/]interp2d\.js$/ }, () => ({
+            contents: 'module.exports = function(){};',
+            loader: 'js'
+          }));
+          b.onLoad({ filter: /traces[\\/]heatmap[\\/]convert_column_xyz\.js$/ }, () => ({
+            contents: 'module.exports = function(){};',
+            loader: 'js'
+          }));
           b.onLoad({ filter: /traces[\\/]histogram2d[\\/]calc\.js$/ }, () => ({
             contents: 'module.exports = function() {};',
             loader: 'js'
           }));
+          b.onLoad({ filter: /traces[\\/](scatter|bar)[\\/]index\.js$/ }, args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            return {
+              contents: raw.replace(
+                /^\s*selectPoints:\s*require\(['"]\.\/select['"]\),?\r?\n?/m,
+                ''
+              ),
+              loader: 'js'
+            };
+          });
+          b.onLoad({ filter: /components[\\/]modebar[\\/]buttons\.js$/ }, args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            const clean = raw
+              .replace("var confirmCloudDialog = require('./cloud_confirm');", '')
+              .replace(
+                /modeBarButtons\.sendChartToCloud\s*=[\s\S]*?(?=modeBarButtons\.zoom2d\s*=)/,
+                ''
+              )
+              .replace(/modeBarButtons\.select2d\s*=[\s\S]*?(?=modeBarButtons\.zoomIn2d\s*=)/, '')
+              .replace(
+                /modeBarButtons\.hoverClosestCartesian\s*=[\s\S]*?(?=function handleCartesian)/,
+                ''
+              )
+              .replace(/modeBarButtons\.zoom3d\s*=[\s\S]*$/, '');
+            return { contents: clean, loader: 'js' };
+          });
+          b.onLoad({ filter: /components[\\/]colorscale[\\/]scales\.js$/ }, args => {
+            const raw = fs.readFileSync(args.path, 'utf8');
+            const keptScales = raw.replace(
+              /var scales = \{[\s\S]*?\n\};/,
+              `var scales = {
+                RdBu: [
+                  [0, 'rgb(5,10,172)'], [0.35, 'rgb(106,137,247)'],
+                  [0.5, 'rgb(190,190,190)'], [0.6, 'rgb(220,170,132)'],
+                  [0.7, 'rgb(230,145,90)'], [1, 'rgb(178,10,28)']
+                ],
+                Viridis: [
+                  [0, '#440154'], [0.06274509803921569, '#48186a'],
+                  [0.12549019607843137, '#472d7b'], [0.18823529411764706, '#424086'],
+                  [0.25098039215686274, '#3b528b'], [0.3137254901960784, '#33638d'],
+                  [0.3764705882352941, '#2c728e'], [0.4392156862745098, '#26828e'],
+                  [0.5019607843137255, '#21918c'], [0.5647058823529412, '#1fa088'],
+                  [0.6274509803921569, '#28ae80'], [0.6901960784313725, '#3fbc73'],
+                  [0.7529411764705882, '#5ec962'], [0.8156862745098039, '#84d44b'],
+                  [0.8784313725490196, '#addc30'], [0.9411764705882353, '#d8e219'],
+                  [1, '#fde725']
+                ]
+              };`
+            );
+            return { contents: keptScales, loader: 'js' };
+          });
           b.onLoad({ filter: /components[\\/]drawing[\\/]symbol_defs\.js$/ }, () => ({
             contents: `
               function round(x) { return Math.round(x * 100) / 100; }
@@ -442,39 +646,24 @@ exports.Snapshot = require('./snapshot');
                 n: 0,
                 f(r) { const rs = round(r); return 'M' + rs + ',0A' + rs + ',' + rs + ' 0 1,1 0,-' + rs + 'A' + rs + ',' + rs + ' 0 0,1 ' + rs + ',0Z'; }
               };
-              const square = {
-                n: 1,
-                f(r) { const rs = round(r); return 'M' + rs + ',' + rs + 'H-' + rs + 'V-' + rs + 'H' + rs + 'Z'; }
-              };
-              const diamond = {
-                n: 2,
-                f(r) { const rd = round(r * 1.3); return 'M' + rd + ',0L0,' + rd + 'L-' + rd + ',0L0,-' + rd + 'Z'; }
-              };
-              module.exports = { circle, square, diamond };
+              module.exports = { circle };
             `,
             loader: 'js'
           }));
           b.onLoad({ filter: /gl-mat4[\\/]index\.js$/ }, () => ({
-            contents:
-              'module.exports = { invert: require("./invert"), multiply: require("./multiply") };',
+            contents: 'module.exports = { invert: (_o, a) => a, multiply: (_o, a) => a };',
             loader: 'js'
           }));
           b.onLoad({ filter: /plotly\.js[\\/]src[\\/]fonts[\\/]ploticon\.js$/ }, args => {
             const rawIcons = require(args.path);
             const keepIcons = [
-              'undo',
               'home',
-              'camera-retro',
               'zoombox',
               'pan',
               'zoom_plus',
               'zoom_minus',
               'autoscale',
-              'tooltip_basic',
-              'tooltip_compare',
-              'plotlylogo',
               'camera',
-              'spikeline',
               'newplotlylogo'
             ];
             const kept = {};
@@ -488,13 +677,37 @@ exports.Snapshot = require('./snapshot');
           });
           b.onLoad({ filter: /@plotly[\\/]d3[\\/]d3\.js$/ }, args => {
             let code = fs.readFileSync(args.path, 'utf8');
-            code = code.replace(/  d3\.xhr = d3_xhrType\(d3_identity\);[\s\S]*?(?=  d3\.timer = function)/, '');
-            code = code.replace(/  d3\.geom = \{\};[\s\S]*?(?=  d3\.interpolateRgb = d3_interpolateRgb;)/, '');
+            code = code.replace(
+              /  d3\.xhr = d3_xhrType\(d3_identity\);[\s\S]*?(?=  d3\.timer = function)/,
+              ''
+            );
+            code = code.replace(
+              /  d3\.geom = \{\};[\s\S]*?(?=  d3\.interpolateRgb = d3_interpolateRgb;)/,
+              ''
+            );
             code = code.replace(/  d3\.layout = \{\};[\s\S]*?(?=  d3\.scale = \{\};)/, '');
             code = code.replace(/  d3\.scale\.log = [\s\S]*?(?=  d3\.scale\.ordinal = )/, '');
             code = code.replace(/  d3\.scale\.category10 = [\s\S]*?(?=  d3\.svg = )/, '');
-            code = code.replace(/  d3\.svg\.line = [\s\S]*?(?=  d3_selectionPrototype\.transition = )/, '');
-            code = code.replace(/  d3\.svg\.brush = [\s\S]*?(?=  if \(typeof define === "function")/, '');
+            code = code.replace(
+              /  d3\.svg\.line = [\s\S]*?(?=  d3_selectionPrototype\.transition = )/,
+              ''
+            );
+            code = code.replace(
+              /  d3\.svg\.brush = [\s\S]*?(?=  if \(typeof define === "function")/,
+              ''
+            );
+            code = code.replace(/  d3\.nest = function\(\)[\s\S]*?(?=  d3\.set = function)/, '');
+            code = code.replace(/  d3\.set = function[\s\S]*?(?=  d3\.behavior = \{\};)/, '');
+            code = code.replace(/  d3\.interpolateZoom = [\s\S]*?(?=  d3\.color = d3_color;)/, '');
+            code = code.replace(/  d3\.scale\.ordinal = [\s\S]*?(?=  d3\.svg = \{\};)/, '');
+            code = code.replace(
+              /  d3\.svg\.arc = [\s\S]*?(?=  d3_selectionPrototype\.transition = )/,
+              ''
+            );
+            code = code.replace(
+              /  d3\.svg\.axis = [\s\S]*?(?=  if \(typeof define === "function")/,
+              ''
+            );
             return { contents: code, loader: 'js' };
           });
           b.onLoad({ filter: /plotly\.js[\\/]src[\\/].*\.js$/ }, args => {

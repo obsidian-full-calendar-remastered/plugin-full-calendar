@@ -35,12 +35,7 @@ import {
   resolveEventObjectUrl
 } from './client/caldavClient';
 import { obsidianFetch } from './obsidian-fetch_caldav';
-import {
-  createRandomUid,
-  encodeCalDAVTaskId,
-  parseCalDAVTaskId,
-  taskToLinkedNoteEvent
-} from './parser/taskParser';
+import { createRandomUid, encodeCalDAVTaskId, parseCalDAVTaskId } from './parser/taskParser';
 import {
   buildOverrideEventData,
   deleteRecurrenceOverrideInVCalendar,
@@ -122,14 +117,6 @@ export class CalDAVProvider
       await updateLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, event, file);
     }
     return file;
-  }
-
-  async createLinkedNoteForTask(task: CalDAVTaskInboxItem): Promise<TFile | null> {
-    return this.createLinkedNote(taskToLinkedNoteEvent(task));
-  }
-
-  getTaskInboxCalendarInfo(): CalDAVTaskCalendarInfo {
-    return this.taskService.getTaskInboxCalendarInfo();
   }
 
   getTaskBacklogInfo(): TaskBacklogInfo {
@@ -551,11 +538,6 @@ export class CalDAVProvider
 
   protected resolveEventObjectUrl(persistentId: string): string {
     return resolveEventObjectUrl(this.source.homeUrl, persistentId);
-  }
-
-  // Boilerplate methods for the provider interface.
-  revalidate(): Promise<void> {
-    return Promise.resolve();
   }
 
   getConfigurationComponent(): FCReactComponent<CalDAVConfigProps> {

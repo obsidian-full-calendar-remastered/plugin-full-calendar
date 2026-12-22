@@ -581,7 +581,11 @@ body.ofc-sidebar-is-resizing * {
   display: none;
 }
 
-.is-phone .ofc-calendar-shell.is-sidebar-collapsed .ofc-calendar-container .fc .fc-toolbar.fc-header-toolbar {
+.is-phone
+  .ofc-calendar-shell.is-sidebar-collapsed
+  .ofc-calendar-container
+  .fc
+  .fc-toolbar.fc-header-toolbar {
   padding-left: var(--size-4-2);
 }
 

@@ -17,7 +17,7 @@ import {
   type StatusTone
 } from '../../../ui/settings/settingUiHelpers';
 
-export class AvailabilitySettingsModal extends Modal {
+class AvailabilitySettingsModal extends Modal {
   private plugin: FullCalendarPlugin;
   private onChange: () => void;
 

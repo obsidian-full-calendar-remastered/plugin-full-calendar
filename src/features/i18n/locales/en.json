@@ -92,7 +92,6 @@
         "saveAndClose": "Save and Close",
         "discard": "Discard Changes"
       },
-      "folderSelectPlaceholder": "Select a folder with your time tracking files...",
       "docs": {
         "configurationGuide": "Configuration guide",
         "matchingRules": "Matching rules",
@@ -187,10 +186,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 Processing log & issues",
-        "noIssues": "No issues found."
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {
@@ -204,13 +199,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -2551,9 +2540,6 @@
       "eventApplied": "Event applied to calendar successfully.",
       "failedToApply": "Failed to apply proposal: {{error}}",
       "proposalRejected": "Event proposal rejected."
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

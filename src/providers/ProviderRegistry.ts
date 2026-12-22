@@ -49,12 +49,6 @@ export class ProviderRegistry {
     this.taskBacklogManager.refreshViews();
   }
 
-  /**
-   * Compatibility shim for the original CalDAV task inbox code path.
-   */
-  public refreshCalDAVTaskInboxViews(): void {
-    this.refreshBacklogViews();
-  }
   private providers = new Map<string, ProviderLoader>();
   private instances = new Map<string, CalendarProvider<unknown>>();
   private sources: CalendarInfo[] = [];
@@ -1433,14 +1427,5 @@ export class ProviderRegistry {
   ): (CalendarProvider<unknown> & TaskBacklogProvider) | null {
     const providers = this.getTaskBacklogProviders();
     return providers.find(provider => provider.ownsTaskId(taskId)) ?? null;
-  }
-
-  public hasProviderOfType(type: string): boolean {
-    for (const instance of this.instances.values()) {
-      if (instance.type === type) {
-        return true;
-      }
-    }
-    return false;
   }
 }

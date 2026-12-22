@@ -47,7 +47,6 @@
         "saveAndClose": "Salva e chiudi",
         "discard": "Ignora modifiche"
       },
-      "folderSelectPlaceholder": "Seleziona una cartella con i tuoi file di tracciamento del tempo...",
       "errors": {
         "groupExists": "Il nome del gruppo \"{{name}}\" esiste già."
       },
@@ -137,10 +136,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 Log di elaborazione e problemi",
-        "noIssues": "Nessun problema trovato."
-      },
       "demo": {
         "title": "MODALITÀ DEMO",
         "description": "Stai esplorando dati di esempio di ChronoAnalyser. Configura i tuoi gruppi di insight per passare permanentemente ai dati in tempo reale.",
@@ -159,13 +154,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -2551,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

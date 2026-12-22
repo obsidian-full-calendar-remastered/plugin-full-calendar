@@ -24,70 +24,42 @@ import { normalizeNLPEventTitleWithCategories } from './titleCategorization';
 
 const DEBOUNCE_MS = 120;
 
-/**
- * Returns the localized label for a given intent.
- * Using literal strings here ensures the i18n pruning tool can track usage.
- */
+const INTENT_LABEL_KEYS: Record<string, string> = {
+  CREATE_EVENT: 'nlp.intents.CREATE_EVENT',
+  NEW_EVENT: 'nlp.intents.NEW_EVENT',
+  NAVIGATE_DAY: 'nlp.intents.NAVIGATE_DAY',
+  NAVIGATE_WEEK: 'nlp.intents.NAVIGATE_WEEK',
+  NAVIGATE_MONTH: 'nlp.intents.NAVIGATE_MONTH',
+  OPEN_CALENDAR: 'nlp.intents.OPEN_CALENDAR',
+  OPEN_SIDEBAR: 'nlp.intents.OPEN_SIDEBAR',
+  OPEN_SETTINGS: 'nlp.intents.OPEN_SETTINGS',
+  OPEN_CHRONO: 'nlp.intents.OPEN_CHRONO',
+  SHOW_CHANGELOG: 'nlp.intents.SHOW_CHANGELOG',
+  SHOW_MILESTONES: 'nlp.intents.SHOW_MILESTONES',
+  RESET_CACHE: 'nlp.intents.RESET_CACHE',
+  REVALIDATE_REMOTE: 'nlp.intents.REVALIDATE_REMOTE',
+  SYNC_ACTIVITYWATCH: 'nlp.intents.SYNC_ACTIVITYWATCH',
+  GOTO_DATE: 'nlp.intents.GOTO_DATE'
+};
+
+const INTENT_DESC_KEYS: Record<string, string> = {
+  OPEN_SETTINGS: 'nlp.descriptions.OPEN_SETTINGS',
+  OPEN_CHRONO: 'nlp.descriptions.OPEN_CHRONO',
+  SHOW_CHANGELOG: 'nlp.descriptions.SHOW_CHANGELOG',
+  SHOW_MILESTONES: 'nlp.descriptions.SHOW_MILESTONES',
+  RESET_CACHE: 'nlp.descriptions.RESET_CACHE',
+  REVALIDATE_REMOTE: 'nlp.descriptions.REVALIDATE_REMOTE',
+  SYNC_ACTIVITYWATCH: 'nlp.descriptions.SYNC_ACTIVITYWATCH'
+};
+
 function getIntentLabel(intent: string): string {
-  switch (intent) {
-    case 'CREATE_EVENT':
-      return t('nlp.intents.CREATE_EVENT');
-    case 'NEW_EVENT':
-      return t('nlp.intents.NEW_EVENT');
-    case 'NAVIGATE_DAY':
-      return t('nlp.intents.NAVIGATE_DAY');
-    case 'NAVIGATE_WEEK':
-      return t('nlp.intents.NAVIGATE_WEEK');
-    case 'NAVIGATE_MONTH':
-      return t('nlp.intents.NAVIGATE_MONTH');
-    case 'OPEN_CALENDAR':
-      return t('nlp.intents.OPEN_CALENDAR');
-    case 'OPEN_SIDEBAR':
-      return t('nlp.intents.OPEN_SIDEBAR');
-    case 'OPEN_SETTINGS':
-      return t('nlp.intents.OPEN_SETTINGS');
-    case 'OPEN_CHRONO':
-      return t('nlp.intents.OPEN_CHRONO');
-    case 'SHOW_CHANGELOG':
-      return t('nlp.intents.SHOW_CHANGELOG');
-    case 'SHOW_MILESTONES':
-      return t('nlp.intents.SHOW_MILESTONES');
-    case 'RESET_CACHE':
-      return t('nlp.intents.RESET_CACHE');
-    case 'REVALIDATE_REMOTE':
-      return t('nlp.intents.REVALIDATE_REMOTE');
-    case 'SYNC_ACTIVITYWATCH':
-      return t('nlp.intents.SYNC_ACTIVITYWATCH');
-    case 'GOTO_DATE':
-      return t('nlp.intents.GOTO_DATE');
-    default:
-      return intent;
-  }
+  const key = INTENT_LABEL_KEYS[intent];
+  return key ? t(key) : intent;
 }
 
-/**
- * Returns the localized description for a given intent.
- * Using literal strings here ensures the i18n pruning tool can track usage.
- */
 function getIntentDescription(intent: string): string | null {
-  switch (intent) {
-    case 'OPEN_SETTINGS':
-      return t('nlp.descriptions.OPEN_SETTINGS');
-    case 'OPEN_CHRONO':
-      return t('nlp.descriptions.OPEN_CHRONO');
-    case 'SHOW_CHANGELOG':
-      return t('nlp.descriptions.SHOW_CHANGELOG');
-    case 'SHOW_MILESTONES':
-      return t('nlp.descriptions.SHOW_MILESTONES');
-    case 'RESET_CACHE':
-      return t('nlp.descriptions.RESET_CACHE');
-    case 'REVALIDATE_REMOTE':
-      return t('nlp.descriptions.REVALIDATE_REMOTE');
-    case 'SYNC_ACTIVITYWATCH':
-      return t('nlp.descriptions.SYNC_ACTIVITYWATCH');
-    default:
-      return null;
-  }
+  const key = INTENT_DESC_KEYS[intent];
+  return key ? t(key) : null;
 }
 
 function pad(n: number): string {

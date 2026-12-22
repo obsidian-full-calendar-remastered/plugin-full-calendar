@@ -117,7 +117,7 @@
 }
 
 /* Shared Card Surface */
-.chrono-analyser-view :is(.controls, .main-chart-container, .stat-card, .log-container) {
+.chrono-analyser-view :is(.controls, .main-chart-container, .stat-card) {
   background: var(--background-secondary);
   border-radius: var(--radius-l);
   padding: var(--size-4-6);
@@ -170,7 +170,7 @@
 }
 
 /* Form Inputs */
-.chrono-analyser-view :is(select, input[type='text'], input.flatpickr-input) {
+.chrono-analyser-view :is(select, input[type='text']) {
   width: 100%;
   padding: var(--size-4-2) var(--size-4-3);
   border: 1px solid var(--background-modifier-border);
@@ -182,15 +182,15 @@
   transition: all var(--anim-duration-fast) var(--anim-motion-smooth);
   outline: none;
   height: auto;
-}
 
-.chrono-analyser-view :is(select, input[type='text'], input.flatpickr-input):focus {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px var(--interactive-accent-hover);
-}
+  &:focus {
+    border-color: var(--interactive-accent);
+    box-shadow: 0 0 0 2px var(--interactive-accent-hover);
+  }
 
-.chrono-analyser-view :is(select, input[type='text'], input.flatpickr-input):hover {
-  border-color: var(--background-modifier-border-hover);
+  &:hover {
+    border-color: var(--background-modifier-border-hover);
+  }
 }
 
 .chrono-analyser-view input::placeholder {
@@ -331,7 +331,11 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
   font-family: var(--font-ui-medium);
 }
 
-.chrono-analyser-view .main-chart-container .plotly :is(.xaxislayer-above, .yaxislayer-above) .axistext {
+.chrono-analyser-view
+  .main-chart-container
+  .plotly
+  :is(.xaxislayer-above, .yaxislayer-above)
+  .axistext {
   fill: var(--text-normal);
   font-family: var(--font-ui-medium);
 }
@@ -348,92 +352,6 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
   color: var(--text-faint);
   gap: var(--size-4-2);
   width: 100%;
-}
-
-.chrono-analyser-view .chart-message .error {
-  color: var(--text-error);
-  font-weight: 600;
-}
-
-.chrono-analyser-view #customLegend {
-  height: 480px;
-  overflow-y: auto;
-  padding-right: var(--size-2-2);
-}
-
-/* Log Container */
-.chrono-analyser-view .log-container h2 {
-  font-size: var(--h3-size);
-  font-weight: var(--h3-weight);
-  color: var(--h3-color);
-  margin: 0 0 var(--size-4-4) 0;
-  padding-bottom: var(--size-4-2);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.chrono-analyser-view .log-summary {
-  font-size: var(--font-ui-medium);
-  color: var(--text-muted);
-  margin-bottom: var(--size-4-4);
-  padding: var(--size-4-3);
-  background: var(--background-primary);
-  border-radius: var(--radius-m);
-  border: 1px solid var(--background-modifier-border);
-}
-
-.chrono-analyser-view .log-entry {
-  margin-bottom: var(--size-4-3);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m);
-  overflow: hidden;
-  transition: all var(--anim-duration-fast) var(--anim-motion-smooth);
-}
-
-.chrono-analyser-view .log-entry:hover {
-  border-color: var(--background-modifier-border-hover);
-}
-
-.chrono-analyser-view .log-entry summary {
-  padding: var(--size-4-3) var(--size-4-4);
-  font-weight: 600;
-  font-size: var(--font-ui-medium);
-  background: var(--background-secondary);
-  cursor: pointer;
-  color: var(--text-normal);
-  transition: all var(--anim-duration-fast) var(--anim-motion-smooth);
-  display: flex;
-  align-items: center;
-  gap: var(--size-2-2);
-}
-
-.chrono-analyser-view .log-entry summary:hover {
-  background: var(--background-modifier-hover);
-}
-
-.chrono-analyser-view .log-entry-content {
-  padding: var(--size-4-4);
-  background: var(--background-primary);
-  font-size: var(--font-ui-medium);
-  color: var(--text-muted);
-  border-top: 1px solid var(--background-modifier-border);
-  line-height: var(--line-height-normal);
-}
-
-.chrono-analyser-view .log-entry-content strong {
-  color: var(--text-normal);
-  font-weight: 600;
-}
-
-.chrono-analyser-view .loading {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  border: 2px solid var(--background-modifier-border);
-  border-top-color: var(--interactive-accent);
-  border-radius: 50%;
-  animation: ofc-spin 1s linear infinite;
-  margin-right: var(--size-2-2);
-  vertical-align: middle;
 }
 
 /* Detail Modal Summary & Table */
@@ -654,7 +572,9 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
 .chrono-analyser-view .insight-card-body {
   max-height: 500px;
   overflow: hidden;
-  transition: max-height 0.3s ease-in-out, padding 0.3s ease-in-out;
+  transition:
+    max-height 0.3s ease-in-out,
+    padding 0.3s ease-in-out;
   padding: 0 var(--size-4-4) var(--size-4-3) var(--size-4-4);
 }
 
@@ -814,7 +734,9 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
 .chrono-analyser-modal .insight-group-setting .foldable-content {
   max-height: 0;
   overflow: hidden;
-  transition: max-height 0.3s ease-in-out, margin-top 0.3s ease-in-out;
+  transition:
+    max-height 0.3s ease-in-out,
+    margin-top 0.3s ease-in-out;
   margin-top: 0;
 }
 
@@ -827,7 +749,10 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
   border-top-color: var(--background-modifier-border);
 }
 
-.chrono-analyser-modal .insight-group-setting:not(.is-expanded) .setting-item-control :is(input, textarea) {
+.chrono-analyser-modal
+  .insight-group-setting:not(.is-expanded)
+  .setting-item-control
+  :is(input, textarea) {
   opacity: 0.5;
 }
 
@@ -893,7 +818,9 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
   background: var(--background-secondary);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-m);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.07), 0 1.5px 4px rgba(0, 0, 0, 0.04);
+  box-shadow:
+    0 4px 16px rgba(0, 0, 0, 0.07),
+    0 1.5px 4px rgba(0, 0, 0, 0.04);
   margin-top: var(--size-2-1);
   max-height: 200px;
   overflow-y: auto;
@@ -946,7 +873,9 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
   padding: var(--size-4-2) var(--size-4-4);
   margin-bottom: var(--size-4-4);
   cursor: pointer;
-  transition: background-color 0.2s ease, transform 0.2s ease;
+  transition:
+    background-color 0.2s ease,
+    transform 0.2s ease;
   position: relative;
 }
 
@@ -987,28 +916,6 @@ body.theme-dark .chrono-analyser-view .main-chart-container .plotly .slicetext {
 .chrono-analyser-view .pro-tips-panel:hover .pro-tips-nav {
   transform: translateX(3px);
   color: var(--text-muted);
-}
-
-/* Sunburst Chart Layout */
-.chrono-analyser-view .sunburst-wrapper {
-  display: flex;
-  flex-direction: row;
-  gap: 15px;
-  width: 100%;
-  height: 100%;
-}
-
-.chrono-analyser-view .sunburst-chart-div {
-  flex-grow: 1;
-  min-width: 0;
-}
-
-.chrono-analyser-view .custom-legend {
-  flex-basis: 250px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  padding-left: 10px;
-  border-left: 1px solid var(--background-modifier-border);
 }
 
 .chrono-analyser-view #mainChart {

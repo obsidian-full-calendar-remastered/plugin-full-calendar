@@ -229,9 +229,6 @@ export class AgentChatComponent extends Component {
     const inputArea = this.wrapperEl.createDiv({ cls: 'ofc-agent-sidebar-input-area' });
     const inputWrapper = inputArea.createDiv({ cls: 'ofc-agent-input-wrapper' });
 
-    const robotIcon = inputWrapper.createSpan({ cls: 'ofc-agent-input-icon' });
-    setIcon(robotIcon, 'bot');
-
     this.inputEl = inputWrapper.createEl('textarea', {
       cls: 'ofc-agent-textarea',
       attr: {

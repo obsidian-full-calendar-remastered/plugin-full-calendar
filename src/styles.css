@@ -8,12 +8,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-block: 0;
   padding-left: 0;
+  margin-block: 0;
   margin-left: 0;
-  margin-top: 0;
-  margin-bottom: 0;
-  padding-top: 0;
-  padding-bottom: 0;
   min-height: 0;
   line-height: 1.2;
 }

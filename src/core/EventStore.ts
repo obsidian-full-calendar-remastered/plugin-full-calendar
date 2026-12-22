@@ -103,19 +103,6 @@ class OneToMany<T extends Identifier, FK extends Identifier> {
     return this.foreign.get(key.id) || null;
   }
 
-  renameKey(oldKey: T, newKey: T) {
-    const related = this.related.get(oldKey.id);
-    if (!related) {
-      throw new Error(`Key does not exist in map: ${related}`);
-    }
-    this.related.delete(oldKey.id);
-    this.related.set(newKey.id, related);
-  }
-
-  get numEntries(): number {
-    return this.foreign.size;
-  }
-
   get relatedCount(): number {
     return [...this.related.values()].filter(s => s.size > 0).length;
   }
@@ -299,18 +286,6 @@ export default class EventStore {
     this.store.delete(id);
     this._revision++;
     return event;
-  }
-
-  deleteEventsAtPath(path: string): Set<string> {
-    const eventIds = this.pathIndex.getBy(new Path({ path }));
-    eventIds.forEach(id => this.delete(id));
-    return eventIds;
-  }
-
-  deleteEventsInCalendar(calendarId: string): Set<string> {
-    const eventIds = this.calendarIndex.getBy(new StringIdentifier(calendarId));
-    eventIds.forEach(id => this.delete(id));
-    return eventIds;
   }
 
   getEventById(id: string): OFCEvent | null {

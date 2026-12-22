@@ -1,9 +1,9 @@
-import fs from "node:fs";
-import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { loadBenchmarks, compareVersionsDesc, updateMetricsDoc } from "./record-build-metrics.mjs";
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { loadBenchmarks, compareVersionsDesc, updateMetricsDoc } from './record-build-metrics.mjs';
 
-const PLUGIN_ID = "full-calendar-remastered";
+const PLUGIN_ID = 'full-calendar-remastered';
 const OPEN_CALENDAR_CMD = `${PLUGIN_ID}:full-calendar-open`;
 
 /**
@@ -12,12 +12,12 @@ const OPEN_CALENDAR_CMD = `${PLUGIN_ID}:full-calendar-open`;
  * @returns {string}
  */
 function resolveObsidianCli() {
-  if (process.platform === "win32") {
+  if (process.platform === 'win32') {
     const candidates = [
-      "D:\\ProgramFiles\\Obsidian\\Obsidian.com",
+      'D:\\ProgramFiles\\Obsidian\\Obsidian.com',
       process.env.LOCALAPPDATA
-        ? path.join(process.env.LOCALAPPDATA, "Programs", "Obsidian", "Obsidian.com")
-        : null,
+        ? path.join(process.env.LOCALAPPDATA, 'Programs', 'Obsidian', 'Obsidian.com')
+        : null
     ].filter(Boolean);
     for (const candidate of candidates) {
       if (fs.existsSync(candidate)) {
@@ -25,7 +25,7 @@ function resolveObsidianCli() {
       }
     }
   }
-  return "obsidian";
+  return 'obsidian';
 }
 
 /**
@@ -36,10 +36,10 @@ function resolveObsidianCli() {
  * @returns {string}
  */
 function obsidianEval(cliBin, code) {
-  const output = execFileSync(cliBin, ["eval", `code=${code}`], {
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-    timeout: 30000,
+  const output = execFileSync(cliBin, ['eval', `code=${code}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    timeout: 30000
   });
   return output.trim();
 }
@@ -63,19 +63,19 @@ function parseArgs(argv) {
   const opts = {
     runs: 3,
     variant: null,
-    record: false,
+    record: false
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--runs" && argv[i + 1]) {
+    if (arg === '--runs' && argv[i + 1]) {
       opts.runs = Math.max(1, Number.parseInt(argv[i + 1], 10) || 3);
       i += 1;
-    } else if (arg === "--variant" && argv[i + 1]) {
+    } else if (arg === '--variant' && argv[i + 1]) {
       opts.variant = argv[i + 1];
       i += 1;
-    } else if (arg.startsWith("--variant=")) {
-      opts.variant = arg.slice("--variant=".length);
-    } else if (arg === "--record") {
+    } else if (arg.startsWith('--variant=')) {
+      opts.variant = arg.slice('--variant='.length);
+    } else if (arg === '--record') {
       opts.record = true;
     }
   }
@@ -92,10 +92,10 @@ function getObsidianEnv(cliBin) {
   let obsidianVersion = null;
   let obsidianInstallerVersion = null;
   try {
-    const versionOut = execFileSync(cliBin, ["version"], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      timeout: 10000,
+    const versionOut = execFileSync(cliBin, ['version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 10000
     }).trim();
     const appMatch = versionOut.match(/^([\d.]+)/);
     const instMatch = versionOut.match(/installer\s+([\d.]+)/i);
@@ -123,15 +123,18 @@ function getObsidianEnv(cliBin) {
 }
 
 function parseEvalJson(raw) {
-  const marker = "__FCR_BENCH__:";
+  const marker = '__FCR_BENCH__:';
   const markerIdx = raw.lastIndexOf(marker);
   if (markerIdx !== -1) {
     const candidate = raw.slice(markerIdx + marker.length).trim();
     return JSON.parse(candidate.split(/\r?\n/)[0].trim());
   }
-  const lines = raw.split(/\r?\n/).map((l) => l.replace(/^=>\s*/, "").trim()).filter(Boolean);
+  const lines = raw
+    .split(/\r?\n/)
+    .map(l => l.replace(/^=>\s*/, '').trim())
+    .filter(Boolean);
   for (let i = lines.length - 1; i >= 0; i -= 1) {
-    if (lines[i].startsWith("{") && lines[i].endsWith("}")) {
+    if (lines[i].startsWith('{') && lines[i].endsWith('}')) {
       try {
         return JSON.parse(lines[i]);
       } catch {
@@ -208,10 +211,12 @@ function main() {
   const cliBin = resolveObsidianCli();
 
   // Quick sanity check that Obsidian is running with CLI enabled
-  const vaultName = obsidianEval(cliBin, "app.vault.getName()").replace(/^=>\s*/, "").trim();
+  const vaultName = obsidianEval(cliBin, 'app.vault.getName()')
+    .replace(/^=>\s*/, '')
+    .trim();
   const envInfo = getObsidianEnv(cliBin);
   console.log(
-    `Connected to Obsidian ${envInfo.obsidianVersion ?? "unknown"} (${envInfo.platform}) | vault: ${vaultName} (runs=${opts.runs})`
+    `Connected to Obsidian ${envInfo.obsidianVersion ?? 'unknown'} (${envInfo.platform}) | vault: ${vaultName} (runs=${opts.runs})`
   );
 
   const samples = [];
@@ -227,43 +232,52 @@ function main() {
     runs: opts.runs,
     vault: vaultName,
     obsidianVersion: envInfo.obsidianVersion ?? null,
-    ...(envInfo.obsidianInstallerVersion ? { obsidianInstallerVersion: envInfo.obsidianInstallerVersion } : {}),
+    ...(envInfo.obsidianInstallerVersion
+      ? { obsidianInstallerVersion: envInfo.obsidianInstallerVersion }
+      : {}),
     platform: envInfo.platform ?? process.platform,
     measuredAt: new Date().toISOString().slice(0, 10),
-    pluginLoadMs: Number(median(samples.map((s) => s.pluginLoadMs)).toFixed(2)),
-    calendarUiMs: Number(median(samples.map((s) => s.calendarUiMs)).toFixed(2)),
+    pluginLoadMs: Number(median(samples.map(s => s.pluginLoadMs)).toFixed(2)),
+    calendarUiMs: Number(median(samples.map(s => s.calendarUiMs)).toFixed(2))
   };
 
-  const loadHeaps = samples.map((s) => s.pluginLoadHeapDeltaKb).filter((v) => typeof v === "number");
-  const uiHeaps = samples.map((s) => s.calendarUiHeapDeltaKb).filter((v) => typeof v === "number");
+  const loadHeaps = samples.map(s => s.pluginLoadHeapDeltaKb).filter(v => typeof v === 'number');
+  const uiHeaps = samples.map(s => s.calendarUiHeapDeltaKb).filter(v => typeof v === 'number');
   if (loadHeaps.length > 0) summary.pluginLoadHeapDeltaKb = Number(median(loadHeaps).toFixed(1));
   if (uiHeaps.length > 0) summary.calendarUiHeapDeltaKb = Number(median(uiHeaps).toFixed(1));
-  summary.gcExposed = samples.some((s) => s.gcExposed === true);
+  summary.gcExposed = samples.some(s => s.gcExposed === true);
   if (!summary.gcExposed) {
-    console.warn("  ⚠️ window.gc() is not exposed — launch Obsidian with --js-flags=--expose-gc for clean RAM measurements.");
+    console.warn(
+      '  ⚠️ window.gc() is not exposed — launch Obsidian with --js-flags=--expose-gc for clean RAM measurements.'
+    );
   }
 
-  console.log("\nMedian results:");
+  console.log('\nMedian results:');
   console.log(JSON.stringify(summary, null, 2));
 
   if (opts.record) {
-    if (opts.variant !== "prod" && opts.variant !== "lean") {
-      throw new Error("When using --record, specify --variant prod or --variant lean.");
+    if (opts.variant !== 'prod' && opts.variant !== 'lean') {
+      throw new Error('When using --record, specify --variant prod or --variant lean.');
     }
     const rootDir = process.cwd();
-    const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, "manifest-beta.json"), "utf8"));
-    const version = String(manifest?.version || "").trim();
-    const dataPath = path.join(rootDir, "docs", "assets", "meta", "benchmarks.json");
+    const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'manifest-beta.json'), 'utf8'));
+    const version = String(manifest?.version || '').trim();
+    const dataPath = path.join(rootDir, 'docs', 'assets', 'meta', 'benchmarks.json');
     const data = loadBenchmarks(dataPath);
-    const existing = data.entries[version] ?? { date: summary.measuredAt, commit: null, builds: {}, runtime: null };
-    const existingRuntime = existing.runtime && typeof existing.runtime === "object" ? existing.runtime : {};
+    const existing = data.entries[version] ?? {
+      date: summary.measuredAt,
+      builds: {},
+      runtime: null
+    };
+    const existingRuntime =
+      existing.runtime && typeof existing.runtime === 'object' ? existing.runtime : {};
 
     data.entries[version] = {
       ...existing,
       runtime: {
         ...existingRuntime,
-        [opts.variant]: summary,
-      },
+        [opts.variant]: summary
+      }
     };
 
     const sortedEntries = {};
@@ -272,12 +286,14 @@ function main() {
     }
     data.entries = sortedEntries;
 
-    fs.writeFileSync(dataPath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
-    const docPath = path.join(rootDir, "docs", "architecture", "system", "build-metrics.md");
+    fs.writeFileSync(dataPath, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    const docPath = path.join(rootDir, 'docs', 'architecture', 'system', 'build-metrics.md');
     if (fs.existsSync(docPath)) {
       updateMetricsDoc(docPath, data);
     }
-    console.log(`\nSaved runtime.${opts.variant} for v${version} to docs/assets/meta/benchmarks.json & build-metrics.md`);
+    console.log(
+      `\nSaved runtime.${opts.variant} for v${version} to docs/assets/meta/benchmarks.json & build-metrics.md`
+    );
   }
 }
 

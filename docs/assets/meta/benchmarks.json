@@ -1,9 +1,51 @@
 {
   "schemaVersion": 1,
   "entries": {
+    "0.13.8.12": {
+      "date": "2026-12-22",
+      "builds": {
+        "lean": {
+          "mainJsBytes": 1815813,
+          "stylesCssBytes": 169372,
+          "totalBytes": 1985185
+        },
+        "prod": {
+          "mainJsBytes": 2692244,
+          "stylesCssBytes": 169372,
+          "totalBytes": 2861616
+        }
+      },
+      "runtime": {
+        "prod": {
+          "runs": 3,
+          "vault": "obsidian-bench-vault",
+          "obsidianVersion": "1.15.1",
+          "obsidianInstallerVersion": "1.15.1",
+          "platform": "win32",
+          "measuredAt": "2026-12-22",
+          "pluginLoadMs": 118.2,
+          "calendarUiMs": 134,
+          "pluginLoadHeapDeltaKb": 4189.4,
+          "calendarUiHeapDeltaKb": 1310.6,
+          "gcExposed": true
+        },
+        "lean": {
+          "runs": 3,
+          "vault": "obsidian-bench-vault",
+          "obsidianVersion": "1.15.1",
+          "obsidianInstallerVersion": "1.15.1",
+          "platform": "win32",
+          "measuredAt": "2026-12-22",
+          "pluginLoadMs": 463.9,
+          "calendarUiMs": 135.1,
+          "pluginLoadHeapDeltaKb": 4187.3,
+          "calendarUiHeapDeltaKb": 1418.9,
+          "gcExposed": true
+        }
+      }
+    },
     "0.13.8.11": {
       "date": "2026-12-18",
-      "commit": "9abbed8",
       "builds": {
         "prod": {
           "mainJsBytes": 2978152,
@@ -47,7 +89,6 @@
     },
     "0.13.8.10": {
       "date": "2026-12-18",
-      "commit": "94756a6",
       "builds": {
         "prod": {
           "mainJsBytes": 3126970,
@@ -91,7 +132,6 @@
     },
     "0.13.8": {
       "date": "2026-12-04",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 4160714,
@@ -135,7 +175,6 @@
     },
     "0.13.7": {
       "date": "2026-10-21",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 3582695,
@@ -179,7 +218,6 @@
     },
     "0.13.6": {
       "date": "2026-09-07",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 3416202,
@@ -223,7 +261,6 @@
     },
     "0.13.5": {
       "date": "2026-07-21",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 3320425,
@@ -267,7 +304,6 @@
     },
     "0.13.4": {
       "date": "2026-06-21",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 7615396,
@@ -311,7 +347,6 @@
     },
     "0.13.2": {
       "date": "2026-05-22",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2574723,
@@ -337,7 +372,6 @@
     },
     "0.13.1": {
       "date": "2026-05-15",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2514883,
@@ -363,7 +397,6 @@
     },
     "0.13.0": {
       "date": "2026-05-13",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2515248,
@@ -389,7 +422,6 @@
     },
     "0.12.9": {
       "date": "2026-05-02",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2387703,
@@ -415,7 +447,6 @@
     },
     "0.12.8": {
       "date": "2026-04-03",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2587116,
@@ -441,7 +472,6 @@
     },
     "0.12.7.1": {
       "date": "2026-02-28",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2612166,
@@ -467,7 +497,6 @@
     },
     "0.12.7": {
       "date": "2026-02-28",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2585673,
@@ -493,7 +522,6 @@
     },
     "0.12.6.2": {
       "date": "2026-01-16",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2611430,
@@ -519,7 +547,6 @@
     },
     "0.12.6": {
       "date": "2026-01-14",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2719974,
@@ -545,7 +572,6 @@
     },
     "0.12.5": {
       "date": "2025-12-05",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2620591,
@@ -571,7 +597,6 @@
     },
     "0.12.4": {
       "date": "2025-10-13",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2581579,
@@ -597,7 +622,6 @@
     },
     "0.12.3.1-beta": {
       "date": "2025-10-05",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2529233,
@@ -623,7 +647,6 @@
     },
     "0.12.3": {
       "date": "2025-09-06",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2528395,
@@ -649,7 +672,6 @@
     },
     "0.12.2": {
       "date": "2025-08-27",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2491179,
@@ -675,7 +697,6 @@
     },
     "0.12.1": {
       "date": "2025-08-25",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2475030,
@@ -701,7 +722,6 @@
     },
     "0.11.8": {
       "date": "2025-08-06",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2534417,
@@ -713,7 +733,6 @@
     },
     "0.11.7": {
       "date": "2025-08-03",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2522323,
@@ -725,7 +744,6 @@
     },
     "0.11.6": {
       "date": "2025-08-01",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2498420,
@@ -737,7 +755,6 @@
     },
     "0.11.5.1": {
       "date": "2025-07-31",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2409929,
@@ -749,7 +766,6 @@
     },
     "0.11.4": {
       "date": "2025-07-29",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2379505,
@@ -775,7 +791,6 @@
     },
     "0.11.3": {
       "date": "2025-07-26",
-      "commit": null,
       "builds": {
         "prod": {
           "mainJsBytes": 2363022,

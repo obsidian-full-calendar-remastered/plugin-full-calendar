@@ -1115,63 +1115,54 @@ export const EditEvent = ({
               </div>
             </div>
             <div className="setting-item-control ofc-notify-group">
-              {supportsProviderNotifications ? (
-                <>
-                  <div className="ofc-notify-field">
-                    <span className="ofc-notify-field-label">
-                      {t('modals.editEvent.fields.notification.obsidianLabel')}
-                    </span>
-                    <ReminderInput
-                      value={notifyValue}
-                      onChange={setNotifyValue}
-                      suggestions={reminderSuggestions}
-                      max={1440}
-                      maxExceededMessage={t(
-                        'modals.editEvent.fields.notification.maxMinutesError',
-                        { max: 1440 }
-                      )}
-                      placeholder={t('modals.editEvent.fields.notification.placeholder')}
-                      unitLabel={t('modals.editEvent.fields.notification.unitMinutes')}
-                      clearAriaLabel={t('modals.editEvent.fields.notification.clear')}
-                      ariaLabel={t('modals.editEvent.fields.notification.obsidianLabel')}
-                      title={t('modals.editEvent.fields.notification.obsidianTooltip')}
-                    />
-                  </div>
-                  <div className="ofc-notify-field">
-                    <span className="ofc-notify-field-label">
-                      {t('modals.editEvent.fields.notification.providerLabel')}
-                    </span>
-                    <ReminderInput
-                      value={providerNotifyValue}
-                      onChange={val => {
-                        setProviderNotifyValue(val);
-                        setProviderNotifyTouched(true);
-                      }}
-                      suggestions={reminderSuggestions}
-                      placeholder={t('modals.editEvent.fields.notification.placeholder')}
-                      unitLabel={t('modals.editEvent.fields.notification.unitMinutes')}
-                      clearAriaLabel={t('modals.editEvent.fields.notification.clear')}
-                      ariaLabel={t('modals.editEvent.fields.notification.providerLabel')}
-                      title={t('modals.editEvent.fields.notification.providerTooltip')}
-                    />
-                  </div>
-                </>
-              ) : (
-                <ReminderInput
-                  value={notifyValue}
-                  onChange={setNotifyValue}
-                  suggestions={reminderSuggestions}
-                  max={1440}
-                  maxExceededMessage={t('modals.editEvent.fields.notification.maxMinutesError', {
-                    max: 1440
-                  })}
-                  placeholder={t('modals.editEvent.fields.notification.placeholder')}
-                  unitLabel={t('modals.editEvent.fields.notification.unitMinutes')}
-                  clearAriaLabel={t('modals.editEvent.fields.notification.clear')}
-                  ariaLabel={t('modals.editEvent.fields.notification.obsidianLabel')}
-                  title={t('modals.editEvent.fields.notification.obsidianTooltip')}
-                />
-              )}
+              {(() => {
+                const commonProps = {
+                  suggestions: reminderSuggestions,
+                  placeholder: t('modals.editEvent.fields.notification.placeholder'),
+                  unitLabel: t('modals.editEvent.fields.notification.unitMinutes'),
+                  clearAriaLabel: t('modals.editEvent.fields.notification.clear')
+                };
+                const obsidianInput = (
+                  <ReminderInput
+                    {...commonProps}
+                    value={notifyValue}
+                    onChange={setNotifyValue}
+                    max={1440}
+                    maxExceededMessage={t('modals.editEvent.fields.notification.maxMinutesError', {
+                      max: 1440
+                    })}
+                    ariaLabel={t('modals.editEvent.fields.notification.obsidianLabel')}
+                    title={t('modals.editEvent.fields.notification.obsidianTooltip')}
+                  />
+                );
+                return supportsProviderNotifications ? (
+                  <>
+                    <div className="ofc-notify-field">
+                      <span className="ofc-notify-field-label">
+                        {t('modals.editEvent.fields.notification.obsidianLabel')}
+                      </span>
+                      {obsidianInput}
+                    </div>
+                    <div className="ofc-notify-field">
+                      <span className="ofc-notify-field-label">
+                        {t('modals.editEvent.fields.notification.providerLabel')}
+                      </span>
+                      <ReminderInput
+                        {...commonProps}
+                        value={providerNotifyValue}
+                        onChange={val => {
+                          setProviderNotifyValue(val);
+                          setProviderNotifyTouched(true);
+                        }}
+                        ariaLabel={t('modals.editEvent.fields.notification.providerLabel')}
+                        title={t('modals.editEvent.fields.notification.providerTooltip')}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  obsidianInput
+                );
+              })()}
             </div>
           </div>
         )}

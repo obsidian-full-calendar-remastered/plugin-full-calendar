@@ -81,13 +81,6 @@
 }
 
 /* Suggestion Pills */
-.ofc-agent-pills-row {
-  display: flex;
-  gap: 6px;
-  padding: 0 12px 6px 12px;
-  overflow-x: auto;
-}
-
 .ofc-agent-pill {
   font-size: 0.78em;
   padding: 3px 8px;
@@ -630,20 +623,6 @@
   flex-shrink: 0;
 }
 
-.ofc-agent-chat-view-compact .ofc-agent-pills-row,
-.ofc-sidebar-agent-wrapper .ofc-agent-pills-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 0 6px 0;
-  overflow-x: auto;
-  flex-wrap: nowrap;
-}
-
-.ofc-sidebar-agent-wrapper .ofc-agent-pills-row::-webkit-scrollbar {
-  display: none;
-}
-
 .ofc-sidebar-agent-wrapper .ofc-agent-pill {
   font-size: 0.75em;
   padding: 2px 6px;
@@ -915,10 +894,6 @@
   border-color: var(--interactive-accent);
 }
 
-.ofc-agent-input-icon {
-  display: none;
-}
-
 .ofc-agent-textarea {
   flex: 1;
   min-width: 0;
@@ -1112,7 +1087,9 @@
   line-height: 1.35;
   cursor: pointer;
   white-space: normal;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ofc-agent-welcome-card:hover {
@@ -1295,7 +1272,9 @@
   cursor: pointer;
   text-align: left;
   white-space: normal;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ofc-agent-followup-chip:hover {

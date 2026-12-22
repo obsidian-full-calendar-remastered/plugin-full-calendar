@@ -158,7 +158,10 @@
 .full-calendar-initial-setup-notice a,
 a.ofc-doc-link,
 a.ofc-holiday-doc-link {
-  color: var(--link-external-color, var(--link-color, var(--text-accent, var(--interactive-accent))));
+  color: var(
+    --link-external-color,
+    var(--link-color, var(--text-accent, var(--interactive-accent)))
+  );
   text-decoration: var(--link-external-decoration, var(--link-decoration, underline));
   cursor: var(--cursor-link, pointer);
   transition: color 0.15s ease-in-out;
@@ -340,7 +343,10 @@ a.ofc-holiday-doc-link:focus-visible {
   font-size: var(--font-ui-smaller, 0.8em);
   font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ofc-weekday-pill:hover {

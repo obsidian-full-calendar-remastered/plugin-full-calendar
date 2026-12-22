@@ -14,6 +14,7 @@ import { t } from '../../i18n/i18n';
 import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { formatCalendarSourceLabel } from '../../../ui/settings/settingUiHelpers';
 import { parseTitlePatternLines } from '../titleFilter';
 import {
   DEFAULT_LIST_SPAN,
@@ -484,34 +485,7 @@ export class WorkspaceModal extends Modal {
 
     calendars.forEach(calendar => {
       const checkboxContainer = container.createDiv({ cls: 'ofc-workspace-checkbox-item' });
-
-      // Show labels in the format "<calendar type>: <user-defined name>"
-      let displayName: string;
-      switch (calendar.type) {
-        case 'local':
-          displayName = `${t('modals.workspace.calendarTypes.local')} ${calendar.name}`;
-          break;
-        case 'dailynote':
-          displayName = `${t('modals.workspace.calendarTypes.dailyNotes')} ${calendar.name}`;
-          break;
-        case 'journals':
-          displayName = calendar.name;
-          break;
-        case 'ical':
-          displayName = `${t('modals.workspace.calendarTypes.ics')} ${calendar.name}`;
-          break;
-        case 'caldav':
-          displayName = `${t('modals.workspace.calendarTypes.caldav')} ${calendar.name}`;
-          break;
-        case 'google':
-          displayName = `${t('modals.workspace.calendarTypes.google')} ${calendar.name}`;
-          break;
-        case 'outlook':
-          displayName = `${t('modals.workspace.calendarTypes.outlook')} ${calendar.name}`;
-          break;
-        default:
-          displayName = `${calendar.type}: ${calendar.name || calendar.id}`;
-      }
+      const displayName = formatCalendarSourceLabel(calendar);
 
       new Setting(checkboxContainer).setName(displayName).addToggle(toggle => {
         const settingsId = String(calendar.id);
@@ -775,69 +749,65 @@ export class WorkspaceModal extends Modal {
     section.createEl('hr', { cls: 'ofc-workspace-modal-separator' });
     section.createEl('h4', { text: t('modals.workspace.sections.viewClipping') });
 
-    // Visible time range - Start time
-    new Setting(section)
-      .setName(t('modals.workspace.fields.slotMinTime.label'))
-      .setDesc(t('modals.workspace.fields.slotMinTime.description'))
-      .addText(text => {
-        text
-          .setPlaceholder(t('modals.workspace.fields.slotMinTime.placeholder'))
-          .setValue(this.workspace.slotMinTime || '')
-          .onChange(value => {
-            const trimmed = value.trim();
-            if (!trimmed) {
-              // Cleared — remove override so global setting takes effect
-              this.workspace.slotMinTime = undefined;
-              return;
-            }
-            // Validate HH:mm format (hours 00–23)
-            if (!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(trimmed)) {
-              return;
-            }
-            // Cross-field invariant: must be strictly before slotMaxTime when
-            // both are set (workspace overrides only — global fallback not checked here)
-            const currentMax = this.workspace.slotMaxTime;
-            if (currentMax && trimmed >= currentMax) {
-              console.warn(
-                `[FCR] Workspace slotMinTime (${trimmed}) must be earlier than slotMaxTime (${currentMax}). Value not saved.`
-              );
-              return;
-            }
-            this.workspace.slotMinTime = trimmed;
-          });
-      });
+    const addSlotBoundSetting = (
+      field: 'slotMinTime' | 'slotMaxTime',
+      labelKey: string,
+      descKey: string,
+      placeholderKey: string,
+      pattern: RegExp,
+      isInvalidVsPeer: (trimmed: string) => string | null
+    ) => {
+      new Setting(section)
+        .setName(t(labelKey))
+        .setDesc(t(descKey))
+        .addText(text => {
+          text
+            .setPlaceholder(t(placeholderKey))
+            .setValue(this.workspace[field] || '')
+            .onChange(value => {
+              const trimmed = value.trim();
+              if (!trimmed) {
+                this.workspace[field] = undefined;
+                return;
+              }
+              if (!pattern.test(trimmed)) return;
+              const errMsg = isInvalidVsPeer(trimmed);
+              if (errMsg) {
+                console.warn(errMsg);
+                return;
+              }
+              this.workspace[field] = trimmed;
+            });
+        });
+    };
 
-    // Visible time range - End time
-    // Note: placeholder key is slotMaxTime (was previously slotMinTime — copy-paste bug fixed)
-    new Setting(section)
-      .setName(t('modals.workspace.fields.slotMaxTime.label'))
-      .setDesc(t('modals.workspace.fields.slotMaxTime.description'))
-      .addText(text => {
-        text
-          .setPlaceholder(t('modals.workspace.fields.slotMaxTime.placeholder'))
-          .setValue(this.workspace.slotMaxTime || '')
-          .onChange(value => {
-            const trimmed = value.trim();
-            if (!trimmed) {
-              // Cleared — remove override so global setting takes effect
-              this.workspace.slotMaxTime = undefined;
-              return;
-            }
-            // Validate HH:mm or 24:00 format
-            if (!/^([01]?[0-9]|2[0-4]):[0-5][0-9]$/.test(trimmed)) {
-              return;
-            }
-            // Cross-field invariant: must be strictly after slotMinTime when both set
-            const currentMin = this.workspace.slotMinTime;
-            if (currentMin && trimmed <= currentMin) {
-              console.warn(
-                `[FCR] Workspace slotMaxTime (${trimmed}) must be later than slotMinTime (${currentMin}). Value not saved.`
-              );
-              return;
-            }
-            this.workspace.slotMaxTime = trimmed;
-          });
-      });
+    addSlotBoundSetting(
+      'slotMinTime',
+      'modals.workspace.fields.slotMinTime.label',
+      'modals.workspace.fields.slotMinTime.description',
+      'modals.workspace.fields.slotMinTime.placeholder',
+      /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/,
+      trimmed => {
+        const currentMax = this.workspace.slotMaxTime;
+        return currentMax && trimmed >= currentMax
+          ? `[FCR] Workspace slotMinTime (${trimmed}) must be earlier than slotMaxTime (${currentMax}). Value not saved.`
+          : null;
+      }
+    );
+
+    addSlotBoundSetting(
+      'slotMaxTime',
+      'modals.workspace.fields.slotMaxTime.label',
+      'modals.workspace.fields.slotMaxTime.description',
+      'modals.workspace.fields.slotMaxTime.placeholder',
+      /^([01]?[0-9]|2[0-4]):[0-5][0-9]$/,
+      trimmed => {
+        const currentMin = this.workspace.slotMinTime;
+        return currentMin && trimmed <= currentMin
+          ? `[FCR] Workspace slotMaxTime (${trimmed}) must be later than slotMinTime (${currentMin}). Value not saved.`
+          : null;
+      }
+    );
 
     // Weekend visibility
     new Setting(section)

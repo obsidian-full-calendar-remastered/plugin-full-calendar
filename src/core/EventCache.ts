@@ -448,10 +448,6 @@ export default class EventCache {
     return this._store.getEventById(s);
   }
 
-  getCalendarById(c: string): CalendarProvider<unknown> | undefined {
-    return this.calendars.get(c);
-  }
-
   // ====================================================================
   //                         PUBLIC API - EVENT MUTATIONS
   // ====================================================================
@@ -702,28 +698,6 @@ export default class EventCache {
       .filter((stored): stored is StoredEvent => stored !== undefined);
   }
 
-  /**
-   * Centralized filtering and sorting of event occurrences.
-   */
-  public queryOccurrences(
-    criteria: EventFilterCriteria,
-    sorts?: EventSortCriteria[]
-  ): EnrichedOFCEvent[] {
-    const occurrences = this.getOccurrenceCache();
-    const allQueryable = occurrences.map(occ => {
-      const q = EventFilterSortEngine.fromEnrichedEvent(occ, calId => {
-        const source = PluginState.getProviderRegistry().getSource(calId);
-        return source?.name || '';
-      });
-      q.rawEvent = occ;
-      return q;
-    });
-    const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
-    return queryResults
-      .map(q => q.rawEvent as EnrichedOFCEvent | undefined)
-      .filter((occ): occ is EnrichedOFCEvent => occ !== undefined);
-  }
-
   public getOccurrenceCache(): EnrichedOFCEvent[] {
     return this.timeEngine.getOccurrenceCache();
   }
@@ -742,9 +716,5 @@ export default class EventCache {
 
   set updateQueue(val) {
     this.subscriptionManager.updateQueue = val;
-  }
-
-  get _storeForTest() {
-    return this._store;
   }
 }

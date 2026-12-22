@@ -687,12 +687,6 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     return GoogleNameSetting;
   }
 
-  revalidate(): Promise<void> {
-    // This method's existence signals to the adapter that this is a remote-style provider.
-    // The actual fetching is always done in getEvents.
-    return Promise.resolve();
-  }
-
   async createLinkedNote(
     event: OFCEvent,
     instanceDate?: string,

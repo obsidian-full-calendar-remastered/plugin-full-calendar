@@ -92,7 +92,6 @@
         "saveAndClose": "Salvar e fechar",
         "discard": "Descartar alterações"
       },
-      "folderSelectPlaceholder": "Selecione uma pasta com seus arquivos de controle de tempo...",
       "docs": {
         "configurationGuide": "Guia de configuração",
         "matchingRules": "Regras de correspondência",
@@ -187,10 +186,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 Log de processamento e problemas",
-        "noIssues": "Nenhum problema encontrado."
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {
@@ -204,13 +199,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -2551,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

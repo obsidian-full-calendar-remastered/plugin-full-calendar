@@ -35,7 +35,10 @@
   flex-direction: column;
 }
 
-:is(.ofc-embedded-widget-container, .ofc-embedded-calendar-container):is(.ofc-layout-horizontal, .ofc-layout-vertical) {
+:is(.ofc-embedded-widget-container, .ofc-embedded-calendar-container):is(
+  .ofc-layout-horizontal,
+  .ofc-layout-vertical
+) {
   padding: 8px;
 }
 

@@ -114,7 +114,9 @@
   grid-template-columns: 20px minmax(0, 1fr) 24px;
   min-height: 34px;
   padding: 0 8px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .fcr-task-backlog .tasks-backlog-search-shell:focus-within {
@@ -200,7 +202,9 @@
   flex-direction: column;
   gap: 6px;
   padding: 10px;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .fcr-task-backlog .tasks-backlog-item:hover {

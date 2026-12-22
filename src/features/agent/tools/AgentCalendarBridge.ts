@@ -20,6 +20,7 @@ import {
   normalizeEventTitleFields,
   normalizeOptionalField
 } from '../domain/eventTitleNormalizer';
+import { expandEventOccurrencesInRange } from '../domain/eventOccurrenceExpander';
 import type {
   EventProposal,
   CreateEventProposal,
@@ -36,6 +37,7 @@ import { generateRandomId } from '../domain/crypto/randomId';
 export const PROPOSAL_TTL_MS = 5 * 60 * 1000;
 const MUTATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_MUTATION_HISTORY = 500;
+const MAX_GET_EVENTS_RESULTS = 60;
 
 export class AgentCalendarBridge {
   private pendingProposals: Map<string, EventProposal> = new Map();
@@ -257,34 +259,30 @@ export class AgentCalendarBridge {
   ): Record<string, unknown>[] {
     const cache = PluginState.getCache();
     const allSources = cache.getAllEvents();
-    const results: Record<string, unknown>[] = [];
+    const settings = PluginState.getSettings();
+    const enableCat = settings.enableAdvancedCategorization;
+    const calNameById = new Map<string, string>();
+    for (const cal of settings.calendarSources || []) {
+      calNameById.set(cal.id, cal.name || 'Unnamed');
+    }
 
     const normStart = startDate.trim();
     const normEnd = endDate.trim();
     const normCategory = category?.toLowerCase().trim();
+    const expandedResults: { sortKey: string; title: string; payload: Record<string, unknown> }[] =
+      [];
 
     for (const source of allSources) {
       if (calendarId && source.id !== calendarId) {
         continue;
       }
+      const calName = calNameById.get(source.id) || 'Unnamed';
+
       for (const event of source.events) {
         const details = cache.store.getEventDetails(event.id);
         const eventData = details ? details.event : event.event;
-        const evDate =
-          eventData.type === 'single'
-            ? eventData.date
-            : eventData.type === 'rrule'
-              ? eventData.startDate
-              : '';
 
-        // Basic date range filter
-        if (evDate) {
-          if (evDate < normStart || evDate > normEnd) {
-            continue;
-          }
-        }
-
-        // Category filter
+        // Category filter (before recurrence expansion)
         if (normCategory) {
           const evCat = (eventData.category || '').toLowerCase().trim();
           if (evCat !== normCategory) {
@@ -292,35 +290,54 @@ export class AgentCalendarBridge {
           }
         }
 
-        const enableCat = PluginState.getSettings().enableAdvancedCategorization;
-        const calSources = PluginState.getSettings().calendarSources;
-        const calName = calSources.find(s => s.id === source.id)?.name || 'Unnamed';
-
-        results.push({
-          id: event.id,
-          calendarId: source.id,
-          calendarName: calName,
-          title: enableCat
-            ? extractCleanTitle(eventData.title, eventData.category, eventData.subCategory)
-            : eventData.title,
-          category: eventData.category,
-          subCategory: eventData.subCategory,
-          type: eventData.type,
-          date: evDate,
-          allDay: eventData.allDay,
-          startTime: eventData.allDay ? undefined : eventData.startTime,
-          endTime: eventData.allDay ? undefined : eventData.endTime,
-          description: eventData.description,
-          location: eventData.location
+        const occurrences = expandEventOccurrencesInRange({
+          eventId: event.id,
+          event: eventData,
+          startDate: normStart,
+          endDate: normEnd,
+          settings,
+          maxOccurrences: MAX_GET_EVENTS_RESULTS
         });
+        if (occurrences.length === 0) {
+          continue;
+        }
 
-        if (results.length >= 60) {
-          break; // Safety limit
+        const cleanTitle = enableCat
+          ? extractCleanTitle(eventData.title, eventData.category, eventData.subCategory)
+          : eventData.title;
+
+        for (const occ of occurrences) {
+          expandedResults.push({
+            sortKey: occ.sortKey,
+            title: cleanTitle,
+            payload: {
+              id: event.id,
+              calendarId: source.id,
+              calendarName: calName,
+              title: cleanTitle,
+              category: eventData.category,
+              subCategory: eventData.subCategory,
+              type: eventData.type,
+              date: occ.date,
+              ...(occ.endDate ? { endDate: occ.endDate } : {}),
+              allDay: eventData.allDay,
+              startTime: occ.startTime,
+              endTime: occ.endTime,
+              description: eventData.description,
+              location: eventData.location
+            }
+          });
         }
       }
     }
 
-    return results;
+    expandedResults.sort(
+      (a, b) =>
+        (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0) ||
+        a.title.localeCompare(b.title)
+    );
+
+    return expandedResults.slice(0, MAX_GET_EVENTS_RESULTS).map(item => item.payload);
   }
 
   public getEventById(eventId: string): Record<string, unknown> | null {
@@ -555,7 +572,12 @@ export class AgentCalendarBridge {
       }
     }
 
-    if (updates.date !== undefined && updated.type === 'single') {
+    if (updates.date !== undefined) {
+      if (updated.type !== 'single') {
+        throw new Error(
+          'Cannot reschedule a single occurrence date of a recurring event via propose_update_event; updating a recurring event modifies the entire series.'
+        );
+      }
       const normDate = this.normalizeIsoDate(updates.date);
       changedFields['date'] = {
         old: original.type === 'single' ? original.date : undefined,
@@ -588,7 +610,8 @@ export class AgentCalendarBridge {
       status: 'PENDING',
       createdAt: Date.now(),
       sourceSnapshotHash: sha256HexSync(canonicalJson(original)),
-      recurrenceScope: original.type === 'rrule' ? 'entire_series' : 'single',
+      recurrenceScope:
+        original.type === 'recurring' || original.type === 'rrule' ? 'entire_series' : 'single',
       calendarId: calId,
       calendarName: calName,
       eventId,
@@ -638,7 +661,8 @@ export class AgentCalendarBridge {
       status: 'PENDING',
       createdAt: Date.now(),
       sourceSnapshotHash: sha256HexSync(canonicalJson(event)),
-      recurrenceScope: event.type === 'rrule' ? 'entire_series' : 'single',
+      recurrenceScope:
+        event.type === 'recurring' || event.type === 'rrule' ? 'entire_series' : 'single',
       calendarId: calId,
       calendarName: calName,
       eventId,

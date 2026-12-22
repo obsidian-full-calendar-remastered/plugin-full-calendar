@@ -50,7 +50,24 @@ interface RRuleSetInternal extends RRuleSetLike {
     options?: { tzid?: string | null; until?: Date | null };
     origOptions?: { tzid?: string | null };
   }[];
-  between?: (after: Date, before: Date, inc?: boolean) => Date[];
+  between?: (
+    after: Date,
+    before: Date,
+    inc?: boolean,
+    iterator?: (d: Date, len: number) => boolean
+  ) => Date[];
+}
+
+export interface ExpandedRRuleDate {
+  rawDate: Date;
+  sourceDate: DateTime;
+  displayDate: DateTime;
+}
+
+export interface ExpandRRuleSetOptions {
+  inclusive?: boolean;
+  alignUntilToSourceZone?: boolean;
+  iterator?: (date: Date, count: number) => boolean;
 }
 
 // Store the truly-original rrule expand function so we never wrap our own patch.
@@ -352,6 +369,162 @@ export function parseTimezoneAwareString(t: ical.Time): DateTime {
 }
 
 /**
+ * Expands an `rrule.js` `RRule` / `RRuleSet` across `[rangeStart, rangeEnd]` without
+ * system-timezone leakage by temporarily running `between()` in pure floating UTC,
+ * optionally aligning UTC `UNTIL` boundaries to `sourceZone` wall-clock components,
+ * reconstructing each occurrence in `sourceZone`, and rezoning to `targetDisplayZone`.
+ *
+ * Returns `null` when the supplied object does not expose a `between()` method.
+ */
+export function expandRRuleSetInTimezone(
+  rruleSet: RRuleSetLike,
+  rangeStart: Date,
+  rangeEnd: Date,
+  sourceZone: string,
+  targetDisplayZone: string,
+  options: ExpandRRuleSetOptions = {}
+): ExpandedRRuleDate[] | null {
+  const rsetLike = rruleSet as
+    (RRuleSetInternal & { options?: { tzid?: string | null } }) | undefined;
+  const rruleObj = rruleSet as RRuleSetInternal | undefined;
+  if (!rruleObj || typeof rruleObj.between !== 'function') {
+    return null;
+  }
+
+  const hasTzidMethod = typeof rsetLike?.tzid === 'function';
+  const originalSetTzid = hasTzidMethod ? rsetLike?.tzid() : rsetLike?.options?.tzid;
+  const rrules = Array.isArray(rsetLike?._rrule)
+    ? rsetLike._rrule
+    : rsetLike?.options
+      ? [
+          rsetLike as unknown as {
+            options?: { tzid?: string | null; until?: Date | null };
+            origOptions?: { tzid?: string | null };
+          }
+        ]
+      : [];
+  const exrules = Array.isArray(rsetLike?._exrule) ? rsetLike._exrule : [];
+  const allRules = [...rrules, ...exrules];
+  const savedRuleStates = allRules.map(r => ({
+    tzid: r?.options?.tzid,
+    until: r?.options?.until
+  }));
+
+  const alignUntil = options.alignUntilToSourceZone !== false;
+
+  let rawExpandedDates: Date[];
+  try {
+    if (hasTzidMethod) {
+      try {
+        (rsetLike as unknown as { tzid: (v: string | null) => void }).tzid(null);
+      } catch {
+        // Getter-only in custom test stubs
+      }
+    }
+    if (rsetLike?.options) {
+      rsetLike.options.tzid = null;
+    }
+    allRules.forEach((r, idx) => {
+      if (r?.options) {
+        r.options.tzid = null;
+        const origUntil = savedRuleStates[idx].until;
+        if (alignUntil && r.options.until && origUntil) {
+          // RFC 5545 specifies UNTIL in UTC for zoned recurrences. Align UTC until
+          // to source timezone wall-clock components so rrule.js doesn't drop occurrences
+          // in positive timezone offsets.
+          const dtLocal = DateTime.fromJSDate(origUntil, { zone: 'utc' }).setZone(sourceZone);
+          if (dtLocal.isValid) {
+            r.options.until = new Date(
+              Date.UTC(
+                dtLocal.year,
+                dtLocal.month - 1,
+                dtLocal.day,
+                dtLocal.hour,
+                dtLocal.minute,
+                dtLocal.second,
+                dtLocal.millisecond
+              )
+            );
+          }
+        }
+      }
+      if (r?.origOptions) {
+        r.origOptions.tzid = null;
+      }
+    });
+
+    // Flush any internal rrule caching to ensure recalculation with cleared tzid
+    if ((rruleObj as unknown as { _cache?: unknown })._cache) {
+      (rruleObj as unknown as { _cache?: unknown })._cache = null;
+    }
+    allRules.forEach(r => {
+      if ((r as unknown as { _cache?: unknown })?._cache) {
+        (r as unknown as { _cache?: unknown })._cache = null;
+      }
+    });
+
+    if (options.iterator !== undefined) {
+      rawExpandedDates = rruleObj.between(
+        rangeStart,
+        rangeEnd,
+        options.inclusive ?? true,
+        options.iterator
+      );
+    } else if (options.inclusive !== undefined) {
+      rawExpandedDates = rruleObj.between(rangeStart, rangeEnd, options.inclusive);
+    } else {
+      rawExpandedDates = rruleObj.between(rangeStart, rangeEnd);
+    }
+  } finally {
+    if (hasTzidMethod) {
+      try {
+        (rsetLike as unknown as { tzid: (v: string | null | undefined) => void }).tzid(
+          originalSetTzid
+        );
+      } catch {
+        // Getter-only in custom test stubs
+      }
+    }
+    if (rsetLike?.options) {
+      rsetLike.options.tzid = originalSetTzid;
+    }
+    allRules.forEach((r, idx) => {
+      const saved = savedRuleStates[idx];
+      if (r?.options) {
+        r.options.tzid = saved.tzid;
+        r.options.until = saved.until;
+      }
+      if (r?.origOptions) {
+        r.origOptions.tzid = saved.tzid;
+      }
+    });
+  }
+
+  return rawExpandedDates.map((d: Date) => {
+    // Reconstruct wall-clock time in the event's SOURCE timezone using UTC getters
+    // so Luxon handles DST transitions without OS/Electron timezone leakage.
+    const sourceDate = DateTime.fromObject(
+      {
+        year: d.getUTCFullYear(),
+        month: d.getUTCMonth() + 1,
+        day: d.getUTCDate(),
+        hour: d.getUTCHours(),
+        minute: d.getUTCMinutes(),
+        second: d.getUTCSeconds(),
+        millisecond: d.getUTCMilliseconds()
+      },
+      { zone: sourceZone }
+    );
+    const displayDate = sourceDate.isValid ? sourceDate.setZone(targetDisplayZone) : sourceDate;
+    return {
+      rawDate: d,
+      sourceDate,
+      displayDate
+    };
+  });
+}
+
+/**
  * Patches the FullCalendar RRULE expand logic to fix timezone handling for
  * recurring events with DTSTART;TZID= (which FullCalendar's analyzeRRuleString
  * regex fails to detect, causing incorrect timezone processing).
@@ -371,10 +544,6 @@ export function parseTimezoneAwareString(t: ical.Time): DateTime {
  * shifts recurrence dates by the difference between the event timezone and the
  * browser timezone, producing dates whose epoch does NOT equal true UTC.
  *
- * ## What this patch does
- *
- * 1. Extracts the stable wall-clock time from `_dtstart.getUTCHours/Minutes/Seconds`
- * 2. Extracts the calendar date from each recurrence's UTC fields
  * ## What this patch does
  *
  * 1. Temporarily clears `tzid` during `between()` so rrule.js operates in pure floating UTC
@@ -424,7 +593,6 @@ export function patchRRuleTimezoneExpansion(
           ? (de as { timeZone?: string }).timeZone
           : settingsTimeZone;
       const targetDisplayZone = resolveEffectiveTimezone(activeZone);
-      const rruleObj = errd.rruleSet as RRuleSetInternal;
 
       // Critical: bypass FullCalendar's faulty dateEnv.toDate path by expanding directly
       // from rruleSet. We extend leeway to 48 hours to safely span all global timezones (+/- 26h max).
@@ -434,151 +602,37 @@ export function patchRRuleTimezoneExpansion(
       const rangeStart = new Date(frameStart.getTime() - leewayMs);
       const rangeEnd = new Date(frameEnd.getTime() + leewayMs);
 
-      // Temporarily clear tzid from the rrule set and its child rules during between().
-      // When tzid is set, rrule.js runs rezonedDate() which corrupts recurrence dates by
-      // subtracting (tzid - system_offset). Clearing tzid ensures rrule.js operates in pure
-      // floating UTC, generating uncorrupted wall-clock dates and preserving all BYHOUR entries.
-      const originalSetTzid = hasTzidMethod ? rsetLike?.tzid() : rsetLike?.options?.tzid;
-      const rrules = Array.isArray(rsetLike?._rrule)
-        ? rsetLike._rrule
-        : rsetLike?.options
-          ? [
-              rsetLike as unknown as {
-                options?: { tzid?: string | null; until?: Date | null };
-                origOptions?: { tzid?: string | null };
-              }
-            ]
-          : [];
-      const exrules = Array.isArray(rsetLike?._exrule) ? rsetLike._exrule : [];
-      const allRules = [...rrules, ...exrules];
-      const savedRuleStates = allRules.map(r => ({
-        tzid: r?.options?.tzid,
-        until: r?.options?.until
-      }));
-
-      let rawExpandedDates: Date[] | null;
-      try {
-        if (hasTzidMethod) {
-          try {
-            (rsetLike as unknown as { tzid: (v: string | null) => void }).tzid(null);
-          } catch {
-            // Getter-only in custom test stubs
-          }
-        }
-        if (rsetLike?.options) {
-          rsetLike.options.tzid = null;
-        }
-        allRules.forEach((r, idx) => {
-          if (r?.options) {
-            r.options.tzid = null;
-            const origUntil = savedRuleStates[idx].until;
-            if (r.options.until && origUntil) {
-              // RFC 5545 specifies UNTIL in UTC for zoned recurrences. Align UTC until
-              // to source timezone wall-clock components so rrule.js doesn't drop occurrences
-              // in positive timezone offsets.
-              const dtLocal = DateTime.fromJSDate(origUntil, { zone: 'utc' }).setZone(tzid);
-              if (dtLocal.isValid) {
-                r.options.until = new Date(
-                  Date.UTC(
-                    dtLocal.year,
-                    dtLocal.month - 1,
-                    dtLocal.day,
-                    dtLocal.hour,
-                    dtLocal.minute,
-                    dtLocal.second,
-                    dtLocal.millisecond
-                  )
-                );
-              }
-            }
-          }
-          if (r?.origOptions) {
-            r.origOptions.tzid = null;
-          }
-        });
-
-        // Flush any internal rrule caching to ensure recalculation with cleared tzid
-        if ((rruleObj as unknown as { _cache?: unknown })._cache) {
-          (rruleObj as unknown as { _cache?: unknown })._cache = null;
-        }
-        rrules.forEach(r => {
-          if ((r as unknown as { _cache?: unknown })?._cache) {
-            (r as unknown as { _cache?: unknown })._cache = null;
-          }
-        });
-
-        rawExpandedDates =
-          typeof rruleObj.between === 'function' ? rruleObj.between(rangeStart, rangeEnd) : null;
-      } finally {
-        if (hasTzidMethod) {
-          try {
-            (rsetLike as unknown as { tzid: (v: string | null | undefined) => void }).tzid(
-              originalSetTzid
-            );
-          } catch {
-            // Getter-only in custom test stubs
-          }
-        }
-        if (rsetLike?.options) {
-          rsetLike.options.tzid = originalSetTzid;
-        }
-        allRules.forEach((r, idx) => {
-          const saved = savedRuleStates[idx];
-          if (r?.options) {
-            r.options.tzid = saved.tzid;
-            r.options.until = saved.until;
-          }
-          if (r?.origOptions) {
-            r.origOptions.tzid = saved.tzid;
-          }
-        });
-      }
-
-      if (!rawExpandedDates) {
+      const expanded = expandRRuleSetInTimezone(
+        errd.rruleSet,
+        rangeStart,
+        rangeEnd,
+        tzid,
+        targetDisplayZone
+      );
+      if (!expanded) {
         // Defensive fallback for unexpected rruleSet shapes.
         return trueOriginalExpand.call(this, errd, fr, de);
       }
 
-      return rawExpandedDates.map((d: Date) => {
-        // --- Reconstruct correct wall-clock time in the event's SOURCE timezone ---
-        // d contains uncorrupted wall-clock values in its UTC fields.
-        // Luxon handles DST automatically: e.g. "11:00 Europe/Bucharest" yields
-        // UTC+3 in summer (EEST) and UTC+2 in winter (EET).
-        const sourceDt = DateTime.fromObject(
-          {
-            year: d.getUTCFullYear(),
-            month: d.getUTCMonth() + 1, // luxon months are 1-12
-            day: d.getUTCDate(),
-            hour: d.getUTCHours(),
-            minute: d.getUTCMinutes(),
-            second: d.getUTCSeconds(),
-            millisecond: d.getUTCMilliseconds()
-          },
-          { zone: tzid }
-        );
-
-        if (!sourceDt.isValid) {
-          return de.createMarker(d);
+      return expanded.map(({ rawDate, sourceDate, displayDate }) => {
+        if (!sourceDate.isValid) {
+          return de.createMarker(rawDate);
+        }
+        if (!displayDate.isValid) {
+          return de.createMarker(new Date(sourceDate.toMillis()));
         }
 
-        // --- Rezone to display timezone and produce FullCalendar DateMarker ---
         // In FullCalendar's internal DateMarker representation, UTC fields store
         // the wall-clock time in the active display timezone.
-        // Luxon deterministically computes target display wall-clock time.
-        const displayDt = sourceDt.setZone(targetDisplayZone);
-        if (!displayDt.isValid) {
-          return de.createMarker(new Date(sourceDt.toMillis()));
-        }
-
         return new Date(
           Date.UTC(
-            displayDt.year,
-            displayDt.month - 1,
-            displayDt.day,
-            displayDt.hour,
-            displayDt.minute,
-            displayDt.second,
-            displayDt.millisecond
+            displayDate.year,
+            displayDate.month - 1,
+            displayDate.day,
+            displayDate.hour,
+            displayDate.minute,
+            displayDate.second,
+            displayDate.millisecond
           )
         );
       });

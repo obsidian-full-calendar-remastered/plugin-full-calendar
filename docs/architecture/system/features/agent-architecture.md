@@ -48,6 +48,7 @@ flowchart TD
 
     subgraph Bridge ["Sandboxed Calendar Bridge"]
         CalBridge["AgentCalendarBridge (Zero Vault Access + Write Gate)"]
+        OccExp["eventOccurrenceExpander (Recurrence & Timezone Expansion)"]
         TitleNorm["eventTitleNormalizer (Clean Title & Toggle Contract)"]
         WebTool["webBrowseTool (SSRF-Guarded + raceWithAbort)"]
     end
@@ -100,6 +101,7 @@ flowchart TD
     ManagedClient -.->|ECDSA P-256 Key & Tokens| Keychain
     ByokClient -.->|API Key| Keychain
 
+    CalBridge --> OccExp
     CalBridge --> TitleNorm
     CalBridge -->|Read Only Queries| EventCache
     CalBridge -->|Stage Mutations| ProposalCard
@@ -146,7 +148,8 @@ Implemented in `src/features/agent/core/AgentClient.ts`:
    * **Optimistic Concurrency & TOCTOU Protection**: `UPDATE` and `DELETE` store a `sourceSnapshotHash` of the original event and abort commit if the event changed externally after preview. `inFlightProposalIds` prevents concurrent duplicate applies, and `appliedMutationKeys` retains 30 days of idempotency keys (capped at 500 entries).
    * **Transient-Error Retryability**: `isProposalActionable()` remains `true` for unexpired `'PENDING'` or `'FAILED'` proposals still retained in `pendingProposals`, letting transient provider errors recover via **Retry apply** while permanent failures (expiry, external modification, missing target event, or disabled-categorization conflicts) remove the proposal cleanly.
 3. **Schema Validation**: All staged events pass `validateEvent()` (`src/types/schema.ts`) before entering `pendingProposals`.
-4. **Taxonomy & `enableAdvancedCategorization` Contract**: Delegated to `src/features/agent/domain/eventTitleNormalizer.ts` (`extractCleanTitle`, `normalizeEventTitleFields`):
+4. **Recurrence & Timezone Expansion**: `getEvents()` delegates range queries to `src/features/agent/domain/eventOccurrenceExpander.ts`, reusing `toEventInput()` (`src/core/interop.ts`) and `expandRRuleSetInTimezone()` (`src/features/timezone/Timezone.ts`) so recurring and `rrule` series expand into concrete display-timezone occurrences with `skipDates`/`EXDATE`, series bounds, and DST handling while preserving real master IDs; `stageUpdateEvent()` rejects single-occurrence `date` moves on recurring series and both update/delete proposals tag `recurrenceScope: 'entire_series'`.
+5. **Taxonomy & `enableAdvancedCategorization` Contract**: Delegated to `src/features/agent/domain/eventTitleNormalizer.ts` (`extractCleanTitle`, `normalizeEventTitleFields`):
    * **When Enabled**: `getEvents()` and staging helpers strip at most one leading `category - ` and/or `subCategory - ` segment (case-insensitively, without collapsing genuine repeated words inside a title) so `EventEnhancer` can format `Category - SubCategory - Title` cleanly on save without ever producing duplicated prefixes on round-trip.
    * **When Disabled**: Event titles remain literal without prefix stripping, `category`/`subCategory` are stripped both on stage and inside `commitProposal()`, and category-only `UPDATE` proposals are rejected at commit time.
 

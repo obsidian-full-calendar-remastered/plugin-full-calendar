@@ -87,7 +87,13 @@ export function escapeYamlString(value: string): string {
 export function stringifyYamlLine(k: string, v: PrintableAtom): string {
   if (v === null) return `${k}:`;
   if (Array.isArray(v)) {
-    const formatted = v.map(item => (typeof item === 'string' ? escapeYamlString(item) : item));
+    const formatted = v.map(item =>
+      typeof item === 'string'
+        ? escapeYamlString(item)
+        : typeof item === 'object' && item !== null
+          ? JSON.stringify(item)
+          : item
+    );
     return `${k}: [${formatted.join(', ')}]`;
   }
   if (typeof v === 'string') {
@@ -214,6 +220,8 @@ export function newFrontmatter(fields: Partial<OFCEvent>): string {
   if (newFields.type === 'single') delete newFields.type;
   if (!newFields.allDay) delete newFields.allDay;
   delete newFields.uid;
+  delete newFields.attendees;
+  delete newFields.eventColor;
 
   return Object.entries(newFields)
     .filter(([_, v]) => v !== undefined)

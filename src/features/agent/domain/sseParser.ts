@@ -253,3 +253,42 @@ export class SseChunkParser {
       }));
   }
 }
+
+export async function readSseStream(
+  body: ReadableStream<Uint8Array>,
+  parser: SseChunkParser,
+  signal?: AbortSignal,
+  onCancelled: () => Error = () => new Error('Agent request was cancelled by user.')
+): Promise<ParsedSseResult> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder('utf-8');
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw onCancelled();
+      }
+
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value && value.byteLength > 0) {
+        parser.feed(decoder.decode(value, { stream: true }));
+      }
+    }
+
+    const tail = decoder.decode();
+    if (tail) {
+      parser.feed(tail);
+    }
+    parser.flush();
+    return parser.getResult();
+  } catch (err) {
+    await reader.cancel().catch(() => undefined);
+    if (signal?.aborted) {
+      throw onCancelled();
+    }
+    throw err;
+  }
+}

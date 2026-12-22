@@ -1,0 +1,332 @@
+/* Obsidian Theme-Native Flatpickr Stylesheet (Light & Dark compatible) */
+
+.flatpickr-calendar {
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m, 6px);
+  box-shadow: var(--shadow-l, 0 8px 24px rgba(0, 0, 0, 0.2));
+  box-sizing: border-box;
+  color: var(--text-normal);
+  direction: ltr;
+  display: none;
+  font-size: var(--font-ui-small, 13px);
+  line-height: 24px;
+  opacity: 0;
+  padding: 6px;
+  position: absolute;
+  text-align: center;
+  touch-action: manipulation;
+  visibility: hidden;
+  width: 312px;
+}
+
+.flatpickr-calendar.open {
+  max-height: 640px;
+  opacity: 1;
+  visibility: visible;
+  display: inline-block;
+  z-index: 99999;
+}
+
+.flatpickr-calendar.animate.open {
+  animation: ofc-fade-in-down 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.flatpickr-months {
+  align-items: center;
+  display: flex;
+  margin-bottom: 4px;
+}
+
+.flatpickr-months .flatpickr-month {
+  align-items: center;
+  color: var(--text-normal);
+  display: flex;
+  flex: 1;
+  height: 32px;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+.flatpickr-months .flatpickr-prev-month,
+.flatpickr-months .flatpickr-next-month {
+  align-items: center;
+  border-radius: var(--radius-s, 4px);
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 28px;
+  justify-content: center;
+  padding: 4px;
+  text-decoration: none;
+  width: 28px;
+}
+
+.flatpickr-months .flatpickr-prev-month:hover,
+.flatpickr-months .flatpickr-next-month:hover {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.flatpickr-months .flatpickr-prev-month svg,
+.flatpickr-months .flatpickr-next-month svg {
+  fill: currentColor;
+  height: 14px;
+  width: 14px;
+}
+
+.flatpickr-months .flatpickr-prev-month.flatpickr-disabled,
+.flatpickr-months .flatpickr-next-month.flatpickr-disabled {
+  display: none;
+}
+
+.flatpickr-current-month {
+  align-items: center;
+  color: var(--text-normal);
+  display: inline-flex;
+  font-size: 1em;
+  font-weight: 600;
+  gap: 4px;
+  justify-content: center;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months {
+  appearance: none;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s, 4px);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 2px 4px;
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months:hover,
+.flatpickr-current-month input.cur-year:hover {
+  background: var(--background-modifier-hover);
+}
+
+.flatpickr-current-month .flatpickr-monthDropdown-months option {
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.flatpickr-current-month .numInputWrapper {
+  display: inline-block;
+  position: relative;
+  width: 6ch;
+}
+
+.flatpickr-current-month input.cur-year {
+  appearance: textfield;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-s, 4px);
+  box-sizing: border-box;
+  color: inherit;
+  font: inherit;
+  margin: 0;
+  padding: 2px 14px 2px 4px;
+  width: 100%;
+}
+
+.flatpickr-current-month input.cur-year:focus {
+  outline: none;
+}
+
+.numInputWrapper input::-webkit-outer-spin-button,
+.numInputWrapper input::-webkit-inner-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.numInputWrapper span {
+  box-sizing: border-box;
+  cursor: pointer;
+  height: 50%;
+  opacity: 0;
+  position: absolute;
+  right: 0;
+  width: 13px;
+}
+
+.numInputWrapper:hover span {
+  opacity: 1;
+}
+
+.numInputWrapper span:hover {
+  background: var(--background-modifier-hover);
+}
+
+.numInputWrapper span::after {
+  content: '';
+  display: block;
+  left: 3px;
+  position: absolute;
+}
+
+.numInputWrapper span.arrowUp {
+  top: 0;
+}
+
+.numInputWrapper span.arrowUp::after {
+  border-bottom: 4px solid var(--text-muted);
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  top: 30%;
+}
+
+.numInputWrapper span.arrowDown {
+  top: 50%;
+}
+
+.numInputWrapper span.arrowDown::after {
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid var(--text-muted);
+  top: 35%;
+}
+
+.flatpickr-weekdays {
+  align-items: center;
+  display: flex;
+  height: 26px;
+  width: 100%;
+}
+
+.flatpickr-weekdaycontainer {
+  display: flex;
+  width: 100%;
+}
+
+span.flatpickr-weekday {
+  color: var(--text-muted);
+  display: block;
+  flex: 1;
+  font-size: 0.85em;
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+
+.flatpickr-innerContainer {
+  display: flex;
+  overflow: hidden;
+}
+
+.flatpickr-rContainer {
+  display: inline-block;
+  width: 100%;
+}
+
+.flatpickr-days {
+  display: flex;
+  overflow: hidden;
+  position: relative;
+  width: 100%;
+}
+
+.dayContainer {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  outline: 0;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+}
+
+.flatpickr-day {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-s, 4px);
+  box-sizing: border-box;
+  color: var(--text-normal);
+  cursor: pointer;
+  display: inline-flex;
+  flex-basis: 14.2857%;
+  height: 34px;
+  justify-content: center;
+  line-height: 34px;
+  margin: 1px 0;
+  max-width: 40px;
+  position: relative;
+}
+
+.flatpickr-day:hover,
+.flatpickr-day:focus {
+  background: var(--background-modifier-hover);
+  border-color: var(--background-modifier-hover);
+}
+
+.flatpickr-day.inRange {
+  background: color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow:
+    -3px 0 0 color-mix(in srgb, var(--interactive-accent) 18%, transparent),
+    3px 0 0 color-mix(in srgb, var(--interactive-accent) 18%, transparent);
+}
+
+.flatpickr-day.startRange + .endRange:not(:nth-child(7n + 1)) {
+  box-shadow: -6px 0 0 var(--interactive-accent);
+}
+
+.flatpickr-day.hidden {
+  visibility: hidden;
+}
+
+.flatpickr-day.today {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  font-weight: 700;
+}
+
+.flatpickr-day.today:hover,
+.flatpickr-day.today:focus {
+  background: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
+}
+
+.flatpickr-day.selected,
+.flatpickr-day.startRange,
+.flatpickr-day.endRange,
+.flatpickr-day.selected:hover,
+.flatpickr-day.startRange:hover,
+.flatpickr-day.endRange:hover {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 600;
+}
+
+.flatpickr-day.startRange {
+  border-radius: var(--radius-s, 4px) 0 0 var(--radius-s, 4px);
+}
+
+.flatpickr-day.endRange {
+  border-radius: 0 var(--radius-s, 4px) var(--radius-s, 4px) 0;
+}
+
+.flatpickr-day.startRange.endRange {
+  border-radius: var(--radius-s, 4px);
+}
+
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.prevMonthDay,
+.flatpickr-day.nextMonthDay,
+.flatpickr-day.notAllowed {
+  color: var(--text-faint);
+  opacity: 0.55;
+}
+
+.flatpickr-day.flatpickr-disabled,
+.flatpickr-day.notAllowed {
+  cursor: not-allowed;
+}
+
+.flatpickr-input[readonly] {
+  cursor: pointer;
+}

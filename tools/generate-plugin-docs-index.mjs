@@ -3,7 +3,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DEFAULT_SITE_URL = 'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/';
+const DEFAULT_SITE_URL =
+  'https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/';
 const DEFAULT_OUT_PATH = 'site/assets/agent/plugin-docs-index.md';
 const MAX_SUMMARY_CHARS = 260;
 const MAX_SECTIONS = 12;
@@ -115,7 +116,7 @@ function collectMarkdownFiles(rootDir, mkdocsPath) {
 
   const userDir = path.join(docsDir, 'user');
   if (fs.existsSync(userDir) && fs.statSync(userDir).isDirectory()) {
-    const walk = (dir) => {
+    const walk = dir => {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
@@ -186,9 +187,7 @@ function cleanInlineMarkdown(text) {
 function humanizeFilename(relPosix) {
   const base = path.posix.basename(relPosix, '.md');
   const name = base === 'index' ? path.posix.basename(path.posix.dirname(relPosix)) : base;
-  return name
-    .replace(/[-_]+/g, ' ')
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return name.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
 
 function extractTitle(meta, body, relPosix) {
@@ -310,7 +309,11 @@ function extractSummary(meta, body) {
         if (/^(?: {4}|\t)/.test(bodyLine)) {
           admLines.push(bodyLine.replace(/^(?: {4}|\t)/, '').trim());
           i++;
-        } else if (bodyLine.trim() === '' && i + 1 < lines.length && /^(?: {4}|\t)/.test(lines[i + 1])) {
+        } else if (
+          bodyLine.trim() === '' &&
+          i + 1 < lines.length &&
+          /^(?: {4}|\t)/.test(lines[i + 1])
+        ) {
           admLines.push('');
           i++;
         } else {
@@ -392,7 +395,7 @@ function main() {
     process.exit(1);
   }
 
-  const rawEntries = files.map((relPosix) => {
+  const rawEntries = files.map(relPosix => {
     const fullPath = path.join(rootDir, relPosix);
     const raw = fs.readFileSync(fullPath, 'utf8');
     const { meta, body } = parseFrontmatter(raw);

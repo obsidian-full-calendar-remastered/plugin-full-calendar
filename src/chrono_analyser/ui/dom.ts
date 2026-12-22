@@ -1,20 +1,12 @@
 import { setIcon } from 'obsidian';
 import { t } from '../../features/i18n/i18n';
 
-const setCssProps = (element: HTMLElement, props: Record<string, string>): void => {
-  Object.entries(props).forEach(([key, value]) => {
-    element.style.setProperty(key, value);
-  });
-};
-
 /**
  * Injects the HTML structure of the analysis dashboard into a given root element.
  * @param rootEl The HTML element to populate.
  */
 export function createDOMStructure(rootEl: HTMLElement): void {
   rootEl.empty();
-
-  rootEl.createDiv({ attr: { id: 'toastContainer' } });
 
   const container = rootEl.createDiv({ cls: 'container' });
 
@@ -133,7 +125,6 @@ export function createDOMStructure(rootEl: HTMLElement): void {
     }
   });
   const presetButtons = dateItem.createDiv({ cls: 'date-preset-buttons' });
-  setCssProps(presetButtons, { marginTop: '10px' });
   presetButtons.createEl('button', {
     attr: { id: 'setTodayBtn' },
     text: t('chrono.analyser.filters.today')
@@ -374,49 +365,4 @@ export function createDOMStructure(rootEl: HTMLElement): void {
     attr: { id: 'mainChartContainer' }
   });
   mainChartContainer.createDiv({ attr: { id: 'mainChart' } });
-
-  const logContainer = container.createDiv({
-    cls: 'log-container hidden-controls',
-    attr: { id: 'errorLogContainer' }
-  });
-  logContainer.createEl('h2', { text: t('chrono.analyser.log.title') });
-  logContainer.createDiv({
-    cls: 'log-summary hidden-controls',
-    attr: { id: 'cacheStatusDisplay' }
-  });
-  logContainer.createDiv({
-    cls: 'log-summary',
-    attr: { id: 'errorLogSummary' },
-    text: t('chrono.analyser.log.noIssues')
-  });
-  logContainer.createDiv({ attr: { id: 'errorLogEntries' } });
-
-  container.createDiv({ cls: 'overlay', attr: { id: 'detailOverlay' } });
-  const detailPopup = container.createDiv({ cls: 'detail-popup', attr: { id: 'detailPopup' } });
-  const popupHeader = detailPopup.createDiv({ cls: 'popup-header' });
-  popupHeader.createEl('h2', {
-    cls: 'popup-title',
-    attr: { id: 'popupTitle' },
-    text: t('chrono.analyser.details.title')
-  });
-  popupHeader.createEl('button', {
-    cls: 'close-btn',
-    attr: { id: 'popupCloseBtn', title: t('chrono.analyser.details.close') },
-    text: '×'
-  });
-  const popupBody = detailPopup.createDiv({ cls: 'popup-body' });
-  popupBody.createDiv({ cls: 'summary-stats', attr: { id: 'popupSummaryStats' } });
-  const detailTableContainer = popupBody.createDiv({ cls: 'detail-table-container' });
-  const detailTable = detailTableContainer.createEl('table', {
-    cls: 'detail-table',
-    attr: { id: 'popupDetailTable' }
-  });
-  const tableHead = detailTable.createEl('thead');
-  const tableHeaderRow = tableHead.createEl('tr');
-  tableHeaderRow.createEl('th', { text: t('chrono.analyser.details.project') });
-  tableHeaderRow.createEl('th', { text: t('chrono.analyser.details.subproject') });
-  tableHeaderRow.createEl('th', { text: t('chrono.analyser.details.duration') });
-  tableHeaderRow.createEl('th', { text: t('chrono.analyser.details.date') });
-  tableHeaderRow.createEl('th', { text: t('chrono.analyser.details.filePath') });
-  detailTable.createEl('tbody', { attr: { id: 'popupTableBody' } });
 }

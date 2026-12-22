@@ -11,9 +11,6 @@ import {
   getProfileSignature,
   getCalendarEventsInRange,
   computeBoundedLookbackDurationMs,
-  pickLatestEvent,
-  pickBestReconstructedBlockForPriorEvent,
-  coversPriorEventRange,
   buildSessionIndex
 } from './sync-utils';
 import { deriveActivityWatchBlocks } from './sync-derive';
@@ -251,9 +248,3 @@ export async function syncActivityWatch(
     }
   }
 }
-
-export const __testing = {
-  pickLatestEvent,
-  pickBestReconstructedBlockForPriorEvent,
-  coversPriorEventRange
-};

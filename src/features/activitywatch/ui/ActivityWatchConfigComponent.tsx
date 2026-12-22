@@ -37,16 +37,19 @@ export const ActivityWatchConfigComponent: React.FC<Props> = ({ plugin: _plugin,
   });
   const [profiles, setProfiles] = useState<ContextProfile[]>(normalizedProfiles);
 
+  const dateRangeRef = React.useRef<Date[]>(dateRange);
+  dateRangeRef.current = dateRange;
+
   React.useEffect(() => {
     if (syncStrategy === 'custom' && dateInputRef.current) {
       const picker = createDatePicker(dateInputRef.current, {
         mode: 'range',
-        defaultDate: dateRange,
+        defaultDate: dateRangeRef.current,
         onChange: dates => setDateRange(dates)
       });
       return () => picker.destroy();
     }
-  }, [syncStrategy, dateRange]);
+  }, [syncStrategy]);
 
   const handleSave = async () => {
     PluginState.getSettings().activityWatch.apiUrl = apiUrl;

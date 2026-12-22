@@ -16,7 +16,7 @@ import { showNotice } from '../../utils/showNotice';
 
 import { PluginState } from '../../core/PluginState';
 
-import { OFCEvent } from '../../types';
+import { EventLocation, OFCEvent } from '../../types';
 import EventCache from '../../core/EventCache';
 import { StoredEvent } from '../../core/EventStore';
 import { isTask, toggleTask, unmakeTask } from '../../types/tasks';
@@ -544,24 +544,30 @@ export class RecurringEventManager {
     // clear the cached master ETag so subsequent master edits do not send a stale If-Match.
     delete updatedMasterEvent.etag;
 
-    PluginState.getProviderRegistry().removeMapping?.(masterEventId);
-    this.cache.store.delete(masterEventId);
-    this.cache.store.add({
+    this.putAndQueueEvent(
+      masterEventId,
       calendarId,
-      location: location
-        ? { file: { path: location.path }, lineNumber: location.lineNumber }
-        : null,
-      id: masterEventId,
-      event: updatedMasterEvent
-    });
-    PluginState.getProviderRegistry().addMapping?.(updatedMasterEvent, calendarId, masterEventId);
+      location ? { file: { path: location.path }, lineNumber: location.lineNumber } : null,
+      updatedMasterEvent
+    );
+  }
 
-    this.cache.updateQueue.toRemove.add(masterEventId);
-    this.cache.updateQueue.toAdd.set(masterEventId, {
-      id: masterEventId,
-      calendarId,
-      event: updatedMasterEvent
-    });
+  private putAndQueueEvent(
+    eventId: string,
+    calendarId: string,
+    location: EventLocation | null,
+    event: OFCEvent,
+    replaceExisting = true
+  ): void {
+    const registry = PluginState.getProviderRegistry();
+    if (replaceExisting) {
+      registry.removeMapping?.(eventId);
+      this.cache.store.delete(eventId);
+      this.cache.updateQueue.toRemove.add(eventId);
+    }
+    this.cache.store.add({ calendarId, location, id: eventId, event });
+    registry.addMapping?.(event, calendarId, eventId);
+    this.cache.updateQueue.toAdd.set(eventId, { id: eventId, calendarId, event });
   }
 
   private providerOwnsRecurringInstanceOverrides(
@@ -646,18 +652,7 @@ export class RecurringEventManager {
       }
 
       const overrideId = this.cache.generateId();
-      this.cache.store.add({
-        calendarId: calendarId,
-        location: overrideLocation,
-        id: overrideId,
-        event: enhancedEvent
-      });
-      registry.addMapping?.(enhancedEvent, calendarId, overrideId);
-      this.cache.updateQueue.toAdd.set(overrideId, {
-        id: overrideId,
-        calendarId: calendarId,
-        event: enhancedEvent
-      });
+      this.putAndQueueEvent(overrideId, calendarId, overrideLocation, enhancedEvent, false);
       if (this.providerOwnsRecurringInstanceOverrides(providerResult)) {
         this.updateMasterSkipDateInCache(masterEventId, instanceDate);
       } else {
@@ -927,25 +922,7 @@ export class RecurringEventManager {
 
       // 4. Pass the ENHANCED version to the cache store and the UI update queue.
       PluginState.getProviderRegistry().removeMapping?.(childStoredEvent.id);
-      this.cache.store.delete(childStoredEvent.id);
-      this.cache.store.add({
-        calendarId: childCalendarId,
-        location: newLocation,
-        id: childStoredEvent.id,
-        event: nextChildEvent
-      });
-      PluginState.getProviderRegistry().addMapping?.(
-        nextChildEvent,
-        childCalendarId,
-        childStoredEvent.id
-      );
-
-      this.cache.updateQueue.toRemove.add(childStoredEvent.id);
-      this.cache.updateQueue.toAdd.set(childStoredEvent.id, {
-        id: childStoredEvent.id,
-        calendarId: childCalendarId,
-        event: nextChildEvent
-      });
+      this.putAndQueueEvent(childStoredEvent.id, childCalendarId, newLocation, nextChildEvent);
     }
   }
 
@@ -1044,21 +1021,12 @@ export class RecurringEventManager {
         oldEvent.uid && oldEvent.uid === oldHandle.persistentId
           ? { ...newEvent, uid: actualNewPath }
           : newEvent;
-      PluginState.getProviderRegistry().removeMapping?.(parentSessionId);
-      this.cache.store.delete(parentSessionId);
-      this.cache.store.add({
+      this.putAndQueueEvent(
+        parentSessionId,
         calendarId,
-        location: updatedParentLoc || { file: { path: actualNewPath }, lineNumber: undefined },
-        id: parentSessionId,
-        event: nextParentEvent
-      });
-      PluginState.getProviderRegistry().addMapping?.(nextParentEvent, calendarId, parentSessionId);
-      this.cache.updateQueue.toRemove.add(parentSessionId);
-      this.cache.updateQueue.toAdd.set(parentSessionId, {
-        id: parentSessionId,
-        calendarId,
-        event: nextParentEvent
-      });
+        updatedParentLoc || { file: { path: actualNewPath }, lineNumber: undefined },
+        nextParentEvent
+      );
       (
         this.cache as unknown as { timeEngine?: { scheduleCacheRebuild?: () => void } }
       ).timeEngine?.scheduleCacheRebuild?.();

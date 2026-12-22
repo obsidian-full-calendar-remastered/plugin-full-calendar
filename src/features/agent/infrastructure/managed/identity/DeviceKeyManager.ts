@@ -63,16 +63,6 @@ export class DeviceKeyManager {
   }
 
   /**
-   * Synchronous, non-mutating check for whether this device already holds a stored ECDSA keypair.
-   */
-  public hasStoredKeyPair(): boolean {
-    if (this.cached) {
-      return true;
-    }
-    return this.getStoredKeyIdSync() !== null;
-  }
-
-  /**
    * Synchronous, memoized, non-mutating derivation of this device's stored keyId from `pub-spki`.
    * Memoization is keyed on the current `pub-spki` value so external SecretStorage changes are
    * always reflected without stale negative caching.

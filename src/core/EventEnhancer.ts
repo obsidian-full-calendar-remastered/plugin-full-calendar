@@ -13,7 +13,7 @@
 
 import { OFCEvent } from '../types';
 import { FullCalendarSettings } from '../types/settings';
-import { constructTitle, parseTitle } from '../features/category/categoryParser';
+import { constructTitle, getCategoryLookup, parseTitle } from '../features/category/categoryParser';
 
 export class EventEnhancer {
   private settings: FullCalendarSettings;
@@ -42,9 +42,8 @@ export class EventEnhancer {
     // 1. First, parse categories from the title if the feature is enabled.
     let categorizedEvent = rawEvent;
     if (this.settings.enableAdvancedCategorization) {
-      // Create a set of defined category names for validation
-      const definedCategories = new Set(this.settings.categorySettings.map(cat => cat.name));
-      const { category, subCategory, title } = parseTitle(rawEvent.title, definedCategories);
+      const { names } = getCategoryLookup(this.settings.categorySettings);
+      const { category, subCategory, title } = parseTitle(rawEvent.title, names);
       const resolvedSubCategory = subCategory || rawEvent.subCategory;
       const subPrefix = resolvedSubCategory ? `${resolvedSubCategory} - ` : '';
       categorizedEvent = {

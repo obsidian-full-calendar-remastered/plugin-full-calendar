@@ -16,7 +16,7 @@
 
 import { Calendar, ViewApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
-import { DatePicker, createHiddenDatePicker } from '../../ui/components/forms/DatePicker';
+import { createHiddenDatePicker, type DatePicker } from '../../ui/components/forms/DatePicker';
 import { t } from '../i18n/i18n';
 import {
   isDayGridView,
@@ -95,6 +95,8 @@ export function getNavigationView(option: NavigationOption, isNarrow: boolean): 
 export class DateNavigation {
   private calendar: Calendar;
   private datePicker: DatePicker | null = null;
+  private isDestroyed = false;
+  private pickerRequestGeneration = 0;
   private container: HTMLElement;
 
   constructor(calendar: Calendar, container: HTMLElement) {
@@ -332,12 +334,12 @@ export class DateNavigation {
   }
 
   private showCustomDatePicker(context: NavigationContext): void {
-    // Clean up existing picker
+    this.pickerRequestGeneration++;
     if (this.datePicker) {
       this.datePicker.destroy();
+      this.datePicker = null;
     }
 
-    // Create a hidden date picker for date selection
     this.datePicker = createHiddenDatePicker(this.container, {
       mode: 'single',
       defaultDate: context.currentDate,
@@ -350,7 +352,6 @@ export class DateNavigation {
       }
     });
 
-    // Open the picker immediately
     this.datePicker.open();
   }
 
@@ -368,6 +369,8 @@ export class DateNavigation {
    * Clean up resources
    */
   public destroy(): void {
+    this.isDestroyed = true;
+    this.pickerRequestGeneration++;
     if (this.datePicker) {
       this.datePicker.destroy();
       this.datePicker = null;

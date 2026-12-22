@@ -2,7 +2,6 @@
   "global": {
     "learnMore": "Узнать больше: ",
     "learnMoreLink": "Узнать больше",
-    "settingsHeader": "Переключайтесь между сфокусированными группами настроек, чтобы конфигурация была проще и удобнее для просмотра.",
     "cancel": "Cancel",
     "retry": "Retry",
     "dismiss": "Dismiss",
@@ -93,7 +92,6 @@
         "saveAndClose": "Сохранить и закрыть",
         "discard": "Отменить изменения"
       },
-      "folderSelectPlaceholder": "Выберите папку с файлами учёта времени...",
       "docs": {
         "configurationGuide": "Руководство по настройке",
         "matchingRules": "Правила сопоставления",
@@ -188,19 +186,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 Журнал обработки и проблемы",
-        "noIssues": "Проблем не найдено."
-      },
-      "details": {
-        "title": "Детали категории",
-        "close": "Закрыть",
-        "project": "Проект",
-        "subproject": "Подпроект (полный)",
-        "duration": "Длительность (ч)",
-        "date": "Дата",
-        "filePath": "Путь к файлу"
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {
@@ -214,13 +199,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -244,7 +223,6 @@
     "cacheReset": "Full Calendar был сброшен.",
     "chronoAnalyserMobileDisabled": "Функция ChronoAnalyser доступна только в настольной версии Obsidian.",
     "chronoAnalyserInitializing": "ChronoAnalyser: инициализация кэша событий...",
-    "chronoAnalyserLoadFailed": "Не удалось загрузить ChronoAnalyser. Проверьте консоль.",
     "chronoAnalyserChartLoadFailed": "Не удалось загрузить библиотеку диаграмм. Проверьте подключение к интернету.",
     "chronoAnalyserConfigureFirst": "Сначала настройте группы инсайтов с помощью значка ⚙️.",
     "chronoAnalyserGeneratingInsights": "Генерация инсайтов (это может занять некоторое время)...",
@@ -1125,7 +1103,9 @@
         "holidays": "Holidays calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "Расширенная категоризация и Timeline",
@@ -1358,7 +1338,9 @@
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
       "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\"."
+      "noMatches": "No settings match \"{{query}}\".",
+      "resultsCountOne": "1 matching setting",
+      "resultsCount": "{{count}} matching settings"
     },
     "common": {
       "off": "Off",
@@ -1420,7 +1402,9 @@
       "buttons": {
         "openNote": "Открыть заметку",
         "delete": "Удалить",
-        "save": "Сохранить событие"
+        "save": "Сохранить событие",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "Нельзя создать событие: нет доступных календарей для записи.",
@@ -1486,8 +1470,22 @@
             "1h": "1 час",
             "6h": "6 часов",
             "12h": "12 часов",
-            "24h": "24 часа"
-          }
+            "24h": "24 часа",
+            "0m": "At time of event",
+            "5m": "5 minutes",
+            "10m": "10 minutes",
+            "15m": "15 minutes",
+            "2h": "2 hours",
+            "1w": "1 week"
+          },
+          "obsidianLabel": "Obsidian",
+          "providerLabel": "Calendar provider",
+          "placeholder": "Minutes before (e.g. 15)",
+          "unitMinutes": "min",
+          "clear": "Clear reminder",
+          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
+          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
+          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
         },
         "repeats": {
           "label": "Повторяется",
@@ -1520,6 +1518,17 @@
           },
           "yearlyText": "Повторяется каждый год {{date}}.",
           "endRepeat": "Завершить повторение"
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1583,7 +1592,8 @@
         "categoryFilters": "Фильтры категорий",
         "advancedBases": "Расширенная фильтрация Bases",
         "appearanceOverrides": "Переопределения внешнего вида",
-        "viewClipping": "Обрезка представления и диапазон времени"
+        "viewClipping": "Обрезка представления и диапазон времени",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1731,7 +1741,20 @@
           "label": "Период шкалы времени",
           "description": "Длительность скользящей шкалы времени"
         },
-        "spanResetTooltip": "Сбросить настройку периода"
+        "spanResetTooltip": "Сбросить настройку периода",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "Локальные:",
@@ -1894,7 +1917,14 @@
       "tokenRefreshFailed": "Не удалось обновить токен для {{email}}. Попробуйте подключить аккаунт заново.",
       "fetchTaskListsFailed": "Не удалось получить списки задач для {{email}}. {{message}}"
     },
-    "loading": "Загрузка..."
+    "loading": "Загрузка...",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "outlook": {
     "auth": {
@@ -1990,7 +2020,8 @@
         "goToNote": "Перейти к заметке",
         "delete": "Удалить",
         "noActions": "Для удалённых событий нет доступных действий",
-        "openLocationUrl": "Открыть местоположение в браузере"
+        "openLocationUrl": "Открыть местоположение в браузере",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -2083,7 +2114,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",
@@ -2508,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

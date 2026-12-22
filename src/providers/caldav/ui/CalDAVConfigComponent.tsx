@@ -1,9 +1,7 @@
 import { showNotice } from '../../../utils/showNotice';
 import * as React from 'react';
 import { useState } from 'react';
-import { UrlInput } from '../../../ui/components/forms/UrlInput';
-import { UsernameInput } from '../../../ui/components/forms/UsernameInput';
-import { PasswordInput } from '../../../ui/components/forms/PasswordInput';
+import { TextInput } from '../../../ui/components/forms/TextInput';
 import { CalDAVProviderConfig } from '../types/typesCalDAV';
 import {
   importCalendars,
@@ -171,6 +169,45 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
     onClose();
   };
 
+  const renderCollectionSection = (title: string, items: DiscoveredCalDAVCollection[]) => {
+    if (items.length === 0) return null;
+    return (
+      <div className="caldav-section">
+        <div className="setting-item setting-item-heading">
+          <div className="setting-item-info">
+            <div className="setting-item-name">{title}</div>
+          </div>
+        </div>
+        {items.map(col => (
+          <div
+            key={col.href}
+            className="setting-item caldav-collection-item"
+            onClick={() => handleToggleSelect(col.href)}
+          >
+            <div className="setting-item-info">
+              <span
+                className="caldav-color-dot"
+                style={{ backgroundColor: col.color || '#888888' }}
+              />
+              <div>
+                <div className="setting-item-name">{col.displayName}</div>
+                <div className="setting-item-description">{col.href}</div>
+              </div>
+            </div>
+            <div className="setting-item-control">
+              <input
+                type="checkbox"
+                checked={selectedUrls.has(col.href)}
+                onChange={() => handleToggleSelect(col.href)}
+                onClick={e => e.stopPropagation()}
+              />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
   if (view === 'select') {
     const eventCalendars = discoveredCollections.filter(c => c.type !== 'caldavtasks');
     const taskCalendars = discoveredCollections.filter(c => c.type !== 'caldav');
@@ -186,109 +223,10 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
           </div>
         </div>
 
-        {eventCalendars.length > 0 && (
-          <div className="caldav-section">
-            <div className="setting-item setting-item-heading" style={{ borderBottom: 'none' }}>
-              <div className="setting-item-info">
-                <div className="setting-item-name" style={{ fontSize: '0.95em', fontWeight: 600 }}>
-                  {t('settings.calendars.caldav.sectionCalendars')}
-                </div>
-              </div>
-            </div>
-            {eventCalendars.map(col => (
-              <div
-                key={col.href}
-                className="setting-item"
-                style={{ padding: '6px 0', cursor: 'pointer' }}
-                onClick={() => handleToggleSelect(col.href)}
-              >
-                <div
-                  className="setting-item-info"
-                  style={{ display: 'flex', alignItems: 'center' }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      backgroundColor: col.color || '#888888',
-                      marginRight: '10px',
-                      flexShrink: 0
-                    }}
-                  />
-                  <div>
-                    <div className="setting-item-name">{col.displayName}</div>
-                    <div className="setting-item-description" style={{ fontSize: '0.8em' }}>
-                      {col.href}
-                    </div>
-                  </div>
-                </div>
-                <div className="setting-item-control">
-                  <input
-                    type="checkbox"
-                    checked={selectedUrls.has(col.href)}
-                    onChange={() => handleToggleSelect(col.href)}
-                    onClick={e => e.stopPropagation()}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        {renderCollectionSection(t('settings.calendars.caldav.sectionCalendars'), eventCalendars)}
+        {renderCollectionSection(t('settings.calendars.caldav.sectionTasks'), taskCalendars)}
 
-        {taskCalendars.length > 0 && (
-          <div className="caldav-section" style={{ marginTop: '12px' }}>
-            <div className="setting-item setting-item-heading" style={{ borderBottom: 'none' }}>
-              <div className="setting-item-info">
-                <div className="setting-item-name" style={{ fontSize: '0.95em', fontWeight: 600 }}>
-                  {t('settings.calendars.caldav.sectionTasks')}
-                </div>
-              </div>
-            </div>
-            {taskCalendars.map(col => (
-              <div
-                key={col.href}
-                className="setting-item"
-                style={{ padding: '6px 0', cursor: 'pointer' }}
-                onClick={() => handleToggleSelect(col.href)}
-              >
-                <div
-                  className="setting-item-info"
-                  style={{ display: 'flex', alignItems: 'center' }}
-                >
-                  <span
-                    style={{
-                      display: 'inline-block',
-                      width: '12px',
-                      height: '12px',
-                      borderRadius: '50%',
-                      backgroundColor: col.color || '#888888',
-                      marginRight: '10px',
-                      flexShrink: 0
-                    }}
-                  />
-                  <div>
-                    <div className="setting-item-name">{col.displayName}</div>
-                    <div className="setting-item-description" style={{ fontSize: '0.8em' }}>
-                      {col.href}
-                    </div>
-                  </div>
-                </div>
-                <div className="setting-item-control">
-                  <input
-                    type="checkbox"
-                    checked={selectedUrls.has(col.href)}
-                    onChange={() => handleToggleSelect(col.href)}
-                    onClick={e => e.stopPropagation()}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="setting-item" style={{ marginTop: '16px' }}>
+        <div className="setting-item caldav-discovery-footer">
           <div className="setting-item-info">
             <button
               type="button"
@@ -300,7 +238,7 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
                 : t('settings.calendars.caldav.deselectAll')}
             </button>
           </div>
-          <div className="setting-item-control" style={{ display: 'flex', gap: '8px' }}>
+          <div className="setting-item-control u-flex-align-center u-gap-8px">
             <button type="button" onClick={() => setView('credentials')}>
               {t('settings.calendars.caldav.backButton')}
             </button>
@@ -354,7 +292,7 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
           </div>
         </div>
         <div className="setting-item-control">
-          <UrlInput value={url} onChange={setUrl} />
+          <TextInput required value={url} onChange={setUrl} />
         </div>
       </div>
 
@@ -366,7 +304,7 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
           </div>
         </div>
         <div className="setting-item-control">
-          <UsernameInput value={username} onChange={setUsername} />
+          <TextInput required value={username} onChange={setUsername} />
         </div>
       </div>
 
@@ -378,18 +316,17 @@ export const CalDAVConfigComponent: React.FC<CalDAVConfigComponentProps> = ({
           </div>
         </div>
         <div className="setting-item-control">
-          <PasswordInput value={password} onChange={setPassword} />
+          <TextInput type="password" required value={password} onChange={setPassword} />
         </div>
       </div>
 
-      <div className="setting-item" style={{ borderTop: 'none', paddingTop: 0 }}>
+      <div className="setting-item caldav-advanced-row">
         <div className="setting-item-info">
-          <label style={{ fontSize: '0.85em', opacity: 0.8, cursor: 'pointer' }}>
+          <label className="caldav-advanced-label">
             <input
               type="checkbox"
               checked={isManualMode}
               onChange={e => setIsManualMode(e.target.checked)}
-              style={{ marginRight: '6px' }}
             />
             {t('settings.calendars.caldav.advancedToggle')}
           </label>

@@ -29,6 +29,7 @@ import {
   pickViewSpans,
   sanitizeViewForCategorization
 } from '../../ui/calendar/views/ViewRegistry';
+import { createTitleFilterPredicate } from './titleFilter';
 
 export class WorkspaceManager {
   private settings: FullCalendarSettings;
@@ -298,6 +299,10 @@ export class WorkspaceManager {
   ): EventSourceInput[] {
     const filteredSources = this.filterCalendarSources(allSources, options);
     const workspaceSettings = this.getCalendarConfig() as FullCalendarSettings;
+    const includeByTitle = createTitleFilterPredicate(
+      undefined,
+      this.getActiveWorkspace()?.titleFilter
+    );
 
     const sources = filteredSources.map(({ events, editable, color, id }): EventSourceInput => {
       // Apply Bases query filter on events first if active and loaded
@@ -328,7 +333,11 @@ export class WorkspaceManager {
         });
       }
 
-      const mainEvents = filteredCachedEvents
+      const titleFilteredEvents = includeByTitle
+        ? filteredCachedEvents.filter((e: CachedEvent) => includeByTitle(e.event))
+        : filteredCachedEvents;
+
+      const mainEvents = titleFilteredEvents
         .map((e: CachedEvent) => toEventInput(e.id, e.event, workspaceSettings))
         .filter((e): e is EventInput => !!e);
 

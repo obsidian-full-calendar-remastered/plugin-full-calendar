@@ -15,17 +15,47 @@ const FLEXIBLE_TIME_FORMATS = [
   'h:mm:ss a'
 ] as const;
 
+const FLEXIBLE_24H_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
+const FLEXIBLE_12H_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)$/i;
+
+export interface WallTimeParts {
+  hours: number;
+  minutes: number;
+  seconds: number;
+}
+
 /**
- * Parses flexible 24-hour or 12-hour time strings (`09:00`, `9:00`, `09:00:30`, `9:00 AM`)
- * on a neutral UTC reference day so callers can format or compare times reliably.
+ * Parses flexible 24-hour or 12-hour wall-clock time strings (`09:00`, `9:00`, `09:00:30`, `9:00 AM`)
+ * into validated numeric `{ hours, minutes, seconds }` without allocating a Luxon DateTime on fast paths.
  */
-export function parseFlexibleTime(time: string | null | undefined): DateTime | null {
+export function parseWallTimeParts(time: string | null | undefined): WallTimeParts | null {
   if (!time) {
     return null;
   }
   const trimmed = time.trim();
   if (!trimmed) {
     return null;
+  }
+  const m24 = FLEXIBLE_24H_RE.exec(trimmed);
+  if (m24) {
+    const hours = Number(m24[1]);
+    const minutes = Number(m24[2]);
+    const seconds = m24[3] ? Number(m24[3]) : 0;
+    if (hours < 24 && minutes < 60 && seconds < 60) {
+      return { hours, minutes, seconds };
+    }
+  }
+  const m12 = FLEXIBLE_12H_RE.exec(trimmed);
+  if (m12) {
+    let hours = Number(m12[1]);
+    const minutes = Number(m12[2]);
+    const seconds = m12[3] ? Number(m12[3]) : 0;
+    const isPm = m12[4].toLowerCase() === 'pm';
+    if (hours >= 1 && hours <= 12 && minutes < 60 && seconds < 60) {
+      if (isPm && hours < 12) hours += 12;
+      else if (!isPm && hours === 12) hours = 0;
+      return { hours, minutes, seconds };
+    }
   }
   const tail = trimmed.slice(-2).toLowerCase();
   const normalized =
@@ -35,10 +65,22 @@ export function parseFlexibleTime(time: string | null | undefined): DateTime | n
   for (const fmt of FLEXIBLE_TIME_FORMATS) {
     const dt = DateTime.fromFormat(normalized, fmt, { zone: 'utc' });
     if (dt.isValid) {
-      return dt;
+      return { hours: dt.hour, minutes: dt.minute, seconds: dt.second };
     }
   }
   return null;
+}
+
+/**
+ * Parses flexible 24-hour or 12-hour time strings (`09:00`, `9:00`, `09:00:30`, `9:00 AM`)
+ * on a neutral UTC reference day so callers can format or compare times reliably.
+ */
+export function parseFlexibleTime(time: string | null | undefined): DateTime | null {
+  const parts = parseWallTimeParts(time);
+  if (!parts) {
+    return null;
+  }
+  return DateTime.utc(2000, 1, 1, parts.hours, parts.minutes, parts.seconds);
 }
 
 /**

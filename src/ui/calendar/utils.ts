@@ -1,6 +1,29 @@
-import Color from 'color';
 import { activeDocument } from 'obsidian';
 import type { Calendar, EventSourceInput } from '@fullcalendar/core';
+import { isDarkCssColor, isLightCssColor } from '../../utils/colorContrast';
+
+let cachedBody: HTMLElement | null = null;
+let cachedStyles: CSSStyleDeclaration | null = null;
+let cacheScheduled = false;
+
+function getBodyStyles(): CSSStyleDeclaration | null {
+  const bodyEl = activeDocument?.body;
+  if (!bodyEl) return null;
+  if (cachedStyles && cachedBody === bodyEl) {
+    return cachedStyles;
+  }
+  cachedBody = bodyEl;
+  cachedStyles = getComputedStyle(bodyEl);
+  if (!cacheScheduled) {
+    cacheScheduled = true;
+    queueMicrotask(() => {
+      cachedStyles = null;
+      cachedBody = null;
+      cacheScheduled = false;
+    });
+  }
+  return cachedStyles;
+}
 
 export function replaceAllEventSourcesBatched(
   calendar: Calendar,
@@ -35,19 +58,14 @@ export function isLightColor(colorStr: string): boolean {
     ? `#${trimmed}`
     : trimmed;
 
-  try {
-    return Color(normalized.toLowerCase()).isLight();
-  } catch {
-    return false;
-  }
+  return isLightCssColor(normalized) ?? false;
 }
 
 export function getCalendarColors(color: string | null | undefined): {
   color: string;
   textColor: string;
 } {
-  const bodyEl = activeDocument?.body;
-  const styles = bodyEl ? getComputedStyle(bodyEl) : null;
+  const styles = getBodyStyles();
 
   if (!color || !color.trim()) {
     return {
@@ -61,43 +79,25 @@ export function getCalendarColors(color: string | null | undefined): {
     ? `#${trimmed}`
     : trimmed;
 
-  let isLight = false;
-  let parsed = false;
+  let isLight = isLightCssColor(normalizedColor);
 
-  try {
-    isLight = Color(normalizedColor.toLowerCase()).isLight();
-    parsed = true;
-  } catch {
-    // If color is a CSS variable, try resolving it against body computed styles
-    if (styles && trimmed.startsWith('var(')) {
-      const varName = trimmed.slice(4, -1).trim();
-      const resolved = styles.getPropertyValue(varName).trim();
-      if (resolved) {
-        try {
-          isLight = Color(resolved.toLowerCase()).isLight();
-          parsed = true;
-        } catch {
-          // Ignore parse errors
-        }
-      }
+  if (isLight === null && styles && trimmed.startsWith('var(')) {
+    const varName = trimmed.slice(4, -1).trim();
+    const resolved = styles.getPropertyValue(varName).trim();
+    if (resolved) {
+      isLight = isLightCssColor(resolved);
     }
   }
 
   let textVar = styles?.getPropertyValue('--text-on-accent').trim() || 'var(--text-on-accent)';
 
-  if (parsed) {
+  if (isLight !== null) {
     if (isLight) {
       textVar = 'black';
-    } else {
+    } else if (isDarkCssColor(textVar) === true) {
       // For dark backgrounds, ensure textVar is not inadvertently dark
       // (e.g. if an Obsidian theme has a light interactive accent and black text-on-accent)
-      try {
-        if (Color(textVar.toLowerCase()).isDark()) {
-          textVar = 'white';
-        }
-      } catch {
-        // Leave as is if textVar is a CSS variable
-      }
+      textVar = 'white';
     }
   }
 

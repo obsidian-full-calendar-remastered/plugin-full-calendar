@@ -272,17 +272,18 @@ export function getAllInlineEventsFromFile(
   listItems: ListItemCache[],
   globals: Partial<OFCEvent>
 ): { event: OFCEvent; lineNumber: number }[] {
-  return listItems
-    .map(item => {
-      const lineNumber = item.position.start.line;
-      const line = text.split('\n')[lineNumber];
-      const event = getInlineEventFromLine(line, globals);
-      if (!event) {
-        return null;
-      }
-      return { event, lineNumber };
-    })
-    .flatMap(e => (e ? [e] : []));
+  const lines = text.split('\n');
+  const results: { event: OFCEvent; lineNumber: number }[] = [];
+  for (let i = 0; i < listItems.length; i++) {
+    const lineNumber = listItems[i].position.start.line;
+    const line = lines[lineNumber];
+    if (line === undefined) continue;
+    const event = getInlineEventFromLine(line, globals);
+    if (event) {
+      results.push({ event, lineNumber });
+    }
+  }
+  return results;
 }
 
 export const modifyListItem = (

@@ -19,9 +19,10 @@ import {
   type IManagedUsageService,
   MANAGED_PLAN_CATALOG,
   type ManagedPlanSpec,
-  getBuildEnvironment,
   getPricingPlanUrl
 } from '../protocol/managedTypes';
+
+declare const __FCR_BUILD_ENV__: 'production' | 'staging' | undefined;
 import { resolveEffectiveManagedTier } from '../identity/ManagedSessionStore';
 import { startTrialWithVerification } from './ExternalVerificationModal';
 
@@ -298,7 +299,7 @@ export function renderManagedSettingsSection(
   }
 
   // 6. Non-production gateway override (hidden in production builds)
-  if (getBuildEnvironment() !== 'production') {
+  if ((typeof __FCR_BUILD_ENV__ !== 'undefined' ? __FCR_BUILD_ENV__ : 'staging') !== 'production') {
     new Setting(containerEl)
       .setName(t('agent.managed.stagingGatewayName'))
       .setDesc(t('agent.managed.stagingGatewayDesc'))

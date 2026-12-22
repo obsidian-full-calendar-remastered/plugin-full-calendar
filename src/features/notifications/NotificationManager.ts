@@ -6,7 +6,6 @@ import { FullCalendarSettings } from '../../types/settings';
 import FullCalendarPlugin from '../../main';
 import { TimeState, EnrichedOFCEvent } from '../../core/TimeEngine';
 import { t } from '../i18n/i18n';
-import { launchReminderModal } from './ui/reminder_modal';
 import { resolveEffectiveTimezone } from '../timezone/Timezone';
 
 export class NotificationManager {
@@ -34,7 +33,12 @@ export class NotificationManager {
     if (shouldBeRunning && !isRunning) {
       this.#notifiedEvents.clear();
       this.#timeTickCallback = (state: TimeState) => this.handleTimeTick(state);
-      PluginState.getCache().on('time-tick', this.#timeTickCallback);
+      const cache = PluginState.getCache();
+      cache.on('time-tick', this.#timeTickCallback);
+      const lastState = cache.getLastTimeState?.();
+      if (lastState) {
+        this.handleTimeTick(lastState);
+      }
     } else if (!shouldBeRunning && isRunning) {
       if (this.#timeTickCallback) {
         PluginState.getCache().off('time-tick', this.#timeTickCallback);
@@ -194,7 +198,9 @@ export class NotificationManager {
 
       notification.onclick = () => {
         // Launch the interactive modal instead of just opening the file
-        launchReminderModal(this.#plugin, occurrence, eventId, type);
+        void import('./ui/reminder_modal').then(({ launchReminderModal }) => {
+          launchReminderModal(this.#plugin, occurrence, eventId, type);
+        });
       };
     } catch (e) {
       console.error(t('notifications.failed'), e);

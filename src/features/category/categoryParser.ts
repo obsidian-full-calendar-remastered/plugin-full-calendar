@@ -111,6 +111,46 @@ export function parseSubcategoryTitle(titleWithSubcategory: string): {
  * @param title The clean event title.
  * @returns The reconstructed full title string.
  */
+export interface CategoryLookup {
+  names: Set<string>;
+  colors: Map<string, string>;
+}
+
+const EMPTY_CATEGORY_LOOKUP: CategoryLookup = {
+  names: new Set<string>(),
+  colors: new Map<string, string>()
+};
+
+const categoryLookupCache = new WeakMap<
+  readonly { name: string; color: string }[],
+  CategoryLookup
+>();
+
+/**
+ * Returns memoized `Set<string>` (for title parsing) and `Map<string, string>` (for color lookup)
+ * keyed by the `categorySettings` array reference.
+ */
+export function getCategoryLookup(
+  categorySettings: readonly { name: string; color: string }[] | null | undefined
+): CategoryLookup {
+  if (!categorySettings || categorySettings.length === 0) {
+    return EMPTY_CATEGORY_LOOKUP;
+  }
+  let cached = categoryLookupCache.get(categorySettings);
+  if (!cached) {
+    const names = new Set<string>();
+    const colors = new Map<string, string>();
+    for (let i = 0; i < categorySettings.length; i++) {
+      const cat = categorySettings[i];
+      names.add(cat.name);
+      colors.set(cat.name, cat.color);
+    }
+    cached = { names, colors };
+    categoryLookupCache.set(categorySettings, cached);
+  }
+  return cached;
+}
+
 export function constructTitle(
   category: string | undefined,
   subCategory: string | undefined,

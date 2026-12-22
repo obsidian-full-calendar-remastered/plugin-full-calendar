@@ -1,4 +1,4 @@
-/* CSS styles for embedded widget containers and layouts */
+/* Embedded Codeblock Widget Containers & Layouts */
 
 .ofc-embedded-widget-container {
   display: flex;
@@ -8,20 +8,38 @@
   box-sizing: border-box;
 }
 
-.ofc-layout-horizontal {
+.ofc-embedded-calendar-container {
+  width: 100%;
+  min-height: 280px;
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.ofc-layout-horizontal,
+.ofc-layout-vertical {
   display: flex;
-  flex-direction: row;
   gap: 16px;
   width: 100%;
   align-items: stretch;
 }
 
+.ofc-layout-horizontal {
+  flex-direction: row;
+}
+
 .ofc-layout-vertical {
-  display: flex;
   flex-direction: column;
-  gap: 16px;
-  width: 100%;
-  align-items: stretch;
+}
+
+:is(.ofc-embedded-widget-container, .ofc-embedded-calendar-container):is(
+  .ofc-layout-horizontal,
+  .ofc-layout-vertical
+) {
+  padding: 8px;
 }
 
 .ofc-layout-view-item {
@@ -32,7 +50,13 @@
   flex: var(--view-item-flex, 1);
 }
 
-/* Responsive Dashboards on Mobile */
+:is(.ofc-embedded-widget-container, .ofc-embedded-calendar-container) .ofc-layout-view-item {
+  background-color: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  padding: 8px;
+}
+
 @media (max-width: 600px) {
   .ofc-layout-horizontal {
     flex-direction: column;
@@ -42,31 +66,3 @@
     --view-item-flex: 1 1 auto;
   }
 }
-
-/* Embedded Backlog Widget Styling */
-.ofc-embedded-backlog-container {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  background-color: var(--background-primary);
-  overflow: hidden;
-}
-
-.ofc-embedded-backlog-container .tasks-backlog-footer {
-  padding-bottom: 20px;
-  background-color: var(--background-secondary);
-}
-
-.ofc-embedded-backlog-container .tasks-backlog-header {
-  padding: 12px 12px 6px 12px;
-  border-bottom: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary);
-}
-
-.ofc-embedded-backlog-container .tasks-backlog-search-row {
-  margin-top: 8px;
-}
-
-.ofc-embedded-backlog-container .tasks-backlog-count {
-  margin-top: 6px;
-}
-

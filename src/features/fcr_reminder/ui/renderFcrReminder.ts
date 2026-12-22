@@ -30,6 +30,14 @@ export function renderFcrReminderSettingsContent(
       text: t('settings.fcrReminder.managerNotInitialized'),
       cls: 'setting-item-description'
     });
+    if (typeof plugin.ensureManagersInitialized === 'function') {
+      void plugin.ensureManagersInitialized().then(() => {
+        if (containerEl.isConnected && plugin.fcrReminderManager) {
+          containerEl.empty();
+          renderFcrReminderSettingsContent(containerEl, plugin, rerender);
+        }
+      });
+    }
     return;
   }
 

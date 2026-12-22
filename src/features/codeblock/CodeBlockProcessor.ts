@@ -3,10 +3,10 @@ import { t } from '../i18n/i18n';
 import { Calendar, EventSourceInput, EventClickArg, EventApi } from '@fullcalendar/core';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
+import type { TitleFilterSettings } from '../../types/settings';
 import { ViewContext } from '../../ui/calendar/ViewContext';
 import { ViewEnhancer } from '../../core/ViewEnhancer';
 import { ViewEventInteractionHandler } from '../../ui/calendar/ViewEventInteractionHandler';
-import { renderCalendar } from '../../ui/settings/sections/calendars/calendar';
 import { findBestZoomConfigKey, VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
 import { ViewTimelineHandler } from '../../ui/calendar/ViewTimelineHandler';
 import { resolveCalendarRenderConfig } from '../../ui/calendar/CalendarViewConfigResolver';
@@ -46,7 +46,7 @@ export interface ViewConfig extends ViewSpanSettings {
   isTask?: boolean;
   excludeAllDayTasks?: boolean;
   textSearch?: string;
-  titleFilter?: string;
+  titleFilter?: string | TitleFilterSettings;
   tagFilter?: string;
   pathFilter?: string;
   sortBy?: 'start' | 'end' | 'title' | 'category' | 'priority';
@@ -383,6 +383,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       }
     });
 
+    const { renderCalendar } = await import('../../ui/settings/sections/calendars/calendar');
     cal = await renderCalendar(el, sources, renderProps);
     if (this.isUnloaded) {
       cal.destroy();

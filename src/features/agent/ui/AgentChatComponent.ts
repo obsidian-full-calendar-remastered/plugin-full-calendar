@@ -38,7 +38,7 @@ import { AgentStepTraceView } from './AgentStepTraceView';
 import { AgentLiveActivityBar } from './AgentLiveActivityBar';
 import { ProposalBulkActionBar } from './ProposalBulkActionBar';
 import { FollowUpChipsView } from './FollowUpChipsView';
-import { setCssProps } from './domUtils';
+import { setCssProps } from '../../../utils/domUtils';
 import { openAgentSidebarLeaf } from './openAgentSidebar';
 import {
   getPricingPlanUrl,
@@ -228,9 +228,6 @@ export class AgentChatComponent extends Component {
     // 4. Input Area at Bottom (created before renderMessages so buttons exist for hydration)
     const inputArea = this.wrapperEl.createDiv({ cls: 'ofc-agent-sidebar-input-area' });
     const inputWrapper = inputArea.createDiv({ cls: 'ofc-agent-input-wrapper' });
-
-    const robotIcon = inputWrapper.createSpan({ cls: 'ofc-agent-input-icon' });
-    setIcon(robotIcon, 'bot');
 
     this.inputEl = inputWrapper.createEl('textarea', {
       cls: 'ofc-agent-textarea',

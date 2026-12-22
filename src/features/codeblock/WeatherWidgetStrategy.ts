@@ -27,7 +27,7 @@ export interface WeatherConfig {
   stickyHeader?: boolean;
 }
 
-export class EmbeddedWeather extends Component {
+class EmbeddedWeather extends Component {
   private plugin: FullCalendarPlugin;
   private app: App;
   private containerEl: HTMLElement;
@@ -347,7 +347,7 @@ export class EmbeddedWeather extends Component {
   }
 }
 
-export class WeatherWidgetStrategy implements EmbeddedWidgetStrategy {
+class WeatherWidgetStrategy implements EmbeddedWidgetStrategy {
   constructor(private plugin: FullCalendarPlugin) {}
 
   async render(

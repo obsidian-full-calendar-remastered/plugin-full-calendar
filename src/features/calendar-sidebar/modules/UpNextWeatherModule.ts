@@ -10,6 +10,11 @@ import {
   WeatherInfo
 } from '../../weather/Weather';
 import { OFCEvent } from '../../../types';
+import { resolveEventBaseColor } from '../../../core/interop';
+import {
+  createTitleFilterPredicate,
+  getActiveWorkspaceTitleFilter
+} from '../../workspaces/titleFilter';
 
 interface UpcomingItem {
   id: string;
@@ -115,12 +120,17 @@ export class UpNextWeatherModule implements ISidebarModule {
 
       const now = new Date();
       const endOfWindow = new Date(now.getTime() + 24 * 60 * 60 * 1000); // Next 24 hours
+      const includeByTitle = createTitleFilterPredicate(
+        undefined,
+        getActiveWorkspaceTitleFilter(PluginState.getSettings())
+      );
 
       // 1. Try occurrences from time engine
       try {
         const occurrences = cache.getOccurrenceCache();
         if (occurrences && occurrences.length > 0) {
           occurrences.forEach(occ => {
+            if (includeByTitle && !includeByTitle(occ.event)) return;
             const startDate = occ.start.toJSDate();
             const endDate = occ.end.toJSDate();
 
@@ -151,6 +161,7 @@ export class UpNextWeatherModule implements ISidebarModule {
         rawEvents.forEach(item => {
           const ev = item.event;
           if (ev.type !== 'single' || !ev.date || !ev.title) return;
+          if (includeByTitle && !includeByTitle(ev)) return;
 
           const normalizeTime = (timeStr: string) =>
             timeStr.split(':').length >= 3 ? timeStr : `${timeStr}:00`;
@@ -255,13 +266,14 @@ export class UpNextWeatherModule implements ISidebarModule {
     items.forEach(item => {
       const card = this.listEl.createDiv({ cls: 'ofc-upnext-card' });
 
-      // Left accent color bar based on calendar
+      // Left accent color bar based on per-event color -> category color -> calendar color
       const colorBar = card.createDiv({ cls: 'ofc-upnext-color-indicator' });
-      if (item.calendarId) {
-        const cal = settings.calendarSources.find(c => c.id === item.calendarId);
-        if (cal && cal.color) {
-          colorBar.style.backgroundColor = cal.color;
-        }
+      const calColor = item.calendarId
+        ? settings.calendarSources.find(c => c.id === item.calendarId)?.color
+        : undefined;
+      const barColor = resolveEventBaseColor(item.sourceEvent, calColor, settings);
+      if (barColor) {
+        colorBar.style.backgroundColor = barColor;
       }
 
       const contentBox = card.createDiv({ cls: 'ofc-upnext-content' });

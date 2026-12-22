@@ -7,7 +7,28 @@
  * and avoiding 32-bit hash collision risks.
  */
 
-import { OFCEvent, OFCAlarm } from '../../types';
+import { OFCEvent, OFCAlarm, OFCAttendee } from '../../types';
+
+function attendeesEqual(a?: OFCAttendee[], b?: OFCAttendee[]): boolean {
+  if (!a?.length && !b?.length) {
+    return true;
+  }
+  if (!a || !b || a.length !== b.length) {
+    return false;
+  }
+  for (let i = 0; i < a.length; i++) {
+    if (
+      a[i].name !== b[i].name ||
+      a[i].email !== b[i].email ||
+      a[i].responseStatus !== b[i].responseStatus ||
+      Boolean(a[i].organizer) !== Boolean(b[i].organizer) ||
+      Boolean(a[i].self) !== Boolean(b[i].self)
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
 function alarmsEqual(a?: OFCAlarm[], b?: OFCAlarm[]): boolean {
   if (!a?.length && !b?.length) {
@@ -115,6 +136,9 @@ export function areEventsEqual(a: OFCEvent, b: OFCEvent): boolean {
     return false;
   }
   if (!alarmsEqual(a.alarms, b.alarms) || !icalTaskEqual(a.icalTask, b.icalTask)) {
+    return false;
+  }
+  if (a.eventColor !== b.eventColor || !attendeesEqual(a.attendees, b.attendees)) {
     return false;
   }
 

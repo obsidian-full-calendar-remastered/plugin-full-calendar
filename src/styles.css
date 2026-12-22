@@ -1,831 +1,17 @@
-/* Global Styles */
-
-/* Helper Classes */
-.u-clickable-accent {
-  cursor: pointer;
-  color: var(--text-accent);
-}
-
-.u-flex-1 {
-  flex: 1;
-}
-
-.u-w-full {
-  width: 100%;
-}
-
-.u-flex-grow-1 {
-  flex-grow: 1;
-}
-
-/* Event Details Modal */
-.full-calendar-event-details {
-  padding: 0 10px;
-}
-
-.full-calendar-event-details .event-details-header {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 20px;
-}
-
-.full-calendar-event-details .event-details-icon-box {
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--background-modifier-border);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-}
-
-.full-calendar-event-details .event-details-title {
-  margin: 0;
-  font-size: 1.2em;
-  font-weight: 600;
-}
-
-.full-calendar-event-details .event-details-row {
-  display: flex;
-  gap: 15px;
-  margin-bottom: 15px;
-  align-items: flex-start;
-}
-
-.full-calendar-event-details .event-details-icon {
-  color: var(--text-muted);
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.full-calendar-event-details .event-details-content {
-  flex-grow: 1;
-  overflow-wrap: anywhere;
-}
-
-.full-calendar-event-details .event-details-content.description {
-  white-space: pre-wrap;
-}
-
-.full-calendar-event-details .event-details-action {
-  margin-left: 15px;
-  color: var(--text-accent);
-  cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.9em;
-}
-
-.full-calendar-event-details .event-details-action:hover {
-  text-decoration: underline;
-}
-
-.full-calendar-event-details .event-link {
-  color: var(--text-accent);
-  text-decoration: none;
-}
-
-.full-calendar-event-details .event-link:hover {
-  text-decoration: underline;
-}
-
-.full-calendar-event-details .ofc-upcoming-instances {
-  background-color: var(--background-secondary);
-  padding: 10px;
-  border-radius: 4px;
-  font-size: 0.9em;
-}
-
-.full-calendar-event-details .ofc-upcoming-instances ul {
-  margin: 5px 0 0 20px;
-  padding: 0;
-}
-
-.full-calendar-event-details .ofc-u-muted {
-  color: var(--text-muted);
-}
-
-/* Shared settings modal shell/footer layout */
-.ofc-settings-modal-wide {
-  width: min(900px, 88vw);
-  max-width: 900px;
-  max-height: min(860px, 88vh);
-}
-
-.ofc-settings-modal-wide .modal-content {
-  padding: 0;
-  overflow: hidden;
-}
-
-.ofc-settings-modal-shell {
-  display: flex;
-  flex-direction: column;
-  max-height: min(860px, 88vh);
-  min-height: min(620px, 82vh);
-}
-
-.ofc-settings-modal-body {
-  flex: 1 1 auto;
-  overflow-y: auto;
-  padding: 18px 22px;
-}
-
-.ofc-settings-modal-footer {
-  align-items: center;
-  background-color: var(--background-primary);
-  border-top: 1px solid var(--background-modifier-border);
-  display: flex;
-  flex: 0 0 auto;
-  gap: 10px;
-  justify-content: flex-end;
-  padding: 12px 22px;
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-}
-
-/* Shared settings modal header typography & description */
-.ofc-settings-modal .modal-title {
-  font-size: var(--font-ui-large, 1.25rem);
-  font-weight: var(--font-semibold, 600);
-  color: var(--text-normal);
-  margin-bottom: var(--size-4-2, 8px);
-}
-
-.ofc-settings-modal-docs {
-  font-size: var(--font-ui-smaller, 0.85em);
-  color: var(--text-muted);
-  line-height: var(--line-height-normal, 1.5);
-  margin-bottom: var(--size-4-4, 16px);
-  padding-bottom: var(--size-4-3, 12px);
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.ofc-settings-modal-docs a {
-  color: var(--text-accent);
-}
-
-/* ActivityWatch Settings Modal */
-
-.activitywatch-settings-shell {
-  display: flex;
-  flex-direction: column;
-}
-
-.activitywatch-settings-heading.setting-item {
-  padding-top: 0;
-}
-
-.activitywatch-settings-heading .setting-item-name {
-  font-size: 1.35em;
-  font-weight: 600;
-}
-
-.activitywatch-settings-section {
-  border-top: 1px solid var(--background-modifier-border);
-  padding: 18px 0;
-}
-
-.activitywatch-settings-section h3 {
-  margin: 0 0 12px;
-  font-size: 1.05em;
-  font-weight: 600;
-}
-
-.activitywatch-segmented-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 14px;
-  margin-bottom: 12px;
-}
-
-.activitywatch-segmented-row label,
-.activitywatch-checkbox-row,
-.activitywatch-rule-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.activitywatch-muted-block {
-  color: var(--text-muted);
-  font-size: 0.9em;
-  line-height: 1.45;
-}
-
-.activitywatch-custom-range input {
-  width: 100%;
-}
-
-.activitywatch-auto-sync-controls {
-  border-top: 1px solid var(--background-modifier-border);
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-  padding-top: 12px;
-}
-
-.activitywatch-field-stack,
-.activitywatch-profile label {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.activitywatch-field-stack > span {
-  color: var(--text-muted);
-  font-size: 0.9em;
-}
-
-.activitywatch-auto-sync-controls .activitywatch-field-stack {
-  max-width: 260px;
-}
-
-.activitywatch-profile-list {
-  display: grid;
-  gap: 14px;
-}
-
-.activitywatch-profile {
-  background-color: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  display: grid;
-  gap: 12px;
-  padding: 14px;
-}
-
-.activitywatch-profile-header {
-  align-items: center;
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-}
-
-.activitywatch-profile-grid {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.activitywatch-profile input,
-.activitywatch-profile select,
-.activitywatch-rule-row input {
-  width: 100%;
-}
-
-.activitywatch-rule-list {
-  display: grid;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.activitywatch-rule-row {
-  align-items: center;
-  display: grid;
-  gap: 8px;
-  grid-template-columns: minmax(96px, 0.8fr) minmax(88px, 0.7fr) minmax(140px, 1.3fr) auto auto;
-}
-
-.activitywatch-inline-button {
-  justify-self: start;
-}
-
-.activitywatch-settings-footer {
-  display: flex;
-}
-
-@media (max-width: 640px) {
-  .ofc-settings-modal-wide {
-    width: 96vw;
-    max-height: 94vh;
-  }
-
-  .ofc-settings-modal-shell {
-    max-height: 94vh;
-    min-height: 80vh;
-  }
-
-  .ofc-settings-modal-body {
-    padding: 14px;
-  }
-
-  .activitywatch-profile-grid,
-  .activitywatch-rule-row {
-    grid-template-columns: 1fr;
-  }
-
-  .activitywatch-profile-header {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .activitywatch-rule-checkbox {
-    justify-self: start;
-  }
-
-  .ofc-settings-modal-footer {
-    padding: 10px 14px;
-  }
-
-  .ofc-settings-modal-footer button {
-    flex: 1 1 0;
-  }
-}
-
-/* NLP Quick Add Modal */
-.ofc-nlp-modal {
-  padding: 0;
-}
-
-.ofc-nlp-input-container {
-  margin-bottom: 16px;
-}
-
-.ofc-nlp-input {
-  width: 100%;
-  padding: 10px 14px;
-  font-size: 1.05em;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  background: var(--background-primary);
-  color: var(--text-normal);
-  outline: none;
-  transition: border-color 0.15s ease;
-}
-
-.ofc-nlp-input:focus {
-  border-color: var(--interactive-accent);
-  box-shadow: 0 0 0 2px var(--interactive-accent-hover);
-}
-
-.ofc-nlp-input::placeholder {
-  color: var(--text-faint);
-}
-
-.ofc-nlp-preview {
-  min-height: 80px;
-  margin-bottom: 16px;
-}
-
-.ofc-nlp-preview-empty {
-  color: var(--text-faint);
-  font-size: 0.9em;
-  padding: 16px;
-  text-align: center;
-  border: 1px dashed var(--background-modifier-border);
-  border-radius: 6px;
-}
-
-.ofc-nlp-preview-card {
-  background: var(--background-secondary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: 14px 16px;
-  animation: ofc-nlp-fade-in 0.15s ease;
-}
-
-@keyframes ofc-nlp-fade-in {
-  from { opacity: 0; transform: translateY(-4px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.ofc-nlp-preview-intent {
-  font-weight: 600;
-  font-size: 0.95em;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.ofc-nlp-preview-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 4px 0;
-}
-
-.ofc-nlp-preview-label {
-  color: var(--text-muted);
-  font-size: 0.85em;
-  min-width: 72px;
-  flex-shrink: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.ofc-nlp-preview-value {
-  color: var(--text-normal);
-  font-size: 0.95em;
-}
-
-.ofc-nlp-preview-title {
-  font-weight: 600;
-  font-size: 1.05em;
-}
-
-.ofc-nlp-preview-allday {
-  color: var(--text-muted);
-  font-style: italic;
-}
-
-.ofc-nlp-preview-rules {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px solid var(--background-modifier-border);
-  font-size: 0.8em;
-  color: var(--text-faint);
-}
-
-/* Milestones page */
-
-.ofc-milestone-badge {
-  font-size: 0.72rem;
-  border-radius: 999px;
-  padding: 3px 8px;
-  border: 1px solid var(--background-modifier-border);
-  white-space: nowrap;
-}
-
-.ofc-milestone-badge.is-unlocked {
-  color: var(--text-on-accent);
-  background: var(--interactive-accent);
-  border-color: var(--interactive-accent);
-}
-
-.ofc-milestone-badge.is-locked {
-  color: var(--text-muted);
-  background: var(--background-primary);
-}
-
-.ofc-milestone-progress-track {
-  height: 8px;
-  margin-top: 10px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--background-primary-alt);
-  border: 1px solid var(--background-modifier-border);
-}
-
-.ofc-milestone-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--interactive-accent) 70%, #ffffff 30%), var(--interactive-accent));
-  transition: width 220ms ease;
-}
-
-.ofc-milestone-progress-label {
-  margin-top: 8px;
-  font-size: 0.82rem;
-  color: var(--text-faint);
-}
-
-/* Milestone celebration toast */
-#ofc-milestone-toast-root {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  z-index: 10000;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  pointer-events: none;
-}
-
-.ofc-milestone-toast {
-  pointer-events: auto;
-  width: 360px;
-  max-width: calc(100vw - 48px);
-  border-radius: 8px;
-  padding: 16px 36px 16px 18px;
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  box-shadow: var(--shadow-l);
-  color: var(--text-normal);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  position: relative;
-  overflow: hidden;
-  animation: ofc-milestone-toast-in 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
-  transition: transform 0.3s ease, opacity 0.3s ease;
-}
-
-/* Beautiful animated left accent bar */
-.ofc-milestone-toast::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 4px;
-  height: 100%;
-  background: linear-gradient(180deg, var(--text-accent), var(--interactive-accent));
-}
-
-/* Shimmer reflection sweep animation */
-.ofc-milestone-toast::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -150%;
-  width: 50%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
-  transform: skewX(-25deg);
-  animation: ofc-toast-shimmer 4s infinite ease-in-out;
-}
-
-.ofc-milestone-toast-title {
-  font-size: 0.9rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
-  color: var(--text-accent);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.ofc-milestone-toast-title::before {
-  content: '🏆';
-  font-size: 1.1rem;
-  animation: ofc-trophy-bounce 1s ease-in-out infinite alternate;
-}
-
-.ofc-milestone-toast-body {
-  font-size: var(--font-ui-medium, 13px);
-  color: var(--text-normal);
-  line-height: 1.45;
-  font-weight: 500;
-}
-
-.ofc-milestone-toast-close {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.ofc-milestone-toast-close:hover {
-  color: var(--text-normal);
-  background-color: var(--background-modifier-hover);
-}
-
-.ofc-milestone-toast-hide {
-  animation: ofc-milestone-toast-out 0.35s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
-}
-
-@keyframes ofc-milestone-toast-in {
-  0% {
-    transform: translateX(120%) scale(0.95);
-    opacity: 0;
-  }
-  100% {
-    transform: translateX(0) scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes ofc-milestone-toast-out {
-  0% {
-    transform: translateX(0) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(120%) scale(0.95);
-    opacity: 0;
-  }
-}
-
-@keyframes ofc-toast-shimmer {
-  0% { left: -150%; }
-  30% { left: 150%; }
-  100% { left: 150%; }
-}
-
-@keyframes ofc-trophy-bounce {
-  0% { transform: translateY(0); }
-  100% { transform: translateY(-3px); }
-}
-
-.ofc-milestone-toast-footer {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--background-modifier-border);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.ofc-milestone-toast-footer-desc {
-  font-size: var(--font-ui-small, 12px);
-  color: var(--text-muted);
-  line-height: 1.35;
-  font-weight: 500;
-}
-
-.ofc-milestone-toast-footer-buttons {
-  display: flex;
-  gap: 8px;
-}
-
-.ofc-milestone-toast-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: var(--font-ui-small, 12px);
-  font-weight: 700;
-  text-decoration: none;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  white-space: nowrap;
-}
-
-.ofc-milestone-toast-btn.btn-primary {
-  background: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-.ofc-milestone-toast-btn.btn-primary:hover {
-  background: var(--interactive-accent-hover);
-}
-
-.ofc-milestone-toast-btn.btn-secondary {
-  background: var(--btn-background, var(--background-secondary-alt));
-  color: var(--text-normal);
-  border: 1px solid var(--background-modifier-border);
-}
-
-.ofc-milestone-toast-btn.btn-secondary:hover {
-  background: var(--btn-background-hover, var(--background-secondary));
-  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
-}
-
-.ofc-nlp-preview-description {
-  color: var(--text-muted);
-  font-size: 0.88em;
-  margin-bottom: 4px;
-}
-
-.ofc-nlp-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-.ofc-nlp-btn-cancel {
-  color: var(--text-muted);
-}
-
-.ofc-nlp-btn-submit:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Settings Search & Tabs */
-.full-calendar-settings-tabs-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.full-calendar-settings-search-wrap-style {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  position: relative;
-}
-
-.full-calendar-settings-search-button-style {
-  display: inline-flex;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: 4px;
-  background-color: var(--background-secondary-alt);
-}
-
-.full-calendar-settings-search-trigger.is-hidden {
-  display: none;
-}
-
-.full-calendar-settings-search-input-wrap {
-  position: relative;
-  width: 0;
-  overflow: hidden;
-  transition: width 140ms ease;
-}
-
-.full-calendar-settings-search-input-wrap.is-expanded {
-  width: 170px;
-}
-
-.full-calendar-settings-search-input-style {
-  width: 100%;
-  padding: 6px 28px 6px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--background-modifier-border);
-}
-
-.full-calendar-settings-search-clear {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: none;
-}
-
-.full-calendar-settings-search-clear.is-visible {
-  display: inline-flex;
-}
-
-/* Settings Description Links & Documentation Links */
-.full-calendar-settings-shell .setting-item-description a,
-.full-calendar-settings-panel .setting-item-description a,
-.full-calendar-changelog-wrapper .setting-item-description a,
-.full-calendar-initial-setup-notice a,
-.ofc-settings-modal-shell .setting-item-description a,
-.activitywatch-settings-shell .setting-item-description a,
-.chrono-analyser-modal .setting-item-description a,
-.ofc-availability-share-modal .setting-item-description a,
-a.ofc-doc-link,
-a.ofc-holiday-doc-link {
-  color: var(--link-external-color, var(--link-color, var(--text-accent, var(--interactive-accent))));
-  text-decoration: var(--link-external-decoration, var(--link-decoration, underline));
-  cursor: var(--cursor-link, pointer);
-  transition: color 0.15s ease-in-out;
-}
-
-.full-calendar-settings-shell .setting-item-description a:visited,
-.full-calendar-settings-panel .setting-item-description a:visited,
-.full-calendar-changelog-wrapper .setting-item-description a:visited,
-.full-calendar-initial-setup-notice a:visited,
-.ofc-settings-modal-shell .setting-item-description a:visited,
-.activitywatch-settings-shell .setting-item-description a:visited,
-.chrono-analyser-modal .setting-item-description a:visited,
-.ofc-availability-share-modal .setting-item-description a:visited,
-a.ofc-doc-link:visited,
-a.ofc-holiday-doc-link:visited {
-  color: var(--link-external-color, var(--link-color, var(--text-accent, var(--interactive-accent))));
-}
-
-.full-calendar-settings-shell .setting-item-description a:hover,
-.full-calendar-settings-panel .setting-item-description a:hover,
-.full-calendar-changelog-wrapper .setting-item-description a:hover,
-.full-calendar-initial-setup-notice a:hover,
-.ofc-settings-modal-shell .setting-item-description a:hover,
-.activitywatch-settings-shell .setting-item-description a:hover,
-.chrono-analyser-modal .setting-item-description a:hover,
-.ofc-availability-share-modal .setting-item-description a:hover,
-a.ofc-doc-link:hover,
-a.ofc-holiday-doc-link:hover {
-  color: var(--link-external-color-hover, var(--link-color-hover, var(--text-accent-hover, var(--interactive-accent-hover))));
-  text-decoration: underline;
-}
-
-.full-calendar-settings-shell .setting-item-description a:focus-visible,
-.full-calendar-settings-panel .setting-item-description a:focus-visible,
-.full-calendar-changelog-wrapper .setting-item-description a:focus-visible,
-.full-calendar-initial-setup-notice a:focus-visible,
-.ofc-settings-modal-shell .setting-item-description a:focus-visible,
-.activitywatch-settings-shell .setting-item-description a:focus-visible,
-.chrono-analyser-modal .setting-item-description a:focus-visible,
-.ofc-availability-share-modal .setting-item-description a:focus-visible,
-a.ofc-doc-link:focus-visible,
-a.ofc-holiday-doc-link:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-s, 2px);
-}
-
-/* Live Preview Event Decorations styling */
-
-/* Override CodeMirror/Obsidian list indent styles to allow full event pill alignment without double checkboxes/bullets */
+/* Global Entry Stylesheet */
+@import './styles/primitives.css';
+@import './styles/modals.css';
+@import './styles/settings.css';
+
+/* Live Preview Event Decorations (CodeMirror 6) */
 .markdown-source-view.mod-cm6 .cm-content .cm-line.fc-lp-line-override {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-block: 0;
   padding-left: 0;
-  /* text-indent: 0; */
+  margin-block: 0;
   margin-left: 0;
-  margin-top: 0;
-  margin-bottom: 0;
-  padding-top: 0;
-  padding-bottom: 0;
   min-height: 0;
   line-height: 1.2;
 }
@@ -944,8 +130,6 @@ a.ofc-holiday-doc-link:focus-visible {
   height: 14px;
 }
 
-/* Premium Frontmatter Header Card */
-
 .fc-lp-header-card {
   display: block;
   width: 100%;
@@ -1039,54 +223,11 @@ a.ofc-holiday-doc-link:focus-visible {
   height: 16px;
 }
 
-/* Embedded Calendar Custom Styling */
-.ofc-embedded-calendar-container {
-  width: 100%;
-  min-height: 280px;
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: 12px;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-
-/* Orientation layout variations */
-.ofc-embed-orientation-horizontal {
-  display: flex;
-  flex-direction: row;
-  align-items: stretch;
-  gap: 16px;
-  width: 100%;
-}
-
-.ofc-embed-orientation-horizontal .ofc-embedded-calendar-container {
-  flex: 1;
-}
-
-.ofc-embed-orientation-vertical {
-  display: block;
-  width: 100%;
-}
-
-/* Multi-view layout container styles */
-.ofc-embedded-widget-container.ofc-layout-horizontal,
-.ofc-embedded-calendar-container.ofc-layout-horizontal,
-.ofc-embedded-widget-container.ofc-layout-vertical,
-.ofc-embedded-calendar-container.ofc-layout-vertical {
-  padding: 8px;
-}
-
-.ofc-embedded-widget-container .ofc-layout-view-item,
-.ofc-embedded-calendar-container .ofc-layout-view-item {
-  background-color: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  padding: 8px;
+.ofc-daily-note-link {
+  cursor: pointer;
 }
 
 /* Weather Integration Styling */
-
 .ofc-weather-panel {
   display: flex;
   flex-direction: column;
@@ -1140,37 +281,20 @@ a.ofc-holiday-doc-link:focus-visible {
   text-overflow: ellipsis;
 }
 
-/* Fix grayed out monthly view other-month cells (keep them fully bright and ungrayed) */
-.ofc-calendar-shell .fc .fc-day-other,
-.ofc-embedded-calendar-container .fc .fc-day-other {
-  opacity: 1;
-}
-
 .ofc-weather-month-emoji {
   font-size: 1.25em;
   margin-right: 4px;
-  opacity: 1; /* Ensure 100% brightness */
+  opacity: 1;
   cursor: pointer;
   transition: transform 0.15s ease;
   position: relative;
-  z-index: 5; /* Sit on top of day cell overlays to be clickable */
+  z-index: 5;
 }
 
 .ofc-weather-month-emoji:hover {
   transform: scale(1.2);
 }
 
-/* Adjust FullCalendar DayGrid Top layout for month-view emoji alignment */
-.ofc-calendar-shell .fc .fc-daygrid-day-top,
-.ofc-embedded-calendar-container .fc .fc-daygrid-day-top {
-  display: flex;
-  flex-direction: row-reverse;
-  justify-content: space-between;
-  align-items: center;
-  padding: 4px 6px;
-}
-
-/* Weather settings status styles */
 .ofc-weather-status {
   margin-top: 4px;
   font-size: 0.9em;
@@ -1194,8 +318,6 @@ a.ofc-holiday-doc-link:focus-visible {
   color: var(--text-accent);
   font-weight: bold;
 }
-
-/* Weather Detail Modal Premium Styling */
 
 .ofc-weather-detail-modal {
   width: min(650px, 95vw);
@@ -1260,18 +382,20 @@ a.ofc-holiday-doc-link:focus-visible {
   -webkit-overflow-scrolling: touch;
 }
 
-/* Scrollbar styling for a cleaner horizontal look */
 .ofc-weather-detail-hourly-timeline::-webkit-scrollbar {
   height: 6px;
 }
+
 .ofc-weather-detail-hourly-timeline::-webkit-scrollbar-track {
   background: var(--background-secondary-alt);
   border-radius: 999px;
 }
+
 .ofc-weather-detail-hourly-timeline::-webkit-scrollbar-thumb {
   background: var(--background-modifier-border);
   border-radius: 999px;
 }
+
 .ofc-weather-detail-hourly-timeline::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
@@ -1360,32 +484,18 @@ a.ofc-holiday-doc-link:focus-visible {
 }
 
 @keyframes ofc-weather-float {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
-  100% { transform: translateY(0px); }
-}
-
-/* Gray out unachieved milestones in the settings page */
-.ofc-milestone-card.is-locked {
-  opacity: 0.6;
-  filter: grayscale(100%);
-  transition: filter 0.3s ease, opacity 0.3s ease;
-}
-
-.ofc-milestone-card.is-locked:hover {
-  opacity: 0.85;
-  filter: grayscale(40%);
+  0% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+  100% {
+    transform: translateY(0px);
+  }
 }
 
 /* Embedded Weather View Styling */
-.ofc-weather-shell {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
 .ofc-embedded-weather-container {
   width: 100%;
   height: 100%;
@@ -1427,7 +537,6 @@ a.ofc-holiday-doc-link:focus-visible {
   color: var(--text-normal);
 }
 
-/* Day/Hourly Weather */
 .ofc-weather-widget-day {
   display: flex;
   gap: 16px;
@@ -1507,15 +616,15 @@ a.ofc-holiday-doc-link:focus-visible {
   color: var(--text-accent);
 }
 
-.ofc-weather-desc-text {
-  font-size: 0.85em;
-  color: var(--text-muted);
-}
-
-/* Hourly Strip */
-.ofc-weather-hourly-container {
+.ofc-weather-hourly-container,
+.ofc-weather-week-container {
   display: flex;
   gap: 12px;
+}
+
+.ofc-weather-week-container,
+.ofc-weather-widget-week {
+  width: 100%;
 }
 
 .ofc-weather-widget-day.is-horizontal .ofc-weather-hourly-container {
@@ -1524,8 +633,13 @@ a.ofc-holiday-doc-link:focus-visible {
   padding-bottom: 8px;
 }
 
-.ofc-weather-widget-day.is-vertical .ofc-weather-hourly-container {
+.ofc-weather-widget-day.is-vertical .ofc-weather-hourly-container,
+.ofc-weather-widget-week.is-vertical .ofc-weather-week-container {
   flex-direction: column;
+}
+
+.ofc-weather-widget-week.is-horizontal .ofc-weather-week-container {
+  flex-direction: row;
 }
 
 .ofc-weather-hourly-item {
@@ -1547,7 +661,8 @@ a.ofc-holiday-doc-link:focus-visible {
   gap: 4px;
 }
 
-.ofc-weather-widget-day.is-vertical .ofc-weather-hourly-item {
+.ofc-weather-widget-day.is-vertical .ofc-weather-hourly-item,
+.ofc-weather-widget-week.is-vertical .ofc-weather-week-item {
   flex-direction: row;
   justify-content: space-between;
   width: 100%;
@@ -1573,32 +688,6 @@ a.ofc-holiday-doc-link:focus-visible {
 .ofc-weather-hour-precip {
   font-size: 0.75em;
   color: var(--text-accent);
-}
-
-.ofc-weather-hour-desc {
-  font-size: 0.85em;
-  color: var(--text-muted);
-  flex-grow: 1;
-  text-align: right;
-}
-
-/* Week Weather Strip */
-.ofc-weather-widget-week {
-  width: 100%;
-}
-
-.ofc-weather-week-container {
-  display: flex;
-  gap: 12px;
-  width: 100%;
-}
-
-.ofc-weather-widget-week.is-horizontal .ofc-weather-week-container {
-  flex-direction: row;
-}
-
-.ofc-weather-widget-week.is-vertical .ofc-weather-week-container {
-  flex-direction: column;
 }
 
 .ofc-weather-week-item {
@@ -1628,13 +717,6 @@ a.ofc-holiday-doc-link:focus-visible {
   justify-content: space-between;
   min-width: 100px;
   text-align: center;
-}
-
-.ofc-weather-widget-week.is-vertical .ofc-weather-week-item {
-  flex-direction: row;
-  justify-content: space-between;
-  width: 100%;
-  gap: 16px;
 }
 
 .ofc-weather-week-day-label {
@@ -1667,21 +749,6 @@ a.ofc-holiday-doc-link:focus-visible {
   color: var(--text-accent);
 }
 
-.ofc-weather-week-desc {
-  font-size: 0.8em;
-  color: var(--text-muted);
-}
-
-.ofc-weather-widget-week.is-vertical .ofc-weather-week-desc {
-  flex-grow: 1;
-  text-align: right;
-}
-
-.ofc-weather-widget-week.is-horizontal .ofc-weather-week-desc {
-  display: none; /* Hide desc in compact horizontal boxes to prevent clutter */
-}
-
-/* Minimal Weather Variant Styles */
 .ofc-weather-widget-day.is-minimal,
 .ofc-weather-widget-week.is-minimal {
   gap: 8px;
@@ -1710,165 +777,7 @@ a.ofc-holiday-doc-link:focus-visible {
   width: 100%;
 }
 
-.ofc-generated-token-container {
-  display: flex;
-  margin-bottom: 20px;
-}
-
-.ofc-token-display-input {
-  flex-grow: 1;
-  margin-right: 10px;
-}
-
-.ofc-loading-spinner-container {
-  display: flex;
-  justify-content: center;
-  margin: 20px 0;
-}
-
-/* --- Availability Share Modal Responsive Styling --- */
-
-/* Base Range Settings (Desktop/Tablet) */
-.ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: flex-end;
-}
-
-.ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control input[type="date"] {
-  width: 135px;
-}
-
-.ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control input[type="time"] {
-  width: 110px;
-}
-
-.ofc-range-separator {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.ofc-range-separator::after {
-  content: "→";
-  font-weight: bold;
-  color: var(--text-muted);
-}
-
-/* Anonymization Dropdown - Always stack vertically to prevent label squishing */
-.ofc-availability-share-modal .ofc-responsive-dropdown-setting.setting-item {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-
-.ofc-availability-share-modal .ofc-responsive-dropdown-setting .setting-item-info {
-  margin-bottom: 4px;
-  width: 100%;
-}
-
-.ofc-availability-share-modal .ofc-responsive-dropdown-setting .setting-item-control {
-  width: 100%;
-  justify-content: flex-start;
-}
-
-.ofc-availability-share-modal .ofc-responsive-dropdown-setting .setting-item-control select {
-  width: 100%;
-}
-
-/* Onboarding Setup Panel Styling */
-.ofc-availability-setup-panel {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  padding: 16px;
-  margin-top: 15px;
-  background-color: var(--background-secondary);
-}
-
-/* Button Row & Buttons */
-.ofc-availability-button-row {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 24px;
-}
-
-.ofc-availability-action-buttons,
-.ofc-availability-setup-buttons {
-  display: flex;
-  gap: 10px;
-}
-
-/* Mobile & Narrow Viewports Responsiveness (<= 600px) */
-@media (max-width: 600px) {
-  /* Stack standard setting items vertically */
-  .ofc-availability-share-modal .setting-item {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 12px 0;
-  }
-
-  .ofc-availability-share-modal .setting-item-info {
-    margin-right: 0;
-    margin-bottom: 4px;
-    width: 100%;
-  }
-
-  .ofc-availability-share-modal .setting-item-control {
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .ofc-availability-share-modal .setting-item-control select,
-  .ofc-availability-share-modal .setting-item-control input[type="text"] {
-    width: 100%;
-  }
-
-  /* Stack range picker inputs vertically and center them */
-  .ofc-availability-share-modal .ofc-responsive-range-setting .setting-item-control {
-    flex-direction: column;
-    align-items: center;
-    width: 100%;
-    gap: 8px;
-  }
-
-  /* Change separator to vertical down arrow */
-  .ofc-range-separator::after {
-    content: "↓";
-  }
-
-  .ofc-range-separator {
-    margin: 4px 0;
-    align-self: center;
-  }
-
-  /* Stack buttons vertically and stretch to full width */
-  .ofc-availability-button-row {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .ofc-availability-action-buttons,
-  .ofc-availability-setup-buttons {
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .ofc-availability-button-row button {
-    width: 100%;
-    padding: 8px 16px;
-    font-size: 14px;
-  }
-}
-
-/* ==========================================
-  Break Timer Feature Styles (WebM Video Overlay)
-   ========================================== */
-
-/* Fullscreen blur overlay */
+/* Break Timer Feature Styles (WebM Video Overlay) */
 .ofc-break-timer-overlay {
   position: fixed;
   top: 0;
@@ -1893,7 +802,6 @@ a.ofc-holiday-doc-link:focus-visible {
   }
 }
 
-/* Background video */
 .ofc-break-timer-video {
   position: absolute;
   top: 0;
@@ -1911,7 +819,6 @@ a.ofc-holiday-doc-link:focus-visible {
   opacity: 1;
 }
 
-/* Top left controls container */
 .ofc-break-timer-controls {
   position: absolute;
   top: 24px;
@@ -1941,7 +848,6 @@ a.ofc-holiday-doc-link:focus-visible {
   }
 }
 
-/* Countdown label */
 .ofc-break-timer-countdown {
   font-size: 1.1em;
   font-weight: 500;
@@ -1949,7 +855,6 @@ a.ofc-holiday-doc-link:focus-visible {
   margin: 4px 0;
 }
 
-/* Skip / Close button */
 .ofc-break-timer-close-btn {
   width: 100%;
   padding: 10px;
@@ -1972,283 +877,3 @@ a.ofc-holiday-doc-link:focus-visible {
 .ofc-break-timer-close-btn:active {
   transform: translateY(0);
 }
-
-@keyframes ofc-fade-in-down {
-  from {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* Template select modal styling */
-.ofc-preset-item {
-  padding: 12px;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  transition: background-color 0.2s;
-}
-
-.ofc-preset-item:hover {
-  background-color: var(--background-modifier-hover);
-}
-
-/* Settings preset container styling */
-.ofc-settings-preset-container {
-  padding-left: 16px;
-  border-left: 2px solid var(--interactive-accent);
-  margin-bottom: 16px;
-}
-
-/* Generic Reusable UI Utilities */
-.ofc-responsive-range-setting .setting-item-control {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  flex-wrap: wrap;
-}
-
-.ofc-range-separator {
-  color: var(--text-muted);
-  font-weight: 500;
-  padding: 0 4px;
-}
-
-.ofc-warning-box {
-  padding: 10px 14px;
-  background-color: rgba(var(--mono-rgb-100), 0.03);
-  border-left: 3px solid var(--text-error);
-  border-radius: var(--radius-s);
-  margin-top: 0.5rem;
-  font-size: var(--font-smaller);
-  line-height: 1.3;
-}
-
-.ofc-setup-card {
-  border: 1px solid var(--background-modifier-border);
-  background-color: var(--background-secondary-alt);
-  border-radius: var(--radius-m);
-  padding: 1.25rem;
-  margin-bottom: 1.25rem;
-  animation: ofc-fade-in-down 0.2s ease-out;
-}
-
-.ofc-setup-card h3 {
-  margin-top: 0;
-  margin-bottom: 0.5rem;
-  font-size: 1.1em;
-}
-
-.ofc-availability-share-modal .is-hidden {
-  display: none;
-}
-
-.ofc-availability-modal-buttons {
-  margin-top: 2rem;
-}
-
-.ofc-availability-desc-link {
-  margin-top: 6px;
-}
-
-.ofc-ics-export-button-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.ofc-fcr-reminder-offline-notice {
-  font-weight: bold;
-  border-left: 4px solid var(--text-error, #ff5555);
-}
-
-.full-calendar-companion-offline-banner {
-  background-color: rgba(224, 86, 86, 0.08);
-  border: 1px solid var(--background-modifier-error);
-  color: var(--text-normal);
-  padding: 12px 16px;
-  border-radius: 6px;
-  margin-top: 12px;
-  margin-bottom: 12px;
-  font-size: 13px;
-  line-height: 1.4;
-  display: none;
-}
-
-.full-calendar-companion-offline-banner.is-visible {
-  display: block;
-}
-
-.full-calendar-companion-offline-banner-title {
-  display: block;
-  margin-bottom: 4px;
-}
-
-.ofc-daily-note-link {
-  cursor: pointer;
-}
-
-.ofc-pat-modal-docs {
-  margin-bottom: 12px;
-}
-
-/* =============================================================================
-   Settings Card Groups, Foldable Drawers, Status Badges & Weekday Pills
-   ============================================================================= */
-
-.ofc-settings-card-section {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.ofc-settings-card-header .setting-item.setting-item-heading {
-  border: none;
-  padding: 0 4px 2px 4px;
-}
-
-.ofc-settings-card {
-  border: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-l, 12px);
-  background-color: var(--background-secondary);
-  overflow: hidden;
-}
-
-.ofc-settings-card-items > .setting-item,
-.ofc-settings-card-items > .ofc-foldable-group > .setting-item {
-  padding: 14px 18px;
-  border-top: 1px solid var(--background-modifier-border);
-  background: transparent;
-}
-
-.ofc-settings-card-items > .setting-item:first-child,
-.ofc-settings-card-items > .ofc-foldable-group:first-child > .setting-item {
-  border-top: none;
-}
-
-.ofc-foldable-drawer {
-  padding: 4px 18px 12px 28px;
-  background-color: var(--background-primary-alt, var(--background-primary));
-  border-top: 1px solid var(--background-modifier-border);
-}
-
-.ofc-foldable-drawer.is-collapsed:not(.is-search-open) {
-  display: none;
-}
-
-.ofc-foldable-drawer-items {
-  border-left: 2px solid var(--interactive-accent);
-  padding-left: 14px;
-}
-
-.ofc-foldable-drawer-items > .setting-item {
-  padding: 10px 0;
-  border-top: 1px solid var(--background-modifier-border);
-}
-
-.ofc-foldable-drawer-items > .setting-item:first-child {
-  border-top: none;
-}
-
-.ofc-fold-chevron {
-  transition: transform 0.16s ease;
-}
-
-.ofc-fold-chevron.is-open {
-  transform: rotate(90deg);
-}
-
-.ofc-fold-chevron.is-hidden {
-  display: none;
-}
-
-.ofc-setting-status-pill {
-  display: inline-flex;
-  align-items: center;
-  margin-left: 8px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: var(--font-ui-smaller, 0.78em);
-  font-weight: 500;
-  cursor: pointer;
-  vertical-align: middle;
-}
-
-.ofc-setting-status-pill.is-active {
-  background-color: color-mix(in srgb, var(--interactive-accent) 16%, transparent);
-  color: var(--text-accent);
-}
-
-.ofc-setting-status-pill.is-muted {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.ofc-setting-status-badge {
-  margin-top: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 2px 9px;
-  border-radius: 999px;
-  font-size: var(--font-ui-smaller, 0.8em);
-  font-weight: 500;
-}
-
-.ofc-setting-status-badge.is-success {
-  background-color: color-mix(in srgb, var(--color-green) 16%, transparent);
-  color: var(--color-green);
-}
-
-.ofc-setting-status-badge.is-warning {
-  background-color: color-mix(in srgb, var(--color-orange) 16%, transparent);
-  color: var(--color-orange);
-}
-
-.ofc-setting-status-badge.is-muted {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-muted);
-}
-
-.ofc-weekday-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.ofc-weekday-pill {
-  min-width: 36px;
-  height: 30px;
-  padding: 0 8px;
-  border-radius: var(--radius-m, 6px);
-  border: 1px solid var(--background-modifier-border);
-  background-color: var(--background-primary);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller, 0.8em);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-}
-
-.ofc-weekday-pill:hover {
-  background-color: var(--background-modifier-hover);
-  color: var(--text-normal);
-}
-
-.ofc-weekday-pill.is-selected {
-  background-color: var(--interactive-accent);
-  border-color: var(--interactive-accent);
-  color: var(--text-on-accent);
-}
-
-

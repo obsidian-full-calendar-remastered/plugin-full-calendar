@@ -1,0 +1,804 @@
+/* Consolidated Settings Tab, Search, Provider Rows, ActivityWatch, FCR Reminder & Milestones/Toast Styles */
+
+/* Settings Shell, Tabs & Search */
+.full-calendar-settings-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-4);
+}
+
+.full-calendar-settings-tabs-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.full-calendar-settings-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.full-calendar-settings-tab {
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: var(--font-ui-small);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.full-calendar-settings-tab:hover {
+  background: var(--background-modifier-hover);
+  border-color: var(--interactive-accent);
+  transform: translateY(-1px);
+}
+
+.full-calendar-settings-tab.is-active {
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.full-calendar-settings-tabs.is-searching .full-calendar-settings-tab.is-active {
+  background: var(--background-secondary);
+  border-color: var(--interactive-accent);
+  color: var(--text-normal);
+}
+
+.full-calendar-settings-search-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+}
+
+.full-calendar-settings-search-trigger {
+  display: inline-flex;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  padding: 4px;
+  background-color: var(--background-secondary-alt);
+}
+
+.full-calendar-settings-search-trigger.is-hidden {
+  display: none;
+}
+
+.full-calendar-settings-search-input-wrap {
+  position: relative;
+  width: 0;
+  overflow: hidden;
+  transition: width 140ms ease;
+}
+
+.full-calendar-settings-search-input-wrap.is-expanded {
+  width: 220px;
+}
+
+.full-calendar-settings-search-input {
+  width: 100%;
+  padding: 6px 28px 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-modifier-form-field, var(--background-secondary));
+}
+
+.full-calendar-settings-search-input-wrap.is-active-query .full-calendar-settings-search-input,
+.full-calendar-settings-search-input:focus {
+  border-color: var(--interactive-accent);
+  box-shadow: 0 0 0 2px rgba(var(--interactive-accent-rgb), 0.2);
+  outline: none;
+}
+
+.full-calendar-settings-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: none;
+}
+
+.full-calendar-settings-search-clear.is-visible {
+  display: inline-flex;
+}
+
+.full-calendar-settings-search-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+}
+
+.full-calendar-settings-search-count {
+  font-size: var(--font-ui-smaller, 0.82em);
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.full-calendar-settings-search-empty {
+  padding: 28px 20px;
+  text-align: center;
+  border: 1px dashed var(--background-modifier-border);
+  border-radius: var(--radius-l, 12px);
+  color: var(--text-muted);
+}
+
+.full-calendar-settings-search-empty p {
+  margin: 0;
+}
+
+.full-calendar-settings-shell mark {
+  background-color: rgba(var(--interactive-accent-rgb), 0.22);
+  color: var(--text-normal);
+  border-radius: 3px;
+  padding: 0 2px;
+  font-weight: 600;
+}
+
+.ofc-search-category-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 1px 8px;
+  height: auto;
+  min-height: 20px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background-color: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller, 0.76em);
+  font-weight: 500;
+  line-height: 1.3;
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.ofc-search-category-pill:hover {
+  border-color: var(--interactive-accent);
+  color: var(--text-accent);
+  background-color: var(--background-modifier-hover);
+}
+
+.full-calendar-settings-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-4);
+}
+
+.full-calendar-settings-category-intro {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4-1);
+  padding-bottom: var(--size-4-2);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.full-calendar-settings-category-intro h3 {
+  margin: 0;
+}
+
+.full-calendar-settings-category-intro p {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.full-calendar-settings-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.full-calendar-initial-setup-notice {
+  padding: var(--size-4-4);
+  margin-bottom: var(--size-4-4);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+}
+
+.full-calendar-settings-footer {
+  margin-top: 1em;
+  padding: var(--size-4-4);
+  text-align: center;
+  background-color: var(--background-secondary);
+  border-radius: var(--radius-m);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.full-calendar-settings-footer-text {
+  font-size: var(--font-ui-medium);
+  color: var(--text-normal);
+  margin-top: var(--size-8-4);
+  margin-bottom: var(--size-4-2);
+}
+
+.full-calendar-settings-footer-links {
+  display: flex;
+  justify-content: center;
+  gap: var(--size-4-4);
+}
+
+.full-calendar-settings-footer-link {
+  font-size: var(--font-ui-medium);
+  font-weight: 600;
+  color: var(--interactive-accent);
+  text-decoration: none;
+  transition: color 0.2s ease-in-out;
+}
+
+.full-calendar-settings-footer-link:hover {
+  color: var(--interactive-accent-hover);
+}
+
+/* Provider & Calendar Source Row Controls */
+.ofc-setting-input {
+  width: 100%;
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+.ofc-heading-setting-control {
+  display: block;
+  text-align: center;
+}
+
+.ofc-heading-setting-control .ofc-heading-setting-suffix {
+  padding-right: 0.5rem;
+}
+
+.ofc-setting-delete-btn {
+  max-width: 15%;
+}
+
+.ofc-setting-color-input {
+  max-width: 25%;
+  min-width: 3rem;
+}
+
+.ofc-indented-setting {
+  padding-left: 2.5em;
+  border-left: 2px solid var(--background-modifier-border);
+  margin-left: 0.5em;
+}
+
+.ofc-gcal-setting-row {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.ofc-gcal-setting-row .ofc-setting-input {
+  flex: 1 1 0;
+  min-width: 60px;
+}
+
+.ofc-gcal-color-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-ui-smaller, 0.8em);
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* CalDAV Discovery & Credentials Form */
+.caldav-section + .caldav-section {
+  margin-top: 12px;
+}
+
+.caldav-section .setting-item.setting-item-heading {
+  border-bottom: none;
+}
+
+.caldav-section .setting-item-heading .setting-item-name {
+  font-size: 0.95em;
+  font-weight: 600;
+}
+
+.caldav-collection-item.setting-item {
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.caldav-collection-item .setting-item-info {
+  display: flex;
+  align-items: center;
+}
+
+.caldav-collection-item .setting-item-description {
+  font-size: 0.8em;
+}
+
+.caldav-color-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 10px;
+  flex-shrink: 0;
+}
+
+.caldav-discovery-footer.setting-item {
+  margin-top: 16px;
+}
+
+.caldav-advanced-row.setting-item {
+  border-top: none;
+  padding-top: 0;
+}
+
+.caldav-advanced-label {
+  font-size: 0.85em;
+  opacity: 0.8;
+  cursor: pointer;
+}
+
+.caldav-advanced-label input {
+  margin-right: 6px;
+}
+
+/* API / Token / Loading Helpers */
+.ofc-pat-modal-docs {
+  margin-bottom: 12px;
+}
+
+.ofc-generated-token-container {
+  display: flex;
+  margin-bottom: 20px;
+}
+
+.ofc-token-display-input {
+  flex-grow: 1;
+  margin-right: 10px;
+}
+
+.ofc-loading-spinner-container {
+  display: flex;
+  justify-content: center;
+  margin: 20px 0;
+}
+
+/* ActivityWatch Settings Modal */
+.activitywatch-settings-shell {
+  display: flex;
+  flex-direction: column;
+}
+
+.activitywatch-settings-heading.setting-item {
+  padding-top: 0;
+}
+
+.activitywatch-settings-heading .setting-item-name {
+  font-size: 1.35em;
+  font-weight: 600;
+}
+
+.activitywatch-settings-section {
+  border-top: 1px solid var(--background-modifier-border);
+  padding: 18px 0;
+}
+
+.activitywatch-settings-section h3 {
+  margin: 0 0 12px;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.activitywatch-segmented-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.activitywatch-segmented-row label,
+.activitywatch-checkbox-row,
+.activitywatch-rule-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activitywatch-muted-block {
+  color: var(--text-muted);
+  font-size: 0.9em;
+  line-height: 1.45;
+}
+
+.activitywatch-custom-range input,
+.activitywatch-profile input,
+.activitywatch-profile select,
+.activitywatch-rule-row input {
+  width: 100%;
+}
+
+.activitywatch-auto-sync-controls {
+  border-top: 1px solid var(--background-modifier-border);
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.activitywatch-field-stack,
+.activitywatch-profile label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.activitywatch-field-stack > span {
+  color: var(--text-muted);
+  font-size: 0.9em;
+}
+
+.activitywatch-auto-sync-controls .activitywatch-field-stack {
+  max-width: 260px;
+}
+
+.activitywatch-profile-list {
+  display: grid;
+  gap: 14px;
+}
+
+.activitywatch-profile {
+  background-color: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.activitywatch-profile-header {
+  align-items: center;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+}
+
+.activitywatch-profile-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.activitywatch-rule-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.activitywatch-rule-row {
+  align-items: center;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(96px, 0.8fr) minmax(88px, 0.7fr) minmax(140px, 1.3fr) auto auto;
+}
+
+.activitywatch-inline-button {
+  justify-self: start;
+}
+
+.activitywatch-settings-footer {
+  display: flex;
+}
+
+@media (max-width: 640px) {
+  .activitywatch-profile-grid,
+  .activitywatch-rule-row {
+    grid-template-columns: 1fr;
+  }
+
+  .activitywatch-profile-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .activitywatch-rule-checkbox {
+    justify-self: start;
+  }
+}
+
+/* FCR Reminder Companion Offline Notice */
+.ofc-fcr-reminder-offline-notice {
+  font-weight: bold;
+  border-left: 4px solid var(--text-error, #ff5555);
+}
+
+.full-calendar-companion-offline-banner {
+  background-color: rgba(224, 86, 86, 0.08);
+  border: 1px solid var(--background-modifier-error);
+  color: var(--text-normal);
+  padding: 12px 16px;
+  border-radius: 6px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  display: none;
+}
+
+.full-calendar-companion-offline-banner.is-visible {
+  display: block;
+}
+
+.full-calendar-companion-offline-banner-title {
+  display: block;
+  margin-bottom: 4px;
+}
+
+/* Milestones Page & Celebration Toast */
+.ofc-milestone-badge {
+  font-size: 0.72rem;
+  border-radius: 999px;
+  padding: 3px 8px;
+  border: 1px solid var(--background-modifier-border);
+  white-space: nowrap;
+}
+
+.ofc-milestone-badge.is-unlocked {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+  border-color: var(--interactive-accent);
+}
+
+.ofc-milestone-badge.is-locked {
+  color: var(--text-muted);
+  background: var(--background-primary);
+}
+
+.ofc-milestone-card.is-locked {
+  opacity: 0.6;
+  filter: grayscale(100%);
+  transition:
+    filter 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.ofc-milestone-card.is-locked:hover {
+  opacity: 0.85;
+  filter: grayscale(40%);
+}
+
+.ofc-milestone-progress-track {
+  height: 8px;
+  margin-top: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.ofc-milestone-progress-fill {
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--interactive-accent) 70%, #ffffff 30%),
+    var(--interactive-accent)
+  );
+  transition: width 220ms ease;
+}
+
+.ofc-milestone-progress-label {
+  margin-top: 8px;
+  font-size: 0.82rem;
+  color: var(--text-faint);
+}
+
+#ofc-milestone-toast-root {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.ofc-milestone-toast {
+  pointer-events: auto;
+  width: 360px;
+  max-width: calc(100vw - 48px);
+  border-radius: 8px;
+  padding: 16px 36px 16px 18px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-l);
+  color: var(--text-normal);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  position: relative;
+  overflow: hidden;
+  animation: ofc-milestone-toast-in 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  transition:
+    transform 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.ofc-milestone-toast::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 4px;
+  height: 100%;
+  background: linear-gradient(180deg, var(--text-accent), var(--interactive-accent));
+}
+
+.ofc-milestone-toast::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+  transform: translateX(-300%) skewX(-25deg);
+  animation: ofc-toast-shimmer 4s infinite ease-in-out;
+}
+
+.ofc-milestone-toast-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text-accent);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ofc-milestone-toast-title::before {
+  content: '🏆';
+  font-size: 1.1rem;
+  animation: ofc-trophy-bounce 1s ease-in-out infinite alternate;
+}
+
+.ofc-milestone-toast-body {
+  font-size: var(--font-ui-medium, 13px);
+  color: var(--text-normal);
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.ofc-milestone-toast-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition:
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.ofc-milestone-toast-close:hover {
+  color: var(--text-normal);
+  background-color: var(--background-modifier-hover);
+}
+
+.ofc-milestone-toast-hide {
+  animation: ofc-milestone-toast-out 0.35s cubic-bezier(0.6, -0.28, 0.735, 0.045) forwards;
+}
+
+@keyframes ofc-milestone-toast-in {
+  0% {
+    transform: translateX(120%) scale(0.95);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes ofc-milestone-toast-out {
+  0% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes ofc-toast-shimmer {
+  0% {
+    transform: translateX(-300%) skewX(-25deg);
+  }
+  30%,
+  100% {
+    transform: translateX(500%) skewX(-25deg);
+  }
+}
+
+@keyframes ofc-trophy-bounce {
+  0% {
+    transform: translateY(0);
+  }
+  100% {
+    transform: translateY(-3px);
+  }
+}
+
+.ofc-milestone-toast-footer {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--background-modifier-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ofc-milestone-toast-footer-desc {
+  font-size: var(--font-ui-small, 12px);
+  color: var(--text-muted);
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.ofc-milestone-toast-footer-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.ofc-milestone-toast-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: var(--font-ui-small, 12px);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ofc-milestone-toast-btn.btn-primary {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.ofc-milestone-toast-btn.btn-primary:hover {
+  background: var(--interactive-accent-hover);
+}
+
+.ofc-milestone-toast-btn.btn-secondary {
+  background: var(--btn-background, var(--background-secondary-alt));
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.ofc-milestone-toast-btn.btn-secondary:hover {
+  background: var(--btn-background-hover, var(--background-secondary));
+  border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
+}

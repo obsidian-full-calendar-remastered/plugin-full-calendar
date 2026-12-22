@@ -14,7 +14,7 @@ import { WhatsNewModal } from '../../modals/WhatsNewModal';
 import * as ReactDOM from 'react-dom/client';
 import { createElement } from 'react';
 import { VersionSection } from './Changelog';
-import { FullCalendarSettingTab } from '../SettingsTab';
+import type { FullCalendarSettingTab } from '../SettingsTab';
 import { createDescWithDocs } from '../docsLinks';
 
 /**

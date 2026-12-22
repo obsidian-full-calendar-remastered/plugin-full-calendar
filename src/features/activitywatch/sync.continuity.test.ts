@@ -1,4 +1,14 @@
-import { __testing } from './sync';
+import {
+  pickLatestEvent,
+  pickBestReconstructedBlockForPriorEvent,
+  coversPriorEventRange
+} from './sync-utils';
+
+const __testing = {
+  pickLatestEvent,
+  pickBestReconstructedBlockForPriorEvent,
+  coversPriorEventRange
+};
 import { createContinuityBlocksAndReplacePriorEvent } from './sync-continuity';
 import { getCalendarEventsInRange } from './sync-utils';
 import { PluginState } from '../../core/PluginState';

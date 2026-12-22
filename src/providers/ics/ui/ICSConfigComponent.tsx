@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { UrlInput } from '../../../ui/components/forms/UrlInput';
+import { TextInput } from '../../../ui/components/forms/TextInput';
 import { ICSProviderConfig } from '../typesICS';
 import { t } from '../../../features/i18n/i18n';
 import FullCalendarPlugin from '../../../main';
@@ -76,7 +76,8 @@ export const ICSConfigComponent: React.FC<ICSConfigComponentProps> = ({
             </div>
           </div>
           <div className="setting-item-control">
-            <UrlInput
+            <TextInput
+              required
               value={url}
               onChange={newValue => {
                 setUrl(newValue);

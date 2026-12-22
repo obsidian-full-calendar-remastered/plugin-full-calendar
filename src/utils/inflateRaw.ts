@@ -199,11 +199,86 @@ function decodeUtf8(bytes: Uint8Array): string {
   return out;
 }
 
-export function inflateBase64Json<T = unknown>(b64: string): T {
-  const binaryStr = atob(b64);
-  const bytes = new Uint8Array(binaryStr.length);
-  for (let i = 0; i < binaryStr.length; i++) {
-    bytes[i] = binaryStr.charCodeAt(i);
+export const B91_ALPHABET =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!#$%&()*+,-./:;<=>?@[]^_`{|}~';
+
+export function encodeBase91(bytes: Uint8Array): string {
+  let b = 0;
+  let n = 0;
+  let out = '';
+  for (let i = 0; i < bytes.length; i++) {
+    b |= bytes[i] << n;
+    n += 8;
+    if (n > 13) {
+      let v = b & 8191;
+      if (v > 88) {
+        b >>= 13;
+        n -= 13;
+      } else {
+        v = b & 16383;
+        b >>= 14;
+        n -= 14;
+      }
+      out += B91_ALPHABET[v % 91] + B91_ALPHABET[(v / 91) | 0];
+    }
   }
-  return JSON.parse(decodeUtf8(inflateRaw(bytes))) as T;
+  if (n > 0) {
+    out += B91_ALPHABET[b % 91];
+    if (n > 7 || b > 90) {
+      out += B91_ALPHABET[(b / 91) | 0];
+    }
+  }
+  return out;
+}
+
+let b91Table: Int8Array | null = null;
+
+function getB91Table(): Int8Array {
+  if (b91Table) return b91Table;
+  const table = new Int8Array(128);
+  table.fill(-1);
+  for (let i = 0; i < B91_ALPHABET.length; i++) {
+    table[B91_ALPHABET.charCodeAt(i)] = i;
+  }
+  b91Table = table;
+  return table;
+}
+
+export function decodeBase91(encoded: string): Uint8Array {
+  const table = getB91Table();
+  const out = new Uint8Array(encoded.length);
+  let outLen = 0;
+  let b = 0;
+  let n = 0;
+  let v = -1;
+
+  for (let i = 0; i < encoded.length; i++) {
+    const code = encoded.charCodeAt(i);
+    if (code >= 128) continue;
+    const d = table[code];
+    if (d === -1) continue;
+    if (v < 0) {
+      v = d;
+    } else {
+      v += d * 91;
+      b |= v << n;
+      n += (v & 8191) > 88 ? 13 : 14;
+      do {
+        out[outLen++] = b & 0xff;
+        b >>= 8;
+        n -= 8;
+      } while (n > 7);
+      v = -1;
+    }
+  }
+
+  if (v !== -1) {
+    out[outLen++] = (b | (v << n)) & 0xff;
+  }
+
+  return out.subarray(0, outLen);
+}
+
+export function inflateBase91Json<T = unknown>(encoded: string): T {
+  return JSON.parse(decodeUtf8(inflateRaw(decodeBase91(encoded)))) as T;
 }

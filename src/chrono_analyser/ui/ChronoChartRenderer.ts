@@ -174,10 +174,6 @@ export class ChronoChartRenderer {
     this.lastChartType = spec.chartType;
   }
 
-  public getLastSpec(): ChronoChartSpec | null {
-    return this.lastSpec;
-  }
-
   public resize(): void {
     if (this.destroyed) return;
     const plotlyEl = this.options.containerEl.querySelector<HTMLElement>('.js-plotly-plot');

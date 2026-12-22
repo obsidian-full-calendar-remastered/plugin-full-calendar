@@ -22,12 +22,13 @@ import { ItemView, WorkspaceLeaf } from 'obsidian';
 
 import type { Calendar } from '@fullcalendar/core';
 
-import './settings/sections/calendars/styles/overrides.css';
+import './calendar/styles/calendar.css';
 import FullCalendarPlugin from '../main';
 import { renderOnboarding } from './onboard';
 import { CalendarInfo } from '../types';
 import { UpdateViewCallback } from '../core/EventCache';
 import { t } from '../features/i18n/i18n';
+import { runWhenIdle } from '../utils/async';
 import { LoadDebugProfiler } from '../utils/LoadDebugProfiler';
 
 import { ViewEnhancer } from '../core/ViewEnhancer';
@@ -248,12 +249,21 @@ export class CalendarView extends ItemView implements ViewContext {
 
         const calendarEl = calendarShellEl.createDiv({ cls: 'ofc-calendar-container' });
 
-        if (this.plugin.agentManager) {
-          this.ghostOverlayController = new AgentGhostOverlayController({
+        const attachGhostOverlay = () => {
+          const agentManager = this.plugin.agentManager;
+          if (
+            this.isUnloaded ||
+            gen !== this.openGeneration ||
+            !agentManager ||
+            this.ghostOverlayController
+          ) {
+            return;
+          }
+          const controller = new AgentGhostOverlayController({
             calendarContainerEl: calendarEl,
             calendarApi: () => this.fullCalendarView,
-            engine: this.plugin.agentManager.engine,
-            bridge: this.plugin.agentManager.bridge,
+            engine: agentManager.engine,
+            bridge: agentManager.bridge,
             getSettings: () => PluginState.getSettings(),
             onShowInChat: (proposalId, panelId) => {
               const visibleChatCard = Array.from(
@@ -267,16 +277,26 @@ export class CalendarView extends ItemView implements ViewContext {
                 return rect.width > 0 && rect.height > 0;
               });
               if (visibleChatCard) {
-                this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+                this.plugin.agentManager?.engine.notifyProposalFocus(proposalId, 'chat', panelId);
                 return;
               }
               void openAgentSidebarLeaf(this.app).then(() => {
-                this.plugin.agentManager.engine.notifyProposalFocus(proposalId, 'chat', panelId);
+                this.plugin.agentManager?.engine.notifyProposalFocus(proposalId, 'chat', panelId);
               });
             },
             fallbackEventClick: info => this.interactionHandler.handleEventClick(info)
           });
-          this.addChild(this.ghostOverlayController);
+          this.ghostOverlayController = controller;
+          this.addChild(controller);
+          if (this.fullCalendarView) {
+            controller.sync();
+          }
+        };
+
+        if (this.plugin.agentManager) {
+          attachGhostOverlay();
+        } else if (typeof this.plugin.ensureManagersInitialized === 'function') {
+          void this.plugin.ensureManagersInitialized().then(attachGhostOverlay);
         }
 
         if (!this.inSidebar && PluginState.getSettings().sidebarConfig?.enabled !== false) {
@@ -535,7 +555,7 @@ export class CalendarView extends ItemView implements ViewContext {
           }
           this.fullCalendarView = mountedCalendar;
           this.isMounting = false;
-          this.ghostOverlayController?.sync();
+          (this.ghostOverlayController as AgentGhostOverlayController | null)?.sync();
 
           // Initialize shadow events if starting in timeline view
           currentViewType = this.fullCalendarView?.view?.type || '';
@@ -696,9 +716,23 @@ export class CalendarView extends ItemView implements ViewContext {
           this.refreshEventSourcesFromCache();
         }
 
-        // Non-blocking background initialization for event cache population
+        // Non-blocking background initialization for event cache population.
+        // Yield a frame + idle turn before heavy hydration when uninitialized so
+        // Obsidian finishes loadCSS() and initial .fc-view-harness paint first.
         void (async () => {
           try {
+            if (
+              !cache.initialized &&
+              !(typeof process !== 'undefined' && process.env.NODE_ENV === 'test')
+            ) {
+              await new Promise<void>(resolve => {
+                if (typeof window.requestAnimationFrame !== 'undefined') {
+                  window.requestAnimationFrame(() => runWhenIdle(resolve, 150));
+                } else {
+                  runWhenIdle(resolve, 150);
+                }
+              });
+            }
             while (
               !this.isUnloaded &&
               gen === this.openGeneration &&

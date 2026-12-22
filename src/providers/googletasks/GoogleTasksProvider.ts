@@ -567,10 +567,6 @@ export class GoogleTasksProvider
     return GoogleTasksNameSetting;
   }
 
-  revalidate(): Promise<void> {
-    return Promise.resolve();
-  }
-
   async createLinkedNote(
     event: OFCEvent,
     instanceDate?: string,

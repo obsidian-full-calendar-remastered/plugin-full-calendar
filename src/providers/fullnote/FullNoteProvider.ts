@@ -98,7 +98,14 @@ const areFieldValuesEqual = (a: unknown, b: unknown): boolean => {
   return false;
 };
 
-const IGNORED_FRONTMATTER_DIFF_KEYS = new Set<keyof OFCEvent>(['uid', 'id', 'caldavHref', 'etag']);
+const IGNORED_FRONTMATTER_DIFF_KEYS = new Set<keyof OFCEvent>([
+  'uid',
+  'id',
+  'caldavHref',
+  'etag',
+  'attendees',
+  'eventColor'
+]);
 
 const isEffectiveEventTask = (event: OFCEvent): boolean =>
   event.type === 'single'

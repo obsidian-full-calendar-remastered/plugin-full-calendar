@@ -66,6 +66,16 @@ export const AlarmSchema = z.object({
 
 export type OFCAlarm = z.infer<typeof AlarmSchema>;
 
+export const AttendeeSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().optional(),
+  responseStatus: z.enum(['accepted', 'declined', 'tentative', 'needsAction']).optional(),
+  organizer: z.boolean().optional(),
+  self: z.boolean().optional()
+});
+
+export type OFCAttendee = z.infer<typeof AttendeeSchema>;
+
 // MODIFICATION HAPPENS HERE
 export const CommonSchema = z.object({
   title: z.string(), // This will now store the CLEAN title.
@@ -115,7 +125,9 @@ export const CommonSchema = z.object({
     })
     .optional(),
   alarms: z.array(AlarmSchema).optional(),
-  isTask: z.boolean().optional()
+  isTask: z.boolean().optional(),
+  eventColor: z.string().optional(),
+  attendees: z.array(AttendeeSchema).optional()
 });
 
 export const EventSchema = z

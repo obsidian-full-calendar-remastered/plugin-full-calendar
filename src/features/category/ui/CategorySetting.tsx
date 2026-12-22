@@ -29,7 +29,9 @@ export const CategorySettingsManager = ({
   suggestions,
   onSave
 }: CategorySettingsProps) => {
-  const [localSettings, setLocalSettings] = useState<CategorySetting[]>(settings);
+  const [localSettings, setLocalSettings] = useState<CategorySetting[]>(() =>
+    settings.map(s => ({ ...s }))
+  );
   const [newCategoryName, setNewCategoryName] = useState('');
   const [dirty, setDirty] = useState(false);
 
@@ -59,14 +61,14 @@ export const CategorySettingsManager = ({
 
   const updateCategoryColor = (index: number, color: string) => {
     const newSettings = [...localSettings];
-    newSettings[index].color = color;
+    newSettings[index] = { ...newSettings[index], color };
     setLocalSettings(newSettings);
     setDirty(true);
   };
 
   const updateCategoryName = (index: number, name: string) => {
     const newSettings = [...localSettings];
-    newSettings[index].name = name;
+    newSettings[index] = { ...newSettings[index], name };
     setLocalSettings(newSettings);
     setDirty(true);
   };

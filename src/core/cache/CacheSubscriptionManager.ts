@@ -4,6 +4,7 @@ import { CacheEntry, UpdateViewCallback, OFCEventSource } from './types';
 export class CacheSubscriptionManager {
   private updateViewCallbacks: UpdateViewCallback[] = [];
   private timeTickCallbacks: ((state: TimeState) => void)[] = [];
+  private lastTimeState: TimeState | null = null;
 
   public updateQueue: { toRemove: Set<string>; toAdd: Map<string, CacheEntry> } = {
     toRemove: new Set(),
@@ -83,10 +84,19 @@ export class CacheSubscriptionManager {
     }
   }
 
+  public getLastTimeState(): TimeState | null {
+    return this.lastTimeState;
+  }
+
+  public clearLastTimeState(): void {
+    this.lastTimeState = null;
+  }
+
   /**
    * Broadcast TimeEngine state to subscribers.
    */
   public broadcastTimeTick(state: TimeState): void {
+    this.lastTimeState = state;
     for (const cb of this.timeTickCallbacks) {
       try {
         cb(state);

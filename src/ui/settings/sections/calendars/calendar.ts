@@ -14,6 +14,7 @@
 
 import type {
   Calendar,
+  CalendarOptions,
   EventApi,
   EventClickArg,
   EventSourceInput,
@@ -63,8 +64,10 @@ import {
   getNowInTimezone,
   resolveDateAnchor
 } from '../../../../features/common/date/DateAnchorResolver';
+import { DEFAULT_FC_EVENT_ORDER } from './calendarEventOrder';
 
 export interface ExtraRenderProps extends ViewSpanSettings {
+  eventOrder?: CalendarOptions['eventOrder'];
   eventClick?: (info: EventClickArg) => void;
   customButtons?: {
     [key: string]: {
@@ -449,6 +452,7 @@ export async function renderCalendar(
     }
   };
 
+  let isInitialRender = true;
   cal = new CalendarCtor(fcMountEl, {
     dayHeaderDidMount: weatherDecorator.handleDayHeaderDidMount,
     dayCellDidMount: weatherDecorator.handleDayCellDidMount,
@@ -462,7 +466,9 @@ export async function renderCalendar(
       };
     }) => {
       void weatherDecorator.handleViewChangeAndFetchWeather(info.view);
-      highlightManager.updateCurrentOrNextEventHighlight();
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight();
+      }
       onDatesSet?.(info.view.activeStart, info.view.activeEnd);
       syncMobileAgendaForView(info.view);
       syncNavigationUiForActiveView(info.view);
@@ -557,6 +563,7 @@ export async function renderCalendar(
       }
     }),
     eventSources,
+    eventOrder: settings?.eventOrder ?? DEFAULT_FC_EVENT_ORDER,
     eventClick: wrappedEventClick,
 
     selectable: select && true,
@@ -679,12 +686,16 @@ export async function renderCalendar(
 
     viewDidMount: () => {
       onViewChange?.();
-      highlightManager.updateCurrentOrNextEventHighlight();
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight();
+      }
       window.requestAnimationFrame(() => searchController.ensureToolbarSearchControl());
     },
 
     eventsSet: (events?: EventApi[]) => {
-      highlightManager.updateCurrentOrNextEventHighlight(events);
+      if (!isInitialRender) {
+        highlightManager.updateCurrentOrNextEventHighlight(events);
+      }
       onEventsSet?.();
       if (isNarrow && isDayGridView(cal?.view?.type)) {
         mobileAgendaManager.refreshIfOpen(cal, wrappedEventClick);
@@ -735,6 +746,7 @@ export async function renderCalendar(
   resizeObserver.observe(containerEl);
 
   cal.render();
+  isInitialRender = false;
   searchController.ensureToolbarSearchControl();
   if (!hasSyncedNavUi) {
     syncNavigationUiForActiveView(cal.view);

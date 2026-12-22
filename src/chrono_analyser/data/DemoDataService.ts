@@ -51,7 +51,6 @@ export class DemoDataService {
       }
     }
 
-    this.dataManager.finalize();
     return {
       insightsConfig: payload.insightsConfig,
       recordCount,

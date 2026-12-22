@@ -47,7 +47,6 @@
         "saveAndClose": "保存并关闭",
         "discard": "放弃更改"
       },
-      "folderSelectPlaceholder": "选择一个包含时间追踪文件的文件夹...",
       "errors": {
         "groupExists": "组名称\"{{name}}\"已存在。"
       },
@@ -137,19 +136,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 处理日志与问题",
-        "noIssues": "未发现问题。"
-      },
-      "details": {
-        "title": "分类详情",
-        "close": "关闭",
-        "project": "项目",
-        "subproject": "子项目（完整）",
-        "duration": "持续时间（小时）",
-        "date": "日期",
-        "filePath": "文件路径"
-      },
       "demo": {
         "title": "演示模式",
         "description": "您正在查看 ChronoAnalyser 的示例数据。配置您自己的分析组以永久切换到实时数据。",
@@ -168,13 +154,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -198,7 +178,6 @@
     "cacheReset": "日历已重置。",
     "chronoAnalyserMobileDisabled": "数据分析功能仅在 Obsidian 桌面版中可用。",
     "chronoAnalyserInitializing": "数据分析器：正在初始化事件缓存...",
-    "chronoAnalyserLoadFailed": "加载数据分析器失败。请检查控制台。",
     "chronoAnalyserConfigureFirst": "请先使用 ⚙️ 图标配置您的数据分析组。",
     "chronoAnalyserGeneratingInsights": "正在生成分析（这可能需要一些时间）...",
     "chronoAnalyserInsightsFailed": "生成分析失败。请检查开发者控制台获取错误信息。",
@@ -972,7 +951,9 @@
         "firstAvailable": "First available calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "高级分类与时间线",
@@ -1312,7 +1293,9 @@
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
       "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\"."
+      "noMatches": "No settings match \"{{query}}\".",
+      "resultsCountOne": "1 matching setting",
+      "resultsCount": "{{count}} matching settings"
     },
     "common": {
       "off": "Off",
@@ -1369,7 +1352,9 @@
       "buttons": {
         "openNote": "打开笔记",
         "delete": "删除",
-        "save": "保存事件"
+        "save": "保存事件",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "无法创建事件：没有可写的日历。",
@@ -1429,8 +1414,22 @@
             "1h": "1 小时",
             "6h": "6 小时",
             "12h": "12 小时",
-            "24h": "24 小时"
-          }
+            "24h": "24 小时",
+            "0m": "At time of event",
+            "5m": "5 minutes",
+            "10m": "10 minutes",
+            "15m": "15 minutes",
+            "2h": "2 hours",
+            "1w": "1 week"
+          },
+          "obsidianLabel": "Obsidian",
+          "providerLabel": "Calendar provider",
+          "placeholder": "Minutes before (e.g. 15)",
+          "unitMinutes": "min",
+          "clear": "Clear reminder",
+          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
+          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
+          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
         },
         "repeats": {
           "label": "重复",
@@ -1469,6 +1468,17 @@
         },
         "description": {
           "placeholder": "添加描述..."
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1516,7 +1526,8 @@
         "categoryFilters": "分类过滤器",
         "appearanceOverrides": "外观覆盖",
         "viewClipping": "视图裁剪和时间范围",
-        "advancedBases": "Advanced Bases Filtering"
+        "advancedBases": "Advanced Bases Filtering",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1664,7 +1675,20 @@
           "label": "时间线跨度",
           "description": "滚动时间线视图中显示的时间跨度"
         },
-        "spanResetTooltip": "清除滚动跨度覆盖"
+        "spanResetTooltip": "清除滚动跨度覆盖",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "本地：",
@@ -1848,7 +1872,14 @@
       }
     },
     "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials"
+    "configTooltip": "Configure Google accounts & credentials",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "ui": {
     "view": {
@@ -1876,7 +1907,8 @@
         "goToNote": "转到笔记",
         "delete": "删除",
         "noActions": "远程事件没有可用操作",
-        "openLocationUrl": "Open location in browser"
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -1969,7 +2001,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",
@@ -1987,7 +2020,6 @@
   },
   "global": {
     "learnMore": "了解更多：",
-    "settingsHeader": "在聚焦的设置分组之间切换，以保持配置更精简、更易于浏览。",
     "learnMoreLink": "了解更多",
     "cancel": "Cancel",
     "retry": "Retry",
@@ -2508,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

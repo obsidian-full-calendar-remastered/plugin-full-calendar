@@ -28,9 +28,7 @@ import {
 import { startTrialWithVerification } from './infrastructure/managed/ui/ExternalVerificationModal';
 import { microcreditsToWtc } from './domain/Usage';
 import { AgentWriteBar } from './ui/AgentWriteBar';
-import { AgentCommandModal } from './ui/AgentCommandModal';
 import { AgentSidebarView, FULL_CALENDAR_AGENT_VIEW } from './ui/AgentSidebarView';
-import { AgentChatComponent } from './ui/AgentChatComponent';
 import { openAgentSidebarLeaf } from './ui/openAgentSidebar';
 import { openAgentSettingsModal, renderAgentSettings } from './ui/renderAgentSettings';
 import { t } from '../i18n/i18n';
@@ -327,31 +325,11 @@ export class AgentManager {
     await openAgentSidebarLeaf(this.plugin.app, initialPrompt);
   }
 
-  public openCommandModal(): void {
-    void this.openSidebarView();
-  }
-
   public renderSettings(containerEl: HTMLElement): void {
     renderAgentSettings(containerEl, this.plugin, this.storage, this.logger, this.bridge);
   }
 }
 
-export {
-  AgentStorage,
-  AgentAuditLogger,
-  AgentCalendarBridge,
-  AgentClient,
-  AgentEngine,
-  AgentWriteBar,
-  AgentCommandModal,
-  AgentSidebarView,
-  AgentChatComponent,
-  FULL_CALENDAR_AGENT_VIEW
-};
-export { NormalizedAgentError, isNormalizedAgentError } from './domain/AgentError';
-export type { AgentErrorCode } from './domain/AgentError';
-export { computeWeightedMicrocredits, microcreditsToWtc } from './domain/Usage';
-export type { TokenUsage, ManagedUsageMetadata } from './domain/Usage';
 export type {
   IAgentClient,
   StreamCallbacks,

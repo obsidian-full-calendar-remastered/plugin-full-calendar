@@ -22,6 +22,11 @@ Interop logic builds recurrence payloads and validates recurrence shape before r
 
 When advanced categorization is enabled, interop maps category/subcategory display, color resources, and timeline resource IDs so the visual model stays aligned with normalized event metadata.
 
+Color resolution precedence in `toEventInput`:
+1. Per-event `eventColor` (when opted in on a source, e.g., Google Calendar `colorId` / `eventLabelId`)
+2. [Advanced Categorization](../../user/events/categories.md) color
+3. Calendar source color
+
 !!! warning "Contract"
     Interop should never become a second source of truth. It translates representations; ownership of event state and mutation policy remains in `EventCache`.
 

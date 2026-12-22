@@ -47,7 +47,6 @@
         "saveAndClose": "Guardar y cerrar",
         "discard": "Descartar cambios"
       },
-      "folderSelectPlaceholder": "Seleccione una carpeta con sus archivos de seguimiento de tiempo...",
       "errors": {
         "groupExists": "El nombre del grupo \"{{name}}\" ya existe."
       },
@@ -137,19 +136,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 registro de procesamiento y problemas",
-        "noIssues": "No se encontraron problemas."
-      },
-      "details": {
-        "title": "Detalles de la categoría",
-        "close": "Cerrar",
-        "project": "Proyecto",
-        "subproject": "Subproyecto (completo)",
-        "duration": "Duración (h)",
-        "date": "Fecha",
-        "filePath": "Ruta del archivo"
-      },
       "demo": {
         "title": "MODO DEMO",
         "description": "Está explorando datos de ejemplo de ChronoAnalyser. Configure sus propios grupos de insights para cambiar permanentemente a datos en vivo.",
@@ -168,13 +154,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -198,7 +178,6 @@
     "cacheReset": "Full Calendar ha sido restablecido.",
     "chronoAnalyserMobileDisabled": "La función Crono Analizador solo está disponible en la versión de escritorio de Obsidian.",
     "chronoAnalyserInitializing": "Crono Analizador: Inicializando caché de eventos...",
-    "chronoAnalyserLoadFailed": "No se pudo cargar el Crono Analizador. Por favor revisa la consola.",
     "chronoAnalyserConfigureFirst": "Por favor configura tus Grupos de Insight primero usando el icono ⚙️.",
     "chronoAnalyserGeneratingInsights": "Generando insights (esto puede tardar un momento)...",
     "chronoAnalyserInsightsFailed": "No se pudieron generar los insights. Revisa la consola de desarrollador para errores.",
@@ -972,7 +951,9 @@
         "firstAvailable": "First available calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "Categorización avanzada y línea de tiempo",
@@ -1312,7 +1293,9 @@
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
       "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\"."
+      "noMatches": "No settings match \"{{query}}\".",
+      "resultsCountOne": "1 matching setting",
+      "resultsCount": "{{count}} matching settings"
     },
     "common": {
       "off": "Off",
@@ -1369,7 +1352,9 @@
       "buttons": {
         "openNote": "Abrir nota",
         "delete": "Eliminar",
-        "save": "Guardar evento"
+        "save": "Guardar evento",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "No se puede crear el evento: No hay calendarios editables disponibles.",
@@ -1429,8 +1414,22 @@
             "1h": "1 hora",
             "6h": "6 horas",
             "12h": "12 horas",
-            "24h": "24 horas"
-          }
+            "24h": "24 horas",
+            "0m": "At time of event",
+            "5m": "5 minutes",
+            "10m": "10 minutes",
+            "15m": "15 minutes",
+            "2h": "2 hours",
+            "1w": "1 week"
+          },
+          "obsidianLabel": "Obsidian",
+          "providerLabel": "Calendar provider",
+          "placeholder": "Minutes before (e.g. 15)",
+          "unitMinutes": "min",
+          "clear": "Clear reminder",
+          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
+          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
+          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
         },
         "repeats": {
           "label": "Repeticiones",
@@ -1469,6 +1468,17 @@
         },
         "description": {
           "placeholder": "Añadir descripción..."
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1516,7 +1526,8 @@
         "categoryFilters": "Filtros de categoría",
         "appearanceOverrides": "Anulaciones de apariencia",
         "viewClipping": "Recorte de vista y rango de tiempo",
-        "advancedBases": "Advanced Bases Filtering"
+        "advancedBases": "Advanced Bases Filtering",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1664,7 +1675,20 @@
           "label": "Rango de línea temporal",
           "description": "Duración mostrada en la línea temporal móvil"
         },
-        "spanResetTooltip": "Borrar anulación de rango móvil"
+        "spanResetTooltip": "Borrar anulación de rango móvil",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "Local:",
@@ -1848,7 +1872,14 @@
       }
     },
     "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials"
+    "configTooltip": "Configure Google accounts & credentials",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "ui": {
     "view": {
@@ -1876,7 +1907,8 @@
         "goToNote": "Ir a la nota",
         "delete": "Eliminar",
         "noActions": "No hay acciones disponibles en eventos remotos",
-        "openLocationUrl": "Open location in browser"
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -1969,7 +2001,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",
@@ -1987,7 +2020,6 @@
   },
   "global": {
     "learnMore": "Más información: ",
-    "settingsHeader": "Cambia entre grupos de configuración específicos para mantener la configuración más ligera y fácil de revisar.",
     "learnMoreLink": "Más información",
     "cancel": "Cancel",
     "retry": "Retry",
@@ -2508,9 +2540,6 @@
       "badgeMoved": "~ Moved",
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
-    },
-    "commandModal": {
-      "title": "Full Calendar Agent"
     },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",

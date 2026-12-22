@@ -18,6 +18,10 @@ import FullCalendarPlugin from '../../main';
 import { FullCalendarSettings } from '../../types/settings';
 import { TimeState } from '../../core/TimeEngine';
 import { openFileForEvent } from '../../utils/eventActions';
+import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
+import { extractMeetingUrl } from '../../utils/meetingUrl';
+import { openExternalUrl } from '../../utils/openExternalUrl';
+import { setCssProps } from '../../utils/domUtils';
 
 // Helper for relative time display
 function formatRelativeTime(duration: Duration, prefix: 'starts' | 'ends'): string {
@@ -34,12 +38,6 @@ function formatRelativeTime(duration: Duration, prefix: 'starts' | 'ends'): stri
   }
   return `${prefix} in ${Math.floor(duration.as('days'))}d`;
 }
-
-const setCssProps = (element: HTMLElement, props: Record<string, string>): void => {
-  Object.entries(props).forEach(([property, value]) => {
-    element.style.setProperty(property, value);
-  });
-};
 
 export class StatusBarManager {
   private plugin: FullCalendarPlugin;
@@ -73,7 +71,12 @@ export class StatusBarManager {
         this.statusBarItemEl.onClickEvent(ev => this.handleClick(ev));
       }
       this.timeTickCallback = (state: TimeState) => this.handleTimeTick(state);
-      PluginState.getCache().on('time-tick', this.timeTickCallback);
+      const cache = PluginState.getCache();
+      cache.on('time-tick', this.timeTickCallback);
+      const lastState = cache.getLastTimeState?.();
+      if (lastState) {
+        this.handleTimeTick(lastState);
+      }
     } else if (!shouldBeRunning && isRunning) {
       if (this.timeTickCallback) {
         PluginState.getCache().off('time-tick', this.timeTickCallback);
@@ -121,11 +124,15 @@ export class StatusBarManager {
   private handleClick(ev: MouseEvent): void {
     if (!this.currentState) return;
     const menu = new Menu();
+    let hasTopActions = false;
 
     if (this.currentState.current) {
+      hasTopActions = true;
       menu.addItem(item => {
         item
-          .setTitle(`Go to note for "${this.currentState?.current?.event.title}"`)
+          .setTitle(
+            t('ui.statusBar.goToNote', { title: this.currentState?.current?.event.title ?? '' })
+          )
           .setIcon('file-text')
           .onClick(() => {
             if (this.currentState?.current) {
@@ -139,8 +146,44 @@ export class StatusBarManager {
       });
     }
 
+    const activeOrNext = this.currentState.current ?? this.currentState.upcoming[0];
+    if (activeOrNext) {
+      const locationUrl = normalizeEventLocation(activeOrNext.event.location);
+      const hasLocationUrl = Boolean(locationUrl && isHttpLocationUrl(locationUrl));
+      const meetingUrl = extractMeetingUrl(activeOrNext.event);
+      const isCurrent = Boolean(this.currentState.current);
+
+      if (hasLocationUrl && locationUrl && locationUrl !== meetingUrl) {
+        hasTopActions = true;
+        menu.addItem(item => {
+          item
+            .setTitle(t('ui.view.contextMenu.openLocationUrl'))
+            .setIcon('external-link')
+            .onClick(() => {
+              openExternalUrl(locationUrl);
+            });
+        });
+      }
+      if (meetingUrl) {
+        hasTopActions = true;
+        const joinLabel = isCurrent
+          ? t('ui.view.contextMenu.joinMeeting')
+          : `${t('ui.view.contextMenu.joinMeeting')} (${activeOrNext.event.title})`;
+        menu.addItem(item => {
+          item
+            .setTitle(joinLabel)
+            .setIcon('video')
+            .onClick(() => {
+              openExternalUrl(meetingUrl);
+            });
+        });
+      }
+    }
+
     if (this.currentState.upcoming.length > 0) {
-      menu.addSeparator();
+      if (hasTopActions) {
+        menu.addSeparator();
+      }
       menu.addItem(item => item.setTitle(t('ui.statusBar.upcomingEvents')).setDisabled(true));
 
       this.currentState.upcoming.slice(0, 5).forEach(eventData => {

@@ -19,7 +19,7 @@ import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
 
 import { DateTime, FixedOffsetZone, Settings } from 'luxon';
-import ical from 'ical.js';
+import type ical from 'ical.js';
 
 import type FullCalendarPlugin from '../../main';
 import { t } from '../i18n/i18n';
@@ -450,10 +450,11 @@ export function patchRRuleTimezoneExpansion(
             ]
           : [];
       const exrules = Array.isArray(rsetLike?._exrule) ? rsetLike._exrule : [];
-      const originalRuleTzids = rrules.map(r => r?.options?.tzid);
-      const originalExruleTzids = exrules.map(r => r?.options?.tzid);
-      const originalUntils = rrules.map(r => r?.options?.until);
-      const originalExruleUntils = exrules.map(r => r?.options?.until);
+      const allRules = [...rrules, ...exrules];
+      const savedRuleStates = allRules.map(r => ({
+        tzid: r?.options?.tzid,
+        until: r?.options?.until
+      }));
 
       let rawExpandedDates: Date[] | null;
       try {
@@ -467,39 +468,14 @@ export function patchRRuleTimezoneExpansion(
         if (rsetLike?.options) {
           rsetLike.options.tzid = null;
         }
-        rrules.forEach((r, idx) => {
+        allRules.forEach((r, idx) => {
           if (r?.options) {
             r.options.tzid = null;
-            const origUntil = originalUntils[idx];
+            const origUntil = savedRuleStates[idx].until;
             if (r.options.until && origUntil) {
               // RFC 5545 specifies UNTIL in UTC for zoned recurrences. Align UTC until
               // to source timezone wall-clock components so rrule.js doesn't drop occurrences
               // in positive timezone offsets.
-              const dtLocal = DateTime.fromJSDate(origUntil, { zone: 'utc' }).setZone(tzid);
-              if (dtLocal.isValid) {
-                r.options.until = new Date(
-                  Date.UTC(
-                    dtLocal.year,
-                    dtLocal.month - 1,
-                    dtLocal.day,
-                    dtLocal.hour,
-                    dtLocal.minute,
-                    dtLocal.second,
-                    dtLocal.millisecond
-                  )
-                );
-              }
-            }
-          }
-          if (r?.origOptions) {
-            r.origOptions.tzid = null;
-          }
-        });
-        exrules.forEach((r, idx) => {
-          if (r?.options) {
-            r.options.tzid = null;
-            const origUntil = originalExruleUntils[idx];
-            if (r.options.until && origUntil) {
               const dtLocal = DateTime.fromJSDate(origUntil, { zone: 'utc' }).setZone(tzid);
               if (dtLocal.isValid) {
                 r.options.until = new Date(
@@ -546,22 +522,14 @@ export function patchRRuleTimezoneExpansion(
         if (rsetLike?.options) {
           rsetLike.options.tzid = originalSetTzid;
         }
-        rrules.forEach((r, idx) => {
+        allRules.forEach((r, idx) => {
+          const saved = savedRuleStates[idx];
           if (r?.options) {
-            r.options.tzid = originalRuleTzids[idx];
-            r.options.until = originalUntils[idx];
+            r.options.tzid = saved.tzid;
+            r.options.until = saved.until;
           }
           if (r?.origOptions) {
-            r.origOptions.tzid = originalRuleTzids[idx];
-          }
-        });
-        exrules.forEach((r, idx) => {
-          if (r?.options) {
-            r.options.tzid = originalExruleTzids[idx];
-            r.options.until = originalExruleUntils[idx];
-          }
-          if (r?.origOptions) {
-            r.origOptions.tzid = originalExruleTzids[idx];
+            r.origOptions.tzid = saved.tzid;
           }
         });
       }

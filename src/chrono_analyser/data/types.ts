@@ -24,12 +24,6 @@ export interface TimeRecord {
   _isMuted?: boolean;
 }
 
-export interface ProcessingError {
-  file: string;
-  path: string;
-  reason: string;
-}
-
 export interface SunburstData {
   ids: string[];
   labels: string[];

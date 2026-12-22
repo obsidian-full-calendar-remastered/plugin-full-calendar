@@ -49,12 +49,6 @@ export class ProviderRegistry {
     this.taskBacklogManager.refreshViews();
   }
 
-  /**
-   * Compatibility shim for the original CalDAV task inbox code path.
-   */
-  public refreshCalDAVTaskInboxViews(): void {
-    this.refreshBacklogViews();
-  }
   private providers = new Map<string, ProviderLoader>();
   private instances = new Map<string, CalendarProvider<unknown>>();
   private sources: CalendarInfo[] = [];
@@ -288,23 +282,30 @@ export class ProviderRegistry {
     const sources = PluginState.getSettings().calendarSources;
     const newInstances = new Map<string, CalendarProvider<unknown>>();
 
-    for (const source of sources) {
-      const settingsId = source.id;
-      if (!settingsId) {
-        console.warn('Full Calendar: Calendar source is missing an ID.', source);
-        continue;
-      }
-
-      const ProviderClass = await this.getProviderForType(source.type);
-      if (gen !== this.initGeneration) {
-        return false;
-      }
-
-      if (ProviderClass) {
+    const loaded = await Promise.all(
+      sources.map(async source => {
+        const settingsId = source.id;
+        if (!settingsId) {
+          console.warn('Full Calendar: Calendar source is missing an ID.', source);
+          return null;
+        }
+        const ProviderClass = await this.getProviderForType(source.type);
+        if (!ProviderClass || gen !== this.initGeneration) {
+          return null;
+        }
         const app = new ObsidianIO(this.plugin.app);
         // Provider constructor accepts loosely typed config; pass source directly
-        const instance = new ProviderClass(source, this.plugin, app);
-        newInstances.set(settingsId, instance);
+        return [settingsId, new ProviderClass(source, this.plugin, app)] as const;
+      })
+    );
+
+    if (gen !== this.initGeneration) {
+      return false;
+    }
+
+    for (const entry of loaded) {
+      if (entry) {
+        newInstances.set(entry[0], entry[1]);
       }
     }
 
@@ -1426,14 +1427,5 @@ export class ProviderRegistry {
   ): (CalendarProvider<unknown> & TaskBacklogProvider) | null {
     const providers = this.getTaskBacklogProviders();
     return providers.find(provider => provider.ownsTaskId(taskId)) ?? null;
-  }
-
-  public hasProviderOfType(type: string): boolean {
-    for (const instance of this.instances.values()) {
-      if (instance.type === type) {
-        return true;
-      }
-    }
-    return false;
   }
 }

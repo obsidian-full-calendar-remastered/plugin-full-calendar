@@ -251,30 +251,17 @@ export class ChatAnalyticsCard {
     });
     const rightGroup = toolbar.createDiv({ cls: 'ofc-agent-analytics-toolbar-group' });
 
-    const isCount = this.currentSpec.metric === 'count';
-    const hoursBtn = leftGroup.createEl('button', {
-      cls: `ofc-agent-analytics-toggle ${!isCount ? 'is-active' : ''}`,
-      text: t('agent.analytics.hours'),
-      attr: { type: 'button', 'aria-pressed': String(!isCount) }
-    });
-    const countBtn = leftGroup.createEl('button', {
-      cls: `ofc-agent-analytics-toggle ${isCount ? 'is-active' : ''}`,
-      text: t('agent.analytics.count'),
-      attr: { type: 'button', 'aria-pressed': String(isCount) }
-    });
-
-    const setMetric = (metric: 'duration' | 'count') => {
-      if (this.currentSpec.metric === metric) return;
-      this.hasUserToggled = true;
-      this.currentSpec = { ...this.currentSpec, metric };
-      hoursBtn.toggleClass('is-active', metric === 'duration');
-      countBtn.toggleClass('is-active', metric === 'count');
-      hoursBtn.setAttribute('aria-pressed', String(metric === 'duration'));
-      countBtn.setAttribute('aria-pressed', String(metric === 'count'));
-      void this.renderAndSyncKpis();
-    };
-    hoursBtn.addEventListener('click', () => setMetric('duration'));
-    countBtn.addEventListener('click', () => setMetric('count'));
+    this.mountSegmentedToggle(
+      leftGroup,
+      [
+        { value: 'duration' as const, label: t('agent.analytics.hours') },
+        { value: 'count' as const, label: t('agent.analytics.count') }
+      ],
+      this.currentSpec.metric,
+      metric => {
+        this.currentSpec = { ...this.currentSpec, metric };
+      }
+    );
 
     this.mountChartSwitcher(leftGroup);
 
@@ -329,98 +316,77 @@ export class ChatAnalyticsCard {
     });
   }
 
+  private mountSegmentedToggle<T extends string>(
+    groupEl: HTMLElement,
+    options: readonly { value: T; label: string }[],
+    initialValue: T,
+    onChange: (value: T) => void
+  ): void {
+    let current = initialValue;
+    const buttons = options.map(opt => {
+      const active = opt.value === current;
+      const btn = groupEl.createEl('button', {
+        cls: `ofc-agent-analytics-toggle ${active ? 'is-active' : ''}`,
+        text: opt.label,
+        attr: { type: 'button', 'aria-pressed': String(active) }
+      });
+      btn.addEventListener('click', () => {
+        if (current === opt.value) return;
+        current = opt.value;
+        this.hasUserToggled = true;
+        onChange(opt.value);
+        buttons.forEach((b, idx) => {
+          const isActive = options[idx].value === opt.value;
+          b.toggleClass('is-active', isActive);
+          b.setAttribute('aria-pressed', String(isActive));
+        });
+        void this.renderAndSyncKpis();
+      });
+      return btn;
+    });
+  }
+
   private mountChartSwitcher(groupEl: HTMLElement): void {
     const type = this.currentSpec.chartType;
     if (type === 'pie' || type === 'sunburst') {
-      const pieBtn = groupEl.createEl('button', {
-        cls: `ofc-agent-analytics-toggle ${type === 'pie' ? 'is-active' : ''}`,
-        text: t('agent.analytics.pie'),
-        attr: { type: 'button', 'aria-pressed': String(type === 'pie') }
-      });
-      const sunBtn = groupEl.createEl('button', {
-        cls: `ofc-agent-analytics-toggle ${type === 'sunburst' ? 'is-active' : ''}`,
-        text: t('agent.analytics.sunburst'),
-        attr: { type: 'button', 'aria-pressed': String(type === 'sunburst') }
-      });
-      pieBtn.addEventListener('click', () => {
-        if (this.currentSpec.chartType === 'pie') return;
-        this.hasUserToggled = true;
-        this.currentSpec = { ...this.currentSpec, chartType: 'pie' };
-        pieBtn.addClass('is-active');
-        sunBtn.removeClass('is-active');
-        pieBtn.setAttribute('aria-pressed', 'true');
-        sunBtn.setAttribute('aria-pressed', 'false');
-        void this.renderAndSyncKpis();
-      });
-      sunBtn.addEventListener('click', () => {
-        if (this.currentSpec.chartType === 'sunburst') return;
-        this.hasUserToggled = true;
-        this.currentSpec = { ...this.currentSpec, chartType: 'sunburst' };
-        sunBtn.addClass('is-active');
-        pieBtn.removeClass('is-active');
-        sunBtn.setAttribute('aria-pressed', 'true');
-        pieBtn.setAttribute('aria-pressed', 'false');
-        void this.renderAndSyncKpis();
-      });
+      this.mountSegmentedToggle(
+        groupEl,
+        [
+          { value: 'pie' as const, label: t('agent.analytics.pie') },
+          { value: 'sunburst' as const, label: t('agent.analytics.sunburst') }
+        ],
+        type,
+        chartType => {
+          this.currentSpec = { ...this.currentSpec, chartType };
+        }
+      );
     } else if (type === 'time-series') {
-      const isStacked = this.currentSpec.timeSeriesType === 'stackedArea';
-      const lineBtn = groupEl.createEl('button', {
-        cls: `ofc-agent-analytics-toggle ${!isStacked ? 'is-active' : ''}`,
-        text: t('agent.analytics.line'),
-        attr: { type: 'button', 'aria-pressed': String(!isStacked) }
-      });
-      const areaBtn = groupEl.createEl('button', {
-        cls: `ofc-agent-analytics-toggle ${isStacked ? 'is-active' : ''}`,
-        text: t('agent.analytics.stacked'),
-        attr: { type: 'button', 'aria-pressed': String(isStacked) }
-      });
-      lineBtn.addEventListener('click', () => {
-        if (this.currentSpec.timeSeriesType === 'line') return;
-        this.hasUserToggled = true;
-        this.currentSpec = { ...this.currentSpec, timeSeriesType: 'line' };
-        lineBtn.addClass('is-active');
-        areaBtn.removeClass('is-active');
-        lineBtn.setAttribute('aria-pressed', 'true');
-        areaBtn.setAttribute('aria-pressed', 'false');
-        void this.renderAndSyncKpis();
-      });
-      areaBtn.addEventListener('click', () => {
-        if (this.currentSpec.timeSeriesType === 'stackedArea') return;
-        this.hasUserToggled = true;
-        this.currentSpec = { ...this.currentSpec, timeSeriesType: 'stackedArea' };
-        areaBtn.addClass('is-active');
-        lineBtn.removeClass('is-active');
-        areaBtn.setAttribute('aria-pressed', 'true');
-        lineBtn.setAttribute('aria-pressed', 'false');
-        void this.renderAndSyncKpis();
-      });
+      const activeSeries =
+        this.currentSpec.timeSeriesType === 'stackedArea' ? 'stackedArea' : 'line';
+      this.mountSegmentedToggle(
+        groupEl,
+        [
+          { value: 'line' as const, label: t('agent.analytics.line') },
+          { value: 'stackedArea' as const, label: t('agent.analytics.stacked') }
+        ],
+        activeSeries,
+        timeSeriesType => {
+          this.currentSpec = { ...this.currentSpec, timeSeriesType };
+        }
+      );
     } else if (type === 'activity') {
-      const modes: { key: 'dayOfWeek' | 'hourOfDay' | 'heatmapDOWvsHOD'; label: string }[] = [
-        { key: 'dayOfWeek', label: 'Day' },
-        { key: 'hourOfDay', label: 'Hour' },
-        { key: 'heatmapDOWvsHOD', label: 'Heatmap' }
-      ];
-      const buttons = new Map<string, HTMLButtonElement>();
-      const activeMode = this.currentSpec.patternType || 'dayOfWeek';
-      for (const mode of modes) {
-        const btn = groupEl.createEl('button', {
-          cls: `ofc-agent-analytics-toggle ${activeMode === mode.key ? 'is-active' : ''}`,
-          text: mode.label,
-          attr: { type: 'button', 'aria-pressed': String(activeMode === mode.key) }
-        });
-        buttons.set(mode.key, btn);
-        btn.addEventListener('click', () => {
-          if (this.currentSpec.patternType === mode.key) return;
-          this.hasUserToggled = true;
-          this.currentSpec = { ...this.currentSpec, patternType: mode.key };
-          for (const [k, b] of buttons.entries()) {
-            const active = k === mode.key;
-            b.toggleClass('is-active', active);
-            b.setAttribute('aria-pressed', String(active));
-          }
-          void this.renderAndSyncKpis();
-        });
-      }
+      this.mountSegmentedToggle(
+        groupEl,
+        [
+          { value: 'dayOfWeek' as const, label: 'Day' },
+          { value: 'hourOfDay' as const, label: 'Hour' },
+          { value: 'heatmapDOWvsHOD' as const, label: 'Heatmap' }
+        ],
+        this.currentSpec.patternType || 'dayOfWeek',
+        patternType => {
+          this.currentSpec = { ...this.currentSpec, patternType };
+        }
+      );
     }
   }
 

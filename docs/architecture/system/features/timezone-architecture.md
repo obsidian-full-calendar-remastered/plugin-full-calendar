@@ -20,6 +20,8 @@ The codebase includes a non-trivial recurrence patch path to compensate for time
 !!! warning "Patch intent"
     The patch avoids system-timezone leakage and preserves source-zone recurrence semantics by reconstructing recurrence expansion with UTC-safe operations.
 
+For [fixed offsets](../../../user/events/timezones.md), `formatRRuleDate` escapes the colon in a TZID such as `UTC+5:45` as `%3A` in FullCalendar's internal `DTSTART` and `EXDATE` strings. This keeps rrule.js from splitting the offset at the property delimiter. `patchRRuleTimezoneExpansion` restores the colon before resolving the source zone. The escape never goes into ICS exports. For all-day series, `toEventInput` anchors dates to the display zone and ignores any source timezone in frontmatter.
+
 For root cause details, fix strategy, and regression coverage, see the dedicated devlog: [RRULE Timezone Date-Shift Fix](../../dev-logs/devlog_rrule_timezone_patch.md).
 
 This behavior exists to prevent day/weekday drift around DST and timezone boundary transitions when `DTSTART;TZID=...` forms are not correctly handled upstream.

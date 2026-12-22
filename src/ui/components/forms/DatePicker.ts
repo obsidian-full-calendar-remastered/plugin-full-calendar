@@ -199,15 +199,20 @@ export class DatePicker {
       this.element.placeholder = this.options.placeholder;
     }
     if (this.options.altInput && !isHiddenElement) {
-      const alt = this.doc.createElement('input');
-      alt.type = 'text';
+      const host = this.element.parentElement ?? this.doc.body;
+      const alt = host.createEl('input', {
+        cls: `${this.element.className} flatpickr-input form-control input`.trim(),
+        attr: this.options.placeholder
+          ? { type: 'text', placeholder: this.options.placeholder }
+          : { type: 'text' }
+      });
       alt.readOnly = true;
-      alt.className = `${this.element.className} flatpickr-input form-control input`.trim();
-      if (this.options.placeholder) {
-        alt.placeholder = this.options.placeholder;
-      }
       this.element.type = 'hidden';
-      this.element.parentNode?.insertBefore(alt, this.element.nextSibling);
+      if (this.element.parentNode) {
+        this.element.parentNode.insertBefore(alt, this.element.nextSibling);
+      } else {
+        alt.remove();
+      }
       alt.addEventListener('click', this.onTriggerClick);
       this.altInputEl = alt;
     } else if (!isHiddenElement) {
@@ -232,57 +237,46 @@ export class DatePicker {
 
   private ensureCalendar(): void {
     if (this.calendarEl) return;
-    const doc = this.doc;
-    const cal = doc.createElement('div');
-    cal.className = 'flatpickr-calendar animate';
+    const cal = this.doc.body.createDiv({ cls: 'flatpickr-calendar animate' });
 
     // Header: prev / month-year / next
-    const months = doc.createElement('div');
-    months.className = 'flatpickr-months';
+    const months = cal.createDiv({ cls: 'flatpickr-months' });
 
-    const createNavIcon = (d: string) => {
-      const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('viewBox', '0 0 17 17');
-      const path = doc.createElementNS('http://www.w3.org/2000/svg', 'path');
-      path.setAttribute('d', d);
-      svg.appendChild(path);
-      return svg;
+    const appendNavIcon = (target: HTMLElement, d: string): void => {
+      const svg = target.createSvg('svg', { attr: { viewBox: '0 0 17 17' } });
+      svg.createSvg('path', { attr: { d } });
     };
 
-    const prevBtn = doc.createElement('span');
-    prevBtn.className = 'flatpickr-prev-month';
-    prevBtn.appendChild(
-      createNavIcon(
-        'M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.145z'
-      )
+    const prevBtn = months.createSpan({ cls: 'flatpickr-prev-month' });
+    appendNavIcon(
+      prevBtn,
+      'M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.145z'
     );
     prevBtn.addEventListener('click', () => this.shiftMonth(-1));
 
-    const monthWrap = doc.createElement('div');
-    monthWrap.className = 'flatpickr-month';
-    const currentMonth = doc.createElement('div');
-    currentMonth.className = 'flatpickr-current-month';
+    const monthWrap = months.createDiv({ cls: 'flatpickr-month' });
+    const currentMonth = monthWrap.createDiv({ cls: 'flatpickr-current-month' });
 
-    const monthSelect = doc.createElement('select');
-    monthSelect.className = 'flatpickr-monthDropdown-months';
-    monthSelect.setAttribute('aria-label', 'Month');
+    const monthSelect = currentMonth.createEl('select', {
+      cls: 'flatpickr-monthDropdown-months',
+      attr: { 'aria-label': 'Month' }
+    });
     for (let i = 0; i < 12; i++) {
-      const opt = doc.createElement('option');
-      opt.value = String(i);
-      opt.textContent = MONTHS_FULL[i];
-      monthSelect.appendChild(opt);
+      monthSelect.createEl('option', {
+        text: MONTHS_FULL[i],
+        attr: { value: String(i) }
+      });
     }
     monthSelect.addEventListener('change', () => {
       this.viewMonth = Number(monthSelect.value);
       this.renderDays();
     });
 
-    const yearWrap = doc.createElement('div');
-    yearWrap.className = 'numInputWrapper';
-    const yearInput = doc.createElement('input');
-    yearInput.type = 'number';
-    yearInput.className = 'numInput cur-year';
-    yearInput.setAttribute('aria-label', 'Year');
+    const yearWrap = currentMonth.createDiv({ cls: 'numInputWrapper' });
+    const yearInput = yearWrap.createEl('input', {
+      cls: 'numInput cur-year',
+      attr: { type: 'number', 'aria-label': 'Year' }
+    });
     yearInput.addEventListener('change', () => {
       const y = Number.parseInt(yearInput.value, 10);
       if (Number.isFinite(y) && y >= 1900 && y <= 2100) {
@@ -292,67 +286,42 @@ export class DatePicker {
         yearInput.value = String(this.viewYear);
       }
     });
-    const arrowUp = doc.createElement('span');
-    arrowUp.className = 'arrowUp';
+    const arrowUp = yearWrap.createSpan({ cls: 'arrowUp' });
     arrowUp.addEventListener('click', () => {
       this.viewYear++;
       this.renderDays();
     });
-    const arrowDown = doc.createElement('span');
-    arrowDown.className = 'arrowDown';
+    const arrowDown = yearWrap.createSpan({ cls: 'arrowDown' });
     arrowDown.addEventListener('click', () => {
       this.viewYear--;
       this.renderDays();
     });
-    yearWrap.append(yearInput, arrowUp, arrowDown);
-    currentMonth.append(monthSelect, yearWrap);
-    monthWrap.appendChild(currentMonth);
 
-    const nextBtn = doc.createElement('span');
-    nextBtn.className = 'flatpickr-next-month';
-    nextBtn.appendChild(
-      createNavIcon(
-        'M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z'
-      )
+    const nextBtn = months.createSpan({ cls: 'flatpickr-next-month' });
+    appendNavIcon(
+      nextBtn,
+      'M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z'
     );
     nextBtn.addEventListener('click', () => this.shiftMonth(1));
 
-    months.append(prevBtn, monthWrap, nextBtn);
-
     // Body: weekdays + days
-    const inner = doc.createElement('div');
-    inner.className = 'flatpickr-innerContainer';
-    const rContainer = doc.createElement('div');
-    rContainer.className = 'flatpickr-rContainer';
+    const inner = cal.createDiv({ cls: 'flatpickr-innerContainer' });
+    const rContainer = inner.createDiv({ cls: 'flatpickr-rContainer' });
 
-    const weekdays = doc.createElement('div');
-    weekdays.className = 'flatpickr-weekdays';
-    const weekdayContainer = doc.createElement('div');
-    weekdayContainer.className = 'flatpickr-weekdaycontainer';
+    const weekdays = rContainer.createDiv({ cls: 'flatpickr-weekdays' });
+    const weekdayContainer = weekdays.createDiv({ cls: 'flatpickr-weekdaycontainer' });
     for (const label of WEEKDAYS_SHORT) {
-      const span = doc.createElement('span');
-      span.className = 'flatpickr-weekday';
-      span.textContent = label;
-      weekdayContainer.appendChild(span);
+      weekdayContainer.createSpan({ cls: 'flatpickr-weekday', text: label });
     }
-    weekdays.appendChild(weekdayContainer);
 
-    const days = doc.createElement('div');
-    days.className = 'flatpickr-days';
-    const dayContainer = doc.createElement('div');
-    dayContainer.className = 'dayContainer';
+    const days = rContainer.createDiv({ cls: 'flatpickr-days' });
+    const dayContainer = days.createDiv({ cls: 'dayContainer' });
     dayContainer.addEventListener('mouseleave', () => {
       if (this.hoverKey !== null) {
         this.hoverKey = null;
         this.refreshSelectionClasses();
       }
     });
-    days.appendChild(dayContainer);
-
-    rContainer.append(weekdays, days);
-    inner.appendChild(rContainer);
-    cal.append(months, inner);
-    doc.body.appendChild(cal);
 
     this.calendarEl = cal;
     this.monthSelectEl = monthSelect;
@@ -373,7 +342,7 @@ export class DatePicker {
     this.yearInputEl.value = String(this.viewYear);
 
     const container = this.dayContainerEl;
-    container.textContent = '';
+    container.empty();
     this.dayCells = [];
 
     const firstOfMonth = new Date(this.viewYear, this.viewMonth, 1);
@@ -384,10 +353,11 @@ export class DatePicker {
     for (let i = 0; i < 42; i++) {
       const cellDate = new Date(this.viewYear, this.viewMonth, 1 - startOffset + i);
       const cellKey = dayKey(cellDate);
-      const cell = this.doc.createElement('span');
-      cell.className = 'flatpickr-day';
+      const cell = container.createSpan({
+        cls: 'flatpickr-day',
+        text: String(cellDate.getDate())
+      });
       cell.tabIndex = -1;
-      cell.textContent = String(cellDate.getDate());
       const cellYm = cellDate.getFullYear() * 12 + cellDate.getMonth();
       if (cellYm < viewYm) {
         cell.classList.add('prevMonthDay');
@@ -409,7 +379,6 @@ export class DatePicker {
         }
       });
 
-      container.appendChild(cell);
       this.dayCells.push({ el: cell, date: cellDate, key: cellKey });
     }
 

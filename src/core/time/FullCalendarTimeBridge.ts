@@ -78,7 +78,6 @@ interface RRuleSetInternal extends RRuleSetLike {
 export interface RRuleDateEnvLike {
   toDate: (input: Date | string | number) => Date;
   createMarker: (input: Date | string | number) => Date;
-  timeZone?: string;
 }
 
 export interface RRuleFrameRange {
@@ -408,9 +407,10 @@ export function patchRRuleTimezoneExpansion(
         : null;
 
     if (tzid) {
+      const deTimeZone = (de as { timeZone?: unknown } | null | undefined)?.timeZone;
       const activeZone =
-        typeof de?.timeZone === 'string' && de.timeZone !== 'local' && de.timeZone !== ''
-          ? de.timeZone
+        typeof deTimeZone === 'string' && deTimeZone !== 'local' && deTimeZone !== ''
+          ? deTimeZone
           : settingsTimeZone;
       const targetDisplayZone = resolveEffectiveZone(activeZone);
 

@@ -49,8 +49,7 @@ export function createLinksFragment(
   segments: LinkTextSegment[],
   options?: { betweenLinksText?: string }
 ): DocumentFragment {
-  const fragment =
-    typeof createFragment === 'function' ? createFragment() : document.createDocumentFragment();
+  const fragment = createFragment();
   const betweenLinksText = options?.betweenLinksText;
   let previousSegmentWasLink = false;
 
@@ -67,29 +66,17 @@ export function createLinksFragment(
 
     const isExternal = /^(?:https?:)?\/\//i.test(segment.href);
     const cls = isExternal ? 'external-link ofc-doc-link' : 'internal-link ofc-doc-link';
-    let linkEl: HTMLAnchorElement;
-    if (typeof createEl === 'function') {
-      linkEl = createEl('a', {
-        text: segment.text,
-        href: segment.href,
-        cls,
-        attr: isExternal
-          ? {
-              target: '_blank',
-              rel: 'noopener noreferrer'
-            }
-          : undefined
-      });
-    } else {
-      linkEl = document.createElement('a');
-      linkEl.textContent = segment.text;
-      linkEl.setAttribute('href', segment.href);
-      linkEl.className = cls;
-      if (isExternal) {
-        linkEl.setAttribute('target', '_blank');
-        linkEl.setAttribute('rel', 'noopener noreferrer');
-      }
-    }
+    const linkEl = createEl('a', {
+      text: segment.text,
+      href: segment.href,
+      cls,
+      attr: isExternal
+        ? {
+            target: '_blank',
+            rel: 'noopener noreferrer'
+          }
+        : undefined
+    });
     fragment.append(linkEl);
 
     previousSegmentWasLink = true;

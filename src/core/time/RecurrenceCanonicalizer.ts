@@ -189,73 +189,71 @@ export function normalizeRRuleUntil(
  *   hoists `date`/`startTime`/`timezone`/`skipDates` to top-level fields and leaves `event.rrule` clean.
  */
 export function canonicalizeEventTiming(event: OFCEvent): OFCEvent {
-  let clone: Record<string, unknown> | null = null;
-  const ensureClone = (): Record<string, unknown> => {
-    if (!clone) {
-      clone = { ...event };
-    }
-    return clone;
-  };
+  const stripAllDayTimezone = event.allDay === true && 'timezone' in event;
+  const lines =
+    event.type === 'rrule' && typeof event.rrule === 'string'
+      ? splitICalRecurrenceLines(event.rrule)
+      : null;
+  const hasInlineDtstart = lines ? lines.some(line => /^DTSTART[;:]/i.test(line)) : false;
+  const hasInlineExdate = lines ? lines.some(line => /^EXDATE[;:]/i.test(line)) : false;
 
-  if (event.allDay === true && 'timezone' in event) {
-    delete ensureClone().timezone;
+  if (!stripAllDayTimezone && !hasInlineDtstart && !hasInlineExdate) {
+    return event;
   }
 
-  if (event.type === 'rrule' && typeof event.rrule === 'string') {
-    const lines = splitICalRecurrenceLines(event.rrule);
-    const hasInlineDtstart = lines.some(line => /^DTSTART[;:]/i.test(line));
-    const hasInlineExdate = lines.some(line => /^EXDATE[;:]/i.test(line));
+  const draft: Record<string, unknown> = { ...event };
+  if (stripAllDayTimezone) {
+    delete draft.timezone;
+  }
 
-    if (hasInlineDtstart || hasInlineExdate) {
-      const draft = ensureClone();
-      const dtstartLine = lines.find(line => /^DTSTART[;:]/i.test(line));
-      const exdateLines = lines.filter(line => /^EXDATE[;:]/i.test(line));
-      const ruleLines = lines.filter(
-        line => !/^DTSTART[;:]/i.test(line) && !/^EXDATE[;:]/i.test(line)
-      );
+  if (event.type === 'rrule' && lines && (hasInlineDtstart || hasInlineExdate)) {
+    const dtstartLine = lines.find(line => /^DTSTART[;:]/i.test(line));
+    const exdateLines = lines.filter(line => /^EXDATE[;:]/i.test(line));
+    const ruleLines = lines.filter(
+      line => !/^DTSTART[;:]/i.test(line) && !/^EXDATE[;:]/i.test(line)
+    );
 
-      let effectiveTimezone = event.allDay ? undefined : event.timezone;
+    let effectiveTimezone = event.allDay ? undefined : event.timezone;
 
-      if (dtstartLine) {
-        const parsed = parseInlineDtstartLine(dtstartLine);
-        if (parsed) {
-          if (!event.allDay && !effectiveTimezone) {
-            if (parsed.tzid && !isExplicitFloatingTimezone(parsed.tzid)) {
-              effectiveTimezone = toLuxonZoneName(parsed.tzid) ?? parsed.tzid;
-              draft.timezone = effectiveTimezone;
-            } else if (parsed.isUtc) {
-              effectiveTimezone = 'UTC';
-              draft.timezone = 'UTC';
-            }
+    if (dtstartLine) {
+      const parsed = parseInlineDtstartLine(dtstartLine);
+      if (parsed) {
+        if (!event.allDay && !effectiveTimezone) {
+          if (parsed.tzid && !isExplicitFloatingTimezone(parsed.tzid)) {
+            effectiveTimezone = toLuxonZoneName(parsed.tzid) ?? parsed.tzid;
+            draft.timezone = effectiveTimezone;
+          } else if (parsed.isUtc) {
+            effectiveTimezone = 'UTC';
+            draft.timezone = 'UTC';
           }
-          if (!event.startDate && parsed.date) {
-            draft.startDate = parsed.date;
-          }
-          if (!event.allDay && !('startTime' in event && event.startTime) && parsed.time) {
-            draft.startTime = parsed.time;
+        }
+        if (!event.startDate && parsed.date) {
+          draft.startDate = parsed.date;
+        }
+        if (!event.allDay && !('startTime' in event && event.startTime) && parsed.time) {
+          draft.startTime = parsed.time;
+        }
+      }
+    }
+
+    if (exdateLines.length > 0) {
+      const mergedSkips = new Set<string>(Array.isArray(event.skipDates) ? event.skipDates : []);
+      let changed = false;
+      for (const exLine of exdateLines) {
+        for (const skipDate of parseInlineExdateLineToSeriesDates(exLine, effectiveTimezone)) {
+          if (!mergedSkips.has(skipDate)) {
+            mergedSkips.add(skipDate);
+            changed = true;
           }
         }
       }
-
-      if (exdateLines.length > 0) {
-        const mergedSkips = new Set<string>(Array.isArray(event.skipDates) ? event.skipDates : []);
-        let changed = false;
-        for (const exLine of exdateLines) {
-          for (const skipDate of parseInlineExdateLineToSeriesDates(exLine, effectiveTimezone)) {
-            if (!mergedSkips.has(skipDate)) {
-              mergedSkips.add(skipDate);
-              changed = true;
-            }
-          }
-        }
-        if (changed) {
-          draft.skipDates = [...mergedSkips];
-        }
+      if (changed) {
+        draft.skipDates = [...mergedSkips];
       }
-
-      draft.rrule = ruleLines.join('\n');
     }
+
+    draft.rrule = ruleLines.join('\n');
   }
 
-  return (clone ?? event) as OFCEvent;
+  return draft as OFCEvent;
 }

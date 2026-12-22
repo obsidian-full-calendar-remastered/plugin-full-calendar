@@ -715,7 +715,7 @@ export class FullCalendarSettingTab {
       order: number;
     }
 
-    const stagingHost = containerEl.ownerDocument.createElement('div');
+    const stagingHost = createDiv();
     const learnMorePrefix = t('global.learnMore');
     const matchedEntries: RankedSearchEntry[] = [];
     let nextOrder = 0;

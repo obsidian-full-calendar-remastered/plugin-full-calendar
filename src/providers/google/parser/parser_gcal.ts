@@ -23,6 +23,7 @@ import { getRecurringEventRule, normalizeRRuleUntil } from '../../utils/recurren
 import { normalizeTimeString } from '../../../utils/eventTimeUtils';
 import { classifyTimezone } from '../../../utils/timezoneUtils';
 import { parseExdateLines } from '../../utils/exdate';
+import { extractPrimaryRRuleLine } from '../../../core/time/ICalLineScanner';
 
 /**
  * Transforms a single event object from the Google Calendar API into the OFCEvent format.
@@ -414,9 +415,13 @@ export const normalizeGoogleRRuleUntil = normalizeRRuleUntil;
  */
 export function toGoogleRecurrence(event: OFCEvent, rruleReferenceTimeZone?: string): string[] {
   if (event.type === 'rrule' && event.rrule) {
-    const rawRule = /^RRULE:/i.test(event.rrule)
-      ? event.rrule.replace(/^RRULE:/i, 'RRULE:')
-      : `RRULE:${event.rrule}`;
+    const rruleLine = extractPrimaryRRuleLine(event.rrule);
+    if (!rruleLine || !/^(?:RRULE:|FREQ=)/i.test(rruleLine)) {
+      return [];
+    }
+    const rawRule = /^RRULE:/i.test(rruleLine)
+      ? rruleLine.replace(/^RRULE:/i, 'RRULE:')
+      : `RRULE:${rruleLine}`;
     return [
       normalizeGoogleRRuleUntil(
         rawRule,

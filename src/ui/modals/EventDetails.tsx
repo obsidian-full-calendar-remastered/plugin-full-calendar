@@ -3,17 +3,11 @@ import { OFCEvent } from '../../types';
 import { t } from '../../features/i18n/i18n';
 import { DateTime } from 'luxon';
 import { setIcon } from 'obsidian';
-import { rrulestr } from 'rrule';
 import { getEventUrlActions, linkify } from '../../utils/meetingUrl';
 import { openExternalUrl } from '../../utils/openExternalUrl';
 import { EventAttendeesList } from './EventAttendeesList';
-import { resolveEffectiveTimezone } from '../../features/timezone/Timezone';
-import { getRecurringEventRule } from '../../providers/utils/recurrenceRule';
-import {
-  parseFlexibleTime,
-  shiftEndDatePreservingSpan,
-  toHtmlTimeInputValue
-} from '../../utils/eventTimeUtils';
+import { getUpcomingOccurrences } from '../../core/time';
+import { parseFlexibleTime, shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
 
 interface EventDetailsProps {
   event: OFCEvent;
@@ -50,72 +44,10 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
       return;
     }
 
-    const rruleText = event.type === 'rrule' ? event.rrule : getRecurringEventRule(event);
-    if (!rruleText) {
-      setInstances([]);
-      return;
-    }
-
     try {
-      const anchorDate = event.type === 'rrule' ? event.startDate : event.startRecur;
-      const displayZone = resolveEffectiveTimezone(event.timezone);
-      const hasInlineDtstart = /(?:^|\n|;)DTSTART[:;=]/i.test(rruleText);
-
-      // rrule.js evaluates BYDAY/BYMONTHDAY in floating UTC, so anchor wall-clock times in UTC
-      // and align any UTC `UNTIL=...Z` token into the event's wall-clock zone first.
-      const floatingRruleText = !event.allDay
-        ? rruleText.replace(/UNTIL=(\d{8}T\d{6})Z/gi, (_match, rawUtc: string) => {
-            const parsedUtc = DateTime.fromFormat(rawUtc, "yyyyMMdd'T'HHmmss", { zone: 'utc' });
-            if (!parsedUtc.isValid) {
-              return _match;
-            }
-            return `UNTIL=${parsedUtc.setZone(displayZone).toFormat("yyyyMMdd'T'HHmmss")}`;
-          })
-        : rruleText;
-
-      let dtstart: Date | undefined;
-      if (!hasInlineDtstart && anchorDate) {
-        const normalizedTime =
-          !event.allDay && event.startTime ? toHtmlTimeInputValue(event.startTime) : '';
-        const anchorDt = normalizedTime
-          ? DateTime.fromISO(`${anchorDate}T${normalizedTime}`, { zone: 'utc' })
-          : DateTime.fromISO(anchorDate, { zone: 'utc' });
-        if (anchorDt.isValid) {
-          dtstart = anchorDt.toJSDate();
-        }
-      }
-
-      const nowWall = DateTime.now().setZone(event.allDay ? 'utc' : displayZone);
-      const nowFloating = DateTime.fromObject(
-        {
-          year: nowWall.year,
-          month: nowWall.month,
-          day: nowWall.day,
-          hour: nowWall.hour,
-          minute: nowWall.minute,
-          second: nowWall.second
-        },
-        { zone: 'utc' }
-      ).toJSDate();
-      const horizonFloating = new Date(nowFloating.getTime() + 31536000000 * 2);
-
-      const rule = dtstart ? rrulestr(floatingRruleText, { dtstart }) : rrulestr(floatingRruleText);
-      const skipSet = new Set(event.skipDates || []);
-      const candidates = rule.between(
-        nowFloating,
-        horizonFloating,
-        true,
-        (_date, i) => i < 5 + skipSet.size
-      );
-      const filtered = candidates
-        .filter(candidate => {
-          const iso = DateTime.fromJSDate(candidate, { zone: 'utc' }).toISODate();
-          return !iso || !skipSet.has(iso);
-        })
-        .slice(0, 5);
-      setInstances(filtered);
+      setInstances(getUpcomingOccurrences(event, { limit: 5 }));
     } catch (e) {
-      console.error('Failed to parse RRULE', e);
+      console.error('Failed to expand recurring event instances', e);
       setInstances([]);
     }
   }, [showInstances, event]);

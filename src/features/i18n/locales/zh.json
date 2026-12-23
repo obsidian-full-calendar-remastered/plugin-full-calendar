@@ -62,7 +62,7 @@
       }
     },
     "analyser": {
-      "header": "📊 ChronoAnalyser",
+      "header": "📊 计时分析仪",
       "subtitle": "对您的时间追踪数据进行交互式分析",
       "proTip": "专业提示",
       "clickNextTip": "点击查看下一个提示",
@@ -71,11 +71,11 @@
         "generate": "生成分析",
         "configure": "配置分析",
         "placeholder": "点击 \"生成分析\" 以分析您的数据。",
-        "processing": "Processing...",
-        "analyzingData": "Analyzing your data...",
-        "viewInChart": "View in chart",
-        "noInsightsFound": "No insights found. Log more activities or configure your Insight Groups with Personas to unlock powerful analytics.",
-        "wellnessConsistent": "Your wellness routines were consistent this week. Keep it up!"
+        "processing": "处理中...",
+        "analyzingData": "正在分析您的数据...",
+        "viewInChart": "在图表中查看",
+        "noInsightsFound": "没有发现任何见解。记录更多活动或使用角色配置您的洞察组以解锁强大的分析功能。",
+        "wellnessConsistent": "本周您的健康习惯保持一致。继续努力吧！"
       },
       "filters": {
         "hierarchy": "📂 按层级筛选（日历来源）",
@@ -133,8 +133,8 @@
         "totalHours": "总小时数（已筛选）",
         "filesInFilter": "筛选中的文件数",
         "activeAnalysis": "当前分析",
-        "totalEvents": "Total events",
-        "totalHoursFiltered": "Total hours (filtered)"
+        "totalEvents": "活动总数",
+        "totalHoursFiltered": "总小时数（已过滤）"
       },
       "demo": {
         "title": "演示模式",
@@ -142,19 +142,19 @@
         "turnOff": "关闭演示"
       },
       "detail": {
-        "titleFor": "Details for: {{category}}",
+        "titleFor": "详细信息：{{category}}",
         "columns": {
-          "project": "Project",
-          "subproject": "Subproject",
-          "duration": "Duration (h)",
-          "date": "Date",
-          "source": "Source"
+          "project": "项目",
+          "subproject": "子项目",
+          "duration": "持续时间（小时）",
+          "date": "日期",
+          "source": "来源"
         }
       },
       "charts": {
-        "period": "Period",
-        "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
+        "period": "时期",
+        "hourOfDayAxis": "一天中的某个时刻（0-23）",
+        "activityHeatmapTitle": "活动热图（日与任务开始时间）"
       }
     }
   },
@@ -168,10 +168,10 @@
     "syncActivityWatch": "同步 ActivityWatch",
     "nlpQuickAdd": "FCR 命令",
     "syncFcrReminder": "同步 FCR Reminder Companion",
-    "shareAvailability": "Share Availability",
-    "exportIcs": "Export Event Cache as ICS file",
-    "showLoadDebugLog": "Show load debug timing log",
-    "openCalendarAgent": "Open calendar agent"
+    "shareAvailability": "共享可用性",
+    "exportIcs": "将事件缓存导出为 ICS 文件",
+    "showLoadDebugLog": "显示加载调试计时日志",
+    "openCalendarAgent": "打开日历代理"
   },
   "notices": {
     "settingsUpdated": "日历已将您的日历设置更新为新格式。",
@@ -203,7 +203,7 @@
       "defaultValidation": "此任务无法安排在此日期。",
       "scheduledNoModal": "任务已安排，但无法打开 Tasks 编辑弹窗。",
       "apiUnavailable": "Obsidian Tasks 插件 API 不可用。",
-      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
+      "addSourceFirst": "首先添加 Obsidian Tasks 日历源，然后返回此处配置集成。"
     },
     "tasknotes": {
       "addSourceFirst": "请先添加一个 TaskNotes 日历源，然后返回此处配置集成。",
@@ -215,9 +215,9 @@
       "selectorUnavailable": "TaskNotes 插件不可用或未公开选择器集成。"
     },
     "milestones": {
-      "sponsorDesc": "If FCR added value, please consider supporting the work:",
-      "sponsorBtn": "Support Development",
-      "goalBtn": "See Financial Goal"
+      "sponsorDesc": "如果 FCR 增加价值，请考虑支持以下工作：",
+      "sponsorBtn": "支持发展",
+      "goalBtn": "查看财务目标"
     },
     "chronoAnalyserDemoLoaded": "ChronoAnalyser 示例已加载。",
     "chronoAnalyserDemoLoadedFromCache": "ChronoAnalyser 示例已从缓存加载。",
@@ -226,25 +226,25 @@
     "failedToCreateLinkedNote": "创建链接笔记失败。",
     "fcrReminderSynced": "FCR Reminder Companion 已成功同步。",
     "fcrReminderCompanionOfflineBold": "警告：FCR Reminder Companion 守护进程处于离线状态。在启动之前，您将无法收到本地桌面通知。",
-    "chronoAnalyserChartLoadFailed": "Failed to load charting library. Please check your internet connection.",
-    "templateFileNotFoundPreset": "Template preset note file '{{path}}' was not found. Note creation aborted.",
-    "noPresetsConfigured": "No template presets are configured. Please add at least one template preset in settings.",
-    "failedFindActiveCalendar": "Failed to find active calendar view.",
-    "pasteGithubTokenFirst": "Please paste your GitHub Access Token first.",
-    "downloadingBreakAsset": "Downloading break timer asset {{filename}}...",
-    "downloadedBreakAsset": "Successfully downloaded {{filename}}",
-    "monthlyMilestonesSaved": "Monthly Milestones report saved permanently to your vault root! 📂",
-    "tempMilestonesDeleted": "Temporary milestones report deleted.",
-    "couldNotOpenEventFile": "Could not open event file.",
-    "cannotSnoozeAllDay": "Cannot snooze start time of all-day events.",
-    "cannotSnoozeAfterEnd": "Cannot snooze: New start time would be after end time.",
-    "snoozedMinutes": "Snoozed for {{minutes}} minutes.",
-    "failedToSnooze": "Failed to snooze event.",
-    "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
-    "taskReturnedToBacklog": "Task returned to backlog",
-    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
-    "dateLinkFailed": "Full Calendar could not open the note for {{date}}. {{reason}}",
-    "dateLinkUnexpectedError": "Unexpected error: {{detail}}"
+    "chronoAnalyserChartLoadFailed": "加载图表库失败。请检查您的互联网连接。",
+    "templateFileNotFoundPreset": "找不到模板预设注释文件“{{path}}”。注释创建已中止。",
+    "noPresetsConfigured": "未配置模板预设。请在设置中添加至少一个预设模板。",
+    "failedFindActiveCalendar": "找不到活动日历视图。",
+    "pasteGithubTokenFirst": "请先粘贴您的 GitHub 访问令牌。",
+    "downloadingBreakAsset": "正在下载休息计时器资源 {{filename}}...",
+    "downloadedBreakAsset": "已成功下载{{filename}}",
+    "monthlyMilestonesSaved": "每月里程碑报告永久保存到您的保管库根目录！ 📂",
+    "tempMilestonesDeleted": "临时里程碑报告已删除。",
+    "couldNotOpenEventFile": "无法打开事件文件。",
+    "cannotSnoozeAllDay": "无法推迟全天活动的开始时间。",
+    "cannotSnoozeAfterEnd": "无法暂停：新的开始时间将晚于结束时间。",
+    "snoozedMinutes": "延后 {{minutes}} 分钟。",
+    "failedToSnooze": "未能暂停事件。",
+    "restServerFailedStart": "完整日历 REST 服务器无法启动：{{error}}",
+    "taskReturnedToBacklog": "任务返回积压状态",
+    "taskReturnToBacklogFailed": "无法将任务返回待办事项：{{message}}",
+    "dateLinkFailed": "完整日历无法打开 {{date}} 的注释。 {{reason}}",
+    "dateLinkUnexpectedError": "意外错误：{{detail}}"
   },
   "eventCache": {
     "calendarNotFound": "无法添加事件：未找到 ID 为 {{calendarId}} 的日历。",
@@ -317,7 +317,7 @@
       "linkedNotesDirectory": {
         "label": "链接笔记目录",
         "description": "选择用于创建事件链接笔记的文件夹路径。",
-        "vaultRoot": "/ (Vault Root)"
+        "vaultRoot": "/（拱顶根）"
       },
       "linkedNoteTemplate": {
         "label": "关联笔记模板",
@@ -325,41 +325,41 @@
         "placeholder": "输入笔记的 Markdown 模板..."
       },
       "linkedNoteLinkStrategy": {
-        "label": "Linked note link strategy",
-        "description": "Choose whether recurring event occurrences share one title-based note or use separate date-specific notes.",
-        "deadline": "Deadline-based (one note per occurrence)",
-        "name": "Name-based (one note per event series)"
+        "label": "链接笔记链接策略",
+        "description": "选择重复发生的事件是共享一个基于标题的注释还是使用单独的特定于日期的注释。",
+        "deadline": "基于截止日期（每次出现一个注释）",
+        "name": "基于名称（每个事件系列一个注释）"
       },
       "enableLinkedNoteTemplatesPreset": {
-        "label": "Enable template presets",
-        "description": "Select multiple template notes from your vault to choose from when creating new linked notes."
+        "label": "启用模板预设",
+        "description": "从库中选择多个模板注释，以便在创建新的链接注释时进行选择。"
       },
       "linkedNoteTemplatesPresets": {
-        "addLabel": "Add template preset",
-        "addDesc": "Select a template file from your vault to add to the presets list.",
-        "addPlaceholder": "Choose a template note to add...",
-        "removeButton": "Remove"
+        "addLabel": "添加模板预设",
+        "addDesc": "从 Vault 中选择一个模板文件以添加到预设列表中。",
+        "addPlaceholder": "选择要添加的模板注释...",
+        "removeButton": "删除"
       },
       "loadDebugTiming": {
-        "label": "Enable load debug timing",
-        "description": "Measure and log detailed execution timing breakdown for initial plugin startup, stage loading, and each calendar provider.",
-        "viewLog": "View Load Debug Log"
+        "label": "启用负载调试计时",
+        "description": "测量并记录初始插件启动、阶段加载和每个日历提供程序的详细执行时间细分。",
+        "viewLog": "查看加载调试日志"
       },
-      "timeAndRegionalTitle": "Time and regional format",
-      "remindersAndTimersTitle": "Reminders and timers",
-      "aboutAndDiagnosticsTitle": "About and diagnostics",
+      "timeAndRegionalTitle": "时间和区域格式",
+      "remindersAndTimersTitle": "提醒和计时器",
+      "aboutAndDiagnosticsTitle": "关于和诊断",
       "confirmBeforeCreatingDailyNote": {
-        "label": "Confirm before creating a daily note",
-        "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
+        "label": "创建每日笔记之前确认",
+        "description": "单击日期链接时，创建尚不存在的每日笔记之前，请先请求确认。"
       },
       "dateLinkNoteSource": {
-        "label": "Date links open",
-        "description": "Where date links look for and create notes. Auto uses your only journal when you have no Daily Note calendar, and Daily Notes otherwise.",
+        "label": "链接打开日期",
+        "description": "日期链接在其中查找和创建注释。当您没有每日笔记日历时，自动使用您唯一的日记，否则每日笔记。",
         "options": {
-          "auto": "Auto",
-          "dailyNotes": "Daily Notes",
-          "journal": "Journal: {{journal}}",
-          "journalNotFound": "Journal: {{journal}} (not found in Journals)"
+          "auto": "自动",
+          "dailyNotes": "每日笔记",
+          "journal": "期刊：{{journal}}",
+          "journalNotFound": "期刊：{{journal}}（在期刊中找不到）"
         }
       }
     },
@@ -372,7 +372,7 @@
         "label": "默认提醒时间",
         "description": "事件前提醒分钟数（默认：10）"
       },
-      "summary": "{{minutes}} min before event"
+      "summary": "事件发生前 {{minutes}} 分钟"
     },
     "appearance": {
       "enableLivePreview": {
@@ -445,10 +445,10 @@
           "description": "是否在日历中显示周末（周六和周日）"
         },
         "visibleDays": {
-          "label": "Visible days",
-          "description": "Choose which days of the week appear on the calendar grid."
+          "label": "可见天数",
+          "description": "选择一周中的哪几天显示在日历网格上。"
         },
-        "minOneDayNotice": "At least one day of the week must remain visible."
+        "minOneDayNotice": "一周中至少一天必须保持可见。"
       },
       "dayMaxEvents": {
         "label": "每日最大事件数（月视图）",
@@ -642,73 +642,73 @@
             "target": "目标：10,000 个本地活动事件"
           },
           "nightOwl100": {
-            "title": "Midnight Dynamo",
-            "description": "Successfully perform 100 calendar operations during late-night hours (10 PM to 4 AM).",
-            "target": "Target: 100 late-night actions"
+            "title": "午夜发电机",
+            "description": "在深夜（晚上 10 点到凌晨 4 点）成功执行 100 次日历操作。",
+            "target": "目标：100 次深夜行动"
           },
           "earlyBird100": {
-            "title": "Dawn Ascendant",
-            "description": "Successfully perform 100 calendar operations during early-morning hours (5 AM to 8 AM).",
-            "target": "Target: 100 early-morning actions"
+            "title": "黎明上升",
+            "description": "在清晨（凌晨 5 点到 8 点）成功执行 100 次日历操作。",
+            "target": "目标：100 项清晨行动"
           },
           "weekendWarrior250": {
-            "title": "Sabbath Champion",
-            "description": "Perform 250 successful calendar operations on Saturdays and Sundays.",
-            "target": "Target: 250 weekend actions"
+            "title": "安息日冠军",
+            "description": "在周六和周日成功执行 250 次日历操作。",
+            "target": "目标：250 次周末行动"
           },
           "nlpWhisperer200": {
-            "title": "NLP Conjurer",
-            "description": "Create 200 events using FCR NLP quick-add commands.",
-            "target": "Target: 200 NLP creations"
+            "title": "NLP魔术师",
+            "description": "使用 FCR NLP 快速添加命令创建 200 个事件。",
+            "target": "目标：200 个 NLP 创作"
           },
           "superOrganizer10": {
-            "title": "Director General",
-            "description": "Maintain 10 or more active workspace configurations.",
-            "target": "Target: 10 workspaces"
+            "title": "总干事",
+            "description": "维护 10 个或更多活动工作区配置。",
+            "target": "目标：10 个工作空间"
           },
           "syncSpecialist8": {
-            "title": "Universal Connector",
-            "description": "Maintain 8 or more active remote calendars (Google/ICS/CalDAV).",
-            "target": "Target: 8 active remote calendars"
+            "title": "通用连接器",
+            "description": "维护 8 个或更多活动远程日历 (Google/ICS/CalDAV)。",
+            "target": "目标：8 个活动远程日历"
           },
           "createdTotal25000": {
-            "title": "Calendar Emperor",
-            "description": "Successfully create 25,000 events.",
-            "target": "Target: 25,000 created events"
+            "title": "历帝",
+            "description": "成功创建 25,000 个事件。",
+            "target": "目标：创建 25,000 个活动"
           },
           "createdTotal100000": {
-            "title": "Time Overlord",
-            "description": "Successfully create 100,000 events.",
-            "target": "Target: 100,000 created events"
+            "title": "时间霸主",
+            "description": "成功创建 100,000 个事件。",
+            "target": "目标：创建 100,000 个事件"
           },
           "habitualPlanner100": {
-            "title": "The Eternal Planner",
-            "description": "Perform calendar actions on 100 consecutive days.",
-            "target": "Target: 100-day action streak"
+            "title": "永恒的计划者",
+            "description": "连续 100 天执行日历操作。",
+            "target": "目标：100天连续行动"
           },
           "dedicated365": {
-            "title": "Chronicle Sovereign",
-            "description": "Maintain at least 1 year (365 days) between first and latest recorded action.",
-            "target": "Target: 365-day history span"
+            "title": "编年史君主",
+            "description": "首次记录的操作与最近记录的操作之间至少保持 1 年（365 天）。",
+            "target": "目标：365 天的历史跨度"
           },
           "totalOps250000": {
-            "title": "Operations Sovereign",
-            "description": "Reach 250,000 total successful operations (create/delete/update/move).",
-            "target": "Target: 250,000 successful operations"
+            "title": "运营主权",
+            "description": "成功操作总数达到 250,000 次（创建/删除/更新/移动）。",
+            "target": "目标：250,000 次成功运营"
           },
           "totalOps1000000": {
-            "title": "Time-Space Continuum",
-            "description": "Reach 1,000,000 total successful operations.",
-            "target": "Target: 1,000,000 successful operations"
+            "title": "时空连续体",
+            "description": "成功运营总数达到 1,000,000 次。",
+            "target": "目标：1,000,000 次成功操作"
           }
         },
-        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+        "statusSummary": "{{total}} 的 {{unlocked}} 已解锁"
       },
       "overlays": {
-        "title": "Event and header overlays"
+        "title": "事件和标题叠加"
       },
       "editorAndChrome": {
-        "title": "Editor and status bar"
+        "title": "编辑器和状态栏"
       }
     },
     "calendars": {
@@ -718,22 +718,22 @@
       "defaults": {
         "iCloud": "iCloud 日历",
         "new": "新建 {{type}} 日历",
-        "journals": "Journals"
+        "journals": "期刊"
       },
       "types": {
         "local": "完整笔记",
         "dailynote": "日记",
         "icloud": "iCloud",
-        "caldav": "CalDAV",
-        "ical": "ICS",
+        "caldav": "加州DAV",
+        "ical": "工业控制系统",
         "google": "Google 日历",
-        "tasks": "Obsidian Tasks",
-        "bases": "Obsidian Bases",
-        "tasknotes": "TaskNotes",
-        "outlook": "Outlook Calendar",
-        "holidays": "Holidays",
-        "journals": "Journals",
-        "caldavTasks": "CalDAV Tasks"
+        "tasks": "黑曜石任务",
+        "bases": "黑曜石基地",
+        "tasknotes": "任务注释",
+        "outlook": "展望日历",
+        "holidays": "假期",
+        "journals": "期刊",
+        "caldavTasks": "CalDAV 任务"
       },
       "fullNote": {
         "directory": {
@@ -745,11 +745,11 @@
           "description": "定义在此日历中创建新事件时使用的模板。支持：{{title}}, {{description}}, {{date}}, {{timeString}}, {{location}}, {{calendarName}}, {{url}}"
         },
         "taskCompletionStyle": {
-          "label": "Completion style",
-          "description": "Choose how completed tasks are marked in the frontmatter. ISO Date/Time string preserves completion time; Boolean writes true/false.",
+          "label": "完成风格",
+          "description": "选择如何在 frontmatter 中标记已完成的任务。 ISO 日期/时间字符串保留完成时间；布尔值表示真/假。",
           "options": {
-            "datetime": "ISO Date/Time String",
-            "boolean": "Boolean (true/false)"
+            "datetime": "ISO 日期/时间字符串",
+            "boolean": "布尔值（真/假）"
           }
         }
       },
@@ -757,8 +757,8 @@
         "heading": {
           "label": "标题",
           "description": "日记中存储事件的标题。",
-          "summary": "in daily notes",
-          "journalSummary": "in journal entries"
+          "summary": "在日常笔记中",
+          "journalSummary": "在日记条目中"
         },
         "format": {
           "label": "格式",
@@ -770,24 +770,24 @@
         },
         "provider": {
           "options": {
-            "dailyNotes": "Daily Notes / Periodic Notes",
-            "journals": "Journals"
+            "dailyNotes": "每日笔记/定期笔记",
+            "journals": "期刊"
           }
         },
         "journal": {
-          "label": "Day journal",
-          "description": "Select the Journals Day journal to use.",
-          "select": "Select a Day journal",
-          "unavailable": "Install and enable the Journals plugin to use this provider.",
+          "label": "日间日记",
+          "description": "选择要使用的 Journals Day 日志。",
+          "select": "选择日日记",
+          "unavailable": "安装并启用 Journals 插件以使用此提供程序。",
           "none": "Configure a Day journal in Journals before adding this calendar.",
-          "loading": "Loading Day journals from Journals…",
-          "unsupported": "Journals is enabled, but this version does not expose a supported integration API.",
-          "error": "Journals is enabled, but Full Calendar could not load its Day journals. Check the developer console for details."
+          "loading": "从期刊加载日期刊...",
+          "unsupported": "日记已启用，但此版本未公开受支持的集成 API。",
+          "error": "日记已启用，但完整日历无法加载其日日记。检查开发者控制台了解详细信息。"
         }
       },
       "ics": {
         "url": {
-          "label": "URL",
+          "label": "网址",
           "description": ".ics 文件的 URL"
         }
       },
@@ -808,28 +808,28 @@
         "importing": "正在导入...",
         "importFailed": "导入日历失败",
         "errors": {
-          "authentication": "CalDAV authentication failed (HTTP 401).",
-          "permissionDenied": "CalDAV permission denied (HTTP 403).",
-          "invalidCollection": "The URL is not a valid CalDAV calendar collection. Enter the direct collection URL.",
-          "conflict": "The remote CalDAV resource changed (HTTP {{status}}). Refresh and try again.",
-          "requestFailed": "CalDAV request failed (HTTP {{status}}): {{statusText}}"
+          "authentication": "CalDAV 身份验证失败 (HTTP 401)。",
+          "permissionDenied": "CalDAV 权限被拒绝 (HTTP 403)。",
+          "invalidCollection": "URL 不是有效的 CalDAV 日历集合。输入直接收集 URL。",
+          "conflict": "远程 CalDAV 资源已更改 (HTTP {{status}})。刷新并重试。",
+          "requestFailed": "CalDAV 请求失败（HTTP {{status}}）：{{statusText}}"
         },
         "serverUrl": {
-          "label": "Server URL or Domain",
-          "description": "Enter your CalDAV server URL or domain (e.g. caldav.fastmail.com or https://caldav.fastmail.com/)"
+          "label": "服务器 URL 或域",
+          "description": "输入您的 CalDAV 服务器 URL 或域（例如 caldav.fastmail.com 或 https://caldav.fastmail.com/)"
         },
-        "discoverButton": "Find Calendars & Tasks",
-        "discovering": "Discovering...",
-        "selectTitle": "Discovered Calendars & Task Lists",
-        "selectDescription": "Select the calendars and reminder lists you want to sync.",
-        "sectionCalendars": "Calendars (Events)",
-        "sectionTasks": "Task & Reminder Lists (VTODO)",
-        "noCollectionsFound": "No CalDAV collections found on this server. Check your credentials or enter a direct collection URL.",
-        "importSelected": "Import Selected ({{count}})",
-        "selectAll": "Select all",
-        "deselectAll": "Deselect all",
-        "backButton": "Back",
-        "advancedToggle": "Manual collection URL"
+        "discoverButton": "查找日历和任务",
+        "discovering": "发现...",
+        "selectTitle": "发现的日历和任务列表",
+        "selectDescription": "选择您要同步的日历和提醒列表。",
+        "sectionCalendars": "日历（活动）",
+        "sectionTasks": "任务和提醒列表 (VTODO)",
+        "noCollectionsFound": "在此服务器上找不到 CalDAV 集合。检查您的凭据或输入直接收集 URL。",
+        "importSelected": "导入所选内容 ({{count}})",
+        "selectAll": "选择全部",
+        "deselectAll": "取消全选",
+        "backButton": "返回",
+        "advancedToggle": "手动采集网址"
       },
       "tasks": {
         "zeroConfig": {
@@ -855,7 +855,7 @@
         "calendarName": {
           "label": "日历名称",
           "description": "此日历的显示名称",
-          "placeholder": "TaskNotes"
+          "placeholder": "任务注释"
         },
         "dispatchMode": {
           "label": "NLP 调度终点",
@@ -883,20 +883,20 @@
         "bases": "Bases 日历",
         "taskNotes": "TaskNotes 集成",
         "outlook": "Outlook 日历",
-        "journals": "Journals calendar",
-        "caldavTasks": "CalDAV Tasks",
-        "googleTasks": "Google Tasks",
-        "holidays": "Holidays calendar"
+        "journals": "期刊日历",
+        "caldavTasks": "CalDAV 任务",
+        "googleTasks": "谷歌任务",
+        "holidays": "假期日历"
       },
       "linkedNotes": {
         "title": "链接笔记设置",
         "description": "配置用于创建与远程日历事件相关联的本地 Obsidian 笔记的设置。",
         "learnMore": "链接笔记指南",
-        "configButton": "Configure linked note settings",
-        "statusFolder": "Folder: {{folder}}",
-        "statusStrategyDeadline": "Per-occurrence",
-        "statusStrategyName": "Per-series",
-        "statusPresetsCount": "{{count}} presets"
+        "configButton": "配置链接笔记设置",
+        "statusFolder": "文件夹：{{folder}}",
+        "statusStrategyDeadline": "每次出现",
+        "statusStrategyName": "每系列",
+        "statusPresetsCount": "{{count}} 预设"
       },
       "holidays": {
         "calendarName": {
@@ -940,36 +940,36 @@
         "adding": "正在添加..."
       },
       "caldavTasks": {
-        "title": "CalDAV Tasks",
-        "description": "Connect VTODO-compatible CalDAV task lists (e.g. Fastmail, Nextcloud).",
-        "backlogTitle": "CalDAV Tasks backlog",
-        "untitledTask": "Untitled task",
-        "importButton": "Add task list",
-        "importFailed": "Failed to add CalDAV task list",
+        "title": "CalDAV 任务",
+        "description": "连接与 VTODO 兼容的 CalDAV 任务列表（例如 Fastmail、Nextcloud）。",
+        "backlogTitle": "CalDAV 任务积压",
+        "untitledTask": "无标题任务",
+        "importButton": "添加任务列表",
+        "importFailed": "无法添加 CalDAV 任务列表",
         "errors": {
-          "importFailedDetails": "Failed to add CalDAV task list: {{message}}",
-          "invalidCollection": "The URL is not a valid CalDAV task collection. Enter the direct task-list collection URL.",
-          "noVtodoCapability": "This CalDAV collection does not advertise VTODO support. Choose a task or reminder collection.",
-          "skippedMalformed": "Skipped {{count}} malformed CalDAV task resource(s).",
-          "recurringCreation": "Creating recurring CalDAV tasks is not yet supported.",
-          "unsupportedType": "This CalDAV VTODO event type is not supported.",
-          "missingUid": "Cannot update a CalDAV task without a UID.",
-          "completionUpdate": "Failed to update CalDAV task completion.",
-          "recurringInstance": "Editing individual recurring CalDAV task instances is not yet supported.",
-          "vtodoNotFound": "CalDAV task {{uid}} was not found in its resource.",
-          "malformedMissingCalendar": "Malformed iCalendar data: missing VCALENDAR.",
-          "malformedData": "Malformed iCalendar data: {{message}}"
+          "importFailedDetails": "无法添加 CalDAV 任务列表：{{message}}",
+          "invalidCollection": "URL 不是有效的 CalDAV 任务集合。输入直接任务列表集合 URL。",
+          "noVtodoCapability": "此 CalDAV 集合不宣传 VTODO 支持。选择任务或提醒集合。",
+          "skippedMalformed": "跳过 {{count}} 格式错误的 CalDAV 任务资源。",
+          "recurringCreation": "尚不支持创建重复 CalDAV 任务。",
+          "unsupportedType": "不支持此 CalDAV VTODO 事件类型。",
+          "missingUid": "无法更新没有 UID 的 CalDAV 任务。",
+          "completionUpdate": "无法更新 CalDAV 任务完成情况。",
+          "recurringInstance": "尚不支持编辑单个重复 CalDAV 任务实例。",
+          "vtodoNotFound": "在其资源中找不到 CalDAV 任务 {{uid}}。",
+          "malformedMissingCalendar": "iCalendar 数据格式错误：缺少 VCALENDAR。",
+          "malformedData": "iCalendar 数据格式错误：{{message}}"
         }
       },
       "defaultCalendar": {
-        "label": "Default calendar for new events",
-        "description": "Calendar pre-selected when you create an event. Workspaces can override this.",
-        "firstAvailable": "First available calendar"
+        "label": "新活动的默认日历",
+        "description": "创建事件时预先选择的日历。工作区可以覆盖它。",
+        "firstAvailable": "第一个可用的日历"
       },
-      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar",
-      "removeCalendar": "Remove calendar",
-      "colorPicker": "Calendar color"
+      "addCalendarDesc": "选择提供商类型并单击 + 添加日历源。",
+      "defaultSectionTitle": "默认日历",
+      "removeCalendar": "删除日历",
+      "colorPicker": "日历颜色"
     },
     "categorization": {
       "title": "高级分类与时间线",
@@ -1005,8 +1005,8 @@
     },
     "quickStart": {
       "description": "要开始，请使用 \"Manage calendars\" 部分中的 \"+\" 按钮添加日历来源。",
-      "title": "Quick start",
-      "addCalendarButton": "Add calendar"
+      "title": "快速启动",
+      "addCalendarButton": "添加日历"
     },
     "viewOptions": {
       "day": "日",
@@ -1094,7 +1094,7 @@
       "backlogQuery": {
         "label": "待办列表查询",
         "description": "仅将此 Tasks 查询应用于 Full Calendar 待办列表。任务必须匹配每个受支持的行才会显示。",
-        "placeholder": "path does not include Templates\nfolder includes Projects\ntags do not include someday"
+        "placeholder": "路径不包含模板\n文件夹包含项目\n标签不包含某天"
       },
       "calendarDisplayDateTarget": {
         "label": "日历显示日期字段",
@@ -1105,12 +1105,12 @@
         "description": "将任务从待办列表拖放到日历后立即打开 Obsidian Tasks 编辑弹窗。"
       },
       "taskDisplayFormat": {
-        "label": "Task time format",
-        "description": "Choose how Full Calendar writes time into Tasks lines.",
-        "standard": "Standard format",
-        "dayPlanner": "Day Planner Format"
+        "label": "任务时间格式",
+        "description": "选择完整日历如何将时间写入任务行。",
+        "standard": "标准格式",
+        "dayPlanner": "日程安排格式"
       },
-      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
+      "descriptionMissingSource": "黑曜石任务集成可用。在日历中添加 Obsidian Tasks 日历源以对其进行配置。"
     },
     "tasknotesIntegration": {
       "title": "TaskNotes 集成",
@@ -1142,7 +1142,7 @@
       "raiseIssue": "🐛 反馈问题"
     },
     "fcrReminder": {
-      "title": "FCR Reminder Companion",
+      "title": "FCR提醒伴侣",
       "description": "将即将到来的日历事件与持久运行的 FCR Reminder 后台守护程序同步，即使 Obsidian 完全关闭也能接收本地系统级别的弹出通知。",
       "learnMore": "FCR 提醒指南",
       "enable": {
@@ -1158,87 +1158,87 @@
         "title": "⚠️ Companion 应用已离线",
         "message": "FCR Reminder 未运行。请启动 companion 应用以启用本地离线通知。"
       },
-      "configButton": "Configure reminder companion settings",
-      "managerNotInitialized": "FCR reminder companion manager is not initialized."
+      "configButton": "配置提醒伴侣设置",
+      "managerNotInitialized": "FCR提醒同伴管理器未初始化。"
     },
     "taskBacklog": {
-      "addUnscheduledTask": "Add unscheduled task",
-      "sourceLabel": "Task backlog source",
-      "placeholder": "Task title...",
-      "newTitleLabel": "New task name",
-      "addBtnLabel": "Add task",
+      "addUnscheduledTask": "添加计划外任务",
+      "sourceLabel": "任务积压来源",
+      "placeholder": "任务标题...",
+      "newTitleLabel": "新任务名称",
+      "addBtnLabel": "添加任务",
       "helpText": "在选定的提供商中创建未计划的任务。 ",
       "learnMore": "任务待办列表指南",
-      "title": "Task backlog",
-      "missingDateLabel": "Missing date",
-      "searchPlaceholder": "Filter by task title, source, or location",
-      "searchAriaLabel": "Filter task backlog by task title, source, or location",
-      "clearSearchAriaLabel": "Clear backlog search",
-      "showAdvancedFiltersAriaLabel": "Show advanced filters",
-      "hideAdvancedFiltersAriaLabel": "Hide advanced filters",
-      "countFiltered": "{{shown}} of {{total}} unscheduled tasks",
-      "countUnscheduledSingular": "{{count}} unscheduled task",
-      "countUnscheduledPlural": "{{count}} unscheduled tasks",
-      "noProvidersTitle": "No task backlog providers configured.",
-      "noProvidersHelp": "Add a Tasks or CalDAV calendar source to use the backlog view.",
-      "emptyNoMatchesTitle": "No tasks matched \"{{query}}\".",
-      "emptyNoMatchesHelp": "Try fewer keywords or search by part of the task title, source, or location.",
-      "emptyUnscheduledTitle": "No unscheduled tasks.",
-      "emptyUnscheduledHelp": "Tasks missing their scheduling date will appear here.",
-      "openNoteAriaLabel": "Open note for {{title}}",
-      "paginationPrevious": "Previous",
-      "paginationNext": "Next",
-      "paginationPage": "Page {{current}} of {{total}}",
-      "loadMore": "Load more ({{count}})"
+      "title": "任务积压",
+      "missingDateLabel": "缺少日期",
+      "searchPlaceholder": "按任务标题、来源或位置过滤",
+      "searchAriaLabel": "按任务标题、来源或位置过滤任务积压",
+      "clearSearchAriaLabel": "清除积压搜索",
+      "showAdvancedFiltersAriaLabel": "显示高级过滤器",
+      "hideAdvancedFiltersAriaLabel": "隐藏高级过滤器",
+      "countFiltered": "{{total}} 个计划外任务的 {{shown}}",
+      "countUnscheduledSingular": "{{count}} 计划外任务",
+      "countUnscheduledPlural": "{{count}} 计划外任务",
+      "noProvidersTitle": "未配置任务积压提供程序。",
+      "noProvidersHelp": "添加任务或 CalDAV 日历源以使用待办事项视图。",
+      "emptyNoMatchesTitle": "没有与“{{query}}”匹配的任务。",
+      "emptyNoMatchesHelp": "尝试减少关键字或按任务标题、来源或位置的一部分进行搜索。",
+      "emptyUnscheduledTitle": "没有计划外的任务。",
+      "emptyUnscheduledHelp": "错过安排日期的任务将显示在此处。",
+      "openNoteAriaLabel": "打开 {{title}} 的注释",
+      "paginationPrevious": "上一页",
+      "paginationNext": "下一步",
+      "paginationPage": "{{total}} 的第 {{current}} 页",
+      "loadMore": "加载更多 ({{count}})"
     },
     "weather": {
-      "label": "Weather forecast",
-      "description": "Configure weather geocoding and display settings to show forecasts in your calendar views.",
-      "configTooltip": "Configure Weather Settings",
+      "label": "天气预报",
+      "description": "配置天气地理编码和显示设置以在日历视图中显示天气预报。",
+      "configTooltip": "配置天气设置",
       "status": {
-        "hidden": "Weather forecast is hidden.",
-        "enabled": "Enabled: {{mode}} (Lat {{latitude}}, Lng {{longitude}})",
-        "noLocation": "Enabled: No location set.",
-        "cityFallback": "City"
+        "hidden": "天气预报已隐藏。",
+        "enabled": "启用：{{mode}}（纬度 {{latitude}}、经度 {{longitude}}）",
+        "noLocation": "已启用：未设置位置。",
+        "cityFallback": "城市"
       },
       "modal": {
-        "title": "Weather Integration Settings",
+        "title": "天气集成设置",
         "hideToggle": {
-          "label": "Hide weather forecast in calendar UI",
-          "description": "Turn this on to completely hide weather forecasts from daily, weekly, and monthly calendar views."
+          "label": "在日历 UI 中隐藏天气预报",
+          "description": "启用此功能可在每日、每周和每月日历视图中完全隐藏天气预报。"
         },
         "inputMode": {
-          "label": "Location input mode",
-          "description": "Choose whether to enter a city/region name (resolved via Open-Meteo) or specify exact coordinates directly.",
-          "city": "City / Region name",
-          "coords": "Coordinates (Latitude / Longitude)"
+          "label": "位置输入方式",
+          "description": "选择是否输入城市/地区名称（通过 Open-Meteo 解析）或直接指定精确坐标。",
+          "city": "城市/地区名称",
+          "coords": "坐标（纬度/经度）"
         },
         "latitude": {
-          "label": "Latitude",
-          "description": "Specify the exact latitude of your location (e.g. 50.0880).",
-          "placeholder": "E.g. 50.0880"
+          "label": "纬度",
+          "description": "指定您所在位置的确切纬度（例如 50.0880）。",
+          "placeholder": "例如。 50.0880"
         },
         "longitude": {
-          "label": "Longitude",
-          "description": "Specify the exact longitude of your location (e.g. 14.4208).",
-          "placeholder": "E.g. 14.4208"
+          "label": "经度",
+          "description": "指定您所在位置的确切经度（例如 14.4208）。",
+          "placeholder": "例如。 14.4208"
         },
         "city": {
-          "label": "Weather city / region",
-          "description": "Enter your city or region name (e.g. Prague) to get weather forecasts in your calendar views.",
-          "placeholder": "E.g. Prague",
+          "label": "天气城市/地区",
+          "description": "输入您的城市或地区名称（例如布拉格）即可在日历视图中获取天气预报。",
+          "placeholder": "例如。布拉格",
           "status": {
-            "resolved": "Resolved: Lat {{latitude}}, Lng {{longitude}}",
-            "unresolved": "Could not resolve coordinates.",
-            "empty": "No location set.",
-            "resolving": "Resolving location..."
+            "resolved": "已解决：纬度 {{latitude}}、经度 {{longitude}}",
+            "unresolved": "无法解析坐标。",
+            "empty": "没有设置位置。",
+            "resolving": "正在解析位置..."
           }
         },
         "unit": {
-          "label": "Temperature unit",
-          "description": "Choose whether to display temperatures in Celsius or Fahrenheit.",
-          "celsius": "Celsius (°C)",
-          "fahrenheit": "Fahrenheit (°F)"
+          "label": "温度单位",
+          "description": "选择是否以摄氏度或华氏度显示温度。",
+          "celsius": "摄氏度 (°C)",
+          "fahrenheit": "华氏度 (°F)"
         }
       },
       "detailModal": {
@@ -1248,99 +1248,99 @@
         "noHourly": "暂无每小时预报数据。"
       },
       "conditions": {
-        "unknown": "Unknown",
-        "clearSky": "Clear sky",
-        "mainlyClear": "Mainly clear",
-        "partlyCloudy": "Partly cloudy",
-        "overcast": "Overcast",
-        "fog": "Fog",
-        "depositingRimeFog": "Depositing rime fog",
-        "lightDrizzle": "Light drizzle",
-        "moderateDrizzle": "Moderate drizzle",
-        "denseDrizzle": "Dense drizzle",
-        "lightFreezingDrizzle": "Light freezing drizzle",
-        "denseFreezingDrizzle": "Dense freezing drizzle",
-        "slightRain": "Slight rain",
-        "moderateRain": "Moderate rain",
-        "heavyRain": "Heavy rain",
-        "lightFreezingRain": "Light freezing rain",
-        "heavyFreezingRain": "Heavy freezing rain",
-        "slightSnowFall": "Slight snow fall",
-        "moderateSnowFall": "Moderate snow fall",
-        "heavySnowFall": "Heavy snow fall",
-        "snowGrains": "Snow grains",
-        "slightRainShowers": "Slight rain showers",
-        "moderateRainShowers": "Moderate rain showers",
-        "violentRainShowers": "Violent rain showers",
-        "slightSnowShowers": "Slight snow showers",
-        "heavySnowShowers": "Heavy snow showers",
-        "thunderstorm": "Thunderstorm",
-        "thunderstormWithSlightHail": "Thunderstorm with slight hail",
-        "thunderstormWithHeavyHail": "Thunderstorm with heavy hail"
+        "unknown": "未知",
+        "clearSky": "晴朗的天空",
+        "mainlyClear": "主要是明确",
+        "partlyCloudy": "晴间多云",
+        "overcast": "阴",
+        "fog": "雾",
+        "depositingRimeFog": "沉积雾凇",
+        "lightDrizzle": "小雨",
+        "moderateDrizzle": "中毛毛雨",
+        "denseDrizzle": "细雨",
+        "lightFreezingDrizzle": "小冰雨",
+        "denseFreezingDrizzle": "浓密的冻毛毛雨",
+        "slightRain": "小雨",
+        "moderateRain": "中雨",
+        "heavyRain": "大雨",
+        "lightFreezingRain": "小冻雨",
+        "heavyFreezingRain": "大冻雨",
+        "slightSnowFall": "小雪飘落",
+        "moderateSnowFall": "中雪",
+        "heavySnowFall": "大雪纷飞",
+        "snowGrains": "雪粒",
+        "slightRainShowers": "小阵雨",
+        "moderateRainShowers": "中度阵雨",
+        "violentRainShowers": "猛烈阵雨",
+        "slightSnowShowers": "小阵雪",
+        "heavySnowShowers": "大阵雪",
+        "thunderstorm": "雷雨",
+        "thunderstormWithSlightHail": "雷阵雨伴有小冰雹",
+        "thunderstormWithHeavyHail": "雷暴伴有大冰雹"
       }
     },
     "credentials": {
       "legacyToggle": {
-        "name": "Store credentials in plaintext (sync compatibility)",
-        "desc": "Enable this if you sync your Obsidian vault across devices and want to avoid logging in again on every device. Keep disabled for maximum local security (uses OS keychain)."
+        "name": "以明文形式存储凭据（同步兼容性）",
+        "desc": "如果您跨设备同步 Obsidian 保管库并希望避免在每台设备上再次登录，请启用此功能。保持禁用以获得最大的本地安全性（使用操作系统钥匙串）。"
       },
-      "keychainMissing": "Keychain credentials missing on this device"
+      "keychainMissing": "此设备上缺少钥匙串凭据"
     },
     "breakTimer": {
       "enable": {
-        "label": "Enable break timer",
-        "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
+        "label": "启用休息定时器",
+        "description": "通过全屏覆盖和桌面通知定期提醒自己休息一下。"
       },
       "interval": {
-        "label": "Break interval (minutes)",
-        "description": "How long to wait before reminding you to take a break."
+        "label": "休息时间（分钟）",
+        "description": "等多久才会提醒您休息一下。"
       },
       "idleThreshold": {
-        "label": "Idle reset threshold (minutes)",
-        "description": "If you are inactive for this long, the break timer resets (no immediate break when you return)."
+        "label": "空闲重置阈值（分钟）",
+        "description": "如果您长时间不活动，休息计时器将重置（您返回时不会立即休息）。"
       },
       "duration": {
-        "label": "Break duration (seconds)",
-        "description": "How long the break overlay stays on screen."
+        "label": "休息时间（秒）",
+        "description": "中断叠加在屏幕上停留多长时间。"
       },
-      "summary": "Every {{interval}}m · {{duration}}s break"
+      "summary": "每 {{interval}}m · {{duration}} 秒休息"
     },
     "search": {
-      "ariaLabel": "Search settings",
-      "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\".",
-      "resultsCountOne": "1 matching setting",
-      "resultsCount": "{{count}} matching settings"
+      "ariaLabel": "搜索设置",
+      "placeholder": "搜索设置...",
+      "clearAriaLabel": "清除搜索",
+      "noMatches": "没有与“{{query}}”匹配的设置。",
+      "resultsCountOne": "1 匹配设置",
+      "resultsCount": "{{count}}匹配设置"
     },
     "common": {
-      "off": "Off",
-      "expandSubsettings": "Show sub-settings",
-      "collapseSubsettings": "Hide sub-settings"
+      "off": "关闭",
+      "expandSubsettings": "显示子设置",
+      "collapseSubsettings": "隐藏子设置"
     },
     "integrations": {
       "sections": {
-        "cloudAccounts": "Cloud accounts",
-        "aiAndPlugins": "LLM and Obsidian plugins",
-        "companionAndSharing": "Companion apps and sharing",
-        "developerAndSecurity": "Developer API and security"
+        "cloudAccounts": "云账户",
+        "aiAndPlugins": "LLM 和 Obsidian 插件",
+        "companionAndSharing": "配套应用程序和共享",
+        "developerAndSecurity": "开发者 API 和安全性"
       },
       "status": {
-        "notConnected": "Not connected",
-        "accountsConnected": "{{count}} account(s) connected",
-        "missingTokenWarning": "Token missing on this device",
-        "configured": "Configured",
-        "addSourceFirst": "Add a calendar source first"
+        "notConnected": "未连接",
+        "accountsConnected": "连接的 {{count}} 帐户",
+        "missingTokenWarning": "此设备上缺少令牌",
+        "configured": "已配置",
+        "addSourceFirst": "首先添加日历源"
       }
     },
     "weekdaysShort": {
-      "sun": "Sun",
-      "mon": "Mon",
-      "tue": "Tue",
-      "wed": "Wed",
-      "thu": "Thu",
-      "fri": "Fri",
-      "sat": "Sat"
+      "sun": "太阳",
+      "mon": "周一",
+      "tue": "星期二",
+      "wed": "周三",
+      "thu": "星期四",
+      "fri": "周五",
+      "sat": "星期六"
     }
   },
   "modals": {
@@ -1369,8 +1369,8 @@
         "openNote": "打开笔记",
         "delete": "删除",
         "save": "保存事件",
-        "openLocationUrl": "Open location in browser",
-        "joinMeeting": "Join video call"
+        "openLocationUrl": "在浏览器中打开位置",
+        "joinMeeting": "加入视频通话"
       },
       "errors": {
         "createNoCalendars": "无法创建事件：没有可写的日历。",
@@ -1386,7 +1386,7 @@
       "confirmations": {
         "editParentTitle": "编辑父事件？",
         "editParentMessage": "此属性继承自父重复事件。是否要打开父事件进行修改？",
-        "editParentConfirm": "Yes, open parent"
+        "editParentConfirm": "是的，开放式家长"
       },
       "misc": {
         "unknownCalendar": "未知日历"
@@ -1432,21 +1432,21 @@
             "6h": "6 小时",
             "12h": "12 小时",
             "24h": "24 小时",
-            "0m": "At time of event",
-            "5m": "5 minutes",
-            "10m": "10 minutes",
-            "15m": "15 minutes",
-            "2h": "2 hours",
-            "1w": "1 week"
+            "0m": "活动举行时",
+            "5m": "5 分钟",
+            "10m": "10 分钟",
+            "15m": "15 分钟",
+            "2h": "2小时",
+            "1w": "1周"
           },
-          "obsidianLabel": "Obsidian",
-          "providerLabel": "Calendar provider",
-          "placeholder": "Minutes before (e.g. 15)",
-          "unitMinutes": "min",
-          "clear": "Clear reminder",
-          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
-          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
-          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
+          "obsidianLabel": "黑曜石",
+          "providerLabel": "日历提供商",
+          "placeholder": "分钟前（例如 15 分钟）",
+          "unitMinutes": "分钟",
+          "clear": "清晰提醒",
+          "obsidianTooltip": "Obsidian 内的应用内提醒（开始前 0–1440 分钟）",
+          "providerTooltip": "与提供商同步的本机日历提醒（开始前几分钟）",
+          "maxMinutesError": "黑曜石提醒时间必须介于 0 到 {{max}} 分钟之间。"
         },
         "repeats": {
           "label": "重复",
@@ -1487,14 +1487,14 @@
           "placeholder": "添加描述..."
         },
         "attendees": {
-          "label": "Attendees ({{count}})",
-          "showMore": "+{{count}} more",
-          "showLess": "Show less",
+          "label": "与会者 ({{count}})",
+          "showMore": "+{{count}}更多",
+          "showLess": "显示较少",
           "status": {
-            "accepted": "Accepted",
-            "declined": "Declined",
-            "tentative": "Tentative",
-            "needsAction": "Awaiting response"
+            "accepted": "已接受",
+            "declined": "拒绝",
+            "tentative": "暂定",
+            "needsAction": "等待回复"
           }
         }
       },
@@ -1506,7 +1506,7 @@
         "recurringTaskCompletion": "重复任务的完成状态可以在日历视图中切换单个实例。",
         "dailyNoteRecurring": "日记不支持重复事件。请改用 \"Full Note\" 日历。",
         "inheritedProperty": "此属性是继承的。点击编辑父重复事件。",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "caldavTaskRecurrence": "保留现有 VTODO 重复任务，但尚不支持创建或更改重复 CalDAV 任务。",
         "endDate": "此事件的结束日期（单日事件默认与开始日期相同）。",
         "recurringEndDate": "每次重复事件的结束日期（如需结束整个重复系列，请使用“高级选项”中的“结束重复”）。"
       }
@@ -1543,8 +1543,8 @@
         "categoryFilters": "分类过滤器",
         "appearanceOverrides": "外观覆盖",
         "viewClipping": "视图裁剪和时间范围",
-        "advancedBases": "Advanced Bases Filtering",
-        "titleFilters": "Title Filters"
+        "advancedBases": "高级碱基过滤",
+        "titleFilters": "标题过滤器"
       },
       "fields": {
         "name": {
@@ -1564,7 +1564,7 @@
           "label": "默认日期（可选）",
           "description": "激活工作区时跳转的日期（例如：\"today\"、\"2024-01-01\"）",
           "placeholder": "today, next-week, 2024-01-01",
-          "resetTooltip": "Reset to Today"
+          "resetTooltip": "重置为今天"
         },
         "visibleCalendars": {
           "label": "可见日历",
@@ -1662,14 +1662,14 @@
           }
         },
         "basisQueryPath": {
-          "label": "Bases query file path",
-          "description": "Optional path to a .base file containing filter rules to apply on top of this workspace (e.g., queries/work.base)"
+          "label": "基础查询文件路径",
+          "description": ".base 文件的可选路径，其中包含要应用于此工作区顶部的过滤规则（例如，querys/work.base）"
         },
         "defaultCalendar": {
-          "label": "Default calendar for new events",
-          "description": "Calendar pre-selected when creating an event in this workspace",
+          "label": "新活动的默认日历",
+          "description": "在此工作区中创建事件时预先选择的日历",
           "options": {
-            "useDefault": "Use global default"
+            "useDefault": "使用全局默认值"
           }
         },
         "multiWeekCount": {
@@ -1694,17 +1694,17 @@
         },
         "spanResetTooltip": "清除滚动跨度覆盖",
         "titleFilterMode": {
-          "label": "Title filter mode",
-          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "label": "标题过滤模式",
+          "description": "选择是隐藏还是仅显示与以下标题模式匹配的事件。",
           "options": {
-            "hide": "Hide matching titles",
-            "showOnly": "Show only matching titles"
+            "hide": "隐藏匹配的标题",
+            "showOnly": "仅显示匹配的标题"
           }
         },
         "titlePatterns": {
-          "label": "Title patterns",
-          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
-          "placeholder": "Office\n*Standup*"
+          "label": "标题模式",
+          "description": "每行一个图案。纯文本完全匹配标题（不区分大小写）；使用 * 表示通配符，或使用 /pattern/i 表示正则表达式。",
+          "placeholder": "办公室\n*站立*"
         }
       },
       "calendarTypes": {
@@ -1713,14 +1713,14 @@
         "ics": "ICS：",
         "caldav": "CalDAV：",
         "google": "Google：",
-        "outlook": "Outlook:"
+        "outlook": "展望："
       },
       "buttons": {
         "save": "保存",
         "create": "创建",
         "cancel": "取消"
       },
-      "baseFilePlaceholder": "e.g., queries/work.base"
+      "baseFilePlaceholder": "例如，查询/work.base"
     },
     "bulkCategorize": {
       "title": "选择批量更新方法",
@@ -1745,7 +1745,7 @@
     },
     "activityWatchSetup": {
       "saved": "Activitywatch 配置已保存",
-      "apiUrl": "API URL",
+      "apiUrl": "API网址",
       "targetCalendar": "目标日历",
       "unselected": "未选择",
       "strategy": {
@@ -1788,39 +1788,39 @@
       }
     },
     "rescheduleRecurring": {
-      "title": "Reschedule Recurring Event",
-      "description": "This is a recurring event. Choose whether to reschedule only this occurrence or the entire recurring sequence.",
+      "title": "重新安排重复事件",
+      "description": "这是一个反复发生的事件。选择是仅重新安排此事件还是整个重复序列。",
       "rescheduleInstance": {
-        "name": "Reschedule only this instance",
-        "description": "Move only the instance on {{date}}. The rest of the sequence will keep its current schedule.",
-        "descriptionNoDate": "Move only this instance. The rest of the sequence will keep its current schedule.",
-        "button": "Move This Instance"
+        "name": "仅重新安排此实例",
+        "description": "仅移动 {{date}} 上的实例。序列的其余部分将保持当前的时间表。",
+        "descriptionNoDate": "仅移动此实例。序列的其余部分将保持当前的时间表。",
+        "button": "移动该实例"
       },
       "rescheduleSequence": {
-        "name": "Reschedule entire sequence",
-        "description": "Update the recurring event itself so every occurrence follows the new schedule.",
-        "button": "Move Sequence"
+        "name": "重新安排整个序列",
+        "description": "更新重复事件本身，以便每次发生都遵循新的时间表。",
+        "button": "移动顺序"
       },
-      "cancel": "Cancel"
+      "cancel": "取消"
     },
     "linkedNotePreset": {
-      "title": "Select a Template Preset",
-      "description": "Choose a template to use for creating this linked note:",
-      "cancel": "Cancel"
+      "title": "选择模板预设",
+      "description": "选择用于创建此链接笔记的模板：",
+      "cancel": "取消"
     },
     "deprecation": {
-      "title": "Deprecated calendar providers in use",
-      "intro": "The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:",
-      "providerItem": "({{typeName}} provider) — {{message}}",
-      "footer": "Please visit the plugin settings to migrate or remove these calendar sources."
+      "title": "已弃用的日历提供程序",
+      "intro": "您设置中的以下日历源使用已弃用的提供程序，这些提供程序将在插件的未来版本中删除。请更新您的设置以避免失去对这些活动的访问权限：",
+      "providerItem": "({{typeName}} 提供商) — {{message}}",
+      "footer": "请访问插件设置以迁移或删除这些日历源。"
     },
     "newDailyNote": {
-      "title": "New Daily Note",
-      "createButton": "Create",
-      "cancelButton": "Never mind",
-      "dailyNotesMessage": "Daily Notes will create {{path}}, which does not exist yet. Create it?",
-      "journalsTitle": "New journal entry",
-      "journalsMessage": "The Journals journal \"{{journal}}\" has no entry for {{date}} yet. Create it?"
+      "title": "新每日笔记",
+      "createButton": "创建",
+      "cancelButton": "没关系",
+      "dailyNotesMessage": "每日笔记将创建尚不存在的{{path}}。创建它？",
+      "journalsTitle": "新日记条目",
+      "journalsMessage": "期刊期刊“{{journal}}”尚无{{date}}条目。创建它？"
     }
   },
   "google": {
@@ -1832,17 +1832,17 @@
       "stateMismatch": "Google 认证失败。状态不匹配。",
       "success": "成功连接 Google 账户！",
       "failed": "连接 Google 账户失败。请检查开发者控制台获取详情。",
-      "copyModalTitle": "Google Authorization Link",
-      "copyModalDesc": "Please copy the link below, paste it into your browser of choice, complete the authorization, and then return to Obsidian.",
-      "copyModalCopyButton": "Copy Link",
-      "copyModalCopiedButton": "Copied!",
-      "copyModalCloseButton": "Close",
-      "waitingModalTitle": "Waiting for Authentication",
-      "waitingModalDesc": "Obsidian is waiting for you to complete the authentication in your browser. Once completed, this window will close automatically.",
-      "waitingModalCancel": "Cancel",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "copyModalTitle": "谷歌授权链接",
+      "copyModalDesc": "请复制下面的链接，将其粘贴到您选择的浏览器中，完成授权，然后返回黑曜石。",
+      "copyModalCopyButton": "复制链接",
+      "copyModalCopiedButton": "复制了！",
+      "copyModalCloseButton": "关闭",
+      "waitingModalTitle": "等待认证",
+      "waitingModalDesc": "Obsidian 正在等待您在浏览器中完成身份验证。完成后，该窗口将自动关闭。",
+      "waitingModalCancel": "取消",
+      "emailMismatch": "帐户不匹配：预期为 {{expected}}，但身份验证为 {{received}}。",
+      "upgradeRequired": "Google 日历同步需要较新版本的 Full Calendar Remastered。请在“设置”→“社区插件”中更新插件。",
+      "repeatedRefreshFailure": "Google 日历多次刷新身份验证失败。请检查插件更新或检查我们的 GitHub 问题以了解任何中断更新。"
     },
     "title": "Google 账户",
     "customCredentials": {
@@ -1868,9 +1868,9 @@
       "backToAccounts": "返回账户",
       "addCalendars": "添加 {{count}} 个日历",
       "addCalendarsPlural": "添加 {{count}} 个日历",
-      "selectTaskLists": "Select task lists",
-      "addTaskList": "Add Google Task List",
-      "reconnect": "Reconnect"
+      "selectTaskLists": "选择任务列表",
+      "addTaskList": "添加Google任务列表",
+      "reconnect": "重新连接"
     },
     "selectAccount": {
       "title": "连接 Google 账户"
@@ -1882,27 +1882,27 @@
     },
     "loading": "加载中...",
     "selectTasks": {
-      "title": "Select Google Task Lists for {{email}}",
-      "noTaskLists": "No remaining task lists found on this account.",
-      "description": "Select the Google Task lists you want to add."
+      "title": "选择 {{email}} 的 Google 任务列表",
+      "noTaskLists": "在此帐户中找不到剩余的任务列表。",
+      "description": "选择您要添加的 Google 任务列表。"
     },
     "errors": {
-      "tokenRefreshFailed": "Failed to refresh token for {{email}}. Please try connecting the account again.",
-      "fetchTaskListsFailed": "Failed to fetch task lists for {{email}}. {{message}}"
+      "tokenRefreshFailed": "无法刷新 {{email}} 的令牌。请尝试重新连接帐户。",
+      "fetchTaskListsFailed": "无法获取 {{email}} 的任务列表。 {{message}}"
     },
     "copyPasteAuth": {
       "enable": {
-        "label": "Copy-paste authorization",
-        "description": "Show a popup with the authorization URL to manually copy and paste into a browser of your choice, instead of automatically opening the system default browser."
+        "label": "复制粘贴授权",
+        "description": "显示带有授权 URL 的弹出窗口，以手动复制并粘贴到您选择的浏览器中，而不是自动打开系统默认浏览器。"
       }
     },
-    "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials",
+    "description": "管理 Google 帐户、身份验证和自定义 Google Cloud 凭据。",
+    "configTooltip": "配置 Google 帐户和凭据",
     "settings": {
       "useEventColors": {
-        "label": "Event colors",
-        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
-        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+        "label": "活动颜色",
+        "tooltip": "使用每个事件的 Google 日历颜色和自定义标签（覆盖此日历的类别和源颜色）。",
+        "fallbackColorTooltip": "没有每个事件 Google 颜色的事件的后备日历颜色"
       }
     }
   },
@@ -1932,11 +1932,11 @@
         "goToNote": "转到笔记",
         "delete": "删除",
         "noActions": "远程事件没有可用操作",
-        "openLocationUrl": "Open location in browser",
-        "joinMeeting": "Join video call"
+        "openLocationUrl": "在浏览器中打开位置",
+        "joinMeeting": "加入视频通话"
       },
-      "syncingEvents": "Syncing calendar events...",
-      "unableToRender": "Unable to render calendar view"
+      "syncingEvents": "正在同步日历事件...",
+      "unableToRender": "无法渲染日历视图"
     },
     "buttons": {
       "addCalendar": "添加日历"
@@ -1950,46 +1950,46 @@
       "viewDay": "日视图"
     },
     "weather": {
-      "notConfigured": "Weather is not configured. Click here to configure weather location.",
-      "loadDayFailed": "Failed to load weather forecast for {{date}}.",
-      "loadWeekFailed": "Failed to load weekly forecast.",
-      "configure": "Configure",
-      "setLocation": "Set weather location",
-      "setup": "Setup",
-      "clickToConfigure": "Click to configure",
-      "precipitationProbability": "Precipitation probability: {{percent}}%"
+      "notConfigured": "天气未配置。单击此处配置天气位置。",
+      "loadDayFailed": "无法加载 {{date}} 的天气预报。",
+      "loadWeekFailed": "无法加载每周天气预报。",
+      "configure": "配置",
+      "setLocation": "设置天气位置",
+      "setup": "设置",
+      "clickToConfigure": "点击配置",
+      "precipitationProbability": "降水概率：{{percent}}%"
     },
     "codeblock": {
-      "parseConfigFailed": "Full Calendar: Failed to parse configuration.\n{{error}}",
-      "invalidItemConfig": "Full Calendar: Invalid item configuration (expected object, got {{type}})",
-      "unknownWidgetType": "Unknown widget type: {{type}}",
-      "renderingFailed": "Rendering failed: {{error}}"
+      "parseConfigFailed": "完整日历：无法解析配置。\n{{error}}",
+      "invalidItemConfig": "完整日历：项目配置无效（预期对象，得到 {{type}}）",
+      "unknownWidgetType": "未知的小部件类型：{{type}}",
+      "renderingFailed": "渲染失败：{{error}}"
     },
     "sidebar": {
-      "expandCockpit": "Expand cockpit",
-      "cockpit": "Cockpit",
-      "collapseAllSections": "Collapse all sections",
-      "expandAllSections": "Expand all sections",
-      "resizerTitle": "Drag to resize, double-click to toggle",
-      "agentDisabled": "Calendar agent is disabled in plugin settings.",
-      "agentInitializing": "Agent service is initializing...",
-      "agentInitSlow": "Agent service is taking longer than expected to initialize.",
-      "today": "Today",
-      "goToToday": "Go to today",
-      "noUpcomingToday": "No upcoming events today",
-      "allDay": "All day",
-      "now": "Now",
-      "inMinutes": "in {{minutes}}m"
+      "expandCockpit": "展开驾驶舱",
+      "cockpit": "驾驶舱",
+      "collapseAllSections": "折叠所有部分",
+      "expandAllSections": "展开所有部分",
+      "resizerTitle": "拖动可调整大小，双击可切换",
+      "agentDisabled": "插件设置中禁用日历代理。",
+      "agentInitializing": "代理服务正在初始化...",
+      "agentInitSlow": "代理服务的初始化时间比预期要长。",
+      "today": "今天",
+      "goToToday": "转到今天",
+      "noUpcomingToday": "今天没有即将举行的活动",
+      "allDay": "全天",
+      "now": "现在",
+      "inMinutes": "在{{minutes}}米"
     },
     "toolbar": {
-      "viewDropdown": "View ▾",
-      "moreDropdown": "More ▾",
-      "workspace": "Workspace",
-      "goToDate": "Go to date",
-      "timelineDropdown": "Timeline ▾",
-      "timelineWeek": "Timeline week",
-      "timelineDay": "Timeline day",
-      "searchEvents": "Search events",
+      "viewDropdown": "查看▾",
+      "moreDropdown": "更多 ▾",
+      "workspace": "工作区",
+      "goToDate": "去约会",
+      "timelineDropdown": "时间轴 ▾",
+      "timelineWeek": "时间表周",
+      "timelineDay": "时间轴日",
+      "searchEvents": "搜索活动",
       "timelineMultiWeeksOption": "时间线 ({{count}}周)",
       "timelineMultiDaysOption": "时间线 ({{count}}天)",
       "multiWeekOption": "{{count}} 周",
@@ -2016,22 +2016,22 @@
       }
     },
     "agenda": {
-      "noEvents": "No events"
+      "noEvents": "没有活动"
     },
     "breakTimer": {
-      "shooCat": "Shoo cat"
+      "shooCat": "舒猫"
     },
     "milestones": {
-      "closeNotification": "Close notification"
+      "closeNotification": "关闭通知"
     },
     "statusBar": {
-      "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events",
-      "goToNote": "Go to note for \"{{title}}\""
+      "upcomingEvents": "即将举行的活动",
+      "noUpcomingEvents": "没有即将举行的活动",
+      "goToNote": "转到“{{title}}”注释"
     },
     "onboarding": {
-      "noCalendarsTitle": "No calendars available",
-      "noCalendarsDesc": "Thanks for downloading Full Calendar. Create a calendar below to begin."
+      "noCalendarsTitle": "没有可用的日历",
+      "noCalendarsDesc": "感谢您下载完整日历。创建下面的日历以开始。"
     }
   },
   "notifications": {
@@ -2046,47 +2046,47 @@
   "global": {
     "learnMore": "了解更多：",
     "learnMoreLink": "了解更多",
-    "cancel": "Cancel",
-    "retry": "Retry",
-    "dismiss": "Dismiss",
-    "notAvailable": "N/A",
+    "cancel": "取消",
+    "retry": "重试",
+    "dismiss": "关闭",
+    "notAvailable": "不适用",
     "docs": {
-      "troubleshooting": "Troubleshooting",
-      "activityWatchIntegration": "ActivityWatch integration",
-      "eventManagement": "Event management",
-      "secureCredentialStorage": "Secure credential storage",
-      "remindersAndNotifications": "Reminders and notifications",
-      "workspacesGuide": "Workspaces guide",
-      "viewsGuide": "Views guide",
-      "googleCalendarSetup": "Google calendar setup",
-      "calendarSourcesSettings": "Calendar sources settings",
-      "tasksIntegration": "Tasks integration",
-      "patDocumentation": "PAT documentation",
-      "scopesAndPermissions": "Scopes & permissions",
-      "restServerDocumentation": "REST Server documentation",
-      "restApiArchitecture": "REST API architecture",
-      "localServerSetup": "Local server setup",
-      "personalAccessTokens": "Personal Access Tokens",
-      "scopesAndSecurity": "Scopes & security",
-      "authorizedPluginsGuide": "Authorized plugins guide",
-      "securityBestPractices": "Security best practices",
-      "developerApiAndRestServer": "Developer API & REST server",
-      "apiAndSecuritySettings": "API & Security settings",
-      "displayAndBehavior": "Display and behavior",
-      "milestonesGuide": "Milestones guide",
-      "calendarTypes": "Calendar types",
-      "timezoneSupport": "Timezone support",
-      "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use",
-      "categoryColoring": "Category coloring",
-      "categorizationSettings": "Categorization settings",
-      "timelineView": "Timeline view",
-      "noteTemplates": "Note templates",
-      "weatherGuide": "Weather guide",
-      "statusBarGuide": "Status bar guide",
-      "livePreviewGuide": "Live Preview guide",
-      "breakTimerGuide": "Break timer guide",
-      "keyboardShortcutsGuide": "Keyboard shortcuts guide"
+      "troubleshooting": "故障排除",
+      "activityWatchIntegration": "活动观察集成",
+      "eventManagement": "活动管理",
+      "secureCredentialStorage": "安全凭证存储",
+      "remindersAndNotifications": "提醒和通知",
+      "workspacesGuide": "工作空间指南",
+      "viewsGuide": "视图指南",
+      "googleCalendarSetup": "谷歌日历设置",
+      "calendarSourcesSettings": "日历来源设置",
+      "tasksIntegration": "Tasks 集成",
+      "patDocumentation": "PAT 文档",
+      "scopesAndPermissions": "范围和权限",
+      "restServerDocumentation": "REST 服务器文档",
+      "restApiArchitecture": "REST API 架构",
+      "localServerSetup": "本地服务器设置",
+      "personalAccessTokens": "个人访问令牌",
+      "scopesAndSecurity": "范围和安全性",
+      "authorizedPluginsGuide": "授权插件指南",
+      "securityBestPractices": "安全最佳实践",
+      "developerApiAndRestServer": "开发者 API 和 REST 服务器",
+      "apiAndSecuritySettings": "API 和安全设置",
+      "displayAndBehavior": "显示和行为",
+      "milestonesGuide": "里程碑指南",
+      "calendarTypes": "日历类型",
+      "timezoneSupport": "时区支持",
+      "interactionsAndGestures": "交互和手势",
+      "onboardingAndDailyUse": "入门和日常使用",
+      "categoryColoring": "类别着色",
+      "categorizationSettings": "分类设置",
+      "timelineView": "时间轴视图",
+      "noteTemplates": "笔记模板",
+      "weatherGuide": "天气指南",
+      "statusBarGuide": "状态栏引导",
+      "livePreviewGuide": "实时预览指南",
+      "breakTimerGuide": "休息计时器指南",
+      "keyboardShortcutsGuide": "键盘快捷键指南"
     }
   },
   "api": {
@@ -2099,39 +2099,39 @@
       "deny": "拒绝"
     },
     "settings": {
-      "title": "API access",
-      "managePermissions": "Manage permissions for \"{{pluginId}}\".",
-      "noAuthorizedPlugins": "No external plugins are authorized.",
-      "editAccess": "Edit access",
-      "revoke": "Revoke",
-      "cancel": "Cancel",
-      "save": "Save",
-      "serverTitle": "Local REST Server",
-      "serverEnable": "Enable REST Server",
-      "serverEnableDesc": "Starts a local HTTP server inside Obsidian, enabling programmatic integrations from the command-line (CLI), scripts, or third-party web apps via REST API. Listening on localhost (127.0.0.1) only.",
-      "serverPort": "REST Server Port",
-      "serverPortDesc": "The port number the local REST API server should listen on. Requires enabling the REST server.",
-      "patTitle": "Personal Access Tokens (PATs)",
-      "patGenerate": "Generate Token",
-      "patNone": "No Personal Access Tokens generated yet.",
-      "patScopes": "Scopes: {{scopes}}",
-      "patCreated": "Created: {{date}}",
-      "patLastUsed": "Last Used: {{date}}",
-      "patNeverUsed": "Never",
-      "patModalTitle": "Generate Personal Access Token",
-      "patModalDesc": "Personal Access Tokens allow you to query, create, or modify events in Full Calendar from DataviewJS, Templater, or command-line (CLI) scripts without showing authorization popups.",
-      "patModalName": "Token Name",
-      "patModalNameDesc": "Describe what this token is for (e.g., 'PythonSyncScript').",
-      "patModalPermissions": "Permissions / Scopes",
-      "patModalCancel": "Cancel",
-      "patModalGenerate": "Generate Token",
-      "patSuccessTitle": "Token Generated Successfully",
-      "patSuccessDesc": "Your new Personal Access Token '{{name}}' has been created. Copy this token now. You will not be able to see it again!",
-      "patSuccessCopy": "Copy",
-      "patSuccessCopied": "Copied!",
-      "patSuccessClose": "I have copied the token",
-      "configureTooltip": "Configure API, REST server, and access tokens",
-      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
+      "title": "API访问",
+      "managePermissions": "管理“{{pluginId}}”的权限。",
+      "noAuthorizedPlugins": "没有授权任何外部插件。",
+      "editAccess": "编辑访问权限",
+      "revoke": "撤销",
+      "cancel": "取消",
+      "save": "保存",
+      "serverTitle": "本地 REST 服务器",
+      "serverEnable": "启用 REST 服务器",
+      "serverEnableDesc": "在 Obsidian 内启动本地 HTTP 服务器，从而通过 REST API 从命令行 (CLI)、脚本或第三方 Web 应用程序实现编程集成。仅在本地主机 (127.0.0.1) 上侦听。",
+      "serverPort": "REST 服务器端口",
+      "serverPortDesc": "本地 REST API 服务器应侦听的端口号。需要启用 REST 服务器。",
+      "patTitle": "个人访问令牌 (PAT)",
+      "patGenerate": "生成令牌",
+      "patNone": "尚未生成个人访问令牌。",
+      "patScopes": "范围：{{scopes}}",
+      "patCreated": "创建：{{date}}",
+      "patLastUsed": "最后使用：{{date}}",
+      "patNeverUsed": "从来没有",
+      "patModalTitle": "生成个人访问令牌",
+      "patModalDesc": "个人访问令牌允许您从 DataviewJS、Templer 或命令行 (CLI) 脚本查询、创建或修改完整日历中的事件，而无需显示授权弹出窗口。",
+      "patModalName": "代币名称",
+      "patModalNameDesc": "描述此令牌的用途（例如“PythonSyncScript”）。",
+      "patModalPermissions": "权限/范围",
+      "patModalCancel": "取消",
+      "patModalGenerate": "生成令牌",
+      "patSuccessTitle": "令牌生成成功",
+      "patSuccessDesc": "您的新个人访问令牌“{{name}}”已创建。立即复制此令牌。你将无法再看到它！",
+      "patSuccessCopy": "复制",
+      "patSuccessCopied": "复制了！",
+      "patSuccessClose": "我已经复制了令牌",
+      "configureTooltip": "配置 API、REST 服务器和访问令牌",
+      "rowDesc": "切换本地 HTTP REST 服务器或配置个人访问令牌 (PAT) 和外部插件权限。"
     }
   },
   "nlp": {
@@ -2198,9 +2198,9 @@
       "failed": "连接 Outlook 帐户失败。请检查开发者控制台以获取详细信息。",
       "callbackSuccess": "身份验证成功！请返回 Obsidian。",
       "callbackFailed": "身份验证失败。请检查 Obsidian 控制台并重试。",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "emailMismatch": "帐户不匹配：预期为 {{expected}}，但身份验证为 {{received}}。",
+      "upgradeRequired": "Outlook 日历同步需要较新版本的 Full Calendar Remastered。请在“设置”→“社区插件”中更新插件。",
+      "repeatedRefreshFailure": "Outlook 日历多次刷新身份验证失败。请检查插件更新或检查我们的 GitHub 问题以了解任何中断更新。"
     },
     "title": "Outlook 帐户",
     "docs": {
@@ -2236,7 +2236,7 @@
       "backToAccounts": "返回帐户",
       "addCalendars": "添加 {{count}} 个日历",
       "addCalendarsPlural": "添加 {{count}} 个日历",
-      "reconnect": "Reconnect"
+      "reconnect": "重新连接"
     },
     "selectAccount": {
       "title": "连接 Outlook 帐户"
@@ -2251,140 +2251,140 @@
       "unknown": "未知错误"
     },
     "loading": "加载中...",
-    "description": "Manage Microsoft Outlook accounts and custom OAuth credentials.",
-    "configTooltip": "Configure Outlook accounts & credentials"
+    "description": "管理 Microsoft Outlook 帐户和自定义 OAuth 凭据。",
+    "configTooltip": "配置 Outlook 帐户和凭据"
   },
   "linkedNotes": {
     "untitledNote": "未命名的链接笔记"
   },
   "availability": {
     "settings": {
-      "header": "Availability Sharing",
+      "header": "可用性共享",
       "headerDesc": "Configure settings for generating availability schedules and uploading them to GitHub Gists.",
-      "githubPat": "GitHub Personal Access Token",
-      "githubPatDesc": "Used to upload availability as secret Gists. Requires the \"gist\" scope.",
-      "githubPatLink": "👉 Generate a GitHub token with the Gist scope pre-selected",
+      "githubPat": "GitHub 个人访问令牌",
+      "githubPatDesc": "用于将可用性作为秘密要点上传。需要“要点”范围。",
+      "githubPatLink": "👉 生成一个 GitHub 令牌，并预先选择 Gist 范围",
       "exportPath": "Default export path",
-      "exportPathDesc": "Vault folder path where availability markdown files will be saved (leave blank for root).",
+      "exportPathDesc": "将保存可用性 Markdown 文件的 Vault 文件夹路径（根目录留空）。",
       "startTime": "Default Daily start time",
-      "startTimeDesc": "Start hour for calculated daily slots when sharing availability.",
+      "startTimeDesc": "共享可用性时计算的每日时段的开始时间。",
       "endTime": "Default Daily ennd time",
-      "endTimeDesc": "End hour for calculated daily slots when sharing availability.",
+      "endTimeDesc": "共享可用性时计算的每日时段的结束时间。",
       "links": {
-        "guide": "Availability Guide",
-        "security": "API & Security Settings",
-        "privacy": "Privacy Policy"
+        "guide": "可用性指南",
+        "security": "API 和安全设置",
+        "privacy": "隐私政策"
       },
-      "privacyCleanupTitle": "Data Privacy & Cleanup",
-      "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
-      "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
-      "cleanupGistLink": "GitHub Gists Dashboard.",
-      "exportPathPlaceholder": "E.g., calendars/availability",
-      "configureTooltip": "Configure availability sharing",
-      "statusGist": "GitHub Gist · {{range}}",
-      "statusLocal": "Local export · {{range}}"
+      "privacyCleanupTitle": "数据隐私和清理",
+      "privacyCleanupDesc": "任何日历数据、时间表或活动详细信息都不会发送到我们的服务器。所有计算都在您的设备本地进行。发布的 Web 链接作为秘密要点存储在您自己的 GitHub 帐户下。",
+      "cleanupTokenHelp": "要在本地清除您的访问令牌，请删除上面的令牌字段。要删除已发布的 Web 链接，请从您的",
+      "cleanupGistLink": "GitHub Gists 仪表板。",
+      "exportPathPlaceholder": "例如，日历/可用性",
+      "configureTooltip": "配置可用性共享",
+      "statusGist": "GitHub 要点 · {{range}}",
+      "statusLocal": "本地导出·{{range}}"
     },
     "modal": {
-      "title": "Share Availability",
-      "excludeWeekends": "Exclude Weekends",
-      "excludeWeekendsDesc": "Skip Saturday and Sunday availability slots",
-      "anonymize": "Anonymization Level",
-      "anonymizeDesc": "Choose whether to include event titles",
-      "anonymizeFull": "Fully Anonymized (Free/Busy status)",
-      "anonymizeSemi": "Semi-Anonymized (Show Event Titles)",
-      "calendarsTitle": "Calendars to Include",
-      "noCalendars": "No calendars configured.",
-      "btnMarkdown": "Export as Markdown File",
-      "btnWebLink": "Generate Web Link",
-      "setupTitle": "Enable Web Sharing",
+      "title": "共享可用性",
+      "excludeWeekends": "排除周末",
+      "excludeWeekendsDesc": "跳过周六和周日的空档",
+      "anonymize": "匿名化级别",
+      "anonymizeDesc": "选择是否包含事件标题",
+      "anonymizeFull": "完全匿名（忙/闲状态）",
+      "anonymizeSemi": "半匿名（显示事件标题）",
+      "calendarsTitle": "要包含的日历",
+      "noCalendars": "没有配置日历。",
+      "btnMarkdown": "导出为 Markdown 文件",
+      "btnWebLink": "生成网页链接",
+      "setupTitle": "启用网络共享",
       "setupDesc": "To share your schedule online, the plugin publishes a secret file under your GitHub account. No account registration or server database is needed.",
-      "setupStep1": "Step 1: Generate your GitHub Access Token",
-      "setupStep1Link": "👉 Click here to create a pre-configured token",
-      "setupStep2": "Step 2: Paste your token below to enable",
+      "setupStep1": "第 1 步：生成您的 GitHub 访问令牌",
+      "setupStep1Link": "👉 单击此处创建预配置令牌",
+      "setupStep2": "第 2 步：将您的令牌粘贴到下方以启用",
       "setupPlaceholder": "github_pat_...",
-      "btnSaveAndGenerate": "Save Token & Generate Link",
-      "btnGenerating": "Generating Link...",
-      "noticeSuccessMd": "Availability exported to vault at: {{path}}",
-      "noticeSuccessGist": "Availability schedule published! Link copied to clipboard.",
-      "noticeFailedMd": "Export failed: {{error}}",
-      "noticeFailedGist": "Web link generation failed: {{error}}",
-      "successModalTitle": "Web Link Generated!",
-      "successModalDesc": "Your availability schedule is online. Copy the link below to share it with clients or colleagues:",
-      "successModalCopy": "Copy Link",
-      "successModalCopied": "Copied!",
-      "dateRange": "Date Range",
-      "dateRangeDesc": "Select the start and end dates for the availability period.",
-      "timeRange": "Daily Time Range",
-      "timeRangeDesc": "Select the daily start and end hours for available slots.",
-      "btnBack": "Back",
-      "warningLargeRange": "Warning: Selecting a date range longer than 90 days may cause performance slowdowns.",
-      "introDesc": "Configure your availability options below to export a formatted Markdown schedule to your vault, or generate a secure, interactive web booking page."
+      "btnSaveAndGenerate": "保存令牌并生成链接",
+      "btnGenerating": "正在生成链接...",
+      "noticeSuccessMd": "可用性导出到保管库：{{path}}",
+      "noticeSuccessGist": "供货时间表已公布！链接已复制到剪贴板。",
+      "noticeFailedMd": "导出失败：{{error}}",
+      "noticeFailedGist": "Web 链接生成失败：{{error}}",
+      "successModalTitle": "网页链接已生成！",
+      "successModalDesc": "您的空闲时间安排已在线显示。复制以下链接与客户或同事分享：",
+      "successModalCopy": "复制链接",
+      "successModalCopied": "复制了！",
+      "dateRange": "日期范围",
+      "dateRangeDesc": "选择可用期的开始日期和结束日期。",
+      "timeRange": "每日时间范围",
+      "timeRangeDesc": "选择可用时段的每日开始和结束时间。",
+      "btnBack": "返回",
+      "warningLargeRange": "警告：选择超过 90 天的日期范围可能会导致性能下降。",
+      "introDesc": "配置下面的可用性选项，将格式化的 Markdown 时间表导出到您的保管库，或生成安全的交互式网络预订页面。"
     }
   },
   "exportModal": {
-    "title": "Export Event Cache",
-    "calendarsTitle": "Calendars to Include",
-    "fileName": "Export File Name",
-    "fileNameDesc": "Name of the generated .ics file.",
-    "targetFolder": "Target Vault Folder",
-    "targetFolderDesc": "Folder in your vault where the file will be saved.",
-    "btnSave": "Save to Vault",
-    "btnDownload": "Download ICS File",
-    "btnCancel": "Cancel",
-    "noCalendars": "No calendars available for export.",
-    "noticeSuccessSave": "Successfully saved calendar export to {{path}}",
-    "noticeFailedSave": "Failed to save calendar export: {{error}}",
-    "noticeNoCalendarsSelected": "Please select at least one calendar to export.",
-    "filterTitle": "Filter Events",
-    "includeTypes": "Include Types",
-    "includeTypesDesc": "Select whether to include events, tasks, or both.",
-    "includeTypesAll": "Events and Tasks",
-    "includeTypesEvents": "Events Only",
-    "includeTypesTasks": "Tasks Only",
-    "taskStatus": "Task Completion Status",
-    "taskStatusDesc": "Filter tasks by their completion status.",
-    "taskStatusAll": "All Tasks",
-    "taskStatusIncomplete": "Incomplete Tasks Only",
-    "taskStatusCompleted": "Completed Tasks Only",
-    "period": "Export Period",
-    "periodDesc": "Select whether to export all events or a specific date range.",
-    "periodAll": "Export All Events",
-    "periodRange": "Specific Date Range",
-    "dateRange": "Date Range",
-    "dateRangeDesc": "Select the start and end dates to export.",
-    "includeAllDay": "Include All-Day Events",
-    "includeAllDayDesc": "Toggle whether to include all-day events/tasks.",
-    "excludeWeekends": "Exclude Weekends",
-    "excludeWeekendsDesc": "Filter out events that occur on Saturdays or Sundays.",
-    "filterDailyTimeRange": "Filter by Daily Time Range",
-    "filterDailyTimeRangeDesc": "Only export timed events occurring between specific hours of the day.",
-    "dailyTimeRange": "Daily Hours",
-    "dailyTimeRangeDesc": "Select the daily time window.",
-    "categoriesTitle": "Categories to Include",
-    "savePathPlaceholder": "E.g., calendars/exports"
+    "title": "导出事件缓存",
+    "calendarsTitle": "要包含的日历",
+    "fileName": "导出文件名",
+    "fileNameDesc": "生成的 .ics 文件的名称。",
+    "targetFolder": "目标保管库文件夹",
+    "targetFolderDesc": "Vault 中将保存文件的文件夹。",
+    "btnSave": "保存到保管库",
+    "btnDownload": "下载ICS文件",
+    "btnCancel": "取消",
+    "noCalendars": "没有可导出的日历。",
+    "noticeSuccessSave": "已成功将日历导出保存到 {{path}}",
+    "noticeFailedSave": "无法保存日历导出：{{error}}",
+    "noticeNoCalendarsSelected": "请至少选择一个要导出的日历。",
+    "filterTitle": "过滤事件",
+    "includeTypes": "包括类型",
+    "includeTypesDesc": "选择是否包含事件、任务或两者。",
+    "includeTypesAll": "事件和任务",
+    "includeTypesEvents": "仅限活动",
+    "includeTypesTasks": "仅任务",
+    "taskStatus": "任务完成状态",
+    "taskStatusDesc": "按任务的完成状态过滤任务。",
+    "taskStatusAll": "所有任务",
+    "taskStatusIncomplete": "仅未完成的任务",
+    "taskStatusCompleted": "仅已完成的任务",
+    "period": "出口期限",
+    "periodDesc": "选择是导出所有事件还是特定日期范围。",
+    "periodAll": "导出所有事件",
+    "periodRange": "具体日期范围",
+    "dateRange": "日期范围",
+    "dateRangeDesc": "选择要导出的开始日期和结束日期。",
+    "includeAllDay": "包括全天活动",
+    "includeAllDayDesc": "切换是否包含全天事件/任务。",
+    "excludeWeekends": "排除周末",
+    "excludeWeekendsDesc": "过滤掉周六或周日发生的事件。",
+    "filterDailyTimeRange": "按每日时间范围过滤",
+    "filterDailyTimeRangeDesc": "仅导出一天中特定时间之间发生的定时事件。",
+    "dailyTimeRange": "每日营业时间",
+    "dailyTimeRangeDesc": "选择每日时间窗口。",
+    "categoriesTitle": "要包含的类别",
+    "savePathPlaceholder": "例如，日历/导出"
   },
   "agent": {
     "sidebar": {
-      "viewTitle": "Calendar agent",
-      "inputPlaceholder": "Ask agent or automate schedule...",
-      "stop": "Stop",
-      "sendAria": "Send prompt",
-      "newSession": "New session",
-      "deleteSession": "Delete current session",
-      "viewAuditLogs": "View audit logs",
-      "thinking": "Thinking...",
-      "toolExecuted": "Calendar tool executed",
-      "msgsCount": "msgs",
-      "errorTitle": "Request failed",
-      "confirmDeleteTitle": "Delete session",
-      "confirmDeleteBody": "Are you sure you want to delete this chat session? All messages and proposals in this session will be permanently removed.",
-      "confirmDeleteBtn": "Delete session",
+      "viewTitle": "日历代理",
+      "inputPlaceholder": "询问代理或自动安排...",
+      "stop": "停止",
+      "sendAria": "发送提示",
+      "newSession": "新会话",
+      "deleteSession": "删除当前会话",
+      "viewAuditLogs": "查看审核日志",
+      "thinking": "想着……",
+      "toolExecuted": "执行日历工具",
+      "msgsCount": "消息",
+      "errorTitle": "请求失败",
+      "confirmDeleteTitle": "删除会话",
+      "confirmDeleteBody": "您确定要删除此聊天会话吗？本次会议中的所有消息和提案将被永久删除。",
+      "confirmDeleteBtn": "删除会话",
       "copyPrompt": "复制提示词",
       "retryPrompt": "重试提示词",
       "promptCopiedNotice": "提示词已复制到剪贴板。",
       "promptCopyFailedNotice": "复制提示词失败。",
-      "openSettings": "Open agent settings",
-      "upgrade": "Upgrade"
+      "openSettings": "打开代理设置",
+      "upgrade": "升级"
     },
     "suggestions": {
       "today": "What's my schedule today?",
@@ -2392,459 +2392,459 @@
       "addEvent": "Add event...",
       "addEventPrompt": "Add a meeting ",
       "importUrl": "Import from URL...",
-      "importUrlPrompt": "Browse the schedule at this URL and extract the events: ",
+      "importUrlPrompt": "浏览此 URL 的日程安排并提取事件： ",
       "analyzeTime": "Analyze my time",
-      "analyzeTimePrompt": "Analyze how I spent my time this week with a breakdown chart and key insights.",
-      "rescheduleAfternoon": "Something came up — reschedule my afternoon",
-      "rescheduleAfternoonPrompt": "Something came up this afternoon. Find my flexible events after 1 PM and propose moving them to open slots this week.",
-      "checkWeather": "Check weather for my upcoming plans",
-      "checkWeatherPrompt": "Check the weather forecast for my upcoming events over the next few days and flag any outdoor conflicts."
+      "analyzeTimePrompt": "通过细分图表和关键见解来分析我本周的时间安排。",
+      "rescheduleAfternoon": "有事发生——重新安排我的下午",
+      "rescheduleAfternoonPrompt": "今天下午发生了一些事情。查找下午 1 点后的灵活活动，并建议将其移至本周的空闲时段。",
+      "checkWeather": "查看天气以了解我即将进行的计划",
+      "checkWeatherPrompt": "查看未来几天即将举行的活动的天气预报，并标记任何户外冲突。"
     },
     "proposals": {
       "allDay": "All Day",
-      "approveApply": "Approve & apply",
-      "approveSelected": "Approve selected ({{count}})",
-      "applying": "Applying...",
-      "retryApply": "Retry apply",
-      "reject": "Reject",
-      "editInModal": "Edit in modal",
-      "notes": "Notes: {{notes}}",
-      "deleteWarning": "This will permanently remove the event from your calendar.",
-      "foundBatch": "Found {{count}} events for calendar: {{calendar}}",
-      "applied": "Applied",
-      "rejected": "Rejected",
-      "expired": "Expired",
-      "pendingCount": "{{count}} pending proposals",
-      "approveAll": "Approve all ({{count}})",
-      "rejectAll": "Reject all",
-      "applyingProgress": "Applying {{current}}/{{total}}...",
-      "bulkAppliedSummary": "Applied {{applied}} of {{total}} proposals.",
-      "bulkAppliedPartial": "Applied {{applied}} of {{total}} proposals ({{failed}} failed).",
-      "bulkRejectedSummary": "Rejected {{count}} pending proposals.",
-      "createBadge": "New event",
-      "updateBadge": "Update",
-      "deleteBadge": "Delete",
-      "batchBadge": "Batch import ({{count}})",
-      "recurring": "Recurring",
-      "timedEvent": "Timed",
-      "noneValue": "None",
-      "failedStatus": "Failed",
-      "fieldTitle": "Title",
-      "fieldDate": "Date",
-      "fieldStartTime": "Start time",
-      "fieldEndTime": "End time",
-      "fieldAllDay": "All day",
-      "fieldCategory": "Category",
-      "fieldSubCategory": "Subcategory",
-      "fieldDescription": "Description",
-      "categorizationDisabledNotice": "Advanced categorization is disabled; no remaining fields to update."
+      "approveApply": "批准并申请",
+      "approveSelected": "批准所选 ({{count}})",
+      "applying": "正在申请...",
+      "retryApply": "重试申请",
+      "reject": "拒绝",
+      "editInModal": "在模态中编辑",
+      "notes": "注释：{{notes}}",
+      "deleteWarning": "这将从您的日历中永久删除该事件。",
+      "foundBatch": "找到日历的 {{count}} 事件：{{calendar}}",
+      "applied": "应用",
+      "rejected": "被拒绝",
+      "expired": "已过期",
+      "pendingCount": "{{count}}待决提案",
+      "approveAll": "批准全部 ({{count}})",
+      "rejectAll": "全部拒绝",
+      "applyingProgress": "正在应用 {{current}}/{{total}}...",
+      "bulkAppliedSummary": "应用了 {{total}} 个提案中的 {{applied}}。",
+      "bulkAppliedPartial": "已应用 {{total}} 个提案中的 {{applied}}（{{failed}} 失败）。",
+      "bulkRejectedSummary": "拒绝了 {{count}} 待决提案。",
+      "createBadge": "新活动",
+      "updateBadge": "更新",
+      "deleteBadge": "删除",
+      "batchBadge": "批量导入（{{count}}）",
+      "recurring": "重复出现",
+      "timedEvent": "定时",
+      "noneValue": "无",
+      "failedStatus": "失败",
+      "fieldTitle": "标题",
+      "fieldDate": "日期",
+      "fieldStartTime": "开始时间",
+      "fieldEndTime": "结束时间",
+      "fieldAllDay": "全天",
+      "fieldCategory": "类别",
+      "fieldSubCategory": "子类别",
+      "fieldDescription": "描述",
+      "categorizationDisabledNotice": "高级分类被禁用；没有剩余字段需要更新。"
     },
     "audit": {
-      "title": "Full calendar agent: Audit trail & diagnostics",
-      "description": "Detailed record of all agent interactions, tool calls, proposals, retries, and errors.",
-      "exportBtn": "Export audit log",
-      "clearBtn": "Clear logs",
-      "noLogsNotice": "No audit logs available to export.",
-      "copiedNotice": "Audit log copied to clipboard!",
-      "clearedNotice": "Audit logs cleared.",
-      "noEntries": "No audit entries recorded yet.",
-      "payloadDetails": "Payload / details",
-      "errorPrefix": "Error: {{error}}"
+      "title": "完整的日历代理：审计跟踪和诊断",
+      "description": "所有代理交互、工具调用、建议、重试和错误的详细记录。",
+      "exportBtn": "导出审核日志",
+      "clearBtn": "清除日志",
+      "noLogsNotice": "没有可供导出的审核日志。",
+      "copiedNotice": "审核日志已复制到剪贴板！",
+      "clearedNotice": "审核日志已清除。",
+      "noEntries": "尚未记录审核条目。",
+      "payloadDetails": "有效负载/详细信息",
+      "errorPrefix": "错误：{{error}}"
     },
     "settings": {
-      "title": "Agentic automations",
-      "description": "Use the built-in free trial and managed plans (strictly GDPR-compliant with zero data retention) or bring your own key (byok). All write access is strictly gated behind user approval.",
-      "presetName": "Api endpoint preset",
-      "presetDesc": "Select a provider preset to populate standard endpoint and model defaults.",
-      "customEndpoint": "Custom endpoint",
-      "endpointName": "Endpoint url",
-      "endpointDesc": "OpenAI-compatible base url (e.g. Https://api.OpenAI.com/v1 or http://localhost:11434/v1).",
-      "endpointPlaceholder": "Enter endpoint url...",
-      "modelName": "Model name",
-      "modelDesc": "Name of the model to query (e.g. GPT-4o-mini, llama3.1, deepseek-chat).",
-      "modelPlaceholder": "Enter model name...",
-      "apiKeyName": "Api key",
-      "apiKeySecretDesc": "Stored securely in Obsidian SecretStorage (OS Keychain). Leave blank for local offline LLMs.",
-      "apiKeyPlainDesc": "API Key for the provider. Leave blank for local offline LLMs.",
-      "apiKeyPlaceholder": "Enter api key...",
-      "testBtn": "Test connection",
-      "testingBtn": "Testing...",
-      "testDesc": "Verify your endpoint and api key with a test ping.",
-      "testSuccess": "Connection successful with model: {{model}}!",
-      "testFail": "Connection failed: {{message}}",
-      "specName": "Agent specification url",
-      "specDesc": "Raw GitHub Markdown url for the agent prompt and tool schemas.",
-      "specPlaceholder": "Enter specification url...",
-      "refreshSpecBtn": "Refresh spec",
-      "refreshingSpecBtn": "Refreshing...",
-      "refreshSpecTooltip": "Re-download the latest agent specification from GitHub docs",
-      "refreshSpecSuccess": "Agent specification refreshed and cached!",
-      "refreshSpecFail": "Failed to refresh spec: {{error}}",
-      "diagnosticsName": "Diagnostics & privacy",
-      "diagnosticsDesc": "Inspect the structured audit trail of all agent interactions, or clear stored chat history.",
-      "viewAuditTrailBtn": "View audit trail",
-      "clearHistoryBtn": "Clear history",
-      "historyClearedNotice": "Agent chat history cleared.",
-      "temperatureName": "Model temperature",
-      "temperatureDesc": "Sampling temperature (e.g. 0.2). Leave empty to use provider default (recommended for Claude, o1/o3, and reasoning models).",
-      "temperaturePlaceholder": "Provider default (recommended)",
-      "configureTooltip": "Configure agent settings",
+      "title": "代理自动化",
+      "description": "使用内置的免费试用和托管计划（严格符合 GDPR 且零数据保留）或自带密钥 (byok)。所有写入访问均经过用户批准严格控制。",
+      "presetName": "API端点预设",
+      "presetDesc": "选择提供程序预设以填充标准端点和模型默认值。",
+      "customEndpoint": "自定义端点",
+      "endpointName": "端点网址",
+      "endpointDesc": "OpenAI 兼容的基本 URL（例如 Https://api.OpenAI.com/v1 或 http://localhost:11434/v1).",
+      "endpointPlaceholder": "输入端点 URL...",
+      "modelName": "型号名称",
+      "modelDesc": "要查询的模型的名称（例如 GPT-4o-mini、llama3.1、deepseek-chat）。",
+      "modelPlaceholder": "输入型号名称...",
+      "apiKeyName": "API密钥",
+      "apiKeySecretDesc": "安全地存储在 Obsidian SecretStorage（操作系统钥匙串）中。对于本地离线法学硕士，请留空。",
+      "apiKeyPlainDesc": "提供商的 API 密钥。对于本地离线法学硕士，请留空。",
+      "apiKeyPlaceholder": "输入 API 密钥...",
+      "testBtn": "测试连接",
+      "testingBtn": "测试...",
+      "testDesc": "使用测试 ping 验证您的端点和 api 密钥。",
+      "testSuccess": "模型连接成功：{{model}}！",
+      "testFail": "连接失败：{{message}}",
+      "specName": "代理规范网址",
+      "specDesc": "代理提示和工具架构的原始 GitHub Markdown url。",
+      "specPlaceholder": "输入规格网址...",
+      "refreshSpecBtn": "刷新规格",
+      "refreshingSpecBtn": "清爽...",
+      "refreshSpecTooltip": "从 GitHub 文档重新下载最新的代理规范",
+      "refreshSpecSuccess": "代理规范已刷新并缓存！",
+      "refreshSpecFail": "无法刷新规范：{{error}}",
+      "diagnosticsName": "诊断和隐私",
+      "diagnosticsDesc": "检查所有代理交互的结构化审计跟踪，或清除存储的聊天历史记录。",
+      "viewAuditTrailBtn": "查看审计跟踪",
+      "clearHistoryBtn": "清除历史记录",
+      "historyClearedNotice": "代理聊天记录已清除。",
+      "temperatureName": "型号温度",
+      "temperatureDesc": "采样温度（例如0.2）。留空以使用提供程序默认值（推荐用于 Claude、o1/o3 和推理模型）。",
+      "temperaturePlaceholder": "提供商默认（推荐）",
+      "configureTooltip": "配置代理设置",
       "providerMode": {
-        "name": "Provider mode",
-        "desc": "Choose between the free trial and managed plans or bring your own key (BYOK).",
-        "managed": "Free trial and managed plans",
-        "byok": "Bring your own key (BYOK)"
+        "name": "提供者模式",
+        "desc": "在免费试用和托管计划之间进行选择，或自带密钥 (BYOK)。",
+        "managed": "免费试用和托管计划",
+        "byok": "带上您自己的密钥 (BYOK)"
       },
       "docs": {
-        "agentGuide": "Full Calendar Agent guide",
-        "architectureSpec": "Agent architecture spec"
+        "agentGuide": "完整的日历代理指南",
+        "architectureSpec": "代理架构规范"
       },
-      "testFailed": "Connection test failed.",
-      "refreshSpecFailed": "Failed to refresh specification.",
-      "refreshSpecUnreachable": "offline, or the remote endpoint is unreachable",
+      "testFailed": "连接测试失败。",
+      "refreshSpecFailed": "刷新规格失败。",
+      "refreshSpecUnreachable": "离线，或者远程端点无法访问",
       "status": {
         "byok": "BYOK · {{model}}",
-        "byokCustom": "BYOK · custom model",
-        "managed": "Managed LLM",
-        "managedPlan": "Managed LLM · {{plan}}"
+        "byokCustom": "BYOK·定制模型",
+        "managed": "管理法学硕士",
+        "managedPlan": "管理法学硕士·{{plan}}"
       }
     },
     "writeBar": {
       "openAgentPanel": "打开完整日历代理面板",
-      "clearHistory": "Clear chat history"
+      "clearHistory": "清除聊天记录"
     },
     "notices": {
-      "eventApplied": "Event applied to calendar successfully.",
-      "failedToApply": "Failed to apply proposal: {{error}}",
-      "proposalRejected": "Event proposal rejected."
+      "eventApplied": "事件已成功应用于日历。",
+      "failedToApply": "未能应用提案：{{error}}",
+      "proposalRejected": "活动提案被拒绝。"
     },
     "welcome": {
-      "greeting": "Hi, how can I help?",
-      "subtitle": "Tell me what you need with your schedule, and we can get started.",
-      "chooseModeTitle": "Choose how to run Calendar Agent",
-      "chooseModeSubtitle": "100% of features work free with BYOK — zero paywalls. Reads only your calendar events and optional weather, never your notes.",
-      "recommended": "Recommended",
-      "startInstantly": "Start instantly",
-      "trialCardDesc": "{{credits}} free trial credits ({{estimate}}). No API key, no signup, no credit card.",
-      "trialCardMeta": "Strictly GDPR & ZDR on stateless EU inference · pre-tuned for FCR tool-calling.",
-      "startFreeTrial": "Start free trial",
-      "alreadyHaveLicense": "Already have a license key?",
-      "pasteLicensePlaceholder": "Paste license key",
-      "activate": "Activate",
-      "activating": "Activating...",
-      "activatingTrial": "Activating free trial...",
-      "unableToStartTrial": "Unable to start free trial.",
-      "enterLicenseNotice": "Please enter a license key.",
-      "licenseActivatedNotice": "License activated.",
-      "unableToActivateLicense": "Unable to activate license key.",
-      "freeForever": "Free forever",
-      "byokTitle": "Bring your own key (BYOK)",
-      "byokDesc": "Connect any OpenAI-compatible endpoint (cloud or local) directly from your device with zero gateway traffic.",
-      "byokMeta": "Every single feature works free — zero paywalls.",
-      "useMyOwnKey": "Use my own key"
+      "greeting": "你好，请问有什么可以帮忙的吗？",
+      "subtitle": "告诉我您的日程安排需要什么，我们就可以开始了。",
+      "chooseModeTitle": "选择如何运行日历代理",
+      "chooseModeSubtitle": "100% 的功能可通过 BYOK 免费使用 — 零付费墙。只读取您的日历事件和可选天气，而不读取您的笔记。",
+      "recommended": "推荐",
+      "startInstantly": "立即开始",
+      "trialCardDesc": "{{credits}} 免费试用积分 ({{estimate}})。没有 API 密钥、没有注册、没有信用卡。",
+      "trialCardMeta": "严格遵守 GDPR 和 ZDR 对无状态 EU 推理的要求 · 针对 FCR 工具调用进行了预先调整。",
+      "startFreeTrial": "开始免费试用",
+      "alreadyHaveLicense": "已经有许可证密钥？",
+      "pasteLicensePlaceholder": "粘贴许可证密钥",
+      "activate": "激活",
+      "activating": "激活...",
+      "activatingTrial": "激活免费试用...",
+      "unableToStartTrial": "无法开始免费试用。",
+      "enterLicenseNotice": "请输入许可证密钥。",
+      "licenseActivatedNotice": "许可证已激活。",
+      "unableToActivateLicense": "无法激活许可证密钥。",
+      "freeForever": "永远免费",
+      "byokTitle": "带上您自己的密钥 (BYOK)",
+      "byokDesc": "直接从您的设备连接任何兼容 OpenAI 的端点（云或本地），网关流量为零。",
+      "byokMeta": "每一项功能都是免费的——零付费墙。",
+      "useMyOwnKey": "使用我自己的密钥"
     },
     "trace": {
-      "working": "Working...",
-      "usedTools": "Completed {{count}} steps",
-      "cancelled": "Cancelled",
-      "failed": "Failed",
-      "stepsRecorded": "{{count}} steps",
-      "usedToolSingle": "Completed {{count}} step",
-      "stepRecordedSingle": "{{count}} step",
-      "jumpToProgress": "Jump to live progress"
+      "working": "工作...",
+      "usedTools": "已完成 {{count}} 步骤",
+      "cancelled": "取消",
+      "failed": "失败",
+      "stepsRecorded": "{{count}}步骤",
+      "usedToolSingle": "已完成 {{count}} 步骤",
+      "stepRecordedSingle": "{{count}}步骤",
+      "jumpToProgress": "跳转到实时进度"
     },
     "ghosts": {
-      "approve": "Approve",
-      "close": "Close",
-      "includeInBatch": "Include in batch import",
-      "includeBatchItem": "Include item",
-      "skipBatchItem": "Skip item",
-      "showInChat": "Show in chat",
-      "openOriginal": "Open original event",
-      "locateOnCalendar": "Locate on calendar",
-      "prevProposal": "Previous proposal",
-      "nextProposal": "Next proposal",
-      "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} LLM proposals",
-      "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 LLM proposal",
-      "rejectBatch": "Reject batch",
-      "badgeNew": "+ New",
-      "badgeSkipped": "Skipped",
-      "badgeMoving": "↗ Moving",
-      "badgeMoved": "~ Moved",
-      "badgeEdit": "~ Edit",
-      "badgeDelete": "× Delete"
+      "approve": "批准",
+      "close": "关闭",
+      "includeInBatch": "包含在批量导入中",
+      "includeBatchItem": "包含项目",
+      "skipBatchItem": "跳过项目",
+      "showInChat": "在聊天中显示",
+      "openOriginal": "打开原始事件",
+      "locateOnCalendar": "在日历上找到",
+      "prevProposal": "之前的提案",
+      "nextProposal": "下一个提案",
+      "toggleVisibility": "切换幻影预览",
+      "pendingCount": "{{count}} 法学硕士提案",
+      "offScreenCount": "{{count}} 离屏",
+      "pendingCountSingle": "1 份法学硕士提案",
+      "rejectBatch": "拒绝批次",
+      "badgeNew": "+ 新",
+      "badgeSkipped": "跳过",
+      "badgeMoving": "↗ 搬家",
+      "badgeMoved": "～搬家了",
+      "badgeEdit": "~ 编辑",
+      "badgeDelete": "× 删除"
     },
     "error": {
-      "unexpected": "An unexpected error occurred while communicating with the model.",
-      "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & LLM plans",
-      "entitlementCtaOr": " or use ",
-      "byok": "BYOK",
-      "entitlementCtaSuffix": " (free forever).",
-      "upgradeToPlan": "Upgrade to {{plan}} ({{price}}/mo)",
-      "enterLicenseKey": "Enter license key",
-      "switchToFreeByok": "Switch to free BYOK",
+      "unexpected": "与模型通信时发生意外错误。",
+      "entitlementCtaPrefix": "立即激活 ",
+      "pricingPlans": "定价和法学硕士计划",
+      "entitlementCtaOr": " 或使用 ",
+      "byok": "自带设备",
+      "entitlementCtaSuffix": " （永久免费）。",
+      "upgradeToPlan": "升级到{{plan}}（{{price}}/月）",
+      "enterLicenseKey": "输入许可证密钥",
+      "switchToFreeByok": "切换到免费 BYOK",
       "quota": {
         "dailyLimit": "You reached your {{plan}} daily credit limit ({{limit}} credits/day). It resets at 00:00 UTC.",
-        "upgradeHint": "Upgrade to {{plan}} ({{price}}/mo · {{credits}} credits/mo) for higher limits.",
+        "upgradeHint": "升级到 {{plan}}（{{price}}/月 · {{credits}} 积分/月）以获得更高的限额。",
         "outOfCredits": "You have run out of {{plan}} credits for this billing period ({{credits}} credits/mo).",
         "renewalReset": "Credits reset on your next renewal date.",
-        "dailyLimitNoAmount": "You reached your {{plan}} daily credit limit. It resets at 00:00 UTC.",
-        "outOfCreditsNoAmount": "You have used all credits of your {{plan}} plan for this period.",
-        "renewsOn": "Your credits renew on {{date}}."
+        "dailyLimitNoAmount": "您已达到 {{plan}} 每日信用限额。它于 00:00 UTC 重置。",
+        "outOfCreditsNoAmount": "您已使用此期间 {{plan}} 计划的所有积分。",
+        "renewsOn": "您的积分将在 {{date}} 上续订。"
       }
     },
     "analytics": {
-      "loadingChart": "Loading chart...",
-      "chartControls": "Chart controls",
-      "hours": "Hours",
-      "count": "Count",
-      "expandChart": "Expand chart",
-      "openInChrono": "Open in ChronoAnalyser",
-      "copyCodeblock": "Copy codeblock",
-      "codeblockCopied": "Codeblock copied to clipboard.",
-      "codeblockCopyFailed": "Failed to copy codeblock.",
-      "pie": "Pie",
-      "sunburst": "Sunburst",
-      "line": "Line",
-      "stacked": "Stacked"
+      "loadingChart": "加载图表...",
+      "chartControls": "图表控件",
+      "hours": "时间",
+      "count": "计数",
+      "expandChart": "展开图表",
+      "openInChrono": "在 ChronoAnalyser 中打开",
+      "copyCodeblock": "复制代码块",
+      "codeblockCopied": "代码块已复制到剪贴板。",
+      "codeblockCopyFailed": "复制代码块失败。",
+      "pie": "馅饼",
+      "sunburst": "旭日",
+      "line": "线",
+      "stacked": "堆叠式"
     },
     "managed": {
-      "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
-      "currentPlan": "Current plan",
-      "upgradeTo": "Upgrade to {{plan}}",
-      "registering": "Registering...",
-      "unableToStartTrial": "Unable to start trial.",
-      "licenseActivationName": "License key activation",
-      "licenseActivationDescActive": "Active license: {{masked}}. Paste a new key to switch plans or devices.",
+      "pledgeLabel": "无付费墙承诺： ",
+      "pledgeBody": "100% 的功能可免费使用任何 OpenAI 兼容密钥（云或本地）。订阅涵盖您管理的 EU LLM 使用情况，并直接资助完整日历重制版的开发。",
+      "currentPlan": "目前计划",
+      "upgradeTo": "升级到{{plan}}",
+      "registering": "正在注册...",
+      "unableToStartTrial": "无法开始试用。",
+      "licenseActivationName": "许可证密钥激活",
+      "licenseActivationDescActive": "有效许可证：{{masked}}。粘贴新密钥以切换计划或设备。",
       "licenseActivationDescEmpty": "Paste your Pro ($7/mo) or Power ($11/mo) license key from your purchase email.",
-      "activateKey": "Activate key",
-      "activationFailed": "Activation failed.",
-      "enterYourLicenseNotice": "Please enter your license key.",
-      "deviceActivatedNotice": "Device activated successfully.",
-      "refreshBalance": "Refresh balance",
-      "unableToRefreshBalance": "Unable to refresh balance.",
-      "balanceRefreshedNotice": "Balance refreshed.",
-      "deactivateDevice": "Deactivate device",
-      "deactivationFailed": "Deactivation failed.",
-      "deviceDeactivatedNotice": "Device deactivated and local credentials cleared.",
-      "stagingGatewayName": "Staging gateway endpoint",
-      "stagingGatewayDesc": "Non-production builds only. Production builds always use the official gateway.",
+      "activateKey": "激活键",
+      "activationFailed": "激活失败。",
+      "enterYourLicenseNotice": "请输入您的许可证密钥。",
+      "deviceActivatedNotice": "设备激活成功。",
+      "refreshBalance": "刷新平衡",
+      "unableToRefreshBalance": "无法刷新平衡。",
+      "balanceRefreshedNotice": "平衡刷新。",
+      "deactivateDevice": "停用设备",
+      "deactivationFailed": "停用失败。",
+      "deviceDeactivatedNotice": "设备已停用并清除本地凭据。",
+      "stagingGatewayName": "暂存网关端点",
+      "stagingGatewayDesc": "仅非生产版本。生产版本始终使用官方网关。",
       "onboarding": {
-        "title": "Welcome to Full Calendar Agent",
-        "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
-        "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
+        "title": "欢迎来到全日历代理",
+        "gdprHeadline": "严格遵守 GDPR，零数据保留 (ZDR)",
+        "gdprBody": "请求在禁用模型训练的情况下在无状态 EU 推理端点上短暂运行。该代理仅读取您缓存的日历事件和可选的天气预报，而不会读取您的保管库注释或 ActivityWatch 日志。每次日历编辑都需要您的明确批准。",
         "trialBullet": "Free plan ($0): Includes {{credits}} credits / month ({{estimate}}) with no signup or credit card.",
         "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
-        "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
-        "licensePlaceholder": "Already have a license key? Paste it here",
-        "activateAndContinue": "Activate key and continue",
-        "activatingKey": "Activating key...",
-        "startTrialAndContinue": "Start free trial and continue",
-        "switchToByok": "Switch to bring your own key"
+        "byokBullet": "带上您自己的密钥（BYOK - 永远免费）：每一项功能都可以免费与任何 OpenAI 兼容的端点（云或本地）配合使用。",
+        "licensePlaceholder": "已经有许可证密钥？粘贴到这里",
+        "activateAndContinue": "激活密钥并继续",
+        "activatingKey": "激活密钥...",
+        "startTrialAndContinue": "开始免费试用并继续",
+        "switchToByok": "切换为自带钥匙"
       },
       "verification": {
-        "trialActivatedWithCredits": "Free trial activated ({{credits}} credits).",
-        "trialActivated": "Free trial activated.",
-        "title": "Verify trial registration",
-        "body": "Complete the quick security check in your browser to activate your free trial.",
-        "openPage": "Open verification page",
-        "failed": "Verification did not complete: {{message}}"
+        "trialActivatedWithCredits": "免费试用已激活（{{credits}} 积分）。",
+        "trialActivated": "免费试用已激活。",
+        "title": "验证试用注册",
+        "body": "在浏览器中完成快速安全检查以激活免费试用版。",
+        "openPage": "打开验证页面",
+        "failed": "验证未完成：{{message}}"
       },
-      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialOnOtherDeviceStrip": "在另一台设备上试用 · Pro 或 BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
       "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
       "compaction": {
-        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast.",
-        "lowBudget": "Earlier history was auto-compacted early because less than {{threshold}} of your {{plan}} credits remain ({{plan}} limit: {{limit}} context). ",
-        "planLimit": "Earlier history was auto-compacted at the {{plan}} plan limit ({{limit}} context). ",
-        "upgradeLink": "Upgrade to {{plan}} ({{context}} context)",
-        "upgradeSuffix": " for longer conversations."
+        "generic": "早期的历史记录是自动压缩的（{{limit}}上下文）以保持快速响应。",
+        "lowBudget": "较早的历史记录会提前自动压缩，因为剩余的 {{plan}} 积分少于 {{threshold}}（{{plan}} 限制：{{limit}} 上下文）。 ",
+        "planLimit": "早期历史记录是在 {{plan}} 计划限制（{{limit}} 上下文）下自动压缩的。 ",
+        "upgradeLink": "升级到 {{plan}}（{{context}} 上下文）",
+        "upgradeSuffix": " 用于较长时间的对话。"
       },
-      "freePlanName": "Free plan",
-      "freePlanDesc": "Activate your {{credits}} credits/month Free plan on this device (no signup required).",
+      "freePlanName": "免费计划",
+      "freePlanDesc": "在此设备上激活您的 {{credits}} 积分/月免费计划（无需注册）。",
       "plans": {
         "trial": {
-          "name": "Free",
-          "perk": "No signup or credit card required"
+          "name": "免费",
+          "perk": "无需注册或信用卡"
         },
         "pro": {
-          "name": "Pro",
-          "perk": "Instant license key emailed after checkout"
+          "name": "专业版",
+          "perk": "结帐后通过电子邮件发送即时许可证密钥"
         },
         "power": {
-          "name": "Power",
-          "perk": "High-volume allowance with prorated upgrades"
+          "name": "电源",
+          "perk": "按比例升级的大容量津贴"
         },
-        "price": "{{price}} / month",
-        "allowance": "{{credits}} credits / month",
-        "estimate": "Est. ~{{min}}–{{max}} typical requests / month",
-        "dailyCapRolling": "{{credits}} daily credit cap · resets every 30 days",
-        "dailyCapMonthly": "{{credits}} daily credit cap · resets monthly",
-        "devicesAndCompaction": "Active devices: {{devices}} · auto-compacts at {{context}} context"
+        "price": "{{price}}/月",
+        "allowance": "{{credits}} 学分/月",
+        "estimate": "预计。 ~{{min}}–{{max}} 典型请求/月",
+        "dailyCapRolling": "{{credits}} 每日信用上限·每 30 天重置一次",
+        "dailyCapMonthly": "{{credits}} 每日信用上限 · 每月重置",
+        "devicesAndCompaction": "活动设备：{{devices}} · 在 {{context}} 上下文中自动压缩"
       },
       "status": {
-        "active": "Active",
-        "pastDue": "Past due",
-        "paused": "Paused",
-        "canceled": "Canceled",
-        "revoked": "Revoked",
-        "unknown": "Status: {{status}}"
+        "active": "已激活",
+        "pastDue": "逾期",
+        "paused": "已暂停",
+        "canceled": "取消",
+        "revoked": "已撤销",
+        "unknown": "状态：{{status}}"
       },
       "account": {
-        "configuredPlan": "Configured plan: {{plan}}",
-        "startWithFreeCredits": "Start with {{credits}} free credits / month",
-        "creditRates": "1 uncached input = {{uncached}} credit · 1 cached input = {{cached}} credit · 1 output = {{output}} credits (output costs {{multiplier}}× input).",
-        "planPill": "{{plan}} Plan",
-        "creditsRemaining": "{{remaining}} / {{total}} credits remaining",
-        "resetsOn": "Resets {{date}}",
-        "todayUsage": "Today: {{used}} / {{limit}} credits · ",
-        "billingCycle": "Billing cycle: {{start}} to {{end}}",
-        "uncachedTokens": "Uncached input tokens: {{count}} ({{rate}} credit each)",
-        "cachedTokens": "Cached input tokens: {{count}} ({{rate}} credits each)",
-        "outputTokens": "Generated output tokens: {{count}} ({{rate}} credits each — output generation costs {{multiplier}}× input tokens)",
-        "ratesIdentical": "Credit rates are identical across all plans.",
-        "tokenBreakdownToggle": "ⓘ Token breakdown & credit rates",
-        "activeLicenseSummary": "Active license ({{masked}}) · Change key",
-        "changeLicenseKey": "Change license key",
-        "compactionContext": "Auto-compacts at {{context}} context"
+        "configuredPlan": "配置的计划：{{plan}}",
+        "startWithFreeCredits": "从每月 {{credits}} 免费积分开始",
+        "creditRates": "1 个未缓存输入 = {{uncached}} 积分 · 1 个缓存输入 = {{cached}} 积分 · 1 个输出 = {{output}} 积分（输出成本 {{multiplier}}× 输入）。",
+        "planPill": "{{plan}} 计划",
+        "creditsRemaining": "剩余 {{remaining}} / {{total}} 学分",
+        "resetsOn": "重置{{date}}",
+        "todayUsage": "今天：{{used}} / {{limit}} 学分· ",
+        "billingCycle": "计费周期：{{start}}至{{end}}",
+        "uncachedTokens": "未缓存的输入令牌：{{count}}（{{rate}} 分别记入）",
+        "cachedTokens": "缓存的输入令牌：{{count}}（每个 {{rate}} 积分）",
+        "outputTokens": "生成的输出代币：{{count}}（{{rate}}每个积分 - 输出生成成本{{multiplier}}×输入代币）",
+        "ratesIdentical": "所有计划的信用利率都是相同的。",
+        "tokenBreakdownToggle": "ⓘ 代币细分和信用率",
+        "activeLicenseSummary": "有效许可证 ({{masked}}) · 更改密钥",
+        "changeLicenseKey": "更改许可证密钥",
+        "compactionContext": "在 {{context}} 上下文中自动压缩"
       },
       "statusBar": {
-        "byok": "BYOK · OpenAI-compatible",
-        "freePlanReady": "{{plan}} plan ready · GDPR EU",
-        "connected": "{{plan}} · GDPR EU",
-        "credits": "{{plan}} · {{credits}} credits ({{percent}}%)"
+        "byok": "BYOK · 兼容 OpenAI",
+        "freePlanReady": "{{plan}} 计划就绪 · GDPR EU",
+        "connected": "{{plan}}·GDPR 欧盟",
+        "credits": "{{plan}}·{{credits}} 积分 ({{percent}}%)"
       }
     }
   },
   "dailyNoteSources": {
     "errors": {
-      "dailyNotesUnavailable": "Daily Notes: the Daily Notes core plugin (or Periodic Notes) is not enabled. Enable it in Obsidian's settings, or choose another source under Full Calendar → General → Date links open.",
-      "dailyNotesSettingsUnavailable": "Daily Notes: Obsidian's Daily Notes settings could not be read, so the note's folder and file name are unknown.",
-      "dailyNotesCreateFailed": "Daily Notes: could not create {{path}}. Check the folder and template in Obsidian's Daily Notes settings.",
-      "journalsMissing": "Journals: the Journals plugin is not installed or enabled.",
-      "journalsUnsupported": "Journals: this version of the Journals plugin is not supported by Full Calendar. Update Journals or Full Calendar.",
-      "journalsApiGone": "Journals: the Journals plugin stopped responding. Reload Obsidian and try again.",
-      "journalNotSelected": "Journals: no Day journal is selected.",
-      "journalUnavailable": "Journals: the Day journal \"{{journal}}\" was not found. It may have been renamed or deleted.",
-      "journalEntryUnresolved": "Journals: the journal \"{{journal}}\" has no entry for {{date}}.",
-      "journalCreateFailed": "Journals: the journal \"{{journal}}\" did not create an entry for {{date}}.",
-      "journalsRequestFailed": "Journals: the Journals plugin reported an error for \"{{journal}}\": {{detail}}",
-      "noSourceAvailable": "Date links: no note source is available. Enable Obsidian's Daily Notes core plugin (or Periodic Notes), or choose a journal under Full Calendar → General → Date links open.",
-      "journalCreateCancelled": "Journals: creating the entry in \"{{journal}}\" was cancelled.",
-      "dailyNotesCreateFailedWithReason": "Daily Notes: could not create {{path}}: {{detail}}"
+      "dailyNotesUnavailable": "每日笔记：每日笔记核心插件（或定期笔记）未启用。在 Obsidian 的设置中启用它，或在完整日历→常规→打开日期链接下选择其他来源。",
+      "dailyNotesSettingsUnavailable": "每日笔记：无法读取 Obsidian 的每日笔记设置，因此笔记的文件夹和文件名未知。",
+      "dailyNotesCreateFailed": "每日笔记：无法创建{{path}}。检查 Obsidian 的每日笔记设置中的文件夹和模板。",
+      "journalsMissing": "日记：未安装或启用日记插件。",
+      "journalsUnsupported": "日记：完整日历不支持此版本的日记插件。更新日记或完整日历。",
+      "journalsApiGone": "日记：日记插件停止响应。重新加载黑曜石并重试。",
+      "journalNotSelected": "日记：未选择日日记。",
+      "journalUnavailable": "日志：未找到日日志“{{journal}}”。它可能已被重命名或删除。",
+      "journalEntryUnresolved": "日记帐：日记帐“{{journal}}”没有{{date}} 条目。",
+      "journalCreateFailed": "期刊：期刊“{{journal}}”没有为{{date}}创建条目。",
+      "journalsRequestFailed": "期刊：期刊插件报告“{{journal}}”错误：{{detail}}",
+      "noSourceAvailable": "日期链接：没有可用的注释来源。启用 Obsidian 的每日笔记核心插件（或定期笔记），或在完整日历→常规→打开日期链接下选择日记。",
+      "journalCreateCancelled": "期刊：在“{{journal}}”中创建条目已取消。",
+      "dailyNotesCreateFailedWithReason": "每日笔记：无法创建 {{path}}：{{detail}}"
     }
   },
   "keyboard": {
     "actions": {
       "nav": {
-        "prev": "Previous period",
-        "next": "Next period",
-        "prevJump": "Jump backward",
-        "nextJump": "Jump forward",
-        "today": "Go to today",
-        "goto": "Go to date menu"
+        "prev": "上期",
+        "next": "下一期",
+        "prevJump": "向后跳转",
+        "nextJump": "向前跳转",
+        "today": "转到今天",
+        "goto": "转到日期菜单"
       },
       "view": {
-        "day": "Day view",
-        "week": "Week view",
-        "month": "Month view",
-        "list": "List view",
-        "menu": "Open views menu",
-        "timeline": "Open timeline menu",
-        "zoomIn": "Zoom in time slots",
-        "zoomOut": "Zoom out time slots"
+        "day": "日景",
+        "week": "周视图",
+        "month": "月视图",
+        "list": "列表视图",
+        "menu": "打开视图菜单",
+        "timeline": "打开时间线菜单",
+        "zoomIn": "放大时段",
+        "zoomOut": "缩小时间段"
       },
       "panel": {
-        "workspace": "Switch workspace",
-        "search": "Search events",
-        "analysis": "Open ChronoAnalyser",
-        "cockpit": "Toggle cockpit sidebar",
-        "section1": "Toggle cockpit section 1",
-        "section2": "Toggle cockpit section 2",
-        "section3": "Toggle cockpit section 3",
-        "section4": "Toggle cockpit section 4",
-        "agent": "Focus calendar agent input",
-        "refresh": "Refresh cockpit",
-        "toggleAllSections": "Collapse or expand all cockpit sections"
+        "workspace": "切换工作空间",
+        "search": "搜索活动",
+        "analysis": "打开 ChronoAnalyser",
+        "cockpit": "切换驾驶舱侧边栏",
+        "section1": "切换驾驶舱部分 1",
+        "section2": "切换驾驶舱部分 2",
+        "section3": "切换驾驶舱第 3 部分",
+        "section4": "切换驾驶舱第 4 部分",
+        "agent": "焦点日历座席输入",
+        "refresh": "刷新驾驶舱",
+        "toggleAllSections": "折叠或展开所有驾驶舱部分"
       },
       "event": {
-        "new": "New event",
-        "quickAdd": "Quick add (NLP)",
-        "focusFirst": "Focus first visible event",
-        "open": "Open focused event",
-        "contextMenu": "Open focused event menu",
-        "delete": "Delete focused event",
-        "moveEarlier": "Move focused event earlier",
-        "moveLater": "Move focused event later",
-        "movePrevDay": "Move focused event to previous day",
-        "moveNextDay": "Move focused event to next day",
-        "shorten": "Shorten focused event",
-        "lengthen": "Lengthen focused event",
-        "focusNext": "Focus next visible event",
-        "focusPrev": "Focus previous visible event",
-        "openNote": "Open focused event note",
-        "toggleDone": "Toggle focused task completion"
+        "new": "新活动",
+        "quickAdd": "快速添加（NLP）",
+        "focusFirst": "聚焦第一个可见事件",
+        "open": "开放重点活动",
+        "contextMenu": "打开焦点事件菜单",
+        "delete": "删除焦点事件",
+        "moveEarlier": "提前移动焦点事件",
+        "moveLater": "稍后移动焦点事件",
+        "movePrevDay": "将焦点事件移至前一天",
+        "moveNextDay": "将重点事件移至第二天",
+        "shorten": "缩短重点事件",
+        "lengthen": "延长焦点事件",
+        "focusNext": "聚焦下一个可见事件",
+        "focusPrev": "聚焦上一个可见事件",
+        "openNote": "打开重点事件注释",
+        "toggleDone": "切换重点任务完成"
       },
       "help": {
-        "shortcuts": "Open keyboard shortcuts",
-        "toggleHints": "Toggle key mapping hints"
+        "shortcuts": "打开键盘快捷键",
+        "toggleHints": "切换键映射提示"
       }
     },
     "deleteConfirm": {
-      "title": "Delete event",
-      "body": "Delete \"{{title}}\"?",
-      "bodyRecurring": "Delete this occurrence of \"{{title}}\"?"
+      "title": "删除事件",
+      "body": "删除“{{title}}”？",
+      "bodyRecurring": "删除出现的“{{title}}”吗？"
     },
     "modal": {
-      "title": "Keyboard shortcuts",
-      "searchPlaceholder": "Filter shortcuts by action or key…",
-      "noMatches": "No shortcuts match your filter.",
-      "edit": "Edit",
-      "pressKeys": "Press key(s)…",
-      "replacesAllHint": "Recording replaces all keys for this action.",
-      "unbound": "Unbound",
-      "resetOne": "Reset to default",
-      "resetAll": "Reset all",
-      "resetAllTitle": "Reset all shortcuts?",
-      "resetAllBody": "This removes every custom key mapping and restores the default shortcuts.",
-      "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
-      "replace": "Replace",
-      "openObsidianHotkeys": "Global hotkeys in Obsidian",
+      "title": "键盘快捷键",
+      "searchPlaceholder": "按操作或键过滤快捷方式...",
+      "noMatches": "没有符合您的过滤器的快捷方式。",
+      "edit": "编辑",
+      "pressKeys": "按键...",
+      "replacesAllHint": "录音将替换此操作的所有键。",
+      "unbound": "未绑定",
+      "resetOne": "重置为默认值",
+      "resetAll": "全部重置",
+      "resetAllTitle": "重置所有快捷方式？",
+      "resetAllBody": "这将删除每个自定义键映射并恢复默认快捷键。",
+      "conflictWarning": "{{key}} 已被“{{action}}”使用。更换吗？",
+      "replace": "更换",
+      "openObsidianHotkeys": "Obsidian 中的全局热键",
       "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints.",
-      "obsidianSummary": "{{count}} active shortcut(s) overlap Obsidian global hotkeys and override them while the calendar view is focused.",
-      "obsidianRowOverride": "Overrides Obsidian: {{commands}} (while calendar is focused)",
-      "obsidianRowOverrideFocusedEvent": "Overrides Obsidian: {{commands}} (only when an event is focused)",
-      "obsidianConflictWarning": "{{key}} is assigned in Obsidian to {{commands}}. Using it here will override that Obsidian hotkey while the calendar view is focused.",
-      "obsidianAndInternalConflictWarning": "{{key}} is already used by \"{{action}}\" and is also assigned in Obsidian to {{commands}}.",
-      "useAnyway": "Use anyway",
-      "replaceAndUse": "Replace & use"
+      "obsidianSummary": "{{count}} 活动快捷键与 Obsidian 全局热键重叠，并在日历视图聚焦时覆盖它们。",
+      "obsidianRowOverride": "覆盖黑曜石：{{commands}}（日历聚焦时）",
+      "obsidianRowOverrideFocusedEvent": "覆盖黑曜石：{{commands}}（仅当事件聚焦时）",
+      "obsidianConflictWarning": "{{key}} 在 Obsidian 中分配给 {{commands}}。此处使用它会在日历视图聚焦时覆盖黑曜石热键。",
+      "obsidianAndInternalConflictWarning": "{{key}} 已被“{{action}}”使用，并且在 Obsidian 中也被分配给 {{commands}}。",
+      "useAnyway": "无论如何使用",
+      "replaceAndUse": "更换和使用"
     },
     "settings": {
-      "heading": "Keyboard shortcuts",
+      "heading": "键盘快捷键",
       "enabled": {
-        "label": "Enable calendar keyboard shortcuts",
-        "description": "Use single keys, Shift/Alt combinations, and two-key sequences when the calendar view is focused."
+        "label": "启用日历键盘快捷键",
+        "description": "当日历视图聚焦时，使用单键、Shift/Alt 组合和两键序列。"
       },
       "showHints": {
-        "label": "Show key mapping hints",
+        "label": "显示按键映射提示",
         "description": "Display dynamic key badges next to supported buttons. When off, hold Alt briefly to peek."
       },
       "customize": {
-        "label": "Customize key mappings",
-        "description": "View all shortcuts, remap keys, resolve conflicts, or reset to defaults.",
-        "button": "Customize shortcuts…"
+        "label": "自定义按键映射",
+        "description": "查看所有快捷键、重新映射键、解决冲突或重置为默认值。",
+        "button": "自定义快捷方式..."
       }
     },
     "groups": {
-      "navigate": "Navigation",
-      "view": "Views & zoom",
-      "panels": "Panels & cockpit",
-      "events": "Events",
-      "help": "Help & hints"
+      "navigate": "导航",
+      "view": "视图和缩放",
+      "panels": "面板和驾驶舱",
+      "events": "事件",
+      "help": "帮助和提示"
     }
   }
 }

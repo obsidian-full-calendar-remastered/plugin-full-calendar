@@ -2512,7 +2512,7 @@
     "settings": {
       "title": "Agentic automations",
       "description": "Use the built-in free trial and managed plans (strictly GDPR-compliant with zero data retention) or bring your own key (byok). All write access is strictly gated behind user approval.",
-      "presetName": "Api endpoint preset",
+      "presetName": "API endpoint preset",
       "presetDesc": "Select a provider preset to populate standard endpoint and model defaults.",
       "customEndpoint": "Custom endpoint",
       "endpointName": "Endpoint url",
@@ -2524,7 +2524,7 @@
       "temperatureName": "Model temperature",
       "temperatureDesc": "Sampling temperature (e.g. 0.2). Leave empty to use provider default (recommended for Claude, o1/o3, and reasoning models).",
       "temperaturePlaceholder": "Provider default (recommended)",
-      "apiKeyName": "Api key",
+      "apiKeyName": "API key",
       "apiKeySecretDesc": "Stored securely in Obsidian SecretStorage (OS Keychain). Leave blank for local offline LLMs.",
       "apiKeyPlainDesc": "API Key for the provider. Leave blank for local offline LLMs.",
       "apiKeyPlaceholder": "Enter api key...",

@@ -51,7 +51,7 @@ export function launchCreateModal(
   // MODIFICATION: Get available categories
   const availableCategories = PluginState.getCache().getAllCategories();
 
-  new ReactModal(plugin.app, closeModal =>
+  const modal = new ReactModal(plugin.app, closeModal =>
     Promise.resolve(
       React.createElement(EditEvent, {
         initialEvent: partialEvent,
@@ -80,7 +80,9 @@ export function launchCreateModal(
         mode: 'create'
       })
     )
-  ).open();
+  );
+  modal.modalEl?.addClass?.('ofc-edit-event-modal');
+  modal.open();
 }
 
 /**
@@ -147,7 +149,7 @@ export function launchEditModal(
   }
   const availableCategories = PluginState.getCache().getAllCategories();
 
-  new ReactModal(plugin.app, closeModal => {
+  const modal = new ReactModal(plugin.app, closeModal => {
     const onAttemptEditInherited = () => {
       new ConfirmModal(plugin.app, {
         title: t('modals.editEvent.confirmations.editParentTitle'),
@@ -276,7 +278,9 @@ export function launchEditModal(
         mode: 'edit'
       })
     );
-  }).open();
+  });
+  modal.modalEl?.addClass?.('ofc-edit-event-modal');
+  modal.open();
 }
 
 export function launchEventDetailsModal(

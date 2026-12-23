@@ -53,7 +53,7 @@
       "docs": {
         "configurationGuide": "Guida alla configurazione",
         "matchingRules": "Regole di corrispondenza",
-        "faq": "FAQ",
+        "faq": "Domande frequenti",
         "personaGuide": "Guida Persona",
         "insightsGuide": "Riferimento insight",
         "ruleParameters": "Parametri della regola",
@@ -62,20 +62,20 @@
       }
     },
     "analyser": {
-      "header": "📊 ChronoAnalyser",
+      "header": "📊Cronoanalizzatore",
       "subtitle": "Analisi interattiva dei tuoi dati di tracciamento del tempo",
       "proTip": "Suggerimento pro",
       "clickNextTip": "Clicca per vedere il prossimo suggerimento",
       "insights": {
-        "title": "💡 Insights",
+        "title": "💡Approfondimenti",
         "generate": "Genera insights",
         "configure": "Configura insights",
         "placeholder": "Clicca su \"Genera insights\" per analizzare i tuoi dati.",
-        "processing": "Processing...",
-        "analyzingData": "Analyzing your data...",
-        "viewInChart": "View in chart",
-        "noInsightsFound": "No insights found. Log more activities or configure your Insight Groups with Personas to unlock powerful analytics.",
-        "wellnessConsistent": "Your wellness routines were consistent this week. Keep it up!"
+        "processing": "Elaborazione...",
+        "analyzingData": "Analizzando i tuoi dati...",
+        "viewInChart": "Visualizza nel grafico",
+        "noInsightsFound": "Nessun approfondimento trovato. Registra più attività o configura i tuoi gruppi Insight con Personas per sbloccare potenti analisi.",
+        "wellnessConsistent": "Le tue routine di benessere sono state costanti questa settimana. Continua così!"
       },
       "filters": {
         "hierarchy": "📂 Filtra per gerarchia (sorgente calendario)",
@@ -133,8 +133,8 @@
         "totalHours": "Ore totali (filtrate)",
         "filesInFilter": "File nel filtro",
         "activeAnalysis": "Analisi attiva",
-        "totalEvents": "Total events",
-        "totalHoursFiltered": "Total hours (filtered)"
+        "totalEvents": "Eventi totali",
+        "totalHoursFiltered": "Ore totali (filtrate)"
       },
       "demo": {
         "title": "MODALITÀ DEMO",
@@ -142,19 +142,19 @@
         "turnOff": "Disattiva demo"
       },
       "detail": {
-        "titleFor": "Details for: {{category}}",
+        "titleFor": "Dettagli per: {{category}}",
         "columns": {
-          "project": "Project",
-          "subproject": "Subproject",
-          "duration": "Duration (h)",
-          "date": "Date",
-          "source": "Source"
+          "project": "Progetto",
+          "subproject": "Sottoprogetto",
+          "duration": "Durata (ore)",
+          "date": "Data",
+          "source": "Fonte"
         }
       },
       "charts": {
-        "period": "Period",
-        "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
+        "period": "Periodo",
+        "hourOfDayAxis": "Ora del giorno (0-23)",
+        "activityHeatmapTitle": "Mappa termica delle attività (giorno e ora di inizio attività)"
       }
     }
   },
@@ -166,12 +166,12 @@
     "openChronoAnalyser": "Apri Crono Analizzatore (Solo Desktop)",
     "openSidebar": "Apri nella barra laterale",
     "syncActivityWatch": "Sincronizza ActivityWatch",
-    "nlpQuickAdd": "FCR Command",
+    "nlpQuickAdd": "Comando FCR",
     "syncFcrReminder": "Sincronizza FCR Reminder Companion",
-    "shareAvailability": "Share Availability",
-    "exportIcs": "Export Event Cache as ICS file",
-    "showLoadDebugLog": "Show load debug timing log",
-    "openCalendarAgent": "Open calendar agent"
+    "shareAvailability": "Condividi disponibilità",
+    "exportIcs": "Esporta cache eventi come file ICS",
+    "showLoadDebugLog": "Mostra il registro dei tempi di debug del caricamento",
+    "openCalendarAgent": "Apri l'agente del calendario"
   },
   "notices": {
     "settingsUpdated": "Full Calendar ha aggiornato le impostazioni del calendario a un nuovo formato.",
@@ -203,7 +203,7 @@
       "defaultValidation": "Questa attività non può essere pianificata in questa data.",
       "scheduledNoModal": "Attività pianificata, ma impossibile aprire il modale di modifica di Tasks.",
       "apiUnavailable": "API del plugin Obsidian Tasks non disponibile.",
-      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
+      "addSourceFirst": "Aggiungi prima un'origine del calendario delle attività di Obsidian, quindi torna qui per configurare l'integrazione."
     },
     "tasknotes": {
       "addSourceFirst": "Aggiungi prima una sorgente calendario TaskNotes, poi torna qui per configurare l'integrazione.",
@@ -215,9 +215,9 @@
       "selectorUnavailable": "Il plugin TaskNotes non è disponibile o non espone l'integrazione del selettore."
     },
     "milestones": {
-      "sponsorDesc": "If FCR added value, please consider supporting the work:",
-      "sponsorBtn": "Support Development",
-      "goalBtn": "See Financial Goal"
+      "sponsorDesc": "Se FCR ha aggiunto valore, considera di sostenere il lavoro:",
+      "sponsorBtn": "Sostenere lo sviluppo",
+      "goalBtn": "Vedi Obiettivo finanziario"
     },
     "chronoAnalyserDemoLoaded": "Demo di ChronoAnalyser caricato.",
     "chronoAnalyserDemoLoadedFromCache": "Demo di ChronoAnalyser caricato dalla cache.",
@@ -226,25 +226,25 @@
     "failedToCreateLinkedNote": "Impossibile creare la nota collegata.",
     "fcrReminderSynced": "FCR Reminder Companion sincronizzato con successo.",
     "fcrReminderCompanionOfflineBold": "ATTENZIONE: Il demone FCR Reminder Companion è offline. NON riceverai notifiche desktop native fino al suo avvio.",
-    "chronoAnalyserChartLoadFailed": "Failed to load charting library. Please check your internet connection.",
-    "templateFileNotFoundPreset": "Template preset note file '{{path}}' was not found. Note creation aborted.",
-    "noPresetsConfigured": "No template presets are configured. Please add at least one template preset in settings.",
-    "failedFindActiveCalendar": "Failed to find active calendar view.",
-    "pasteGithubTokenFirst": "Please paste your GitHub Access Token first.",
-    "downloadingBreakAsset": "Downloading break timer asset {{filename}}...",
-    "downloadedBreakAsset": "Successfully downloaded {{filename}}",
-    "monthlyMilestonesSaved": "Monthly Milestones report saved permanently to your vault root! 📂",
-    "tempMilestonesDeleted": "Temporary milestones report deleted.",
-    "couldNotOpenEventFile": "Could not open event file.",
-    "cannotSnoozeAllDay": "Cannot snooze start time of all-day events.",
-    "cannotSnoozeAfterEnd": "Cannot snooze: New start time would be after end time.",
-    "snoozedMinutes": "Snoozed for {{minutes}} minutes.",
-    "failedToSnooze": "Failed to snooze event.",
-    "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
-    "taskReturnedToBacklog": "Task returned to backlog",
-    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
-    "dateLinkFailed": "Full Calendar could not open the note for {{date}}. {{reason}}",
-    "dateLinkUnexpectedError": "Unexpected error: {{detail}}"
+    "chronoAnalyserChartLoadFailed": "Impossibile caricare la libreria dei grafici. Controlla la tua connessione Internet.",
+    "templateFileNotFoundPreset": "Il file di nota preimpostato del modello '{{path}}' non è stato trovato. Creazione della nota interrotta.",
+    "noPresetsConfigured": "Non è configurata alcuna preimpostazione del modello. Aggiungi almeno un modello preimpostato nelle impostazioni.",
+    "failedFindActiveCalendar": "Impossibile trovare la visualizzazione del calendario attiva.",
+    "pasteGithubTokenFirst": "Incolla prima il token di accesso GitHub.",
+    "downloadingBreakAsset": "Download della risorsa timer di pausa {{filename}}...",
+    "downloadedBreakAsset": "Download {{filename}} scaricato con successo",
+    "monthlyMilestonesSaved": "Il rapporto sulle tappe mensili viene salvato in modo permanente nella radice del tuo vault! 📂",
+    "tempMilestonesDeleted": "Report tappe temporanee eliminato.",
+    "couldNotOpenEventFile": "Impossibile aprire il file dell'evento.",
+    "cannotSnoozeAllDay": "Impossibile posticipare l'ora di inizio degli eventi che durano tutto il giorno.",
+    "cannotSnoozeAfterEnd": "Impossibile posticipare: la nuova ora di inizio sarà successiva all'ora di fine.",
+    "snoozedMinutes": "Posticipato per {{minutes}} minuti.",
+    "failedToSnooze": "Impossibile posticipare l'evento.",
+    "restServerFailedStart": "Impossibile avviare il server REST del calendario completo: {{error}}",
+    "taskReturnedToBacklog": "Attività restituita al backlog",
+    "taskReturnToBacklogFailed": "Impossibile restituire l'attività al backlog: {{message}}",
+    "dateLinkFailed": "Impossibile aprire la nota per {{date}} nel calendario completo. {{reason}}",
+    "dateLinkUnexpectedError": "Errore imprevisto: {{detail}}"
   },
   "eventCache": {
     "calendarNotFound": "Impossibile aggiungere l'evento: calendario con ID {{calendarId}} non trovato.",
@@ -317,7 +317,7 @@
       "linkedNotesDirectory": {
         "label": "Directory delle note collegate",
         "description": "Scegli il percorso della cartella in cui verranno create le note collegate agli eventi.",
-        "vaultRoot": "/ (Vault Root)"
+        "vaultRoot": "/ (Radice del vault)"
       },
       "linkedNoteTemplate": {
         "label": "Modello per note collegate",
@@ -325,41 +325,41 @@
         "placeholder": "Inserisci il modello Markdown della nota..."
       },
       "linkedNoteLinkStrategy": {
-        "label": "Linked note link strategy",
-        "description": "Choose whether recurring event occurrences share one title-based note or use separate date-specific notes.",
-        "deadline": "Deadline-based (one note per occurrence)",
-        "name": "Name-based (one note per event series)"
+        "label": "Strategia di collegamento delle note collegate",
+        "description": "Scegli se le occorrenze di eventi ricorrenti condividono una nota basata sul titolo o utilizzano note separate specifiche per data.",
+        "deadline": "In base alla scadenza (una nota per evento)",
+        "name": "Basato sul nome (una nota per serie di eventi)"
       },
       "enableLinkedNoteTemplatesPreset": {
-        "label": "Enable template presets",
-        "description": "Select multiple template notes from your vault to choose from when creating new linked notes."
+        "label": "Abilita i modelli predefiniti",
+        "description": "Seleziona più note modello dal tuo vault tra cui scegliere quando crei nuove note collegate."
       },
       "linkedNoteTemplatesPresets": {
-        "addLabel": "Add template preset",
-        "addDesc": "Select a template file from your vault to add to the presets list.",
-        "addPlaceholder": "Choose a template note to add...",
-        "removeButton": "Remove"
+        "addLabel": "Aggiungi modello preimpostato",
+        "addDesc": "Seleziona un file modello dal tuo vault da aggiungere all'elenco delle preimpostazioni.",
+        "addPlaceholder": "Scegli un modello di nota da aggiungere...",
+        "removeButton": "Rimuovi"
       },
       "loadDebugTiming": {
-        "label": "Enable load debug timing",
-        "description": "Measure and log detailed execution timing breakdown for initial plugin startup, stage loading, and each calendar provider.",
-        "viewLog": "View Load Debug Log"
+        "label": "Abilita i tempi di debug del caricamento",
+        "description": "Misura e registra la suddivisione dettagliata dei tempi di esecuzione per l'avvio iniziale del plug-in, il caricamento della fase e ciascun provider di calendario.",
+        "viewLog": "Visualizza caricamento registro debug"
       },
-      "timeAndRegionalTitle": "Time and regional format",
-      "remindersAndTimersTitle": "Reminders and timers",
-      "aboutAndDiagnosticsTitle": "About and diagnostics",
+      "timeAndRegionalTitle": "Orario e formato regionale",
+      "remindersAndTimersTitle": "Promemoria e timer",
+      "aboutAndDiagnosticsTitle": "Informazioni e diagnostica",
       "confirmBeforeCreatingDailyNote": {
-        "label": "Confirm before creating a daily note",
-        "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
+        "label": "Conferma prima di creare una nota giornaliera",
+        "description": "Chiedi conferma prima di creare una nota giornaliera che non esiste ancora quando si fa clic sul collegamento di una data."
       },
       "dateLinkNoteSource": {
-        "label": "Date links open",
-        "description": "Where date links look for and create notes. Auto uses your only journal when you have no Daily Note calendar, and Daily Notes otherwise.",
+        "label": "I collegamenti alle date sono aperti",
+        "description": "Dove i collegamenti alle date cercano e creano note. Auto utilizza il tuo unico diario quando non hai il calendario delle note giornaliere e altrimenti le note giornaliere.",
         "options": {
-          "auto": "Auto",
-          "dailyNotes": "Daily Notes",
-          "journal": "Journal: {{journal}}",
-          "journalNotFound": "Journal: {{journal}} (not found in Journals)"
+          "auto": "Automatico",
+          "dailyNotes": "Note giornaliere",
+          "journal": "Giornale: {{journal}}",
+          "journalNotFound": "Diario: {{journal}} (non trovato nei diari)"
         }
       }
     },
@@ -372,7 +372,7 @@
         "label": "Ora del promemoria predefinita",
         "description": "Minuti prima dell'evento da ricordare (predefinito: 10)"
       },
-      "summary": "{{minutes}} min before event"
+      "summary": "{{minutes}} minuti prima dell'evento"
     },
     "appearance": {
       "enableLivePreview": {
@@ -445,10 +445,10 @@
           "description": "Visualizza i giorni del weekend (sabato e domenica) nel calendario"
         },
         "visibleDays": {
-          "label": "Visible days",
-          "description": "Choose which days of the week appear on the calendar grid."
+          "label": "Giorni visibili",
+          "description": "Scegli quali giorni della settimana visualizzare sulla griglia del calendario."
         },
-        "minOneDayNotice": "At least one day of the week must remain visible."
+        "minOneDayNotice": "Almeno un giorno della settimana deve rimanere visibile."
       },
       "dayMaxEvents": {
         "label": "Max eventi per giorno (vista mese)",
@@ -642,73 +642,73 @@
             "target": "Obiettivo: Modalità sviluppatore attiva"
           },
           "nightOwl100": {
-            "title": "Midnight Dynamo",
-            "description": "Successfully perform 100 calendar operations during late-night hours (10 PM to 4 AM).",
-            "target": "Target: 100 late-night actions"
+            "title": "Dinamo di mezzanotte",
+            "description": "Esegui con successo 100 operazioni di calendario durante le ore notturne (dalle 22:00 alle 4:00).",
+            "target": "Obiettivo: 100 azioni a tarda notte"
           },
           "earlyBird100": {
-            "title": "Dawn Ascendant",
-            "description": "Successfully perform 100 calendar operations during early-morning hours (5 AM to 8 AM).",
-            "target": "Target: 100 early-morning actions"
+            "title": "Ascendente dell'alba",
+            "description": "Esegui con successo 100 operazioni di calendario durante le prime ore del mattino (dalle 5:00 alle 8:00).",
+            "target": "Obiettivo: 100 azioni di prima mattina"
           },
           "weekendWarrior250": {
-            "title": "Sabbath Champion",
-            "description": "Perform 250 successful calendar operations on Saturdays and Sundays.",
-            "target": "Target: 250 weekend actions"
+            "title": "Campione del Sabato",
+            "description": "Esegui con successo 250 operazioni di calendario il sabato e la domenica.",
+            "target": "Obiettivo: 250 azioni del fine settimana"
           },
           "nlpWhisperer200": {
-            "title": "NLP Conjurer",
-            "description": "Create 200 events using FCR NLP quick-add commands.",
-            "target": "Target: 200 NLP creations"
+            "title": "Evocatore della PNL",
+            "description": "Crea 200 eventi utilizzando i comandi di aggiunta rapida FCR NLP.",
+            "target": "Obiettivo: 200 creazioni PNL"
           },
           "superOrganizer10": {
-            "title": "Director General",
-            "description": "Maintain 10 or more active workspace configurations.",
-            "target": "Target: 10 workspaces"
+            "title": "Direttore Generale",
+            "description": "Mantieni 10 o più configurazioni di area di lavoro attive.",
+            "target": "Obiettivo: 10 spazi di lavoro"
           },
           "syncSpecialist8": {
-            "title": "Universal Connector",
-            "description": "Maintain 8 or more active remote calendars (Google/ICS/CalDAV).",
-            "target": "Target: 8 active remote calendars"
+            "title": "Connettore universale",
+            "description": "Mantieni 8 o più calendari remoti attivi (Google/ICS/CalDAV).",
+            "target": "Obiettivo: 8 calendari remoti attivi"
           },
           "createdTotal25000": {
-            "title": "Calendar Emperor",
-            "description": "Successfully create 25,000 events.",
-            "target": "Target: 25,000 created events"
+            "title": "Calendario Imperatore",
+            "description": "Crea con successo 25.000 eventi.",
+            "target": "Obiettivo: 25.000 eventi creati"
           },
           "createdTotal100000": {
-            "title": "Time Overlord",
-            "description": "Successfully create 100,000 events.",
-            "target": "Target: 100,000 created events"
+            "title": "Signore supremo del tempo",
+            "description": "Crea con successo 100.000 eventi.",
+            "target": "Obiettivo: 100.000 eventi creati"
           },
           "habitualPlanner100": {
-            "title": "The Eternal Planner",
-            "description": "Perform calendar actions on 100 consecutive days.",
-            "target": "Target: 100-day action streak"
+            "title": "L'eterno pianificatore",
+            "description": "Esegui azioni di calendario su 100 giorni consecutivi.",
+            "target": "Obiettivo: serie di azioni di 100 giorni"
           },
           "dedicated365": {
-            "title": "Chronicle Sovereign",
-            "description": "Maintain at least 1 year (365 days) between first and latest recorded action.",
-            "target": "Target: 365-day history span"
+            "title": "Cronaca Sovrana",
+            "description": "Mantenere almeno 1 anno (365 giorni) tra la prima e l'ultima azione registrata.",
+            "target": "Obiettivo: intervallo di cronologia di 365 giorni"
           },
           "totalOps250000": {
-            "title": "Operations Sovereign",
-            "description": "Reach 250,000 total successful operations (create/delete/update/move).",
-            "target": "Target: 250,000 successful operations"
+            "title": "Operazioni sovrane",
+            "description": "Raggiungi 250.000 operazioni totali riuscite (crea/elimina/aggiorna/sposta).",
+            "target": "Obiettivo: 250.000 operazioni riuscite"
           },
           "totalOps1000000": {
-            "title": "Time-Space Continuum",
-            "description": "Reach 1,000,000 total successful operations.",
-            "target": "Target: 1,000,000 successful operations"
+            "title": "Continuità spazio-temporale",
+            "description": "Raggiungi 1.000.000 di operazioni riuscite totali.",
+            "target": "Obiettivo: 1.000.000 di operazioni riuscite"
           }
         },
-        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+        "statusSummary": "{{unlocked}} di {{total}} sbloccato"
       },
       "overlays": {
-        "title": "Event and header overlays"
+        "title": "Sovrapposizioni di eventi e intestazioni"
       },
       "editorAndChrome": {
-        "title": "Editor and status bar"
+        "title": "Editor e barra di stato"
       }
     },
     "calendars": {
@@ -718,7 +718,7 @@
       "defaults": {
         "iCloud": "Calendario iCloud",
         "new": "Nuovo calendario {{type}}",
-        "journals": "Journals"
+        "journals": "Riviste"
       },
       "types": {
         "local": "Nota completa",
@@ -726,14 +726,14 @@
         "icloud": "iCloud",
         "caldav": "CalDAV",
         "ical": "ICS",
-        "google": "Google Calendar",
-        "tasks": "Obsidian Tasks",
-        "bases": "Obsidian Bases",
-        "tasknotes": "TaskNotes",
-        "outlook": "Outlook Calendar",
-        "holidays": "Holidays",
-        "journals": "Journals",
-        "caldavTasks": "CalDAV Tasks"
+        "google": "Calendario di Google",
+        "tasks": "Compiti dell'ossidiana",
+        "bases": "Basi di ossidiana",
+        "tasknotes": "Note sulle attività",
+        "outlook": "Calendario di prospettiva",
+        "holidays": "Vacanze",
+        "journals": "Riviste",
+        "caldavTasks": "Attività CalDAV"
       },
       "fullNote": {
         "directory": {
@@ -745,11 +745,11 @@
           "description": "Definisci il modello utilizzato per creare nuovi eventi in questo calendario. Supporta: {{title}}, {{description}}, {{date}}, {{timeString}}, {{location}}, {{calendarName}}, {{url}}"
         },
         "taskCompletionStyle": {
-          "label": "Completion style",
-          "description": "Choose how completed tasks are marked in the frontmatter. ISO Date/Time string preserves completion time; Boolean writes true/false.",
+          "label": "Stile di completamento",
+          "description": "Scegli come contrassegnare le attività completate in primo piano. La stringa data/ora ISO preserva l'ora di completamento; Booleano scrive vero/falso.",
           "options": {
-            "datetime": "ISO Date/Time String",
-            "boolean": "Boolean (true/false)"
+            "datetime": "Stringa di data/ora ISO",
+            "boolean": "Booleano (vero/falso)"
           }
         }
       },
@@ -757,32 +757,32 @@
         "heading": {
           "label": "Intestazione",
           "description": "Intestazione sotto cui salvare gli eventi nella nota giornaliera.",
-          "summary": "in daily notes",
-          "journalSummary": "in journal entries"
+          "summary": "nelle note quotidiane",
+          "journalSummary": "nelle voci del diario"
         },
         "format": {
-          "label": "Format",
-          "description": "Choose how timed events are written in daily notes.",
+          "label": "Formato",
+          "description": "Scegli come scrivere gli eventi a tempo nelle note giornaliere.",
           "options": {
-            "default": "Default",
-            "dayPlanner": "DayPlanner Format"
+            "default": "Predefinito",
+            "dayPlanner": "Formato agenda giornaliera"
           }
         },
         "provider": {
           "options": {
-            "dailyNotes": "Daily Notes / Periodic Notes",
-            "journals": "Journals"
+            "dailyNotes": "Note giornaliere / Note periodiche",
+            "journals": "Riviste"
           }
         },
         "journal": {
-          "label": "Day journal",
-          "description": "Select the Journals Day journal to use.",
-          "select": "Select a Day journal",
-          "unavailable": "Install and enable the Journals plugin to use this provider.",
+          "label": "Diario del giorno",
+          "description": "Seleziona il diario Journals Day da utilizzare.",
+          "select": "Seleziona un diario giornaliero",
+          "unavailable": "Installa e abilita il plug-in Journals per utilizzare questo provider.",
           "none": "Configure a Day journal in Journals before adding this calendar.",
-          "loading": "Loading Day journals from Journals…",
-          "unsupported": "Journals is enabled, but this version does not expose a supported integration API.",
-          "error": "Journals is enabled, but Full Calendar could not load its Day journals. Check the developer console for details."
+          "loading": "Caricamento dei diari giornalieri dai diari…",
+          "unsupported": "I journal sono abilitati, ma questa versione non espone un'API di integrazione supportata.",
+          "error": "I diari sono abilitati, ma il calendario completo non è riuscito a caricare i diari giornalieri. Controlla la console per sviluppatori per i dettagli."
         }
       },
       "ics": {
@@ -801,35 +801,35 @@
           "description": "Nome utente per l'account"
         },
         "password": {
-          "label": "Password",
+          "label": "Parola d'ordine",
           "description": "Password per l'account"
         },
         "importButton": "Importa calendari",
         "importing": "Importazione...",
         "importFailed": "Impossibile importare il calendario",
         "errors": {
-          "authentication": "CalDAV authentication failed (HTTP 401).",
-          "permissionDenied": "CalDAV permission denied (HTTP 403).",
-          "invalidCollection": "The URL is not a valid CalDAV calendar collection. Enter the direct collection URL.",
-          "conflict": "The remote CalDAV resource changed (HTTP {{status}}). Refresh and try again.",
-          "requestFailed": "CalDAV request failed (HTTP {{status}}): {{statusText}}"
+          "authentication": "Autenticazione CalDAV non riuscita (HTTP 401).",
+          "permissionDenied": "Autorizzazione CalDAV negata (HTTP 403).",
+          "invalidCollection": "L'URL non è una raccolta di calendari CalDAV valida. Inserisci l'URL della raccolta diretta.",
+          "conflict": "La risorsa CalDAV remota è cambiata (HTTP {{status}}). Aggiorna e riprova.",
+          "requestFailed": "Richiesta CalDAV non riuscita (HTTP {{status}}): {{statusText}}"
         },
         "serverUrl": {
-          "label": "Server URL or Domain",
-          "description": "Enter your CalDAV server URL or domain (e.g. caldav.fastmail.com or https://caldav.fastmail.com/)"
+          "label": "URL o dominio del server",
+          "description": "Inserisci l'URL o il dominio del tuo server CalDAV (ad esempio caldav.fastmail.com o https://caldav.fastmail.com/)"
         },
-        "discoverButton": "Find Calendars & Tasks",
-        "discovering": "Discovering...",
-        "selectTitle": "Discovered Calendars & Task Lists",
-        "selectDescription": "Select the calendars and reminder lists you want to sync.",
-        "sectionCalendars": "Calendars (Events)",
-        "sectionTasks": "Task & Reminder Lists (VTODO)",
-        "noCollectionsFound": "No CalDAV collections found on this server. Check your credentials or enter a direct collection URL.",
-        "importSelected": "Import Selected ({{count}})",
-        "selectAll": "Select all",
-        "deselectAll": "Deselect all",
-        "backButton": "Back",
-        "advancedToggle": "Manual collection URL"
+        "discoverButton": "Trova calendari e attività",
+        "discovering": "Alla scoperta...",
+        "selectTitle": "Calendari ed elenchi di attività scoperti",
+        "selectDescription": "Seleziona i calendari e gli elenchi di promemoria che desideri sincronizzare.",
+        "sectionCalendars": "Calendari (Eventi)",
+        "sectionTasks": "Elenchi di attività e promemoria (VTODO)",
+        "noCollectionsFound": "Nessuna raccolta CalDAV trovata su questo server. Controlla le tue credenziali o inserisci un URL di raccolta diretta.",
+        "importSelected": "Importa selezionato ({{count}})",
+        "selectAll": "Seleziona tutto",
+        "deselectAll": "Deseleziona tutto",
+        "backButton": "Indietro",
+        "advancedToggle": "URL della raccolta manuale"
       },
       "tasks": {
         "zeroConfig": {
@@ -855,7 +855,7 @@
         "calendarName": {
           "label": "Nome calendario",
           "description": "Nome visualizzato per questo calendario",
-          "placeholder": "TaskNotes"
+          "placeholder": "Note sulle attività"
         },
         "readOnly": {
           "label": "Eventi",
@@ -882,21 +882,21 @@
         "tasks": "Integrazione Tasks",
         "bases": "Calendario Bases",
         "taskNotes": "Integrazione TaskNote",
-        "outlook": "Outlook calendar",
-        "journals": "Journals calendar",
-        "caldavTasks": "CalDAV Tasks",
-        "googleTasks": "Google Tasks",
-        "holidays": "Holidays calendar"
+        "outlook": "Calendario di prospettiva",
+        "journals": "Calendario delle riviste",
+        "caldavTasks": "Attività CalDAV",
+        "googleTasks": "Attività di Google",
+        "holidays": "Calendario delle festività"
       },
       "linkedNotes": {
         "title": "Impostazioni note collegate",
         "description": "Configura le impostazioni per creare note locali di Obsidian collegate a eventi del calendario remoti.",
         "learnMore": "Guida alle note collegate",
-        "configButton": "Configure linked note settings",
-        "statusFolder": "Folder: {{folder}}",
-        "statusStrategyDeadline": "Per-occurrence",
-        "statusStrategyName": "Per-series",
-        "statusPresetsCount": "{{count}} presets"
+        "configButton": "Configura le impostazioni delle note collegate",
+        "statusFolder": "Cartella: {{folder}}",
+        "statusStrategyDeadline": "Per evento",
+        "statusStrategyName": "Per serie",
+        "statusPresetsCount": "preimpostazioni {{count}}."
       },
       "holidays": {
         "calendarName": {
@@ -927,49 +927,49 @@
           }
         },
         "display": {
-          "label": "Display Style",
-          "description": "How holiday events are rendered on the calendar.",
+          "label": "Stile di visualizzazione",
+          "description": "Come vengono visualizzati gli eventi festivi nel calendario.",
           "options": {
-            "block": "Normal event (block)",
-            "background": "Background event",
-            "inverseBackground": "Inverse background",
-            "auto": "Auto",
-            "none": "Hidden"
+            "block": "Evento normale (blocco)",
+            "background": "Evento di sfondo",
+            "inverseBackground": "Sfondo inverso",
+            "auto": "Automatico",
+            "none": "Nascosto"
           }
         },
         "adding": "Aggiunta..."
       },
       "caldavTasks": {
-        "title": "CalDAV Tasks",
-        "description": "Connect VTODO-compatible CalDAV task lists (e.g. Fastmail, Nextcloud).",
-        "backlogTitle": "CalDAV Tasks backlog",
-        "untitledTask": "Untitled task",
-        "importButton": "Add task list",
-        "importFailed": "Failed to add CalDAV task list",
+        "title": "Attività CalDAV",
+        "description": "Connetti elenchi di attività CalDAV compatibili con VTODO (ad esempio Fastmail, Nextcloud).",
+        "backlogTitle": "Arretrato delle attività CalDAV",
+        "untitledTask": "Compito senza titolo",
+        "importButton": "Aggiungi elenco attività",
+        "importFailed": "Impossibile aggiungere l'elenco delle attività CalDAV",
         "errors": {
-          "importFailedDetails": "Failed to add CalDAV task list: {{message}}",
-          "invalidCollection": "The URL is not a valid CalDAV task collection. Enter the direct task-list collection URL.",
-          "noVtodoCapability": "This CalDAV collection does not advertise VTODO support. Choose a task or reminder collection.",
-          "skippedMalformed": "Skipped {{count}} malformed CalDAV task resource(s).",
-          "recurringCreation": "Creating recurring CalDAV tasks is not yet supported.",
-          "unsupportedType": "This CalDAV VTODO event type is not supported.",
-          "missingUid": "Cannot update a CalDAV task without a UID.",
-          "completionUpdate": "Failed to update CalDAV task completion.",
-          "recurringInstance": "Editing individual recurring CalDAV task instances is not yet supported.",
-          "vtodoNotFound": "CalDAV task {{uid}} was not found in its resource.",
-          "malformedMissingCalendar": "Malformed iCalendar data: missing VCALENDAR.",
-          "malformedData": "Malformed iCalendar data: {{message}}"
+          "importFailedDetails": "Impossibile aggiungere l'elenco delle attività CalDAV: {{message}}",
+          "invalidCollection": "L'URL non è una raccolta di attività CalDAV valida. Inserisci l'URL della raccolta diretta dell'elenco delle attività.",
+          "noVtodoCapability": "Questa raccolta CalDAV non pubblicizza il supporto VTODO. Scegli un'attività o una raccolta di promemoria.",
+          "skippedMalformed": "{{count}} risorse dell'attività CalDAV saltate con formato errato.",
+          "recurringCreation": "La creazione di attività CalDAV ricorrenti non è ancora supportata.",
+          "unsupportedType": "Questo tipo di evento CalDAV VTODO non è supportato.",
+          "missingUid": "Impossibile aggiornare un'attività CalDAV senza un UID.",
+          "completionUpdate": "Impossibile aggiornare il completamento dell'attività CalDAV.",
+          "recurringInstance": "La modifica di singole istanze di attività CalDAV ricorrenti non è ancora supportata.",
+          "vtodoNotFound": "L'attività CalDAV {{uid}} non è stata trovata nella relativa risorsa.",
+          "malformedMissingCalendar": "Dati iCalendar non validi: VCALENDAR mancante.",
+          "malformedData": "Dati iCalendar non validi: {{message}}"
         }
       },
       "defaultCalendar": {
-        "label": "Default calendar for new events",
-        "description": "Calendar pre-selected when you create an event. Workspaces can override this.",
-        "firstAvailable": "First available calendar"
+        "label": "Calendario predefinito per nuovi eventi",
+        "description": "Calendario preselezionato quando crei un evento. Le aree di lavoro possono ignorarlo.",
+        "firstAvailable": "Primo calendario disponibile"
       },
-      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar",
-      "removeCalendar": "Remove calendar",
-      "colorPicker": "Calendar color"
+      "addCalendarDesc": "Scegli un tipo di provider e fai clic su + per aggiungere un'origine del calendario.",
+      "defaultSectionTitle": "Calendario predefinito",
+      "removeCalendar": "Rimuovi calendario",
+      "colorPicker": "Colore del calendario"
     },
     "categorization": {
       "title": "Categorizzazione avanzata e Timeline",
@@ -1005,8 +1005,8 @@
     },
     "quickStart": {
       "description": "Per iniziare, aggiungi una fonte calendario usando il pulsante '+' nella sezione 'Gestisci calendari'.",
-      "title": "Quick start",
-      "addCalendarButton": "Add calendar"
+      "title": "Avvio rapido",
+      "addCalendarButton": "Aggiungi calendario"
     },
     "viewOptions": {
       "day": "Giorno",
@@ -1098,7 +1098,7 @@
       "backlogQuery": {
         "label": "Query backlog",
         "description": "Applica questa query Tasks solo al backlog di Full Calendar. Ogni riga supportata deve corrispondere affinché un'attività venga mostrata.",
-        "placeholder": "path does not include Templates\nfolder includes Projects\ntags do not include someday"
+        "placeholder": "il percorso non include Modelli\nla cartella include Progetti\ni tag non includeranno un giorno"
       },
       "calendarDisplayDateTarget": {
         "label": "Campo data di visualizzazione calendario",
@@ -1110,7 +1110,7 @@
         "standard": "Formato standard",
         "dayPlanner": "Formato Day Planner"
       },
-      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
+      "descriptionMissingSource": "È disponibile l'integrazione di Obsidian Tasks. Aggiungi un'origine calendario Attività Obsidian in Calendari per configurarla."
     },
     "footer": {
       "message": "Ti piace quello che vedi?",
@@ -1142,7 +1142,7 @@
       }
     },
     "fcrReminder": {
-      "title": "FCR Reminder Companion",
+      "title": "Compagno promemoria FCR",
       "description": "Sincronizza i prossimi eventi del calendario con il demone in background FCR Reminder per ricevere notifiche native di sistema anche quando Obsidian è completamente chiuso.",
       "learnMore": "Guida a FCR Reminder",
       "enable": {
@@ -1158,85 +1158,85 @@
         "title": "⚠️ App companion non in esecuzione",
         "message": "FCR Reminder non è in esecuzione. Avvia l'app companion per abilitare le notifiche native offline."
       },
-      "configButton": "Configure reminder companion settings",
-      "managerNotInitialized": "FCR reminder companion manager is not initialized."
+      "configButton": "Configura le impostazioni del promemoria associato",
+      "managerNotInitialized": "Il gestore associato del promemoria FCR non è inizializzato."
     },
     "taskBacklog": {
-      "addUnscheduledTask": "Add unscheduled task",
-      "sourceLabel": "Task backlog source",
-      "placeholder": "Task title...",
-      "newTitleLabel": "New task name",
-      "addBtnLabel": "Add task",
+      "addUnscheduledTask": "Aggiungi attività non pianificata",
+      "sourceLabel": "Origine del backlog delle attività",
+      "placeholder": "Titolo dell'attività...",
+      "newTitleLabel": "Nuovo nome dell'attività",
+      "addBtnLabel": "Aggiungi attività",
       "helpText": "Crea un'attività non pianificata nel provider selezionato. ",
       "learnMore": "Guida al backlog delle attività",
-      "title": "Task backlog",
-      "missingDateLabel": "Missing date",
-      "searchPlaceholder": "Filter by task title, source, or location",
-      "searchAriaLabel": "Filter task backlog by task title, source, or location",
-      "clearSearchAriaLabel": "Clear backlog search",
-      "showAdvancedFiltersAriaLabel": "Show advanced filters",
-      "hideAdvancedFiltersAriaLabel": "Hide advanced filters",
-      "countFiltered": "{{shown}} of {{total}} unscheduled tasks",
-      "countUnscheduledSingular": "{{count}} unscheduled task",
-      "countUnscheduledPlural": "{{count}} unscheduled tasks",
-      "noProvidersTitle": "No task backlog providers configured.",
-      "noProvidersHelp": "Add a Tasks or CalDAV calendar source to use the backlog view.",
-      "emptyNoMatchesTitle": "No tasks matched \"{{query}}\".",
-      "emptyNoMatchesHelp": "Try fewer keywords or search by part of the task title, source, or location.",
-      "emptyUnscheduledTitle": "No unscheduled tasks.",
-      "emptyUnscheduledHelp": "Tasks missing their scheduling date will appear here.",
-      "openNoteAriaLabel": "Open note for {{title}}",
-      "paginationPrevious": "Previous",
-      "paginationNext": "Next",
-      "paginationPage": "Page {{current}} of {{total}}",
-      "loadMore": "Load more ({{count}})"
+      "title": "Arretrato di compiti",
+      "missingDateLabel": "Data mancante",
+      "searchPlaceholder": "Filtra per titolo dell'attività, origine o posizione",
+      "searchAriaLabel": "Filtra il backlog delle attività in base al titolo dell'attività, all'origine o alla posizione",
+      "clearSearchAriaLabel": "Cancella la ricerca degli arretrati",
+      "showAdvancedFiltersAriaLabel": "Mostra filtri avanzati",
+      "hideAdvancedFiltersAriaLabel": "Nascondi filtri avanzati",
+      "countFiltered": "{{shown}} di {{total}} attività non pianificate",
+      "countUnscheduledSingular": "{{count}} attività non pianificata",
+      "countUnscheduledPlural": "{{count}} attività non pianificate",
+      "noProvidersTitle": "Nessun provider di backlog attività configurato.",
+      "noProvidersHelp": "Aggiungi un'origine calendario Attività o CalDAV per utilizzare la visualizzazione del backlog.",
+      "emptyNoMatchesTitle": "Nessuna attività corrispondente a \"{{query}}\".",
+      "emptyNoMatchesHelp": "Prova meno parole chiave o cerca per parte del titolo dell'attività, della fonte o della posizione.",
+      "emptyUnscheduledTitle": "Nessuna attività non pianificata.",
+      "emptyUnscheduledHelp": "Le attività prive della data di pianificazione verranno visualizzate qui.",
+      "openNoteAriaLabel": "Apri nota per {{title}}",
+      "paginationPrevious": "Precedente",
+      "paginationNext": "Avanti",
+      "paginationPage": "Pagina {{current}} di {{total}}",
+      "loadMore": "Carica altro ({{count}})"
     },
     "weather": {
-      "label": "Weather forecast",
-      "description": "Configure weather geocoding and display settings to show forecasts in your calendar views.",
-      "configTooltip": "Configure Weather Settings",
+      "label": "Previsioni del tempo",
+      "description": "Configura la geocodificazione meteorologica e le impostazioni di visualizzazione per mostrare le previsioni nelle visualizzazioni del calendario.",
+      "configTooltip": "Configura le impostazioni meteo",
       "status": {
-        "hidden": "Weather forecast is hidden.",
-        "enabled": "Enabled: {{mode}} (Lat {{latitude}}, Lng {{longitude}})",
-        "noLocation": "Enabled: No location set.",
-        "cityFallback": "City"
+        "hidden": "Le previsioni del tempo sono nascoste.",
+        "enabled": "Abilitato: {{mode}} (Lat {{latitude}}, Lng {{longitude}})",
+        "noLocation": "Abilitato: nessuna posizione impostata.",
+        "cityFallback": "Città"
       },
       "modal": {
-        "title": "Weather Integration Settings",
+        "title": "Impostazioni di integrazione meteo",
         "hideToggle": {
-          "label": "Hide weather forecast in calendar UI",
-          "description": "Turn this on to completely hide weather forecasts from daily, weekly, and monthly calendar views."
+          "label": "Nascondi le previsioni del tempo nell'interfaccia utente del calendario",
+          "description": "Attiva questa opzione per nascondere completamente le previsioni del tempo dalle visualizzazioni del calendario giornaliero, settimanale e mensile."
         },
         "inputMode": {
-          "label": "Location input mode",
-          "description": "Choose whether to enter a city/region name (resolved via Open-Meteo) or specify exact coordinates directly.",
-          "city": "City / Region name",
-          "coords": "Coordinates (Latitude / Longitude)"
+          "label": "Modalità di inserimento della posizione",
+          "description": "Scegli se inserire il nome di una città/regione (risolvibile tramite Open-Meteo) o specificare direttamente le coordinate esatte.",
+          "city": "Nome della città/regione",
+          "coords": "Coordinate (latitudine/longitudine)"
         },
         "latitude": {
-          "label": "Latitude",
-          "description": "Specify the exact latitude of your location (e.g. 50.0880).",
-          "placeholder": "E.g. 50.0880"
+          "label": "Latitudine",
+          "description": "Specifica la latitudine esatta della tua posizione (es. 50.0880).",
+          "placeholder": "Per esempio. 50.0880"
         },
         "longitude": {
-          "label": "Longitude",
-          "description": "Specify the exact longitude of your location (e.g. 14.4208).",
-          "placeholder": "E.g. 14.4208"
+          "label": "Longitudine",
+          "description": "Specifica la longitudine esatta della tua posizione (ad esempio 14.4208).",
+          "placeholder": "Per esempio. 14.4208"
         },
         "city": {
-          "label": "Weather city / region",
-          "description": "Enter your city or region name (e.g. Prague) to get weather forecasts in your calendar views.",
-          "placeholder": "E.g. Prague",
+          "label": "Meteo città/regione",
+          "description": "Inserisci il nome della tua città o regione (ad esempio Praga) per ottenere le previsioni del tempo nelle visualizzazioni del tuo calendario.",
+          "placeholder": "Per esempio. Praga",
           "status": {
-            "resolved": "Resolved: Lat {{latitude}}, Lng {{longitude}}",
-            "unresolved": "Could not resolve coordinates.",
-            "empty": "No location set.",
-            "resolving": "Resolving location..."
+            "resolved": "Risolto: Lat {{latitude}}, Lng {{longitude}}",
+            "unresolved": "Impossibile risolvere le coordinate.",
+            "empty": "Nessuna posizione impostata.",
+            "resolving": "Risoluzione della posizione..."
           }
         },
         "unit": {
-          "label": "Temperature unit",
-          "description": "Choose whether to display temperatures in Celsius or Fahrenheit.",
+          "label": "Unità di temperatura",
+          "description": "Scegli se visualizzare le temperature in gradi Celsius o Fahrenheit.",
           "celsius": "Celsius (°C)",
           "fahrenheit": "Fahrenheit (°F)"
         }
@@ -1248,99 +1248,99 @@
         "noHourly": "Nessun dato di previsione oraria disponibile."
       },
       "conditions": {
-        "unknown": "Unknown",
-        "clearSky": "Clear sky",
-        "mainlyClear": "Mainly clear",
-        "partlyCloudy": "Partly cloudy",
-        "overcast": "Overcast",
-        "fog": "Fog",
-        "depositingRimeFog": "Depositing rime fog",
-        "lightDrizzle": "Light drizzle",
-        "moderateDrizzle": "Moderate drizzle",
-        "denseDrizzle": "Dense drizzle",
-        "lightFreezingDrizzle": "Light freezing drizzle",
-        "denseFreezingDrizzle": "Dense freezing drizzle",
-        "slightRain": "Slight rain",
-        "moderateRain": "Moderate rain",
-        "heavyRain": "Heavy rain",
-        "lightFreezingRain": "Light freezing rain",
-        "heavyFreezingRain": "Heavy freezing rain",
-        "slightSnowFall": "Slight snow fall",
-        "moderateSnowFall": "Moderate snow fall",
-        "heavySnowFall": "Heavy snow fall",
-        "snowGrains": "Snow grains",
-        "slightRainShowers": "Slight rain showers",
-        "moderateRainShowers": "Moderate rain showers",
-        "violentRainShowers": "Violent rain showers",
-        "slightSnowShowers": "Slight snow showers",
-        "heavySnowShowers": "Heavy snow showers",
-        "thunderstorm": "Thunderstorm",
-        "thunderstormWithSlightHail": "Thunderstorm with slight hail",
-        "thunderstormWithHeavyHail": "Thunderstorm with heavy hail"
+        "unknown": "Sconosciuto",
+        "clearSky": "Cielo limpido",
+        "mainlyClear": "Principalmente chiaro",
+        "partlyCloudy": "Parzialmente nuvoloso",
+        "overcast": "Coperto",
+        "fog": "Nebbia",
+        "depositingRimeFog": "Deposito di nebbia di brina",
+        "lightDrizzle": "Pioggia leggera",
+        "moderateDrizzle": "Pioggia moderata",
+        "denseDrizzle": "Pioviggina fitta",
+        "lightFreezingDrizzle": "Leggera pioggerellina gelata",
+        "denseFreezingDrizzle": "Pioviggina fitta e gelida",
+        "slightRain": "Leggera pioggia",
+        "moderateRain": "Pioggia moderata",
+        "heavyRain": "Pioggia forte",
+        "lightFreezingRain": "Leggera pioggia gelata",
+        "heavyFreezingRain": "Forte pioggia gelata",
+        "slightSnowFall": "Leggera caduta di neve",
+        "moderateSnowFall": "Nevicate moderate",
+        "heavySnowFall": "Caduta di forte nevicata",
+        "snowGrains": "Granelli di neve",
+        "slightRainShowers": "Leggeri rovesci di pioggia",
+        "moderateRainShowers": "Rovesci di pioggia moderati",
+        "violentRainShowers": "Violenti rovesci di pioggia",
+        "slightSnowShowers": "Leggeri rovesci di neve",
+        "heavySnowShowers": "Forti nevicate",
+        "thunderstorm": "Temporale",
+        "thunderstormWithSlightHail": "Temporale con leggera grandinata",
+        "thunderstormWithHeavyHail": "Temporale con forte grandinata"
       }
     },
     "credentials": {
       "legacyToggle": {
-        "name": "Store credentials in plaintext (sync compatibility)",
-        "desc": "Enable this if you sync your Obsidian vault across devices and want to avoid logging in again on every device. Keep disabled for maximum local security (uses OS keychain)."
+        "name": "Memorizza le credenziali in testo non crittografato (compatibilità di sincronizzazione)",
+        "desc": "Abilita questa opzione se sincronizzi il tuo deposito Obsidian su più dispositivi e desideri evitare di accedere nuovamente su ogni dispositivo. Mantieni disabilitato per la massima sicurezza locale (utilizza il portachiavi del sistema operativo)."
       },
-      "keychainMissing": "Keychain credentials missing on this device"
+      "keychainMissing": "Credenziali del portachiavi mancanti su questo dispositivo"
     },
     "breakTimer": {
       "enable": {
-        "label": "Enable break timer",
-        "description": "Periodically remind yourself to take a break with a fullscreen overlay and desktop notification."
+        "label": "Abilita il timer di pausa",
+        "description": "Ricordati periodicamente di fare una pausa con una sovrapposizione a schermo intero e una notifica sul desktop."
       },
       "interval": {
-        "label": "Break interval (minutes)",
-        "description": "How long to wait before reminding you to take a break."
+        "label": "Intervallo di pausa (minuti)",
+        "description": "Quanto tempo aspettare prima di ricordarti di fare una pausa."
       },
       "idleThreshold": {
-        "label": "Idle reset threshold (minutes)",
-        "description": "If you are inactive for this long, the break timer resets (no immediate break when you return)."
+        "label": "Soglia di ripristino inattività (minuti)",
+        "description": "Se rimani inattivo per così tanto tempo, il timer della pausa si reimposta (nessuna pausa immediata al tuo ritorno)."
       },
       "duration": {
-        "label": "Break duration (seconds)",
-        "description": "How long the break overlay stays on screen."
+        "label": "Durata della pausa (secondi)",
+        "description": "Per quanto tempo la sovrapposizione dell'interruzione rimane sullo schermo."
       },
-      "summary": "Every {{interval}}m · {{duration}}s break"
+      "summary": "Ogni {{interval}}m · {{duration}}s pausa"
     },
     "search": {
-      "ariaLabel": "Search settings",
-      "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\".",
-      "resultsCountOne": "1 matching setting",
-      "resultsCount": "{{count}} matching settings"
+      "ariaLabel": "Impostazioni di ricerca",
+      "placeholder": "Cerca impostazioni...",
+      "clearAriaLabel": "Cancella ricerca",
+      "noMatches": "Nessuna impostazione corrisponde a \"{{query}}\".",
+      "resultsCountOne": "1 impostazione corrispondente",
+      "resultsCount": "{{count}} impostazioni corrispondenti"
     },
     "common": {
-      "off": "Off",
-      "expandSubsettings": "Show sub-settings",
-      "collapseSubsettings": "Hide sub-settings"
+      "off": "Spento",
+      "expandSubsettings": "Mostra le sottoimpostazioni",
+      "collapseSubsettings": "Nascondi sottoimpostazioni"
     },
     "integrations": {
       "sections": {
-        "cloudAccounts": "Cloud accounts",
-        "aiAndPlugins": "LLM and Obsidian plugins",
-        "companionAndSharing": "Companion apps and sharing",
-        "developerAndSecurity": "Developer API and security"
+        "cloudAccounts": "Conti cloud",
+        "aiAndPlugins": "Plugin LLM e Obsidian",
+        "companionAndSharing": "App complementari e condivisione",
+        "developerAndSecurity": "API e sicurezza per sviluppatori"
       },
       "status": {
-        "notConnected": "Not connected",
-        "accountsConnected": "{{count}} account(s) connected",
-        "missingTokenWarning": "Token missing on this device",
-        "configured": "Configured",
-        "addSourceFirst": "Add a calendar source first"
+        "notConnected": "Non connesso",
+        "accountsConnected": "{{count}} account collegati",
+        "missingTokenWarning": "Token mancante su questo dispositivo",
+        "configured": "Configurato",
+        "addSourceFirst": "Aggiungi prima un'origine del calendario"
       }
     },
     "weekdaysShort": {
-      "sun": "Sun",
-      "mon": "Mon",
-      "tue": "Tue",
-      "wed": "Wed",
-      "thu": "Thu",
-      "fri": "Fri",
-      "sat": "Sat"
+      "sun": "Sole",
+      "mon": "Lun",
+      "tue": "Mar",
+      "wed": "Mercoledì",
+      "thu": "Gio",
+      "fri": "Ven",
+      "sat": "Sab"
     }
   },
   "modals": {
@@ -1369,8 +1369,8 @@
         "openNote": "Apri Nota",
         "delete": "Elimina",
         "save": "Salva evento",
-        "openLocationUrl": "Open location in browser",
-        "joinMeeting": "Join video call"
+        "openLocationUrl": "Apri la posizione nel browser",
+        "joinMeeting": "Partecipa alla videochiamata"
       },
       "errors": {
         "createNoCalendars": "Impossibile creare l'evento: non sono disponibili calendari scrivibili.",
@@ -1386,7 +1386,7 @@
       "confirmations": {
         "editParentTitle": "Modificare l'evento genitore?",
         "editParentMessage": "Questa proprietà viene ereditata dall'evento ricorrente genitore. Desideri aprire il genitore per apportare modifiche?",
-        "editParentConfirm": "Yes, open parent"
+        "editParentConfirm": "Sì, genitore aperto"
       },
       "misc": {
         "unknownCalendar": "Calendario Sconosciuto"
@@ -1421,7 +1421,7 @@
         "options": {
           "label": "Opzioni",
           "allDay": "Tutto il giorno",
-          "isTask": "Task",
+          "isTask": "Compito",
           "completed": "Completato"
         },
         "notification": {
@@ -1432,21 +1432,21 @@
             "6h": "6 ore",
             "12h": "12 ore",
             "24h": "24 ore",
-            "0m": "At time of event",
-            "5m": "5 minutes",
-            "10m": "10 minutes",
-            "15m": "15 minutes",
-            "2h": "2 hours",
-            "1w": "1 week"
+            "0m": "Al momento dell'evento",
+            "5m": "5 minuti",
+            "10m": "10 minuti",
+            "15m": "15 minuti",
+            "2h": "2 ore",
+            "1w": "1 settimana"
           },
-          "obsidianLabel": "Obsidian",
-          "providerLabel": "Calendar provider",
-          "placeholder": "Minutes before (e.g. 15)",
+          "obsidianLabel": "Ossidiana",
+          "providerLabel": "Fornitore di calendari",
+          "placeholder": "Minuti prima (es. 15)",
           "unitMinutes": "min",
-          "clear": "Clear reminder",
-          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
-          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
-          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
+          "clear": "Promemoria chiaro",
+          "obsidianTooltip": "Promemoria in-app all'interno di Obsidian (0–1440 minuti prima dell'inizio)",
+          "providerTooltip": "Promemoria del calendario nativo sincronizzato con il provider (minuti prima dell'inizio)",
+          "maxMinutesError": "Il promemoria dell'ossidiana deve essere compreso tra 0 e {{max}} minuti."
         },
         "repeats": {
           "label": "Ripetizioni",
@@ -1487,14 +1487,14 @@
           "placeholder": "Aggiungi descrizione..."
         },
         "attendees": {
-          "label": "Attendees ({{count}})",
-          "showMore": "+{{count}} more",
-          "showLess": "Show less",
+          "label": "Partecipanti ({{count}})",
+          "showMore": "+{{count}} altro",
+          "showLess": "Mostra meno",
           "status": {
-            "accepted": "Accepted",
-            "declined": "Declined",
-            "tentative": "Tentative",
-            "needsAction": "Awaiting response"
+            "accepted": "Accettato",
+            "declined": "Rifiutato",
+            "tentative": "Provvisorio",
+            "needsAction": "In attesa di risposta"
           }
         }
       },
@@ -1506,7 +1506,7 @@
         "recurringTaskCompletion": "Il completamento dei task ricorrenti può essere attivato sulle singole istanze nella vista calendario.",
         "dailyNoteRecurring": "Gli eventi ricorrenti non sono supportati nelle Note Giornaliere. Usa invece un calendario 'Nota completa'.",
         "inheritedProperty": "Questa proprietà è ereditata. Clicca per modificare l'evento ricorrente genitore.",
-        "caldavTaskRecurrence": "Existing VTODO recurrence is preserved, but creating or changing recurring CalDAV tasks is not yet supported.",
+        "caldavTaskRecurrence": "La ricorrenza VTODO esistente viene preservata, ma la creazione o la modifica di attività CalDAV ricorrenti non è ancora supportata.",
         "endDate": "Data di fine dell’evento (corrisponde alla data di inizio per gli eventi di un solo giorno).",
         "recurringEndDate": "Data di fine di ciascuna occorrenza (usa \"Fine ripetizione\" in Opzioni avanzate per terminare la serie)."
       }
@@ -1543,8 +1543,8 @@
         "categoryFilters": "Filtri categoria",
         "appearanceOverrides": "Sovrascrivi aspetto",
         "viewClipping": "Taglio vista & intervallo orario",
-        "advancedBases": "Advanced Bases Filtering",
-        "titleFilters": "Title Filters"
+        "advancedBases": "Filtraggio avanzato delle basi",
+        "titleFilters": "Filtri dei titoli"
       },
       "fields": {
         "name": {
@@ -1564,7 +1564,7 @@
           "label": "Data predefinita (opzionale)",
           "description": "Data da visualizzare all'attivazione del workspace (es. 'oggi', '2024-01-01')",
           "placeholder": "oggi, prossima-settimana, 2024-01-01",
-          "resetTooltip": "Reset to Today"
+          "resetTooltip": "Ripristina a Oggi"
         },
         "visibleCalendars": {
           "label": "Calendari visibili",
@@ -1662,14 +1662,14 @@
           }
         },
         "basisQueryPath": {
-          "label": "Bases query file path",
-          "description": "Optional path to a .base file containing filter rules to apply on top of this workspace (e.g., queries/work.base)"
+          "label": "Base del percorso del file di query",
+          "description": "Percorso facoltativo a un file .base contenente le regole di filtro da applicare a questo spazio di lavoro (ad esempio, query/work.base)"
         },
         "defaultCalendar": {
-          "label": "Default calendar for new events",
-          "description": "Calendar pre-selected when creating an event in this workspace",
+          "label": "Calendario predefinito per nuovi eventi",
+          "description": "Calendario preselezionato durante la creazione di un evento in questa area di lavoro",
           "options": {
-            "useDefault": "Use global default"
+            "useDefault": "Utilizza l'impostazione predefinita globale"
           }
         },
         "multiWeekCount": {
@@ -1694,17 +1694,17 @@
         },
         "spanResetTooltip": "Cancella durata personalizzata",
         "titleFilterMode": {
-          "label": "Title filter mode",
-          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "label": "Modalità filtro titolo",
+          "description": "Scegli se nascondere o mostrare solo gli eventi corrispondenti ai modelli di titolo riportati di seguito.",
           "options": {
-            "hide": "Hide matching titles",
-            "showOnly": "Show only matching titles"
+            "hide": "Nascondi i titoli corrispondenti",
+            "showOnly": "Mostra solo i titoli corrispondenti"
           }
         },
         "titlePatterns": {
-          "label": "Title patterns",
-          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
-          "placeholder": "Office\n*Standup*"
+          "label": "Modelli di titolo",
+          "description": "Un modello per riga. Il testo normale corrisponde al titolo esatto (senza distinzione tra maiuscole e minuscole); utilizzare * per i caratteri jolly o /pattern/i per le espressioni regolari.",
+          "placeholder": "Ufficio\n*In piedi*"
         }
       },
       "calendarTypes": {
@@ -1713,14 +1713,14 @@
         "ics": "ICS:",
         "caldav": "CalDAV:",
         "google": "Google:",
-        "outlook": "Outlook:"
+        "outlook": "Prospettiva:"
       },
       "buttons": {
         "save": "Salva",
         "create": "Crea",
         "cancel": "Annulla"
       },
-      "baseFilePlaceholder": "e.g., queries/work.base"
+      "baseFilePlaceholder": "ad esempio, query/lavoro.base"
     },
     "bulkCategorize": {
       "title": "Scegli un metodo di aggiornamento massivo",
@@ -1788,39 +1788,39 @@
       }
     },
     "rescheduleRecurring": {
-      "title": "Reschedule Recurring Event",
-      "description": "This is a recurring event. Choose whether to reschedule only this occurrence or the entire recurring sequence.",
+      "title": "Riprogrammare l'evento ricorrente",
+      "description": "Questo è un evento ricorrente. Scegli se riprogrammare solo questa occorrenza o l'intera sequenza ricorrente.",
       "rescheduleInstance": {
-        "name": "Reschedule only this instance",
-        "description": "Move only the instance on {{date}}. The rest of the sequence will keep its current schedule.",
-        "descriptionNoDate": "Move only this instance. The rest of the sequence will keep its current schedule.",
-        "button": "Move This Instance"
+        "name": "Riprogramma solo questa istanza",
+        "description": "Sposta solo l'istanza su {{date}}. Il resto della sequenza manterrà il programma attuale.",
+        "descriptionNoDate": "Sposta solo questa istanza. Il resto della sequenza manterrà il programma attuale.",
+        "button": "Sposta questa istanza"
       },
       "rescheduleSequence": {
-        "name": "Reschedule entire sequence",
-        "description": "Update the recurring event itself so every occurrence follows the new schedule.",
-        "button": "Move Sequence"
+        "name": "Riprogrammare l'intera sequenza",
+        "description": "Aggiorna l'evento ricorrente stesso in modo che ogni occorrenza segua la nuova pianificazione.",
+        "button": "Sequenza di movimenti"
       },
-      "cancel": "Cancel"
+      "cancel": "Annulla"
     },
     "linkedNotePreset": {
-      "title": "Select a Template Preset",
-      "description": "Choose a template to use for creating this linked note:",
-      "cancel": "Cancel"
+      "title": "Seleziona un modello predefinito",
+      "description": "Scegli un modello da utilizzare per creare questa nota collegata:",
+      "cancel": "Annulla"
     },
     "deprecation": {
-      "title": "Deprecated calendar providers in use",
-      "intro": "The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:",
-      "providerItem": "({{typeName}} provider) — {{message}}",
-      "footer": "Please visit the plugin settings to migrate or remove these calendar sources."
+      "title": "Provider di calendario deprecati in uso",
+      "intro": "Le seguenti origini calendario nelle tue impostazioni utilizzano provider deprecati che verranno rimossi in una versione futura del plug-in. Aggiorna le tue impostazioni per evitare di perdere l'accesso a questi eventi:",
+      "providerItem": "({{typeName}} fornitore) — {{message}}",
+      "footer": "Visita le impostazioni del plug-in per eseguire la migrazione o rimuovere queste origini del calendario."
     },
     "newDailyNote": {
-      "title": "New Daily Note",
-      "createButton": "Create",
-      "cancelButton": "Never mind",
-      "dailyNotesMessage": "Daily Notes will create {{path}}, which does not exist yet. Create it?",
-      "journalsTitle": "New journal entry",
-      "journalsMessage": "The Journals journal \"{{journal}}\" has no entry for {{date}} yet. Create it?"
+      "title": "Nuova nota quotidiana",
+      "createButton": "Crea",
+      "cancelButton": "Non importa",
+      "dailyNotesMessage": "Daily Notes creerà {{path}}, che non esiste ancora. Crearlo?",
+      "journalsTitle": "Nuova registrazione nel diario",
+      "journalsMessage": "Il diario dei diari \"{{journal}}\" non ha ancora alcuna voce per {{date}}. Crearlo?"
     }
   },
   "google": {
@@ -1832,17 +1832,17 @@
       "stateMismatch": "Autenticazione Google fallita. State mismatch.",
       "success": "Account Google connesso con successo!",
       "failed": "Connessione all'account Google fallita. Controlla la console sviluppatori per i dettagli.",
-      "copyModalTitle": "Google Authorization Link",
-      "copyModalDesc": "Please copy the link below, paste it into your browser of choice, complete the authorization, and then return to Obsidian.",
-      "copyModalCopyButton": "Copy Link",
-      "copyModalCopiedButton": "Copied!",
-      "copyModalCloseButton": "Close",
-      "waitingModalTitle": "Waiting for Authentication",
-      "waitingModalDesc": "Obsidian is waiting for you to complete the authentication in your browser. Once completed, this window will close automatically.",
-      "waitingModalCancel": "Cancel",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "copyModalTitle": "Collegamento all'autorizzazione di Google",
+      "copyModalDesc": "Copia il collegamento sottostante, incollalo nel browser che preferisci, completa l'autorizzazione e poi torna a Obsidian.",
+      "copyModalCopyButton": "Copia collegamento",
+      "copyModalCopiedButton": "Copiato!",
+      "copyModalCloseButton": "Chiudi",
+      "waitingModalTitle": "In attesa di autenticazione",
+      "waitingModalDesc": "Obsidian ti aspetta per completare l'autenticazione nel tuo browser. Una volta completata, questa finestra si chiuderà automaticamente.",
+      "waitingModalCancel": "Annulla",
+      "emailMismatch": "Mancata corrispondenza dell'account: prevista {{expected}}, ma autenticata come {{received}}.",
+      "upgradeRequired": "La sincronizzazione di Google Calendar richiede una versione più recente di Full Calendar Remastered. Aggiorna il plugin in Impostazioni → Plugin della community.",
+      "repeatedRefreshFailure": "Google Calendar non è riuscito ad aggiornare l'autenticazione più volte. Verifica la presenza di un aggiornamento del plug-in o controlla i nostri problemi GitHub per eventuali aggiornamenti di interruzione."
     },
     "title": "Account Google",
     "customCredentials": {
@@ -1868,9 +1868,9 @@
       "backToAccounts": "Torna agli account",
       "addCalendars": "Aggiungi {{count}} calendario",
       "addCalendarsPlural": "Aggiungi {{count}} calendari",
-      "selectTaskLists": "Select task lists",
-      "addTaskList": "Add Google Task List",
-      "reconnect": "Reconnect"
+      "selectTaskLists": "Seleziona elenchi di attività",
+      "addTaskList": "Aggiungi l'elenco delle attività di Google",
+      "reconnect": "Riconnettiti"
     },
     "selectAccount": {
       "title": "Collega un account Google"
@@ -1882,27 +1882,27 @@
     },
     "loading": "Caricamento...",
     "selectTasks": {
-      "title": "Select Google Task Lists for {{email}}",
-      "noTaskLists": "No remaining task lists found on this account.",
-      "description": "Select the Google Task lists you want to add."
+      "title": "Seleziona Elenchi attività Google per {{email}}",
+      "noTaskLists": "Nessun elenco di attività rimanenti trovato in questo account.",
+      "description": "Seleziona gli elenchi di Google Task che desideri aggiungere."
     },
     "errors": {
-      "tokenRefreshFailed": "Failed to refresh token for {{email}}. Please try connecting the account again.",
-      "fetchTaskListsFailed": "Failed to fetch task lists for {{email}}. {{message}}"
+      "tokenRefreshFailed": "Impossibile aggiornare il token per {{email}}. Prova a connettere nuovamente l'account.",
+      "fetchTaskListsFailed": "Impossibile recuperare gli elenchi di attività per {{email}}. {{message}}"
     },
     "copyPasteAuth": {
       "enable": {
-        "label": "Copy-paste authorization",
-        "description": "Show a popup with the authorization URL to manually copy and paste into a browser of your choice, instead of automatically opening the system default browser."
+        "label": "Autorizzazione copia-incolla",
+        "description": "Mostra un popup con l'URL di autorizzazione per copiare e incollare manualmente in un browser di tua scelta, invece di aprire automaticamente il browser predefinito del sistema."
       }
     },
-    "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials",
+    "description": "Gestisci gli account Google, l'autenticazione e le credenziali Google Cloud personalizzate.",
+    "configTooltip": "Configura account e credenziali Google",
     "settings": {
       "useEventColors": {
-        "label": "Event colors",
-        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
-        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+        "label": "Colori dell'evento",
+        "tooltip": "Utilizza i colori di Google Calendar per evento e le etichette personalizzate (sostituisce la categoria e i colori di origine per questo calendario).",
+        "fallbackColorTooltip": "Colore del calendario di riserva per gli eventi senza un colore Google per evento"
       }
     }
   },
@@ -1932,11 +1932,11 @@
         "goToNote": "Vai alla nota",
         "delete": "Eliminare",
         "noActions": "Nessuna azione disponibile sugli eventi remoti",
-        "openLocationUrl": "Open location in browser",
-        "joinMeeting": "Join video call"
+        "openLocationUrl": "Apri la posizione nel browser",
+        "joinMeeting": "Partecipa alla videochiamata"
       },
-      "syncingEvents": "Syncing calendar events...",
-      "unableToRender": "Unable to render calendar view"
+      "syncingEvents": "Sincronizzazione degli eventi del calendario...",
+      "unableToRender": "Impossibile eseguire il rendering della vista del calendario"
     },
     "buttons": {
       "addCalendar": "Aggiungi calendario"
@@ -1950,46 +1950,46 @@
       "viewDay": "Vista giorno"
     },
     "weather": {
-      "notConfigured": "Weather is not configured. Click here to configure weather location.",
-      "loadDayFailed": "Failed to load weather forecast for {{date}}.",
-      "loadWeekFailed": "Failed to load weekly forecast.",
-      "configure": "Configure",
-      "setLocation": "Set weather location",
-      "setup": "Setup",
-      "clickToConfigure": "Click to configure",
-      "precipitationProbability": "Precipitation probability: {{percent}}%"
+      "notConfigured": "Il meteo non è configurato. Clicca qui per configurare la posizione meteo.",
+      "loadDayFailed": "Impossibile caricare le previsioni del tempo per {{date}}.",
+      "loadWeekFailed": "Impossibile caricare la previsione settimanale.",
+      "configure": "Configura",
+      "setLocation": "Imposta la posizione meteo",
+      "setup": "Installazione",
+      "clickToConfigure": "Fare clic per configurare",
+      "precipitationProbability": "Probabilità di precipitazioni: {{percent}}%"
     },
     "codeblock": {
-      "parseConfigFailed": "Full Calendar: Failed to parse configuration.\n{{error}}",
-      "invalidItemConfig": "Full Calendar: Invalid item configuration (expected object, got {{type}})",
-      "unknownWidgetType": "Unknown widget type: {{type}}",
-      "renderingFailed": "Rendering failed: {{error}}"
+      "parseConfigFailed": "Calendario completo: impossibile analizzare la configurazione.\n{{error}}",
+      "invalidItemConfig": "Calendario completo: configurazione articolo non valida (oggetto previsto, ottenuto {{type}})",
+      "unknownWidgetType": "Tipo di widget sconosciuto: {{type}}",
+      "renderingFailed": "Rendering non riuscito: {{error}}"
     },
     "sidebar": {
-      "expandCockpit": "Expand cockpit",
-      "cockpit": "Cockpit",
-      "collapseAllSections": "Collapse all sections",
-      "expandAllSections": "Expand all sections",
-      "resizerTitle": "Drag to resize, double-click to toggle",
-      "agentDisabled": "Calendar agent is disabled in plugin settings.",
-      "agentInitializing": "Agent service is initializing...",
-      "agentInitSlow": "Agent service is taking longer than expected to initialize.",
-      "today": "Today",
-      "goToToday": "Go to today",
-      "noUpcomingToday": "No upcoming events today",
-      "allDay": "All day",
-      "now": "Now",
-      "inMinutes": "in {{minutes}}m"
+      "expandCockpit": "Espandi la cabina di pilotaggio",
+      "cockpit": "Pozzetto",
+      "collapseAllSections": "Comprimi tutte le sezioni",
+      "expandAllSections": "Espandi tutte le sezioni",
+      "resizerTitle": "Trascina per ridimensionare, fai doppio clic per attivare/disattivare",
+      "agentDisabled": "L'agente del calendario è disabilitato nelle impostazioni del plug-in.",
+      "agentInitializing": "Il servizio dell'agente è in fase di inizializzazione...",
+      "agentInitSlow": "L'inizializzazione del servizio dell'agente sta impiegando più tempo del previsto.",
+      "today": "Oggi",
+      "goToToday": "Vai a oggi",
+      "noUpcomingToday": "Nessun evento in programma oggi",
+      "allDay": "Tutto il giorno",
+      "now": "Adesso",
+      "inMinutes": "tra {{minutes}}mln"
     },
     "toolbar": {
-      "viewDropdown": "View ▾",
-      "moreDropdown": "More ▾",
-      "workspace": "Workspace",
-      "goToDate": "Go to date",
-      "timelineDropdown": "Timeline ▾",
-      "timelineWeek": "Timeline week",
-      "timelineDay": "Timeline day",
-      "searchEvents": "Search events",
+      "viewDropdown": "Visualizza ▾",
+      "moreDropdown": "Altro ▾",
+      "workspace": "Spazio di lavoro",
+      "goToDate": "Vai ad oggi",
+      "timelineDropdown": "Cronologia ▾",
+      "timelineWeek": "Settimana temporale",
+      "timelineDay": "Giorno della cronologia",
+      "searchEvents": "Cerca eventi",
       "timelineMultiWeeksOption": "Sequenza ({{count}}s)",
       "timelineMultiDaysOption": "Sequenza ({{count}}g)",
       "multiWeekOption": "{{count}} Settimane",
@@ -2016,22 +2016,22 @@
       }
     },
     "agenda": {
-      "noEvents": "No events"
+      "noEvents": "Nessun evento"
     },
     "breakTimer": {
-      "shooCat": "Shoo cat"
+      "shooCat": "Spara gatto"
     },
     "milestones": {
-      "closeNotification": "Close notification"
+      "closeNotification": "Chiudi notifica"
     },
     "statusBar": {
-      "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events",
-      "goToNote": "Go to note for \"{{title}}\""
+      "upcomingEvents": "Prossimi eventi",
+      "noUpcomingEvents": "Nessun evento in programma",
+      "goToNote": "Vai alla nota per \"{{title}}\""
     },
     "onboarding": {
-      "noCalendarsTitle": "No calendars available",
-      "noCalendarsDesc": "Thanks for downloading Full Calendar. Create a calendar below to begin."
+      "noCalendarsTitle": "Nessun calendario disponibile",
+      "noCalendarsDesc": "Grazie per aver scaricato il calendario completo. Crea un calendario qui sotto per iniziare."
     }
   },
   "notifications": {
@@ -2046,47 +2046,47 @@
   "global": {
     "learnMore": "Per saperne di più: ",
     "learnMoreLink": "Per saperne di più",
-    "cancel": "Cancel",
-    "retry": "Retry",
-    "dismiss": "Dismiss",
-    "notAvailable": "N/A",
+    "cancel": "Annulla",
+    "retry": "Riprova",
+    "dismiss": "Ignora",
+    "notAvailable": "N/D",
     "docs": {
-      "troubleshooting": "Troubleshooting",
-      "activityWatchIntegration": "ActivityWatch integration",
-      "eventManagement": "Event management",
-      "secureCredentialStorage": "Secure credential storage",
-      "remindersAndNotifications": "Reminders and notifications",
-      "workspacesGuide": "Workspaces guide",
-      "viewsGuide": "Views guide",
-      "googleCalendarSetup": "Google calendar setup",
-      "calendarSourcesSettings": "Calendar sources settings",
-      "tasksIntegration": "Tasks integration",
-      "patDocumentation": "PAT documentation",
-      "scopesAndPermissions": "Scopes & permissions",
-      "restServerDocumentation": "REST Server documentation",
-      "restApiArchitecture": "REST API architecture",
-      "localServerSetup": "Local server setup",
-      "personalAccessTokens": "Personal Access Tokens",
-      "scopesAndSecurity": "Scopes & security",
-      "authorizedPluginsGuide": "Authorized plugins guide",
-      "securityBestPractices": "Security best practices",
-      "developerApiAndRestServer": "Developer API & REST server",
-      "apiAndSecuritySettings": "API & Security settings",
-      "displayAndBehavior": "Display and behavior",
-      "milestonesGuide": "Milestones guide",
-      "calendarTypes": "Calendar types",
-      "timezoneSupport": "Timezone support",
-      "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use",
-      "categoryColoring": "Category coloring",
-      "categorizationSettings": "Categorization settings",
-      "timelineView": "Timeline view",
-      "noteTemplates": "Note templates",
-      "weatherGuide": "Weather guide",
-      "statusBarGuide": "Status bar guide",
-      "livePreviewGuide": "Live Preview guide",
-      "breakTimerGuide": "Break timer guide",
-      "keyboardShortcutsGuide": "Keyboard shortcuts guide"
+      "troubleshooting": "Risoluzione dei problemi",
+      "activityWatchIntegration": "Integrazione di ActivityWatch",
+      "eventManagement": "Gestione eventi",
+      "secureCredentialStorage": "Archiviazione sicura delle credenziali",
+      "remindersAndNotifications": "Promemoria e notifiche",
+      "workspacesGuide": "Guida agli spazi di lavoro",
+      "viewsGuide": "Guida alle visualizzazioni",
+      "googleCalendarSetup": "Configurazione del calendario di Google",
+      "calendarSourcesSettings": "Impostazioni sorgenti calendario",
+      "tasksIntegration": "Integrazione Tasks",
+      "patDocumentation": "Documentazione PAT",
+      "scopesAndPermissions": "Ambiti e autorizzazioni",
+      "restServerDocumentation": "Documentazione del server REST",
+      "restApiArchitecture": "Architettura dell'API REST",
+      "localServerSetup": "Configurazione del server locale",
+      "personalAccessTokens": "Token di accesso personali",
+      "scopesAndSecurity": "Ambiti e sicurezza",
+      "authorizedPluginsGuide": "Guida ai plugin autorizzati",
+      "securityBestPractices": "Migliori pratiche di sicurezza",
+      "developerApiAndRestServer": "API per sviluppatori e server REST",
+      "apiAndSecuritySettings": "Impostazioni API e sicurezza",
+      "displayAndBehavior": "Visualizzazione e comportamento",
+      "milestonesGuide": "Guida alle tappe fondamentali",
+      "calendarTypes": "Tipi di calendario",
+      "timezoneSupport": "Supporto del fuso orario",
+      "interactionsAndGestures": "Interazioni e gesti",
+      "onboardingAndDailyUse": "Onboarding e uso quotidiano",
+      "categoryColoring": "Colorazione della categoria",
+      "categorizationSettings": "Impostazioni di categorizzazione",
+      "timelineView": "Visualizzazione sequenza temporale",
+      "noteTemplates": "Modelli di note",
+      "weatherGuide": "Guida meteorologica",
+      "statusBarGuide": "Guida alla barra di stato",
+      "livePreviewGuide": "Guida all'anteprima dal vivo",
+      "breakTimerGuide": "Guida al timer di pausa",
+      "keyboardShortcutsGuide": "Guida alle scorciatoie da tastiera"
     }
   },
   "api": {
@@ -2106,32 +2106,32 @@
       "revoke": "Revoca",
       "cancel": "Annulla",
       "save": "Salva",
-      "serverTitle": "Local REST Server",
-      "serverEnable": "Enable REST Server",
-      "serverEnableDesc": "Starts a local HTTP server inside Obsidian, enabling programmatic integrations from the command-line (CLI), scripts, or third-party web apps via REST API. Listening on localhost (127.0.0.1) only.",
-      "serverPort": "REST Server Port",
-      "serverPortDesc": "The port number the local REST API server should listen on. Requires enabling the REST server.",
-      "patTitle": "Personal Access Tokens (PATs)",
-      "patGenerate": "Generate Token",
-      "patNone": "No Personal Access Tokens generated yet.",
-      "patScopes": "Scopes: {{scopes}}",
-      "patCreated": "Created: {{date}}",
-      "patLastUsed": "Last Used: {{date}}",
-      "patNeverUsed": "Never",
-      "patModalTitle": "Generate Personal Access Token",
-      "patModalDesc": "Personal Access Tokens allow you to query, create, or modify events in Full Calendar from DataviewJS, Templater, or command-line (CLI) scripts without showing authorization popups.",
-      "patModalName": "Token Name",
-      "patModalNameDesc": "Describe what this token is for (e.g., 'PythonSyncScript').",
-      "patModalPermissions": "Permissions / Scopes",
-      "patModalCancel": "Cancel",
-      "patModalGenerate": "Generate Token",
-      "patSuccessTitle": "Token Generated Successfully",
-      "patSuccessDesc": "Your new Personal Access Token '{{name}}' has been created. Copy this token now. You will not be able to see it again!",
-      "patSuccessCopy": "Copy",
-      "patSuccessCopied": "Copied!",
-      "patSuccessClose": "I have copied the token",
-      "configureTooltip": "Configure API, REST server, and access tokens",
-      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
+      "serverTitle": "Server REST locale",
+      "serverEnable": "Abilita server REST",
+      "serverEnableDesc": "Avvia un server HTTP locale all'interno di Obsidian, consentendo integrazioni programmatiche dalla riga di comando (CLI), script o app Web di terze parti tramite API REST. Ascolto solo su localhost (127.0.0.1).",
+      "serverPort": "Porta del server REST",
+      "serverPortDesc": "Il numero di porta su cui deve essere in ascolto il server API REST locale. Richiede l'abilitazione del server REST.",
+      "patTitle": "Token di accesso personale (PAT)",
+      "patGenerate": "Genera token",
+      "patNone": "Nessun token di accesso personale ancora generato.",
+      "patScopes": "Ambiti: {{scopes}}",
+      "patCreated": "Creato: {{date}}",
+      "patLastUsed": "Ultimo utilizzo: {{date}}",
+      "patNeverUsed": "Mai",
+      "patModalTitle": "Genera token di accesso personale",
+      "patModalDesc": "I token di accesso personale ti consentono di interrogare, creare o modificare eventi nel calendario completo da DataviewJS, Templater o script della riga di comando (CLI) senza mostrare popup di autorizzazione.",
+      "patModalName": "Nome del token",
+      "patModalNameDesc": "Descrivi a cosa serve questo token (ad esempio, \"PythonSyncScript\").",
+      "patModalPermissions": "Autorizzazioni/Ambiti",
+      "patModalCancel": "Annulla",
+      "patModalGenerate": "Genera token",
+      "patSuccessTitle": "Token generato correttamente",
+      "patSuccessDesc": "Il tuo nuovo token di accesso personale \"{{name}}\" è stato creato. Copia questo token adesso. Non potrai vederlo più!",
+      "patSuccessCopy": "Copia",
+      "patSuccessCopied": "Copiato!",
+      "patSuccessClose": "Ho copiato il token",
+      "configureTooltip": "Configura API, server REST e token di accesso",
+      "rowDesc": "Attiva/disattiva il server HTTP REST locale o configura i token di accesso personale (PAT) e le autorizzazioni dei plug-in esterni."
     }
   },
   "nlp": {
@@ -2198,9 +2198,9 @@
       "failed": "Connessione dell'account Outlook non riuscita. Controlla la console di sviluppo per i dettagli.",
       "callbackSuccess": "Autenticazione riuscita! Torna a Obsidian.",
       "callbackFailed": "Autenticazione fallita. Controlla la console di Obsidian e riprova.",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "emailMismatch": "Mancata corrispondenza dell'account: prevista {{expected}}, ma autenticata come {{received}}.",
+      "upgradeRequired": "La sincronizzazione del calendario di Outlook richiede una versione più recente di Full Calendar Remastered. Aggiorna il plugin in Impostazioni → Plugin della community.",
+      "repeatedRefreshFailure": "Il calendario di Outlook non è riuscito ad aggiornare l'autenticazione più volte. Verifica la presenza di un aggiornamento del plug-in o controlla i nostri problemi GitHub per eventuali aggiornamenti di interruzione."
     },
     "title": "Account Outlook",
     "docs": {
@@ -2214,7 +2214,7 @@
     },
     "config": {
       "clientId": {
-        "label": "Microsoft Client ID",
+        "label": "ID cliente Microsoft",
         "description": "ID client dell'app OAuth usato per l'accesso Microsoft."
       },
       "proxyUrl": {
@@ -2222,7 +2222,7 @@
         "description": "URL base per il tuo proxy token Microsoft (esempio: https://your-worker.workers.dev).",
         "placeholder": "https://your-worker.workers.dev"
       },
-      "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      "clientIdPlaceholder": "xxxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
     },
     "misc": {
       "settingsSourcesLink": "Impostazioni sorgenti calendario"
@@ -2236,7 +2236,7 @@
       "backToAccounts": "Torna agli account",
       "addCalendars": "Aggiungi {{count}} calendario",
       "addCalendarsPlural": "Aggiungi {{count}} calendari",
-      "reconnect": "Reconnect"
+      "reconnect": "Riconnettiti"
     },
     "selectAccount": {
       "title": "Collega un account Outlook"
@@ -2251,140 +2251,140 @@
       "unknown": "Errore sconosciuto"
     },
     "loading": "Caricamento...",
-    "description": "Manage Microsoft Outlook accounts and custom OAuth credentials.",
-    "configTooltip": "Configure Outlook accounts & credentials"
+    "description": "Gestisci gli account Microsoft Outlook e le credenziali OAuth personalizzate.",
+    "configTooltip": "Configura account e credenziali di Outlook"
   },
   "linkedNotes": {
     "untitledNote": "Nota collegata senza titolo"
   },
   "availability": {
     "settings": {
-      "header": "Availability Sharing",
+      "header": "Condivisione della disponibilità",
       "headerDesc": "Configure settings for generating availability schedules and uploading them to GitHub Gists.",
-      "githubPat": "GitHub Personal Access Token",
-      "githubPatDesc": "Used to upload availability as secret Gists. Requires the \"gist\" scope.",
-      "githubPatLink": "👉 Generate a GitHub token with the Gist scope pre-selected",
+      "githubPat": "Token di accesso personale GitHub",
+      "githubPatDesc": "Utilizzato per caricare la disponibilità come Gist segreti. Richiede l'ambito \"essenza\".",
+      "githubPatLink": "👉 Genera un token GitHub con l'ambito Gist preselezionato",
       "exportPath": "Default export path",
-      "exportPathDesc": "Vault folder path where availability markdown files will be saved (leave blank for root).",
+      "exportPathDesc": "Percorso della cartella del vault in cui verranno salvati i file di riduzione della disponibilità (lasciare vuoto per root).",
       "startTime": "Default Daily start time",
-      "startTimeDesc": "Start hour for calculated daily slots when sharing availability.",
+      "startTimeDesc": "Ora di inizio per gli intervalli giornalieri calcolati durante la condivisione della disponibilità.",
       "endTime": "Default Daily ennd time",
-      "endTimeDesc": "End hour for calculated daily slots when sharing availability.",
+      "endTimeDesc": "Ora di fine per gli intervalli giornalieri calcolati durante la condivisione della disponibilità.",
       "links": {
-        "guide": "Availability Guide",
-        "security": "API & Security Settings",
-        "privacy": "Privacy Policy"
+        "guide": "Guida alla disponibilità",
+        "security": "API e impostazioni di sicurezza",
+        "privacy": "Informativa sulla privacy"
       },
-      "privacyCleanupTitle": "Data Privacy & Cleanup",
-      "privacyCleanupDesc": "No calendar data, schedules, or event details are ever sent to our servers. All calculations occur locally on your device. Published web links are stored as secret Gists under your own GitHub account.",
-      "cleanupTokenHelp": "To clear your Access Token locally, delete the token field above. To delete a published web link, delete the secret Gist from your",
-      "cleanupGistLink": "GitHub Gists Dashboard.",
-      "exportPathPlaceholder": "E.g., calendars/availability",
-      "configureTooltip": "Configure availability sharing",
+      "privacyCleanupTitle": "Privacy e pulizia dei dati",
+      "privacyCleanupDesc": "Nessun dato del calendario, pianificazione o dettaglio degli eventi viene mai inviato ai nostri server. Tutti i calcoli vengono eseguiti localmente sul tuo dispositivo. I collegamenti Web pubblicati vengono archiviati come Gist segreti nel tuo account GitHub.",
+      "cleanupTokenHelp": "Per cancellare il tuo token di accesso localmente, elimina il campo token sopra. Per eliminare un collegamento Web pubblicato, elimina il Gist segreto dal tuo",
+      "cleanupGistLink": "Dashboard GitHub Gists.",
+      "exportPathPlaceholder": "Ad esempio, calendari/disponibilità",
+      "configureTooltip": "Configura la condivisione della disponibilità",
       "statusGist": "GitHub Gist · {{range}}",
-      "statusLocal": "Local export · {{range}}"
+      "statusLocal": "Esportazione locale · {{range}}"
     },
     "modal": {
-      "title": "Share Availability",
-      "excludeWeekends": "Exclude Weekends",
-      "excludeWeekendsDesc": "Skip Saturday and Sunday availability slots",
-      "anonymize": "Anonymization Level",
-      "anonymizeDesc": "Choose whether to include event titles",
-      "anonymizeFull": "Fully Anonymized (Free/Busy status)",
-      "anonymizeSemi": "Semi-Anonymized (Show Event Titles)",
-      "calendarsTitle": "Calendars to Include",
-      "noCalendars": "No calendars configured.",
-      "btnMarkdown": "Export as Markdown File",
-      "btnWebLink": "Generate Web Link",
-      "setupTitle": "Enable Web Sharing",
+      "title": "Condividi disponibilità",
+      "excludeWeekends": "Escludi i fine settimana",
+      "excludeWeekendsDesc": "Salta gli orari di disponibilità del sabato e della domenica",
+      "anonymize": "Livello di anonimizzazione",
+      "anonymizeDesc": "Scegli se includere i titoli degli eventi",
+      "anonymizeFull": "Completamente anonimizzato (stato libero/occupato)",
+      "anonymizeSemi": "Semi-anonimato (mostra titoli eventi)",
+      "calendarsTitle": "Calendari da includere",
+      "noCalendars": "Nessun calendario configurato.",
+      "btnMarkdown": "Esporta come file Markdown",
+      "btnWebLink": "Genera collegamento Web",
+      "setupTitle": "Abilita condivisione web",
       "setupDesc": "To share your schedule online, the plugin publishes a secret file under your GitHub account. No account registration or server database is needed.",
-      "setupStep1": "Step 1: Generate your GitHub Access Token",
-      "setupStep1Link": "👉 Click here to create a pre-configured token",
-      "setupStep2": "Step 2: Paste your token below to enable",
+      "setupStep1": "Passaggio 1: genera il token di accesso GitHub",
+      "setupStep1Link": "👉 Clicca qui per creare un token preconfigurato",
+      "setupStep2": "Passaggio 2: incolla il token qui sotto per abilitarlo",
       "setupPlaceholder": "github_pat_...",
-      "btnSaveAndGenerate": "Save Token & Generate Link",
-      "btnGenerating": "Generating Link...",
-      "noticeSuccessMd": "Availability exported to vault at: {{path}}",
-      "noticeSuccessGist": "Availability schedule published! Link copied to clipboard.",
-      "noticeFailedMd": "Export failed: {{error}}",
-      "noticeFailedGist": "Web link generation failed: {{error}}",
-      "successModalTitle": "Web Link Generated!",
-      "successModalDesc": "Your availability schedule is online. Copy the link below to share it with clients or colleagues:",
-      "successModalCopy": "Copy Link",
-      "successModalCopied": "Copied!",
-      "dateRange": "Date Range",
-      "dateRangeDesc": "Select the start and end dates for the availability period.",
-      "timeRange": "Daily Time Range",
-      "timeRangeDesc": "Select the daily start and end hours for available slots.",
-      "btnBack": "Back",
-      "warningLargeRange": "Warning: Selecting a date range longer than 90 days may cause performance slowdowns.",
-      "introDesc": "Configure your availability options below to export a formatted Markdown schedule to your vault, or generate a secure, interactive web booking page."
+      "btnSaveAndGenerate": "Salva token e genera collegamento",
+      "btnGenerating": "Generazione collegamento...",
+      "noticeSuccessMd": "Disponibilità esportata nell'insieme di credenziali alle: {{path}}",
+      "noticeSuccessGist": "Calendario disponibilità pubblicato! Link copiato negli appunti.",
+      "noticeFailedMd": "Esportazione non riuscita: {{error}}",
+      "noticeFailedGist": "Generazione del collegamento Web non riuscita: {{error}}",
+      "successModalTitle": "Collegamento Web generato!",
+      "successModalDesc": "Il tuo programma di disponibilità è online. Copia il link sottostante per condividerlo con clienti o colleghi:",
+      "successModalCopy": "Copia collegamento",
+      "successModalCopied": "Copiato!",
+      "dateRange": "Intervallo di date",
+      "dateRangeDesc": "Seleziona le date di inizio e fine del periodo di disponibilità.",
+      "timeRange": "Intervallo orario giornaliero",
+      "timeRangeDesc": "Seleziona gli orari di inizio e fine giornalieri per gli slot disponibili.",
+      "btnBack": "Indietro",
+      "warningLargeRange": "Avviso: la selezione di un intervallo di date superiore a 90 giorni può causare rallentamenti delle prestazioni.",
+      "introDesc": "Configura le opzioni di disponibilità di seguito per esportare un programma Markdown formattato nel tuo caveau o generare una pagina di prenotazione web sicura e interattiva."
     }
   },
   "exportModal": {
-    "title": "Export Event Cache",
-    "calendarsTitle": "Calendars to Include",
-    "fileName": "Export File Name",
-    "fileNameDesc": "Name of the generated .ics file.",
-    "targetFolder": "Target Vault Folder",
-    "targetFolderDesc": "Folder in your vault where the file will be saved.",
-    "btnSave": "Save to Vault",
-    "btnDownload": "Download ICS File",
-    "btnCancel": "Cancel",
-    "noCalendars": "No calendars available for export.",
-    "noticeSuccessSave": "Successfully saved calendar export to {{path}}",
-    "noticeFailedSave": "Failed to save calendar export: {{error}}",
-    "noticeNoCalendarsSelected": "Please select at least one calendar to export.",
-    "filterTitle": "Filter Events",
-    "includeTypes": "Include Types",
-    "includeTypesDesc": "Select whether to include events, tasks, or both.",
-    "includeTypesAll": "Events and Tasks",
-    "includeTypesEvents": "Events Only",
-    "includeTypesTasks": "Tasks Only",
-    "taskStatus": "Task Completion Status",
-    "taskStatusDesc": "Filter tasks by their completion status.",
-    "taskStatusAll": "All Tasks",
-    "taskStatusIncomplete": "Incomplete Tasks Only",
-    "taskStatusCompleted": "Completed Tasks Only",
-    "period": "Export Period",
-    "periodDesc": "Select whether to export all events or a specific date range.",
-    "periodAll": "Export All Events",
-    "periodRange": "Specific Date Range",
-    "dateRange": "Date Range",
-    "dateRangeDesc": "Select the start and end dates to export.",
-    "includeAllDay": "Include All-Day Events",
-    "includeAllDayDesc": "Toggle whether to include all-day events/tasks.",
-    "excludeWeekends": "Exclude Weekends",
-    "excludeWeekendsDesc": "Filter out events that occur on Saturdays or Sundays.",
-    "filterDailyTimeRange": "Filter by Daily Time Range",
-    "filterDailyTimeRangeDesc": "Only export timed events occurring between specific hours of the day.",
-    "dailyTimeRange": "Daily Hours",
-    "dailyTimeRangeDesc": "Select the daily time window.",
-    "categoriesTitle": "Categories to Include",
-    "savePathPlaceholder": "E.g., calendars/exports"
+    "title": "Esporta cache eventi",
+    "calendarsTitle": "Calendari da includere",
+    "fileName": "Esporta nome file",
+    "fileNameDesc": "Nome del file .ics generato.",
+    "targetFolder": "Cartella del Vault di destinazione",
+    "targetFolderDesc": "Cartella nel tuo vault in cui verrà salvato il file.",
+    "btnSave": "Salva nel Vault",
+    "btnDownload": "Scarica il file ICS",
+    "btnCancel": "Annulla",
+    "noCalendars": "Nessun calendario disponibile per l'esportazione.",
+    "noticeSuccessSave": "Esportazione del calendario salvata correttamente in {{path}}",
+    "noticeFailedSave": "Impossibile salvare l'esportazione del calendario: {{error}}",
+    "noticeNoCalendarsSelected": "Seleziona almeno un calendario da esportare.",
+    "filterTitle": "Filtra eventi",
+    "includeTypes": "Includi tipi",
+    "includeTypesDesc": "Scegli se includere eventi, attività o entrambi.",
+    "includeTypesAll": "Eventi e compiti",
+    "includeTypesEvents": "Solo eventi",
+    "includeTypesTasks": "Solo compiti",
+    "taskStatus": "Stato di completamento dell'attività",
+    "taskStatusDesc": "Filtra le attività in base al loro stato di completamento.",
+    "taskStatusAll": "Tutti i compiti",
+    "taskStatusIncomplete": "Solo attività incomplete",
+    "taskStatusCompleted": "Solo attività completate",
+    "period": "Periodo di esportazione",
+    "periodDesc": "Scegli se esportare tutti gli eventi o un intervallo di date specifico.",
+    "periodAll": "Esporta tutti gli eventi",
+    "periodRange": "Intervallo di date specifico",
+    "dateRange": "Intervallo di date",
+    "dateRangeDesc": "Seleziona le date di inizio e di fine da esportare.",
+    "includeAllDay": "Includi eventi per tutto il giorno",
+    "includeAllDayDesc": "Scegli se includere eventi/attività dell'intera giornata.",
+    "excludeWeekends": "Escludi i fine settimana",
+    "excludeWeekendsDesc": "Filtra gli eventi che si verificano il sabato o la domenica.",
+    "filterDailyTimeRange": "Filtra per intervallo di tempo giornaliero",
+    "filterDailyTimeRangeDesc": "Esporta solo gli eventi temporizzati che si verificano tra specifiche ore del giorno.",
+    "dailyTimeRange": "Orari giornalieri",
+    "dailyTimeRangeDesc": "Seleziona la finestra oraria giornaliera.",
+    "categoriesTitle": "Categorie da includere",
+    "savePathPlaceholder": "Ad esempio, calendari/esportazioni"
   },
   "agent": {
     "sidebar": {
-      "viewTitle": "Calendar agent",
-      "inputPlaceholder": "Ask agent or automate schedule...",
-      "stop": "Stop",
-      "sendAria": "Send prompt",
-      "newSession": "New session",
-      "deleteSession": "Delete current session",
-      "viewAuditLogs": "View audit logs",
-      "thinking": "Thinking...",
-      "toolExecuted": "Calendar tool executed",
-      "msgsCount": "msgs",
-      "errorTitle": "Request failed",
-      "confirmDeleteTitle": "Delete session",
-      "confirmDeleteBody": "Are you sure you want to delete this chat session? All messages and proposals in this session will be permanently removed.",
-      "confirmDeleteBtn": "Delete session",
+      "viewTitle": "Agente del calendario",
+      "inputPlaceholder": "Chiedi all'agente o automatizza la pianificazione...",
+      "stop": "Fermati",
+      "sendAria": "Invia richiesta",
+      "newSession": "Nuova sessione",
+      "deleteSession": "Elimina la sessione corrente",
+      "viewAuditLogs": "Visualizza i log di controllo",
+      "thinking": "Pensando...",
+      "toolExecuted": "Strumento calendario eseguito",
+      "msgsCount": "msg",
+      "errorTitle": "Richiesta non riuscita",
+      "confirmDeleteTitle": "Elimina sessione",
+      "confirmDeleteBody": "Sei sicuro di voler eliminare questa sessione di chat? Tutti i messaggi e le proposte in questa sessione verranno rimossi definitivamente.",
+      "confirmDeleteBtn": "Elimina sessione",
       "copyPrompt": "Copia prompt",
       "retryPrompt": "Riprova prompt",
       "promptCopiedNotice": "Prompt copiato negli appunti.",
       "promptCopyFailedNotice": "Impossibile copiare il prompt.",
-      "openSettings": "Open agent settings",
-      "upgrade": "Upgrade"
+      "openSettings": "Apri le impostazioni dell'agente",
+      "upgrade": "Aggiorna"
     },
     "suggestions": {
       "today": "What's my schedule today?",
@@ -2392,459 +2392,459 @@
       "addEvent": "Add event...",
       "addEventPrompt": "Add a meeting ",
       "importUrl": "Import from URL...",
-      "importUrlPrompt": "Browse the schedule at this URL and extract the events: ",
+      "importUrlPrompt": "Sfoglia il palinsesto a questo URL ed estrai gli eventi: ",
       "analyzeTime": "Analyze my time",
-      "analyzeTimePrompt": "Analyze how I spent my time this week with a breakdown chart and key insights.",
-      "rescheduleAfternoon": "Something came up — reschedule my afternoon",
-      "rescheduleAfternoonPrompt": "Something came up this afternoon. Find my flexible events after 1 PM and propose moving them to open slots this week.",
-      "checkWeather": "Check weather for my upcoming plans",
-      "checkWeatherPrompt": "Check the weather forecast for my upcoming events over the next few days and flag any outdoor conflicts."
+      "analyzeTimePrompt": "Analizza come ho trascorso il mio tempo questa settimana con un grafico dettagliato e approfondimenti chiave.",
+      "rescheduleAfternoon": "È successo qualcosa: riprogramma il mio pomeriggio",
+      "rescheduleAfternoonPrompt": "È successo qualcosa questo pomeriggio. Trova i miei eventi flessibili dopo le 13:00 e proponi di spostarli in orari liberi questa settimana.",
+      "checkWeather": "Controlla il meteo per i miei prossimi programmi",
+      "checkWeatherPrompt": "Controlla le previsioni del tempo per i miei prossimi eventi nei prossimi giorni e segnala eventuali conflitti all'aperto."
     },
     "proposals": {
       "allDay": "All Day",
-      "approveApply": "Approve & apply",
-      "approveSelected": "Approve selected ({{count}})",
-      "applying": "Applying...",
-      "retryApply": "Retry apply",
-      "reject": "Reject",
-      "editInModal": "Edit in modal",
-      "notes": "Notes: {{notes}}",
-      "deleteWarning": "This will permanently remove the event from your calendar.",
-      "foundBatch": "Found {{count}} events for calendar: {{calendar}}",
-      "applied": "Applied",
-      "rejected": "Rejected",
-      "expired": "Expired",
-      "pendingCount": "{{count}} pending proposals",
-      "approveAll": "Approve all ({{count}})",
-      "rejectAll": "Reject all",
-      "applyingProgress": "Applying {{current}}/{{total}}...",
-      "bulkAppliedSummary": "Applied {{applied}} of {{total}} proposals.",
-      "bulkAppliedPartial": "Applied {{applied}} of {{total}} proposals ({{failed}} failed).",
-      "bulkRejectedSummary": "Rejected {{count}} pending proposals.",
-      "createBadge": "New event",
-      "updateBadge": "Update",
-      "deleteBadge": "Delete",
-      "batchBadge": "Batch import ({{count}})",
-      "recurring": "Recurring",
-      "timedEvent": "Timed",
-      "noneValue": "None",
-      "failedStatus": "Failed",
-      "fieldTitle": "Title",
-      "fieldDate": "Date",
-      "fieldStartTime": "Start time",
-      "fieldEndTime": "End time",
-      "fieldAllDay": "All day",
-      "fieldCategory": "Category",
-      "fieldSubCategory": "Subcategory",
-      "fieldDescription": "Description",
-      "categorizationDisabledNotice": "Advanced categorization is disabled; no remaining fields to update."
+      "approveApply": "Approva e applica",
+      "approveSelected": "Approva selezionato ({{count}})",
+      "applying": "Applicazione...",
+      "retryApply": "Riprova ad applicare",
+      "reject": "Rifiuta",
+      "editInModal": "Modifica in modale",
+      "notes": "Note: {{notes}}",
+      "deleteWarning": "Ciò rimuoverà definitivamente l'evento dal tuo calendario.",
+      "foundBatch": "Trovato {{count}} eventi per il calendario: {{calendar}}",
+      "applied": "Applicato",
+      "rejected": "Rifiutato",
+      "expired": "Scaduto",
+      "pendingCount": "{{count}} proposte in sospeso",
+      "approveAll": "Approva tutto ({{count}})",
+      "rejectAll": "Rifiuta tutto",
+      "applyingProgress": "Applicazione di {{current}}/{{total}}...",
+      "bulkAppliedSummary": "Applicate {{applied}} delle {{total}} proposte.",
+      "bulkAppliedPartial": "{{applied}} delle {{total}} proposte applicate ({{failed}} non riuscite).",
+      "bulkRejectedSummary": "Rifiutate {{count}} proposte in sospeso.",
+      "createBadge": "Nuovo evento",
+      "updateBadge": "Aggiorna",
+      "deleteBadge": "Elimina",
+      "batchBadge": "Importazione batch ({{count}})",
+      "recurring": "Ricorrente",
+      "timedEvent": "Temporizzato",
+      "noneValue": "Nessuna",
+      "failedStatus": "Fallito",
+      "fieldTitle": "Titolo",
+      "fieldDate": "Data",
+      "fieldStartTime": "Ora di inizio",
+      "fieldEndTime": "Ora di fine",
+      "fieldAllDay": "Tutto il giorno",
+      "fieldCategory": "Categoria",
+      "fieldSubCategory": "Sottocategoria",
+      "fieldDescription": "Descrizione",
+      "categorizationDisabledNotice": "La categorizzazione avanzata è disabilitata; nessun campo rimanente da aggiornare."
     },
     "audit": {
-      "title": "Full calendar agent: Audit trail & diagnostics",
-      "description": "Detailed record of all agent interactions, tool calls, proposals, retries, and errors.",
-      "exportBtn": "Export audit log",
-      "clearBtn": "Clear logs",
-      "noLogsNotice": "No audit logs available to export.",
-      "copiedNotice": "Audit log copied to clipboard!",
-      "clearedNotice": "Audit logs cleared.",
-      "noEntries": "No audit entries recorded yet.",
-      "payloadDetails": "Payload / details",
-      "errorPrefix": "Error: {{error}}"
+      "title": "Agente calendario completo: traccia di controllo e diagnostica",
+      "description": "Registrazione dettagliata di tutte le interazioni degli agenti, chiamate agli strumenti, proposte, tentativi ed errori.",
+      "exportBtn": "Esporta registro di controllo",
+      "clearBtn": "Cancella registri",
+      "noLogsNotice": "Nessun log di controllo disponibile per l'esportazione.",
+      "copiedNotice": "Registro di controllo copiato negli appunti!",
+      "clearedNotice": "Registri di controllo cancellati.",
+      "noEntries": "Nessuna voce di controllo ancora registrata.",
+      "payloadDetails": "Carico utile/dettagli",
+      "errorPrefix": "Errore: {{error}}"
     },
     "settings": {
-      "title": "Agentic automations",
-      "description": "Use the built-in free trial and managed plans (strictly GDPR-compliant with zero data retention) or bring your own key (byok). All write access is strictly gated behind user approval.",
-      "presetName": "Api endpoint preset",
-      "presetDesc": "Select a provider preset to populate standard endpoint and model defaults.",
-      "customEndpoint": "Custom endpoint",
-      "endpointName": "Endpoint url",
-      "endpointDesc": "OpenAI-compatible base url (e.g. Https://api.OpenAI.com/v1 or http://localhost:11434/v1).",
-      "endpointPlaceholder": "Enter endpoint url...",
-      "modelName": "Model name",
-      "modelDesc": "Name of the model to query (e.g. GPT-4o-mini, llama3.1, deepseek-chat).",
-      "modelPlaceholder": "Enter model name...",
-      "apiKeyName": "Api key",
-      "apiKeySecretDesc": "Stored securely in Obsidian SecretStorage (OS Keychain). Leave blank for local offline LLMs.",
-      "apiKeyPlainDesc": "API Key for the provider. Leave blank for local offline LLMs.",
-      "apiKeyPlaceholder": "Enter api key...",
-      "testBtn": "Test connection",
-      "testingBtn": "Testing...",
-      "testDesc": "Verify your endpoint and api key with a test ping.",
-      "testSuccess": "Connection successful with model: {{model}}!",
-      "testFail": "Connection failed: {{message}}",
-      "specName": "Agent specification url",
-      "specDesc": "Raw GitHub Markdown url for the agent prompt and tool schemas.",
-      "specPlaceholder": "Enter specification url...",
-      "refreshSpecBtn": "Refresh spec",
-      "refreshingSpecBtn": "Refreshing...",
-      "refreshSpecTooltip": "Re-download the latest agent specification from GitHub docs",
-      "refreshSpecSuccess": "Agent specification refreshed and cached!",
-      "refreshSpecFail": "Failed to refresh spec: {{error}}",
-      "diagnosticsName": "Diagnostics & privacy",
-      "diagnosticsDesc": "Inspect the structured audit trail of all agent interactions, or clear stored chat history.",
-      "viewAuditTrailBtn": "View audit trail",
-      "clearHistoryBtn": "Clear history",
-      "historyClearedNotice": "Agent chat history cleared.",
-      "temperatureName": "Model temperature",
-      "temperatureDesc": "Sampling temperature (e.g. 0.2). Leave empty to use provider default (recommended for Claude, o1/o3, and reasoning models).",
-      "temperaturePlaceholder": "Provider default (recommended)",
-      "configureTooltip": "Configure agent settings",
+      "title": "Automazioni agentiche",
+      "description": "Utilizza la prova gratuita integrata e i piani gestiti (rigorosamente conformi al GDPR con conservazione dei dati pari a zero) o porta la tua chiave (ciao). Tutti gli accessi in scrittura sono rigorosamente controllati dietro l'approvazione dell'utente.",
+      "presetName": "Preimpostazione dell'endpoint API",
+      "presetDesc": "Seleziona una preimpostazione del provider per popolare l'endpoint standard e le impostazioni predefinite del modello.",
+      "customEndpoint": "Endpoint personalizzato",
+      "endpointName": "URL dell'endpoint",
+      "endpointDesc": "URL di base compatibile con OpenAI (ad esempio Https://api.OpenAI.com/v1 o http://localhost:11434/v1).",
+      "endpointPlaceholder": "Inserisci l'URL dell'endpoint...",
+      "modelName": "Nome del modello",
+      "modelDesc": "Nome del modello da interrogare (es. GPT-4o-mini, llama3.1, deepseek-chat).",
+      "modelPlaceholder": "Inserisci il nome del modello...",
+      "apiKeyName": "Chiave API",
+      "apiKeySecretDesc": "Archiviato in modo sicuro in Obsidian SecretStorage (portachiavi del sistema operativo). Lascia vuoto per i LLM offline locali.",
+      "apiKeyPlainDesc": "Chiave API per il provider. Lascia vuoto per i LLM offline locali.",
+      "apiKeyPlaceholder": "Inserisci la chiave API...",
+      "testBtn": "Testare la connessione",
+      "testingBtn": "Prova...",
+      "testDesc": "Verifica l'endpoint e la chiave API con un ping di prova.",
+      "testSuccess": "Connessione riuscita con il modello: {{model}}!",
+      "testFail": "Connessione non riuscita: {{message}}",
+      "specName": "URL della specifica dell'agente",
+      "specDesc": "URL GitHub Markdown non elaborato per il prompt dell'agente e gli schemi degli strumenti.",
+      "specPlaceholder": "Inserisci l'URL della specifica...",
+      "refreshSpecBtn": "Aggiorna specifiche",
+      "refreshingSpecBtn": "Rinfrescante...",
+      "refreshSpecTooltip": "Scarica nuovamente le specifiche dell'agente più recenti dai documenti GitHub",
+      "refreshSpecSuccess": "Specifiche dell'agente aggiornate e memorizzate nella cache!",
+      "refreshSpecFail": "Impossibile aggiornare le specifiche: {{error}}",
+      "diagnosticsName": "Diagnostica e privacy",
+      "diagnosticsDesc": "Esamina l'audit trail strutturato di tutte le interazioni degli agenti o cancella la cronologia chat memorizzata.",
+      "viewAuditTrailBtn": "Visualizza la traccia di controllo",
+      "clearHistoryBtn": "Cancella cronologia",
+      "historyClearedNotice": "Cronologia chat dell'agente cancellata.",
+      "temperatureName": "Temperatura del modello",
+      "temperatureDesc": "Temperatura di campionamento (es. 0,2). Lascia vuoto per utilizzare l'impostazione predefinita del provider (consigliato per Claude, o1/o3 e modelli di ragionamento).",
+      "temperaturePlaceholder": "Predefinito del provider (consigliato)",
+      "configureTooltip": "Configura le impostazioni dell'agente",
       "providerMode": {
-        "name": "Provider mode",
-        "desc": "Choose between the free trial and managed plans or bring your own key (BYOK).",
-        "managed": "Free trial and managed plans",
-        "byok": "Bring your own key (BYOK)"
+        "name": "Modalità fornitore",
+        "desc": "Scegli tra la prova gratuita e i piani gestiti o porta la tua chiave (BYOK).",
+        "managed": "Prova gratuita e piani gestiti",
+        "byok": "Porta la tua chiave (BYOK)"
       },
       "docs": {
-        "agentGuide": "Full Calendar Agent guide",
-        "architectureSpec": "Agent architecture spec"
+        "agentGuide": "Guida completa all'agente del calendario",
+        "architectureSpec": "Specifiche dell'architettura dell'agente"
       },
-      "testFailed": "Connection test failed.",
-      "refreshSpecFailed": "Failed to refresh specification.",
-      "refreshSpecUnreachable": "offline, or the remote endpoint is unreachable",
+      "testFailed": "Il test di connessione è fallito.",
+      "refreshSpecFailed": "Impossibile aggiornare la specifica.",
+      "refreshSpecUnreachable": "offline oppure l'endpoint remoto non è raggiungibile",
       "status": {
         "byok": "BYOK · {{model}}",
-        "byokCustom": "BYOK · custom model",
-        "managed": "Managed LLM",
-        "managedPlan": "Managed LLM · {{plan}}"
+        "byokCustom": "BYOK · modello personalizzato",
+        "managed": "LLM gestito",
+        "managedPlan": "LLM gestito · {{plan}}"
       }
     },
     "writeBar": {
       "openAgentPanel": "Apri il pannello completo dell'agente del calendario",
-      "clearHistory": "Clear chat history"
+      "clearHistory": "Cancella la cronologia della chat"
     },
     "notices": {
-      "eventApplied": "Event applied to calendar successfully.",
-      "failedToApply": "Failed to apply proposal: {{error}}",
-      "proposalRejected": "Event proposal rejected."
+      "eventApplied": "Evento applicato al calendario correttamente.",
+      "failedToApply": "Impossibile applicare la proposta: {{error}}",
+      "proposalRejected": "Proposta di evento rifiutata."
     },
     "welcome": {
-      "greeting": "Hi, how can I help?",
-      "subtitle": "Tell me what you need with your schedule, and we can get started.",
-      "chooseModeTitle": "Choose how to run Calendar Agent",
-      "chooseModeSubtitle": "100% of features work free with BYOK — zero paywalls. Reads only your calendar events and optional weather, never your notes.",
-      "recommended": "Recommended",
-      "startInstantly": "Start instantly",
-      "trialCardDesc": "{{credits}} free trial credits ({{estimate}}). No API key, no signup, no credit card.",
-      "trialCardMeta": "Strictly GDPR & ZDR on stateless EU inference · pre-tuned for FCR tool-calling.",
-      "startFreeTrial": "Start free trial",
-      "alreadyHaveLicense": "Already have a license key?",
-      "pasteLicensePlaceholder": "Paste license key",
-      "activate": "Activate",
-      "activating": "Activating...",
-      "activatingTrial": "Activating free trial...",
-      "unableToStartTrial": "Unable to start free trial.",
-      "enterLicenseNotice": "Please enter a license key.",
-      "licenseActivatedNotice": "License activated.",
-      "unableToActivateLicense": "Unable to activate license key.",
-      "freeForever": "Free forever",
-      "byokTitle": "Bring your own key (BYOK)",
-      "byokDesc": "Connect any OpenAI-compatible endpoint (cloud or local) directly from your device with zero gateway traffic.",
-      "byokMeta": "Every single feature works free — zero paywalls.",
-      "useMyOwnKey": "Use my own key"
+      "greeting": "Ciao, come posso aiutarti?",
+      "subtitle": "Dimmi di cosa hai bisogno con il tuo programma e possiamo iniziare.",
+      "chooseModeTitle": "Scegli come eseguire l'agente calendario",
+      "chooseModeSubtitle": "Il 100% delle funzionalità funziona gratuitamente con BYOK: zero paywall. Legge solo gli eventi del calendario e il meteo opzionale, mai le note.",
+      "recommended": "Consigliato",
+      "startInstantly": "Inizia subito",
+      "trialCardDesc": "{{credits}} crediti di prova gratuiti ({{estimate}}). Nessuna chiave API, nessuna registrazione, nessuna carta di credito.",
+      "trialCardMeta": "Rigorosamente GDPR e ZDR sull'inferenza dell'UE apolide · pre-ottimizzato per la chiamata di strumenti FCR.",
+      "startFreeTrial": "Inizia la prova gratuita",
+      "alreadyHaveLicense": "Hai già una chiave di licenza?",
+      "pasteLicensePlaceholder": "Incolla la chiave di licenza",
+      "activate": "Attiva",
+      "activating": "Attivazione...",
+      "activatingTrial": "Attivazione della prova gratuita...",
+      "unableToStartTrial": "Impossibile avviare la prova gratuita.",
+      "enterLicenseNotice": "Inserisci una chiave di licenza.",
+      "licenseActivatedNotice": "Licenza attivata.",
+      "unableToActivateLicense": "Impossibile attivare la chiave di licenza.",
+      "freeForever": "Libero per sempre",
+      "byokTitle": "Porta la tua chiave (BYOK)",
+      "byokDesc": "Connetti qualsiasi endpoint compatibile con OpenAI (cloud o locale) direttamente dal tuo dispositivo senza traffico gateway.",
+      "byokMeta": "Ogni singola funzionalità funziona gratuitamente: zero paywall.",
+      "useMyOwnKey": "Usa la mia chiave"
     },
     "trace": {
-      "working": "Working...",
-      "usedTools": "Completed {{count}} steps",
-      "cancelled": "Cancelled",
-      "failed": "Failed",
-      "stepsRecorded": "{{count}} steps",
-      "usedToolSingle": "Completed {{count}} step",
-      "stepRecordedSingle": "{{count}} step",
-      "jumpToProgress": "Jump to live progress"
+      "working": "Lavorando...",
+      "usedTools": "Passaggi {{count}} completati",
+      "cancelled": "Annullato",
+      "failed": "Fallito",
+      "stepsRecorded": "{{count}} passi",
+      "usedToolSingle": "Passaggio {{count}} completato",
+      "stepRecordedSingle": "passo {{count}}.",
+      "jumpToProgress": "Vai ai progressi in tempo reale"
     },
     "ghosts": {
-      "approve": "Approve",
-      "close": "Close",
-      "includeInBatch": "Include in batch import",
-      "includeBatchItem": "Include item",
-      "skipBatchItem": "Skip item",
-      "showInChat": "Show in chat",
-      "openOriginal": "Open original event",
-      "locateOnCalendar": "Locate on calendar",
-      "prevProposal": "Previous proposal",
-      "nextProposal": "Next proposal",
-      "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} LLM proposals",
-      "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 LLM proposal",
-      "rejectBatch": "Reject batch",
-      "badgeNew": "+ New",
-      "badgeSkipped": "Skipped",
-      "badgeMoving": "↗ Moving",
-      "badgeMoved": "~ Moved",
-      "badgeEdit": "~ Edit",
-      "badgeDelete": "× Delete"
+      "approve": "Approva",
+      "close": "Chiudi",
+      "includeInBatch": "Includi nell'importazione batch",
+      "includeBatchItem": "Includi articolo",
+      "skipBatchItem": "Salta l'elemento",
+      "showInChat": "Mostra in chat",
+      "openOriginal": "Apri evento originale",
+      "locateOnCalendar": "Individua sul calendario",
+      "prevProposal": "Proposta precedente",
+      "nextProposal": "Prossima proposta",
+      "toggleVisibility": "Attiva/disattiva l'anteprima fantasma",
+      "pendingCount": "{{count}} Proposte LLM",
+      "offScreenCount": "{{count}} fuori dallo schermo",
+      "pendingCountSingle": "1 proposta di LLM",
+      "rejectBatch": "Rifiutare il lotto",
+      "badgeNew": "+ Nuovo",
+      "badgeSkipped": "Saltato",
+      "badgeMoving": "↗ In movimento",
+      "badgeMoved": "~ Spostato",
+      "badgeEdit": "~ Modifica",
+      "badgeDelete": "× Elimina"
     },
     "error": {
-      "unexpected": "An unexpected error occurred while communicating with the model.",
-      "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & LLM plans",
-      "entitlementCtaOr": " or use ",
-      "byok": "BYOK",
-      "entitlementCtaSuffix": " (free forever).",
-      "upgradeToPlan": "Upgrade to {{plan}} ({{price}}/mo)",
-      "enterLicenseKey": "Enter license key",
-      "switchToFreeByok": "Switch to free BYOK",
+      "unexpected": "Si è verificato un errore imprevisto durante la comunicazione con il modello.",
+      "entitlementCtaPrefix": "Attivalo adesso ",
+      "pricingPlans": "Prezzi e piani LLM",
+      "entitlementCtaOr": " o utilizzare ",
+      "byok": "Ciaook",
+      "entitlementCtaSuffix": " (gratuito per sempre).",
+      "upgradeToPlan": "Upgrade a {{plan}} ({{price}}/mese)",
+      "enterLicenseKey": "Inserisci la chiave di licenza",
+      "switchToFreeByok": "Passa a BYOK gratuito",
       "quota": {
         "dailyLimit": "You reached your {{plan}} daily credit limit ({{limit}} credits/day). It resets at 00:00 UTC.",
-        "upgradeHint": "Upgrade to {{plan}} ({{price}}/mo · {{credits}} credits/mo) for higher limits.",
+        "upgradeHint": "Esegui l'upgrade a {{plan}} ({{price}}/mese · {{credits}} crediti/mese) per limiti più alti.",
         "outOfCredits": "You have run out of {{plan}} credits for this billing period ({{credits}} credits/mo).",
         "renewalReset": "Credits reset on your next renewal date.",
-        "dailyLimitNoAmount": "You reached your {{plan}} daily credit limit. It resets at 00:00 UTC.",
-        "outOfCreditsNoAmount": "You have used all credits of your {{plan}} plan for this period.",
-        "renewsOn": "Your credits renew on {{date}}."
+        "dailyLimitNoAmount": "Hai raggiunto il limite di credito giornaliero di {{plan}}. Si ripristina alle 00:00 UTC.",
+        "outOfCreditsNoAmount": "Hai utilizzato tutti i crediti del tuo piano {{plan}} per questo periodo.",
+        "renewsOn": "I tuoi crediti si rinnovano il {{date}}."
       }
     },
     "analytics": {
-      "loadingChart": "Loading chart...",
-      "chartControls": "Chart controls",
-      "hours": "Hours",
-      "count": "Count",
-      "expandChart": "Expand chart",
-      "openInChrono": "Open in ChronoAnalyser",
-      "copyCodeblock": "Copy codeblock",
-      "codeblockCopied": "Codeblock copied to clipboard.",
-      "codeblockCopyFailed": "Failed to copy codeblock.",
-      "pie": "Pie",
-      "sunburst": "Sunburst",
-      "line": "Line",
-      "stacked": "Stacked"
+      "loadingChart": "Caricamento grafico...",
+      "chartControls": "Controlli del grafico",
+      "hours": "Ore",
+      "count": "Conte",
+      "expandChart": "Espandi grafico",
+      "openInChrono": "Aprire in ChronoAnalyser",
+      "copyCodeblock": "Copia blocco di codice",
+      "codeblockCopied": "Codeblock copiato negli appunti.",
+      "codeblockCopyFailed": "Impossibile copiare il blocco di codice.",
+      "pie": "Torta",
+      "sunburst": "Sprazzo di sole",
+      "line": "Linea",
+      "stacked": "Impilato"
     },
     "managed": {
-      "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
-      "currentPlan": "Current plan",
-      "upgradeTo": "Upgrade to {{plan}}",
-      "registering": "Registering...",
-      "unableToStartTrial": "Unable to start trial.",
-      "licenseActivationName": "License key activation",
-      "licenseActivationDescActive": "Active license: {{masked}}. Paste a new key to switch plans or devices.",
+      "pledgeLabel": "Impegno senza paywall: ",
+      "pledgeBody": "Il 100% delle funzionalità funziona gratuitamente con qualsiasi chiave compatibile con OpenAI (cloud o locale). L'abbonamento copre l'utilizzo gestito di EU LLM e finanzia direttamente lo sviluppo di Full Calendar Remastered.",
+      "currentPlan": "Piano attuale",
+      "upgradeTo": "Aggiorna a {{plan}}",
+      "registering": "Registrazione...",
+      "unableToStartTrial": "Impossibile avviare la prova.",
+      "licenseActivationName": "Attivazione della chiave di licenza",
+      "licenseActivationDescActive": "Licenza attiva: {{masked}}. Incolla una nuova chiave per cambiare piano o dispositivo.",
       "licenseActivationDescEmpty": "Paste your Pro ($7/mo) or Power ($11/mo) license key from your purchase email.",
-      "activateKey": "Activate key",
-      "activationFailed": "Activation failed.",
-      "enterYourLicenseNotice": "Please enter your license key.",
-      "deviceActivatedNotice": "Device activated successfully.",
-      "refreshBalance": "Refresh balance",
-      "unableToRefreshBalance": "Unable to refresh balance.",
-      "balanceRefreshedNotice": "Balance refreshed.",
-      "deactivateDevice": "Deactivate device",
-      "deactivationFailed": "Deactivation failed.",
-      "deviceDeactivatedNotice": "Device deactivated and local credentials cleared.",
-      "stagingGatewayName": "Staging gateway endpoint",
-      "stagingGatewayDesc": "Non-production builds only. Production builds always use the official gateway.",
+      "activateKey": "Attiva la chiave",
+      "activationFailed": "Attivazione non riuscita.",
+      "enterYourLicenseNotice": "Inserisci la chiave di licenza.",
+      "deviceActivatedNotice": "Dispositivo attivato correttamente.",
+      "refreshBalance": "Aggiornare l'equilibrio",
+      "unableToRefreshBalance": "Impossibile aggiornare il saldo.",
+      "balanceRefreshedNotice": "Equilibrio rinfrescato.",
+      "deactivateDevice": "Disattiva dispositivo",
+      "deactivationFailed": "Disattivazione non riuscita.",
+      "deviceDeactivatedNotice": "Dispositivo disattivato e credenziali locali cancellate.",
+      "stagingGatewayName": "Endpoint del gateway di gestione temporanea",
+      "stagingGatewayDesc": "Solo build non di produzione. Le build di produzione utilizzano sempre il gateway ufficiale.",
       "onboarding": {
-        "title": "Welcome to Full Calendar Agent",
-        "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
-        "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
+        "title": "Benvenuto nell'agente del calendario completo",
+        "gdprHeadline": "Rigorosamente conforme al GDPR con zero conservazione dei dati (ZDR)",
+        "gdprBody": "Le richieste vengono eseguite in modo transitorio su endpoint di inferenza UE senza stato con l'addestramento del modello disabilitato. L'agente legge solo gli eventi del calendario memorizzati nella cache e le previsioni meteo opzionali, mai le note del caveau o i registri di ActivityWatch. Ogni modifica del calendario richiede la tua esplicita approvazione.",
         "trialBullet": "Free plan ($0): Includes {{credits}} credits / month ({{estimate}}) with no signup or credit card.",
         "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
-        "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
-        "licensePlaceholder": "Already have a license key? Paste it here",
-        "activateAndContinue": "Activate key and continue",
-        "activatingKey": "Activating key...",
-        "startTrialAndContinue": "Start free trial and continue",
-        "switchToByok": "Switch to bring your own key"
+        "byokBullet": "Porta la tua chiave (BYOK — gratuita per sempre): ogni singola funzionalità funziona gratuitamente con qualsiasi endpoint compatibile con OpenAI (cloud o locale).",
+        "licensePlaceholder": "Hai già una chiave di licenza? Incollalo qui",
+        "activateAndContinue": "Attiva la chiave e continua",
+        "activatingKey": "Attivazione chiave...",
+        "startTrialAndContinue": "Inizia la prova gratuita e continua",
+        "switchToByok": "Passa per portare la tua chiave"
       },
       "verification": {
-        "trialActivatedWithCredits": "Free trial activated ({{credits}} credits).",
-        "trialActivated": "Free trial activated.",
-        "title": "Verify trial registration",
-        "body": "Complete the quick security check in your browser to activate your free trial.",
-        "openPage": "Open verification page",
-        "failed": "Verification did not complete: {{message}}"
+        "trialActivatedWithCredits": "Prova gratuita attivata ({{credits}} crediti).",
+        "trialActivated": "Prova gratuita attivata.",
+        "title": "Verificare la registrazione della prova",
+        "body": "Completa il rapido controllo di sicurezza nel tuo browser per attivare la tua prova gratuita.",
+        "openPage": "Apri la pagina di verifica",
+        "failed": "La verifica non è stata completata: {{message}}"
       },
-      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialOnOtherDeviceStrip": "Prova attiva su un altro dispositivo · Pro o BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
       "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
       "compaction": {
-        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast.",
-        "lowBudget": "Earlier history was auto-compacted early because less than {{threshold}} of your {{plan}} credits remain ({{plan}} limit: {{limit}} context). ",
-        "planLimit": "Earlier history was auto-compacted at the {{plan}} plan limit ({{limit}} context). ",
-        "upgradeLink": "Upgrade to {{plan}} ({{context}} context)",
-        "upgradeSuffix": " for longer conversations."
+        "generic": "La cronologia precedente veniva compattata automaticamente (contesto {{limit}}) per mantenere le risposte rapide.",
+        "lowBudget": "La cronologia precedente è stata compattata automaticamente in anticipo perché rimangono meno di {{threshold}} dei tuoi crediti {{plan}} (limite {{plan}}: contesto {{limit}}). ",
+        "planLimit": "La cronologia precedente è stata compattata automaticamente al limite del piano {{plan}} (contesto {{limit}}). ",
+        "upgradeLink": "Aggiorna a {{plan}} (contesto {{context}})",
+        "upgradeSuffix": " per conversazioni più lunghe."
       },
-      "freePlanName": "Free plan",
-      "freePlanDesc": "Activate your {{credits}} credits/month Free plan on this device (no signup required).",
+      "freePlanName": "Piano gratuito",
+      "freePlanDesc": "Attiva il tuo piano gratuito di {{credits}} crediti al mese su questo dispositivo (non è richiesta la registrazione).",
       "plans": {
         "trial": {
-          "name": "Free",
-          "perk": "No signup or credit card required"
+          "name": "Gratuito",
+          "perk": "Non è richiesta alcuna registrazione o carta di credito"
         },
         "pro": {
           "name": "Pro",
-          "perk": "Instant license key emailed after checkout"
+          "perk": "Chiave di licenza istantanea inviata via email dopo il pagamento"
         },
         "power": {
-          "name": "Power",
-          "perk": "High-volume allowance with prorated upgrades"
+          "name": "Potenza",
+          "perk": "Indennità per volumi elevati con aggiornamenti proporzionali"
         },
-        "price": "{{price}} / month",
-        "allowance": "{{credits}} credits / month",
-        "estimate": "Est. ~{{min}}–{{max}} typical requests / month",
-        "dailyCapRolling": "{{credits}} daily credit cap · resets every 30 days",
-        "dailyCapMonthly": "{{credits}} daily credit cap · resets monthly",
-        "devicesAndCompaction": "Active devices: {{devices}} · auto-compacts at {{context}} context"
+        "price": "{{price}}/mese",
+        "allowance": "{{credits}} crediti/mese",
+        "estimate": "Stima ~{{min}}–{{max}} richieste tipiche/mese",
+        "dailyCapRolling": "{{credits}} limite di credito giornaliero · si reimposta ogni 30 giorni",
+        "dailyCapMonthly": "{{credits}} limite di credito giornaliero · si reimposta mensilmente",
+        "devicesAndCompaction": "Dispositivi attivi: {{devices}} · auto-compatta nel contesto {{context}}."
       },
       "status": {
-        "active": "Active",
-        "pastDue": "Past due",
-        "paused": "Paused",
-        "canceled": "Canceled",
-        "revoked": "Revoked",
-        "unknown": "Status: {{status}}"
+        "active": "Attivo",
+        "pastDue": "Scaduto",
+        "paused": "In pausa",
+        "canceled": "Annullato",
+        "revoked": "Revocato",
+        "unknown": "Stato: {{status}}"
       },
       "account": {
-        "configuredPlan": "Configured plan: {{plan}}",
-        "startWithFreeCredits": "Start with {{credits}} free credits / month",
-        "creditRates": "1 uncached input = {{uncached}} credit · 1 cached input = {{cached}} credit · 1 output = {{output}} credits (output costs {{multiplier}}× input).",
-        "planPill": "{{plan}} Plan",
-        "creditsRemaining": "{{remaining}} / {{total}} credits remaining",
-        "resetsOn": "Resets {{date}}",
-        "todayUsage": "Today: {{used}} / {{limit}} credits · ",
-        "billingCycle": "Billing cycle: {{start}} to {{end}}",
-        "uncachedTokens": "Uncached input tokens: {{count}} ({{rate}} credit each)",
-        "cachedTokens": "Cached input tokens: {{count}} ({{rate}} credits each)",
-        "outputTokens": "Generated output tokens: {{count}} ({{rate}} credits each — output generation costs {{multiplier}}× input tokens)",
-        "ratesIdentical": "Credit rates are identical across all plans.",
-        "tokenBreakdownToggle": "ⓘ Token breakdown & credit rates",
-        "activeLicenseSummary": "Active license ({{masked}}) · Change key",
-        "changeLicenseKey": "Change license key",
-        "compactionContext": "Auto-compacts at {{context}} context"
+        "configuredPlan": "Piano configurato: {{plan}}",
+        "startWithFreeCredits": "Inizia con {{credits}} crediti gratuiti al mese",
+        "creditRates": "1 input non memorizzato nella cache = {{uncached}} credito · 1 input memorizzato nella cache = {{cached}} credito · 1 output = {{output}} crediti (costi di output {{multiplier}}× input).",
+        "planPill": "{{plan}} Piano",
+        "creditsRemaining": "{{remaining}} / {{total}} crediti rimanenti",
+        "resetsOn": "Ripristina {{date}}",
+        "todayUsage": "Oggi: {{used}} / {{limit}} crediti · ",
+        "billingCycle": "Ciclo di fatturazione: da {{start}} a {{end}}",
+        "uncachedTokens": "Token di input non memorizzati nella cache: {{count}} ({{rate}} credito ciascuno)",
+        "cachedTokens": "Token di input memorizzati nella cache: {{count}} ({{rate}} crediti ciascuno)",
+        "outputTokens": "Token di output generati: {{count}} ({{rate}} crediti ciascuno — costi di generazione dell'output {{multiplier}}× token di input)",
+        "ratesIdentical": "I tassi di credito sono identici per tutti i piani.",
+        "tokenBreakdownToggle": "ⓘ Ripartizione dei token e tassi di credito",
+        "activeLicenseSummary": "Licenza attiva ({{masked}}) · Cambia chiave",
+        "changeLicenseKey": "Cambia chiave di licenza",
+        "compactionContext": "Compatta automaticamente nel contesto {{context}}."
       },
       "statusBar": {
-        "byok": "BYOK · OpenAI-compatible",
-        "freePlanReady": "{{plan}} plan ready · GDPR EU",
-        "connected": "{{plan}} · GDPR EU",
-        "credits": "{{plan}} · {{credits}} credits ({{percent}}%)"
+        "byok": "BYOK · Compatibile con OpenAI",
+        "freePlanReady": "{{plan}} piano pronto · GDPR UE",
+        "connected": "{{plan}} · GDPR UE",
+        "credits": "{{plan}} · {{credits}} crediti ({{percent}}%)"
       }
     }
   },
   "dailyNoteSources": {
     "errors": {
-      "dailyNotesUnavailable": "Daily Notes: the Daily Notes core plugin (or Periodic Notes) is not enabled. Enable it in Obsidian's settings, or choose another source under Full Calendar → General → Date links open.",
-      "dailyNotesSettingsUnavailable": "Daily Notes: Obsidian's Daily Notes settings could not be read, so the note's folder and file name are unknown.",
-      "dailyNotesCreateFailed": "Daily Notes: could not create {{path}}. Check the folder and template in Obsidian's Daily Notes settings.",
-      "journalsMissing": "Journals: the Journals plugin is not installed or enabled.",
-      "journalsUnsupported": "Journals: this version of the Journals plugin is not supported by Full Calendar. Update Journals or Full Calendar.",
-      "journalsApiGone": "Journals: the Journals plugin stopped responding. Reload Obsidian and try again.",
-      "journalNotSelected": "Journals: no Day journal is selected.",
-      "journalUnavailable": "Journals: the Day journal \"{{journal}}\" was not found. It may have been renamed or deleted.",
-      "journalEntryUnresolved": "Journals: the journal \"{{journal}}\" has no entry for {{date}}.",
-      "journalCreateFailed": "Journals: the journal \"{{journal}}\" did not create an entry for {{date}}.",
-      "journalsRequestFailed": "Journals: the Journals plugin reported an error for \"{{journal}}\": {{detail}}",
-      "noSourceAvailable": "Date links: no note source is available. Enable Obsidian's Daily Notes core plugin (or Periodic Notes), or choose a journal under Full Calendar → General → Date links open.",
-      "journalCreateCancelled": "Journals: creating the entry in \"{{journal}}\" was cancelled.",
-      "dailyNotesCreateFailedWithReason": "Daily Notes: could not create {{path}}: {{detail}}"
+      "dailyNotesUnavailable": "Note giornaliere: il plugin principale Note giornaliere (o Note periodiche) non è abilitato. Abilitalo nelle impostazioni di Obsidian o scegli un'altra fonte in Calendario completo → Generale → Collegamenti data aperti.",
+      "dailyNotesSettingsUnavailable": "Note giornaliere: non è stato possibile leggere le impostazioni delle note giornaliere di Obsidian, quindi la cartella e il nome del file della nota sono sconosciuti.",
+      "dailyNotesCreateFailed": "Note giornaliere: impossibile creare {{path}}. Controlla la cartella e il modello nelle impostazioni delle Note giornaliere di Obsidian.",
+      "journalsMissing": "Riviste: il plugin Riviste non è installato o abilitato.",
+      "journalsUnsupported": "Journals: questa versione del plugin Journals non è supportata da Full Calendar. Aggiorna diari o calendario completo.",
+      "journalsApiGone": "Journals: il plugin Journals ha smesso di rispondere. Ricarica Obsidian e riprova.",
+      "journalNotSelected": "Giornali: non è selezionato alcun diario giornaliero.",
+      "journalUnavailable": "Diari: il diario del giorno \"{{journal}}\" non è stato trovato. Potrebbe essere stato rinominato o eliminato.",
+      "journalEntryUnresolved": "Riviste: la rivista \"{{journal}}\" non contiene voci per {{date}}.",
+      "journalCreateFailed": "Riviste: la rivista \"{{journal}}\" non ha creato una voce per {{date}}.",
+      "journalsRequestFailed": "Journals: il plugin Journals ha segnalato un errore per \"{{journal}}\": {{detail}}",
+      "noSourceAvailable": "Collegamenti alle date: non è disponibile alcuna fonte di note. Abilita il plug-in principale Note giornaliere di Obsidian (o Note periodiche) o scegli un diario in Calendario completo → Generale → Collegamenti data aperti.",
+      "journalCreateCancelled": "Diari: la creazione della voce in \"{{journal}}\" è stata annullata.",
+      "dailyNotesCreateFailedWithReason": "Note giornaliere: impossibile creare {{path}}: {{detail}}"
     }
   },
   "keyboard": {
     "actions": {
       "nav": {
-        "prev": "Previous period",
-        "next": "Next period",
-        "prevJump": "Jump backward",
-        "nextJump": "Jump forward",
-        "today": "Go to today",
-        "goto": "Go to date menu"
+        "prev": "Periodo precedente",
+        "next": "Prossimo periodo",
+        "prevJump": "Salta indietro",
+        "nextJump": "Salta avanti",
+        "today": "Vai a oggi",
+        "goto": "Vai al menu della data"
       },
       "view": {
-        "day": "Day view",
-        "week": "Week view",
-        "month": "Month view",
-        "list": "List view",
-        "menu": "Open views menu",
-        "timeline": "Open timeline menu",
-        "zoomIn": "Zoom in time slots",
-        "zoomOut": "Zoom out time slots"
+        "day": "Vista diurna",
+        "week": "Visualizzazione settimanale",
+        "month": "Vista mensile",
+        "list": "Visualizzazione elenco",
+        "menu": "Apri il menu Visualizzazioni",
+        "timeline": "Apri il menu della sequenza temporale",
+        "zoomIn": "Zoom nelle fasce orarie",
+        "zoomOut": "Ridurre le fasce orarie"
       },
       "panel": {
-        "workspace": "Switch workspace",
-        "search": "Search events",
-        "analysis": "Open ChronoAnalyser",
-        "cockpit": "Toggle cockpit sidebar",
-        "section1": "Toggle cockpit section 1",
-        "section2": "Toggle cockpit section 2",
-        "section3": "Toggle cockpit section 3",
-        "section4": "Toggle cockpit section 4",
-        "agent": "Focus calendar agent input",
-        "refresh": "Refresh cockpit",
-        "toggleAllSections": "Collapse or expand all cockpit sections"
+        "workspace": "Cambia area di lavoro",
+        "search": "Cerca eventi",
+        "analysis": "Apri ChronoAnalyser",
+        "cockpit": "Attiva/disattiva la barra laterale della cabina di pilotaggio",
+        "section1": "Attiva/disattiva la sezione 1 della cabina di pilotaggio",
+        "section2": "Attiva/disattiva la sezione 2 della cabina di pilotaggio",
+        "section3": "Attiva/disattiva la sezione 3 della cabina di pilotaggio",
+        "section4": "Attiva/disattiva la sezione 4 della cabina di pilotaggio",
+        "agent": "Focus sull'input dell'agente del calendario",
+        "refresh": "Aggiorna la cabina di pilotaggio",
+        "toggleAllSections": "Comprimi o espandi tutte le sezioni della cabina di pilotaggio"
       },
       "event": {
-        "new": "New event",
-        "quickAdd": "Quick add (NLP)",
-        "focusFirst": "Focus first visible event",
-        "open": "Open focused event",
-        "contextMenu": "Open focused event menu",
-        "delete": "Delete focused event",
-        "moveEarlier": "Move focused event earlier",
-        "moveLater": "Move focused event later",
-        "movePrevDay": "Move focused event to previous day",
-        "moveNextDay": "Move focused event to next day",
-        "shorten": "Shorten focused event",
-        "lengthen": "Lengthen focused event",
-        "focusNext": "Focus next visible event",
-        "focusPrev": "Focus previous visible event",
-        "openNote": "Open focused event note",
-        "toggleDone": "Toggle focused task completion"
+        "new": "Nuovo evento",
+        "quickAdd": "Aggiunta rapida (PNL)",
+        "focusFirst": "Metti a fuoco il primo evento visibile",
+        "open": "Evento focalizzato aperto",
+        "contextMenu": "Apri il menu degli eventi mirati",
+        "delete": "Elimina l'evento focalizzato",
+        "moveEarlier": "Sposta l'evento focalizzato in precedenza",
+        "moveLater": "Sposta l'evento focalizzato in un secondo momento",
+        "movePrevDay": "Sposta l'evento focalizzato al giorno precedente",
+        "moveNextDay": "Sposta l'evento focalizzato al giorno successivo",
+        "shorten": "Accorciare l'evento mirato",
+        "lengthen": "Evento focalizzato allungato",
+        "focusNext": "Metti a fuoco il prossimo evento visibile",
+        "focusPrev": "Mettere a fuoco l'evento visibile precedente",
+        "openNote": "Apri la nota dell'evento mirato",
+        "toggleDone": "Attiva/disattiva il completamento delle attività mirate"
       },
       "help": {
-        "shortcuts": "Open keyboard shortcuts",
-        "toggleHints": "Toggle key mapping hints"
+        "shortcuts": "Apri le scorciatoie da tastiera",
+        "toggleHints": "Attiva/disattiva i suggerimenti per la mappatura dei tasti"
       }
     },
     "deleteConfirm": {
-      "title": "Delete event",
-      "body": "Delete \"{{title}}\"?",
-      "bodyRecurring": "Delete this occurrence of \"{{title}}\"?"
+      "title": "Elimina evento",
+      "body": "Eliminare \"{{title}}\"?",
+      "bodyRecurring": "Eliminare questa occorrenza di \"{{title}}\"?"
     },
     "modal": {
-      "title": "Keyboard shortcuts",
-      "searchPlaceholder": "Filter shortcuts by action or key…",
-      "noMatches": "No shortcuts match your filter.",
-      "edit": "Edit",
-      "pressKeys": "Press key(s)…",
-      "replacesAllHint": "Recording replaces all keys for this action.",
-      "unbound": "Unbound",
-      "resetOne": "Reset to default",
-      "resetAll": "Reset all",
-      "resetAllTitle": "Reset all shortcuts?",
-      "resetAllBody": "This removes every custom key mapping and restores the default shortcuts.",
-      "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
-      "replace": "Replace",
-      "openObsidianHotkeys": "Global hotkeys in Obsidian",
+      "title": "Scorciatoie da tastiera",
+      "searchPlaceholder": "Filtra le scorciatoie per azione o tasto...",
+      "noMatches": "Nessuna scorciatoia corrisponde al filtro.",
+      "edit": "Modifica",
+      "pressKeys": "Premere il/i tasto/i...",
+      "replacesAllHint": "La registrazione sostituisce tutti i tasti per questa azione.",
+      "unbound": "Non vincolato",
+      "resetOne": "Ripristina le impostazioni predefinite",
+      "resetAll": "Reimposta tutto",
+      "resetAllTitle": "Reimpostare tutte le scorciatoie?",
+      "resetAllBody": "Ciò rimuove ogni mappatura dei tasti personalizzata e ripristina le scorciatoie predefinite.",
+      "conflictWarning": "{{key}} è già utilizzato da \"{{action}}\". Sostituirlo?",
+      "replace": "Sostituisci",
+      "openObsidianHotkeys": "Tasti di scelta rapida globali in Obsidian",
       "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints.",
-      "obsidianSummary": "{{count}} active shortcut(s) overlap Obsidian global hotkeys and override them while the calendar view is focused.",
-      "obsidianRowOverride": "Overrides Obsidian: {{commands}} (while calendar is focused)",
-      "obsidianRowOverrideFocusedEvent": "Overrides Obsidian: {{commands}} (only when an event is focused)",
-      "obsidianConflictWarning": "{{key}} is assigned in Obsidian to {{commands}}. Using it here will override that Obsidian hotkey while the calendar view is focused.",
-      "obsidianAndInternalConflictWarning": "{{key}} is already used by \"{{action}}\" and is also assigned in Obsidian to {{commands}}.",
-      "useAnyway": "Use anyway",
-      "replaceAndUse": "Replace & use"
+      "obsidianSummary": "{{count}} le scorciatoie attive si sovrappongono ai tasti di scelta rapida globali di Obsidian e le sovrascrivono mentre la vista del calendario è focalizzata.",
+      "obsidianRowOverride": "Sostituisce Ossidiana: {{commands}} (mentre il calendario è focalizzato)",
+      "obsidianRowOverrideFocusedEvent": "Sostituisce Ossidiana: {{commands}} (solo quando viene focalizzato un evento)",
+      "obsidianConflictWarning": "{{key}} è assegnato in Obsidian a {{commands}}. Usandolo qui sovrascriverai il tasto di scelta rapida Obsidian mentre la vista del calendario è focalizzata.",
+      "obsidianAndInternalConflictWarning": "{{key}} è già utilizzato da \"{{action}}\" ed è anche assegnato in Obsidian a {{commands}}.",
+      "useAnyway": "Utilizzare comunque",
+      "replaceAndUse": "Sostituisci e usa"
     },
     "settings": {
-      "heading": "Keyboard shortcuts",
+      "heading": "Scorciatoie da tastiera",
       "enabled": {
-        "label": "Enable calendar keyboard shortcuts",
-        "description": "Use single keys, Shift/Alt combinations, and two-key sequences when the calendar view is focused."
+        "label": "Abilita le scorciatoie da tastiera del calendario",
+        "description": "Utilizza tasti singoli, combinazioni Maiusc/Alt e sequenze di due tasti quando è focalizzata la vista del calendario."
       },
       "showHints": {
-        "label": "Show key mapping hints",
+        "label": "Mostra suggerimenti per la mappatura dei tasti",
         "description": "Display dynamic key badges next to supported buttons. When off, hold Alt briefly to peek."
       },
       "customize": {
-        "label": "Customize key mappings",
-        "description": "View all shortcuts, remap keys, resolve conflicts, or reset to defaults.",
-        "button": "Customize shortcuts…"
+        "label": "Personalizza la mappatura dei tasti",
+        "description": "Visualizza tutte le scorciatoie, rimappa i tasti, risolvi i conflitti o ripristina le impostazioni predefinite.",
+        "button": "Personalizza le scorciatoie…"
       }
     },
     "groups": {
-      "navigate": "Navigation",
-      "view": "Views & zoom",
-      "panels": "Panels & cockpit",
-      "events": "Events",
-      "help": "Help & hints"
+      "navigate": "Navigazione",
+      "view": "Visualizzazioni e zoom",
+      "panels": "Pannelli e pozzetto",
+      "events": "Eventi",
+      "help": "Aiuto e suggerimenti"
     }
   }
 }

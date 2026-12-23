@@ -2,47 +2,47 @@
   "global": {
     "learnMore": "Узнать больше: ",
     "learnMoreLink": "Узнать больше",
-    "cancel": "Cancel",
-    "retry": "Retry",
-    "dismiss": "Dismiss",
-    "notAvailable": "N/A",
+    "cancel": "Отмена",
+    "retry": "Повторить попытку",
+    "dismiss": "Отклонить",
+    "notAvailable": "Н/Д",
     "docs": {
-      "troubleshooting": "Troubleshooting",
-      "activityWatchIntegration": "ActivityWatch integration",
-      "eventManagement": "Event management",
-      "secureCredentialStorage": "Secure credential storage",
-      "remindersAndNotifications": "Reminders and notifications",
-      "workspacesGuide": "Workspaces guide",
-      "viewsGuide": "Views guide",
-      "googleCalendarSetup": "Google calendar setup",
-      "calendarSourcesSettings": "Calendar sources settings",
-      "tasksIntegration": "Tasks integration",
-      "patDocumentation": "PAT documentation",
-      "scopesAndPermissions": "Scopes & permissions",
-      "restServerDocumentation": "REST Server documentation",
-      "restApiArchitecture": "REST API architecture",
-      "localServerSetup": "Local server setup",
-      "personalAccessTokens": "Personal Access Tokens",
-      "scopesAndSecurity": "Scopes & security",
-      "authorizedPluginsGuide": "Authorized plugins guide",
-      "securityBestPractices": "Security best practices",
-      "developerApiAndRestServer": "Developer API & REST server",
-      "apiAndSecuritySettings": "API & Security settings",
-      "displayAndBehavior": "Display and behavior",
-      "milestonesGuide": "Milestones guide",
-      "calendarTypes": "Calendar types",
-      "timezoneSupport": "Timezone support",
-      "interactionsAndGestures": "Interactions and gestures",
-      "onboardingAndDailyUse": "Onboarding and daily use",
-      "categoryColoring": "Category coloring",
-      "categorizationSettings": "Categorization settings",
-      "timelineView": "Timeline view",
-      "noteTemplates": "Note templates",
-      "weatherGuide": "Weather guide",
-      "statusBarGuide": "Status bar guide",
-      "livePreviewGuide": "Live Preview guide",
-      "breakTimerGuide": "Break timer guide",
-      "keyboardShortcutsGuide": "Keyboard shortcuts guide"
+      "troubleshooting": "Устранение неполадок",
+      "activityWatchIntegration": "Интеграция с ActivityWatch",
+      "eventManagement": "Управление событиями",
+      "secureCredentialStorage": "Безопасное хранилище учетных данных",
+      "remindersAndNotifications": "Напоминания и уведомления",
+      "workspacesGuide": "Руководство по рабочим пространствам",
+      "viewsGuide": "Руководство по просмотрам",
+      "googleCalendarSetup": "Настройка календаря Google",
+      "calendarSourcesSettings": "Настройки источников календаря",
+      "tasksIntegration": "Интеграция Tasks",
+      "patDocumentation": "PAT-документация",
+      "scopesAndPermissions": "Области действия и разрешения",
+      "restServerDocumentation": "Документация REST-сервера",
+      "restApiArchitecture": "Архитектура REST API",
+      "localServerSetup": "Настройка локального сервера",
+      "personalAccessTokens": "Токены личного доступа",
+      "scopesAndSecurity": "Области применения и безопасность",
+      "authorizedPluginsGuide": "Руководство по авторизованным плагинам",
+      "securityBestPractices": "Лучшие практики безопасности",
+      "developerApiAndRestServer": "API разработчика и сервер REST",
+      "apiAndSecuritySettings": "Настройки API и безопасности",
+      "displayAndBehavior": "Дисплей и поведение",
+      "milestonesGuide": "Руководство по этапам",
+      "calendarTypes": "Типы календарей",
+      "timezoneSupport": "Поддержка часовых поясов",
+      "interactionsAndGestures": "Взаимодействия и жесты",
+      "onboardingAndDailyUse": "Подключение и ежедневное использование",
+      "categoryColoring": "Раскраска категорий",
+      "categorizationSettings": "Настройки категоризации",
+      "timelineView": "Просмотр временной шкалы",
+      "noteTemplates": "Шаблоны заметок",
+      "weatherGuide": "Путеводитель по погоде",
+      "statusBarGuide": "Руководство по строке состояния",
+      "livePreviewGuide": "Руководство по интерактивному просмотру",
+      "breakTimerGuide": "Руководство по таймеру перерыва",
+      "keyboardShortcutsGuide": "Руководство по сочетаниям клавиш"
     }
   },
   "chrono": {
@@ -96,7 +96,7 @@
       "docs": {
         "configurationGuide": "Руководство по настройке",
         "matchingRules": "Правила сопоставления",
-        "faq": "FAQ",
+        "faq": "Часто задаваемые вопросы",
         "personaGuide": "Руководство по персонам",
         "insightsGuide": "Справочник по инсайтам",
         "ruleParameters": "Параметры правил",
@@ -108,7 +108,7 @@
       }
     },
     "analyser": {
-      "header": "📊 ChronoAnalyser",
+      "header": "📊 Хроноанализатор",
       "subtitle": "Интерактивный анализ данных учёта времени",
       "demo": {
         "title": "ДЕМО-РЕЖИМ",
@@ -122,11 +122,11 @@
         "generate": "Сгенерировать инсайты",
         "configure": "Настроить инсайты",
         "placeholder": "Нажмите «Сгенерировать инсайты», чтобы проанализировать данные.",
-        "processing": "Processing...",
-        "analyzingData": "Analyzing your data...",
-        "viewInChart": "View in chart",
-        "noInsightsFound": "No insights found. Log more activities or configure your Insight Groups with Personas to unlock powerful analytics.",
-        "wellnessConsistent": "Your wellness routines were consistent this week. Keep it up!"
+        "processing": "Обработка...",
+        "analyzingData": "Анализ ваших данных...",
+        "viewInChart": "Посмотреть в диаграмме",
+        "noInsightsFound": "Аналитики не найдены. Регистрируйте больше действий или настройте свои группы аналитики с помощью персонажей, чтобы получить доступ к мощной аналитике.",
+        "wellnessConsistent": "На этой неделе ваш режим здоровья был последовательным. Так держать!"
       },
       "filters": {
         "hierarchy": "📂 Фильтр по иерархии (источник календаря)",
@@ -184,23 +184,23 @@
         "totalHours": "Всего часов (с фильтром)",
         "filesInFilter": "Файлов в фильтре",
         "activeAnalysis": "Активный анализ",
-        "totalEvents": "Total events",
-        "totalHoursFiltered": "Total hours (filtered)"
+        "totalEvents": "Всего событий",
+        "totalHoursFiltered": "Всего часов (отфильтровано)"
       },
       "detail": {
-        "titleFor": "Details for: {{category}}",
+        "titleFor": "Подробности для: {{category}}",
         "columns": {
-          "project": "Project",
-          "subproject": "Subproject",
-          "duration": "Duration (h)",
-          "date": "Date",
-          "source": "Source"
+          "project": "Проект",
+          "subproject": "Подпроект",
+          "duration": "Продолжительность (ч)",
+          "date": "Дата",
+          "source": "Источник"
         }
       },
       "charts": {
-        "period": "Period",
-        "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
+        "period": "Период",
+        "hourOfDayAxis": "Час дня (0-23)",
+        "activityHeatmapTitle": "Тепловая карта активности (день и час начала задачи)"
       }
     }
   },
@@ -259,7 +259,7 @@
       "defaultValidation": "Эту задачу нельзя запланировать на эту дату.",
       "scheduledNoModal": "Задача запланирована, но не удалось открыть модальное окно редактирования Tasks.",
       "apiUnavailable": "API плагина Obsidian Tasks недоступен.",
-      "addSourceFirst": "Add an Obsidian Tasks calendar source first, then return here to configure integration."
+      "addSourceFirst": "Сначала добавьте источник календаря Obsidian Tasks, а затем вернитесь сюда, чтобы настроить интеграцию."
     },
     "tasknotes": {
       "addSourceFirst": "Сначала добавьте источник календаря TaskNotes, затем вернитесь сюда для настройки интеграции.",
@@ -275,22 +275,22 @@
       "sponsorBtn": "Поддержать разработку",
       "goalBtn": "Посмотреть финансовую цель"
     },
-    "failedFindActiveCalendar": "Failed to find active calendar view.",
-    "pasteGithubTokenFirst": "Please paste your GitHub Access Token first.",
-    "downloadingBreakAsset": "Downloading break timer asset {{filename}}...",
-    "downloadedBreakAsset": "Successfully downloaded {{filename}}",
-    "monthlyMilestonesSaved": "Monthly Milestones report saved permanently to your vault root! 📂",
-    "tempMilestonesDeleted": "Temporary milestones report deleted.",
-    "couldNotOpenEventFile": "Could not open event file.",
-    "cannotSnoozeAllDay": "Cannot snooze start time of all-day events.",
-    "cannotSnoozeAfterEnd": "Cannot snooze: New start time would be after end time.",
-    "snoozedMinutes": "Snoozed for {{minutes}} minutes.",
-    "failedToSnooze": "Failed to snooze event.",
-    "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
-    "taskReturnedToBacklog": "Task returned to backlog",
-    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
-    "dateLinkFailed": "Full Calendar could not open the note for {{date}}. {{reason}}",
-    "dateLinkUnexpectedError": "Unexpected error: {{detail}}"
+    "failedFindActiveCalendar": "Не удалось найти активное представление календаря.",
+    "pasteGithubTokenFirst": "Сначала вставьте свой токен доступа GitHub.",
+    "downloadingBreakAsset": "Загрузка ресурса таймера перерыва {{filename}}...",
+    "downloadedBreakAsset": "Успешно загружено {{filename}}",
+    "monthlyMilestonesSaved": "Ежемесячный отчет о достижениях постоянно сохраняется в корне вашего хранилища! 📂",
+    "tempMilestonesDeleted": "Отчет о временных этапах удален.",
+    "couldNotOpenEventFile": "Не удалось открыть файл события.",
+    "cannotSnoozeAllDay": "Невозможно отложить время начала событий на весь день.",
+    "cannotSnoozeAfterEnd": "Невозможно отложить: новое время начала будет позже времени окончания.",
+    "snoozedMinutes": "Отложено на {{minutes}} минут.",
+    "failedToSnooze": "Не удалось отложить мероприятие.",
+    "restServerFailedStart": "Не удалось запустить REST-сервер полного календаря: {{error}}",
+    "taskReturnedToBacklog": "Задача возвращена в бэклог",
+    "taskReturnToBacklogFailed": "Не удалось вернуть задачу в резерв: {{message}}",
+    "dateLinkFailed": "Полному календарю не удалось открыть заметку для {{date}}. {{reason}}",
+    "dateLinkUnexpectedError": "Непредвиденная ошибка: {{detail}}"
   },
   "eventCache": {
     "calendarNotFound": "Нельзя добавить событие: календарь с ID {{calendarId}} не найден.",
@@ -391,21 +391,21 @@
         "addPlaceholder": "Выберите заметку-шаблон для добавления...",
         "removeButton": "Удалить"
       },
-      "timeAndRegionalTitle": "Time and regional format",
-      "remindersAndTimersTitle": "Reminders and timers",
-      "aboutAndDiagnosticsTitle": "About and diagnostics",
+      "timeAndRegionalTitle": "Время и региональный формат",
+      "remindersAndTimersTitle": "Напоминания и таймеры",
+      "aboutAndDiagnosticsTitle": "О и диагностике",
       "confirmBeforeCreatingDailyNote": {
-        "label": "Confirm before creating a daily note",
-        "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
+        "label": "Подтвердите, прежде чем создавать ежедневную заметку",
+        "description": "Попросите подтверждение перед созданием ежедневной заметки, которая еще не существует, при нажатии ссылки на дату."
       },
       "dateLinkNoteSource": {
-        "label": "Date links open",
-        "description": "Where date links look for and create notes. Auto uses your only journal when you have no Daily Note calendar, and Daily Notes otherwise.",
+        "label": "Дата открытия ссылки",
+        "description": "Где ссылки на дату ищут и создают заметки. Автоматически используется ваш единственный журнал, если у вас нет календаря ежедневных заметок, и ежедневные заметки в противном случае.",
         "options": {
-          "auto": "Auto",
-          "dailyNotes": "Daily Notes",
-          "journal": "Journal: {{journal}}",
-          "journalNotFound": "Journal: {{journal}} (not found in Journals)"
+          "auto": "Авто",
+          "dailyNotes": "Ежедневные заметки",
+          "journal": "Журнал: {{journal}}",
+          "journalNotFound": "Журнал: {{journal}} (не найден в журналах)"
         }
       }
     },
@@ -418,7 +418,7 @@
         "label": "Время напоминания по умолчанию",
         "description": "За сколько минут до события напоминать (по умолчанию: 10)"
       },
-      "summary": "{{minutes}} min before event"
+      "summary": "{{minutes}} мин. до события"
     },
     "breakTimer": {
       "enable": {
@@ -437,7 +437,7 @@
         "label": "Длительность перерыва (секунды)",
         "description": "Как долго оверлей перерыва остаётся на экране."
       },
-      "summary": "Every {{interval}}m · {{duration}}s break"
+      "summary": "Каждые {{interval}}м · {{duration}} перерыв"
     },
     "weather": {
       "label": "Прогноз погоды",
@@ -600,10 +600,10 @@
           "description": "Показывать ли дни выходных (субботу и воскресенье) в календаре"
         },
         "visibleDays": {
-          "label": "Visible days",
-          "description": "Choose which days of the week appear on the calendar grid."
+          "label": "Видимые дни",
+          "description": "Выберите, какие дни недели будут отображаться в сетке календаря."
         },
-        "minOneDayNotice": "At least one day of the week must remain visible."
+        "minOneDayNotice": "Хотя бы один день недели должен оставаться видимым."
       },
       "dayMaxEvents": {
         "label": "Макс. событий в день (месяц)",
@@ -855,13 +855,13 @@
             "target": "Цель: 1 000 000 успешных операций"
           }
         },
-        "statusSummary": "{{unlocked}} of {{total}} unlocked"
+        "statusSummary": "{{unlocked}} из {{total}} разблокирован"
       },
       "overlays": {
-        "title": "Event and header overlays"
+        "title": "Наложения событий и заголовков"
       },
       "editorAndChrome": {
-        "title": "Editor and status bar"
+        "title": "Редактор и строка состояния"
       }
     },
     "calendars": {
@@ -873,10 +873,10 @@
         "description": "Настройте параметры создания локальных заметок Obsidian, связанных с удалёнными событиями календаря.",
         "learnMore": "Руководство по связанным заметкам",
         "configButton": "Настроить связанные заметки",
-        "statusFolder": "Folder: {{folder}}",
-        "statusStrategyDeadline": "Per-occurrence",
-        "statusStrategyName": "Per-series",
-        "statusPresetsCount": "{{count}} presets"
+        "statusFolder": "Папка: {{folder}}",
+        "statusStrategyDeadline": "За появление",
+        "statusStrategyName": "По серии",
+        "statusPresetsCount": "{{count}} пресеты"
       },
       "defaultCalendar": {
         "label": "Календарь по умолчанию для новых событий",
@@ -893,14 +893,14 @@
         "dailynote": "Ежедневная заметка",
         "journals": "Журналы",
         "icloud": "iCloud",
-        "caldav": "CalDAV",
+        "caldav": "КалДАВ",
         "caldavTasks": "Задачи CalDAV",
-        "ical": "ICS",
+        "ical": "ИКС",
         "google": "Google Календарь",
         "outlook": "Outlook Календарь",
-        "tasks": "Obsidian Tasks",
-        "tasknotes": "TaskNotes",
-        "bases": "Obsidian Bases",
+        "tasks": "Обсидиановые задания",
+        "tasknotes": "Заметки о задачах",
+        "bases": "Обсидиановые базы",
         "holidays": "Праздники"
       },
       "fullNote": {
@@ -917,15 +917,15 @@
           "description": "Выберите, как завершённые задачи отмечаются во frontmatter. Строка ISO Date/Time сохраняет время завершения; Boolean записывает true/false.",
           "options": {
             "datetime": "Строка ISO Date/Time",
-            "boolean": "Boolean (true/false)"
+            "boolean": "Логическое значение (истина/ложь)"
           }
         }
       },
       "dailyNote": {
         "provider": {
           "options": {
-            "dailyNotes": "Daily Notes / Periodic Notes",
-            "journals": "Journals"
+            "dailyNotes": "Ежедневные заметки / Периодические заметки",
+            "journals": "Журналы"
           }
         },
         "journal": {
@@ -955,7 +955,7 @@
       },
       "ics": {
         "url": {
-          "label": "URL",
+          "label": "URL-адрес",
           "description": "URL файла .ics"
         }
       },
@@ -1045,7 +1045,7 @@
         "calendarName": {
           "label": "Название календаря",
           "description": "Отображаемое имя для этого календаря",
-          "placeholder": "TaskNotes"
+          "placeholder": "Заметки о задачах"
         },
         "dispatchMode": {
           "label": "Конечная точка NLP-диспетчеризации",
@@ -1116,13 +1116,13 @@
         "tasks": "Интеграция Tasks",
         "bases": "Календарь Bases",
         "taskNotes": "Интеграция TaskNotes",
-        "googleTasks": "Google Tasks",
-        "holidays": "Holidays calendar"
+        "googleTasks": "Google Задачи",
+        "holidays": "Календарь праздников"
       },
-      "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar",
-      "removeCalendar": "Remove calendar",
-      "colorPicker": "Calendar color"
+      "addCalendarDesc": "Выберите тип поставщика и нажмите +, чтобы добавить источник календаря.",
+      "defaultSectionTitle": "Календарь по умолчанию",
+      "removeCalendar": "Удалить календарь",
+      "colorPicker": "Цвет календаря"
     },
     "categorization": {
       "title": "Расширенная категоризация и Timeline",
@@ -1158,8 +1158,8 @@
     },
     "quickStart": {
       "description": "Чтобы начать, добавьте источник календаря с помощью кнопки \"+\" в разделе \"Управление календарями\".",
-      "title": "Quick start",
-      "addCalendarButton": "Add calendar"
+      "title": "Быстрый старт",
+      "addCalendarButton": "Добавить календарь"
     },
     "viewOptions": {
       "day": "День",
@@ -1285,7 +1285,7 @@
       "backlogQuery": {
         "label": "Запрос бэклога",
         "description": "Применяйте этот запрос Tasks только к бэклогу Full Calendar. Каждая поддерживаемая строка должна совпадать, чтобы задача появилась.",
-        "placeholder": "path does not include Templates\nfolder includes Projects\ntags do not include someday"
+        "placeholder": "путь не включает шаблоны\nпапка содержит проекты\nтеги не включаются когда-нибудь"
       },
       "taskDisplayFormat": {
         "label": "Формат времени задачи",
@@ -1293,7 +1293,7 @@
         "standard": "Стандартный формат",
         "dayPlanner": "Формат Day Planner"
       },
-      "descriptionMissingSource": "Obsidian Tasks integration is available. Add an Obsidian Tasks calendar source in Calendars to configure it."
+      "descriptionMissingSource": "Доступна интеграция с Obsidian Tasks. Добавьте источник календаря Obsidian Tasks в «Календари», чтобы настроить его."
     },
     "tasknotesIntegration": {
       "title": "Интеграция TaskNotes",
@@ -1319,7 +1319,7 @@
       }
     },
     "fcrReminder": {
-      "title": "FCR Reminder Companion",
+      "title": "Компаньон-напоминание FCR",
       "description": "Синхронизируйте предстоящие события календаря с постоянным фоновым демоном FCR Reminder, чтобы получать нативные системные уведомления, даже когда Obsidian полностью закрыт.",
       "learnMore": "Руководство FCR Reminder",
       "configButton": "Настроить параметры companion",
@@ -1336,7 +1336,7 @@
         "title": "⚠️ Companion-приложение офлайн",
         "message": "FCR Reminder не запущен. Запустите companion-приложение, чтобы включить нативные офлайн-уведомления."
       },
-      "managerNotInitialized": "FCR reminder companion manager is not initialized."
+      "managerNotInitialized": "Менеджер сопутствующих напоминаний FCR не инициализирован."
     },
     "footer": {
       "message": "Нравится то, что вы видите?",
@@ -1352,41 +1352,41 @@
       "keychainMissing": "Учётные данные цепочки ключей отсутствуют на этом устройстве"
     },
     "search": {
-      "ariaLabel": "Search settings",
-      "placeholder": "Search settings...",
-      "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\".",
-      "resultsCountOne": "1 matching setting",
-      "resultsCount": "{{count}} matching settings"
+      "ariaLabel": "Настройки поиска",
+      "placeholder": "Настройки поиска...",
+      "clearAriaLabel": "Очистить поиск",
+      "noMatches": "Нет настроек, соответствующих \"{{query}}\".",
+      "resultsCountOne": "1 подходящая настройка",
+      "resultsCount": "{{count}} соответствующие настройки"
     },
     "common": {
-      "off": "Off",
-      "expandSubsettings": "Show sub-settings",
-      "collapseSubsettings": "Hide sub-settings"
+      "off": "Выкл.",
+      "expandSubsettings": "Показать дополнительные настройки",
+      "collapseSubsettings": "Скрыть дополнительные настройки"
     },
     "integrations": {
       "sections": {
-        "cloudAccounts": "Cloud accounts",
-        "aiAndPlugins": "LLM and Obsidian plugins",
-        "companionAndSharing": "Companion apps and sharing",
-        "developerAndSecurity": "Developer API and security"
+        "cloudAccounts": "Облачные аккаунты",
+        "aiAndPlugins": "Плагины LLM и Obsidian",
+        "companionAndSharing": "Сопутствующие приложения и обмен данными",
+        "developerAndSecurity": "API разработчика и безопасность"
       },
       "status": {
-        "notConnected": "Not connected",
-        "accountsConnected": "{{count}} account(s) connected",
-        "missingTokenWarning": "Token missing on this device",
-        "configured": "Configured",
-        "addSourceFirst": "Add a calendar source first"
+        "notConnected": "Не подключено",
+        "accountsConnected": "{{count}} аккаунт(ы) подключены",
+        "missingTokenWarning": "На этом устройстве отсутствует токен",
+        "configured": "Настроен",
+        "addSourceFirst": "Сначала добавьте источник календаря"
       }
     },
     "weekdaysShort": {
-      "sun": "Sun",
-      "mon": "Mon",
-      "tue": "Tue",
-      "wed": "Wed",
-      "thu": "Thu",
-      "fri": "Fri",
-      "sat": "Sat"
+      "sun": "Солнце",
+      "mon": "Пн.",
+      "tue": "Вт",
+      "wed": "ср.",
+      "thu": "Чт",
+      "fri": "Пт",
+      "sat": "Суббота"
     }
   },
   "modals": {
@@ -1420,8 +1420,8 @@
         "openNote": "Открыть заметку",
         "delete": "Удалить",
         "save": "Сохранить событие",
-        "openLocationUrl": "Open location in browser",
-        "joinMeeting": "Join video call"
+        "openLocationUrl": "Открыть местоположение в браузере",
+        "joinMeeting": "Присоединиться к видеозвонку"
       },
       "errors": {
         "createNoCalendars": "Нельзя создать событие: нет доступных календарей для записи.",
@@ -1437,7 +1437,7 @@
       "confirmations": {
         "editParentTitle": "Редактировать родительское событие?",
         "editParentMessage": "Это свойство наследуется от родительского повторяющегося события. Открыть родительское событие для внесения изменений?",
-        "editParentConfirm": "Yes, open parent"
+        "editParentConfirm": "Да, открытый родительский элемент"
       },
       "misc": {
         "unknownCalendar": "Неизвестный календарь"
@@ -1489,21 +1489,21 @@
             "6h": "6 часов",
             "12h": "12 часов",
             "24h": "24 часа",
-            "0m": "At time of event",
-            "5m": "5 minutes",
-            "10m": "10 minutes",
-            "15m": "15 minutes",
-            "2h": "2 hours",
-            "1w": "1 week"
+            "0m": "Во время мероприятия",
+            "5m": "5 минут",
+            "10m": "10 минут",
+            "15m": "15 минут",
+            "2h": "2 часа",
+            "1w": "1 неделя"
           },
-          "obsidianLabel": "Obsidian",
-          "providerLabel": "Calendar provider",
-          "placeholder": "Minutes before (e.g. 15)",
-          "unitMinutes": "min",
-          "clear": "Clear reminder",
-          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
-          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
-          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
+          "obsidianLabel": "Обсидиан",
+          "providerLabel": "Поставщик календаря",
+          "placeholder": "За несколько минут до (например, 15)",
+          "unitMinutes": "мин",
+          "clear": "Очистить напоминание",
+          "obsidianTooltip": "Напоминание в приложении внутри Obsidian (0–1440 минут до начала)",
+          "providerTooltip": "Напоминание собственного календаря, синхронизированное с провайдером (за несколько минут до начала)",
+          "maxMinutesError": "Напоминание Obsidian должно длиться от 0 до {{max}} минут."
         },
         "repeats": {
           "label": "Повторяется",
@@ -1538,14 +1538,14 @@
           "endRepeat": "Завершить повторение"
         },
         "attendees": {
-          "label": "Attendees ({{count}})",
-          "showMore": "+{{count}} more",
-          "showLess": "Show less",
+          "label": "Участники ({{count}})",
+          "showMore": "+{{count}} ещё",
+          "showLess": "Показать меньше",
           "status": {
-            "accepted": "Accepted",
-            "declined": "Declined",
-            "tentative": "Tentative",
-            "needsAction": "Awaiting response"
+            "accepted": "Принято",
+            "declined": "Отклонено",
+            "tentative": "Предварительный",
+            "needsAction": "Ожидание ответа"
           }
         }
       },
@@ -1611,7 +1611,7 @@
         "advancedBases": "Расширенная фильтрация Bases",
         "appearanceOverrides": "Переопределения внешнего вида",
         "viewClipping": "Обрезка представления и диапазон времени",
-        "titleFilters": "Title Filters"
+        "titleFilters": "Фильтры заголовков"
       },
       "fields": {
         "name": {
@@ -1761,33 +1761,33 @@
         },
         "spanResetTooltip": "Сбросить настройку периода",
         "titleFilterMode": {
-          "label": "Title filter mode",
-          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "label": "Режим фильтра заголовков",
+          "description": "Выберите, скрывать или показывать только события, соответствующие шаблонам заголовков ниже.",
           "options": {
-            "hide": "Hide matching titles",
-            "showOnly": "Show only matching titles"
+            "hide": "Скрыть совпадающие заголовки",
+            "showOnly": "Показывать только совпадающие заголовки"
           }
         },
         "titlePatterns": {
-          "label": "Title patterns",
-          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
-          "placeholder": "Office\n*Standup*"
+          "label": "Шаблоны заголовков",
+          "description": "Один шаблон в строке. Обычный текст соответствует точному заголовку (без учета регистра); используйте * для подстановочных знаков или /pattern/i для регулярных выражений.",
+          "placeholder": "Офис\n*Стендап*"
         }
       },
       "calendarTypes": {
         "local": "Локальные:",
         "dailyNotes": "Ежедневные заметки:",
-        "ics": "ICS:",
-        "caldav": "CalDAV:",
-        "google": "Google:",
-        "outlook": "Outlook:"
+        "ics": "ИКС:",
+        "caldav": "КалДАВ:",
+        "google": "Гугл:",
+        "outlook": "Перспективы:"
       },
       "buttons": {
         "save": "Сохранить",
         "create": "Создать",
         "cancel": "Отмена"
       },
-      "baseFilePlaceholder": "e.g., queries/work.base"
+      "baseFilePlaceholder": "например, запросы/work.base"
     },
     "bulkCategorize": {
       "title": "Выберите метод массового обновления",
@@ -1846,7 +1846,7 @@
         "bucketPlaceholder": "Bucket (напр. window)",
         "fieldPlaceholder": "Поле (напр. app)",
         "matchPatternPlaceholder": "Шаблон совпадения",
-        "regex": "Regex",
+        "regex": "регулярное выражение",
         "btnAdd": "+ Добавить правило"
       },
       "buttons": {
@@ -1855,18 +1855,18 @@
       }
     },
     "deprecation": {
-      "title": "Deprecated calendar providers in use",
-      "intro": "The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:",
-      "providerItem": "({{typeName}} provider) — {{message}}",
-      "footer": "Please visit the plugin settings to migrate or remove these calendar sources."
+      "title": "Используемые устаревшие поставщики календарей",
+      "intro": "Следующие источники календаря в ваших настройках используют устаревшие поставщики, которые будут удалены в будущей версии плагина. Пожалуйста, обновите настройки, чтобы не потерять доступ к этим событиям:",
+      "providerItem": "(провайдер {{typeName}}) — {{message}}",
+      "footer": "Пожалуйста, посетите настройки плагина, чтобы перенести или удалить эти источники календаря."
     },
     "newDailyNote": {
-      "title": "New Daily Note",
-      "createButton": "Create",
-      "cancelButton": "Never mind",
-      "dailyNotesMessage": "Daily Notes will create {{path}}, which does not exist yet. Create it?",
-      "journalsTitle": "New journal entry",
-      "journalsMessage": "The Journals journal \"{{journal}}\" has no entry for {{date}} yet. Create it?"
+      "title": "Новая ежедневная заметка",
+      "createButton": "Создать",
+      "cancelButton": "Неважно",
+      "dailyNotesMessage": "Daily Notes создаст {{path}}, которого еще не существует. Создать его?",
+      "journalsTitle": "Новая запись в журнале",
+      "journalsMessage": "В журнале \"{{journal}}\" пока нет записей для {{date}}. Создать его?"
     }
   },
   "google": {
@@ -1886,9 +1886,9 @@
       "waitingModalTitle": "Ожидание аутентификации",
       "waitingModalDesc": "Obsidian ждёт завершения аутентификации в браузере. После завершения это окно закроется автоматически.",
       "waitingModalCancel": "Отмена",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Google Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Google Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "emailMismatch": "Несоответствие учетной записи: ожидается {{expected}}, но аутентифицирован как {{received}}.",
+      "upgradeRequired": "Для синхронизации Календаря Google требуется более новая версия Full Calendar Remastered. Пожалуйста, обновите плагин в Настройки → Плагины сообщества.",
+      "repeatedRefreshFailure": "Календарю Google не удалось обновить аутентификацию несколько раз. Пожалуйста, проверьте наличие обновлений плагина или проверьте наши проблемы на GitHub на предмет обновлений, связанных с сбоями."
     },
     "title": "Аккаунты Google",
     "description": "Управляйте аккаунтами Google, аутентификацией и пользовательскими учётными данными Google Cloud.",
@@ -1905,11 +1905,11 @@
         "description": "Использовать собственные OAuth Client ID и Secret вместо значений по умолчанию. Плагин в настоящее время подтверждён Google, но вы всё равно можете использовать эту опцию."
       },
       "clientId": {
-        "label": "Client ID",
+        "label": "Идентификатор клиента",
         "description": "Ваш Google OAuth 2.0 Client ID"
       },
       "clientSecret": {
-        "label": "Client Secret",
+        "label": "Секрет клиента",
         "description": "Ваш Google OAuth 2.0 Client Secret"
       }
     },
@@ -1924,7 +1924,7 @@
       "addCalendarsPlural": "Добавить {{count}} календарей",
       "selectTaskLists": "Выбрать списки задач",
       "addTaskList": "Добавить список задач Google",
-      "reconnect": "Reconnect"
+      "reconnect": "Восстановить соединение"
     },
     "selectAccount": {
       "title": "Подключить аккаунт Google"
@@ -1946,9 +1946,9 @@
     "loading": "Загрузка...",
     "settings": {
       "useEventColors": {
-        "label": "Event colors",
-        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
-        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+        "label": "Цвета событий",
+        "tooltip": "Используйте цвета и пользовательские метки Календаря Google для каждого события (переопределяет цвета категории и исходные цвета для этого календаря).",
+        "fallbackColorTooltip": "Резервный цвет календаря для событий без цвета Google для каждого события"
       }
     }
   },
@@ -1964,9 +1964,9 @@
       "failed": "Не удалось подключить аккаунт Outlook. Подробности в консоли разработчика.",
       "callbackSuccess": "Аутентификация успешна! Вернитесь в Obsidian.",
       "callbackFailed": "Аутентификация не удалась. Проверьте консоль Obsidian и попробуйте снова.",
-      "emailMismatch": "Account mismatch: expected {{expected}}, but authenticated as {{received}}.",
-      "upgradeRequired": "Outlook Calendar sync requires a newer version of Full Calendar Remastered. Please update the plugin in Settings → Community plugins.",
-      "repeatedRefreshFailure": "Outlook Calendar failed to refresh authentication multiple times. Please check for a plugin update or check our GitHub Issues for any outage updates."
+      "emailMismatch": "Несоответствие учетной записи: ожидается {{expected}}, но аутентифицирован как {{received}}.",
+      "upgradeRequired": "Для синхронизации календаря Outlook требуется более новая версия Full Calendar Remastered. Пожалуйста, обновите плагин в Настройки → Плагины сообщества.",
+      "repeatedRefreshFailure": "Календарю Outlook не удалось обновить аутентификацию несколько раз. Пожалуйста, проверьте наличие обновлений плагина или проверьте наши проблемы на GitHub на предмет обновлений, связанных с сбоями."
     },
     "title": "Аккаунты Outlook",
     "description": "Управляйте аккаунтами Microsoft Outlook и пользовательскими учётными данными OAuth.",
@@ -1982,7 +1982,7 @@
     },
     "config": {
       "clientId": {
-        "label": "Microsoft Client ID",
+        "label": "Идентификатор клиента Майкрософт",
         "description": "Client ID приложения OAuth, используемый для входа Microsoft."
       },
       "proxyUrl": {
@@ -1990,7 +1990,7 @@
         "description": "Базовый URL для вашего прокси токенов Microsoft (например: https://your-worker.workers.dev).",
         "placeholder": "https://your-worker.workers.dev"
       },
-      "clientIdPlaceholder": "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+      "clientIdPlaceholder": "ххххххх-хххх-хххх-хххх-ххххххххх"
     },
     "misc": {
       "settingsSourcesLink": "Настройки источников календаря"
@@ -2004,7 +2004,7 @@
       "backToAccounts": "Назад к аккаунтам",
       "addCalendars": "Добавить {{count}} календарь",
       "addCalendarsPlural": "Добавить {{count}} календарей",
-      "reconnect": "Reconnect"
+      "reconnect": "Восстановить соединение"
     },
     "selectAccount": {
       "title": "Подключить аккаунт Outlook"
@@ -2047,10 +2047,10 @@
         "delete": "Удалить",
         "noActions": "Для удалённых событий нет доступных действий",
         "openLocationUrl": "Открыть местоположение в браузере",
-        "joinMeeting": "Join video call"
+        "joinMeeting": "Присоединиться к видеозвонку"
       },
-      "syncingEvents": "Syncing calendar events...",
-      "unableToRender": "Unable to render calendar view"
+      "syncingEvents": "Синхронизация событий календаря...",
+      "unableToRender": "Невозможно отобразить представление календаря"
     },
     "buttons": {
       "addCalendar": "Добавить календарь"
@@ -2064,46 +2064,46 @@
       "viewDay": "Просмотр дня"
     },
     "weather": {
-      "notConfigured": "Weather is not configured. Click here to configure weather location.",
-      "loadDayFailed": "Failed to load weather forecast for {{date}}.",
-      "loadWeekFailed": "Failed to load weekly forecast.",
-      "configure": "Configure",
-      "setLocation": "Set weather location",
-      "setup": "Setup",
-      "clickToConfigure": "Click to configure",
-      "precipitationProbability": "Precipitation probability: {{percent}}%"
+      "notConfigured": "Погода не настроена. Нажмите здесь, чтобы настроить местоположение погоды.",
+      "loadDayFailed": "Не удалось загрузить прогноз погоды для {{date}}.",
+      "loadWeekFailed": "Не удалось загрузить прогноз на неделю.",
+      "configure": "Настроить",
+      "setLocation": "Установить местоположение погоды",
+      "setup": "Настройка",
+      "clickToConfigure": "Нажмите, чтобы настроить",
+      "precipitationProbability": "Вероятность осадков: {{percent}}%"
     },
     "codeblock": {
-      "parseConfigFailed": "Full Calendar: Failed to parse configuration.\n{{error}}",
-      "invalidItemConfig": "Full Calendar: Invalid item configuration (expected object, got {{type}})",
-      "unknownWidgetType": "Unknown widget type: {{type}}",
-      "renderingFailed": "Rendering failed: {{error}}"
+      "parseConfigFailed": "Полный календарь: не удалось проанализировать конфигурацию.\n{{error}}",
+      "invalidItemConfig": "Полный календарь: неверная конфигурация элемента (ожидаемый объект, получен {{type}})",
+      "unknownWidgetType": "Неизвестный тип виджета: {{type}}",
+      "renderingFailed": "Ошибка рендеринга: {{error}}"
     },
     "sidebar": {
-      "expandCockpit": "Expand cockpit",
-      "cockpit": "Cockpit",
-      "collapseAllSections": "Collapse all sections",
-      "expandAllSections": "Expand all sections",
-      "resizerTitle": "Drag to resize, double-click to toggle",
-      "agentDisabled": "Calendar agent is disabled in plugin settings.",
-      "agentInitializing": "Agent service is initializing...",
-      "agentInitSlow": "Agent service is taking longer than expected to initialize.",
-      "today": "Today",
-      "goToToday": "Go to today",
-      "noUpcomingToday": "No upcoming events today",
-      "allDay": "All day",
-      "now": "Now",
-      "inMinutes": "in {{minutes}}m"
+      "expandCockpit": "Развернуть кабину",
+      "cockpit": "Кокпит",
+      "collapseAllSections": "Свернуть все разделы",
+      "expandAllSections": "Развернуть все разделы",
+      "resizerTitle": "Перетащите, чтобы изменить размер, дважды щелкните, чтобы переключиться",
+      "agentDisabled": "Агент календаря отключен в настройках плагина.",
+      "agentInitializing": "Служба агента инициализируется...",
+      "agentInitSlow": "Инициализация службы агента занимает больше времени, чем ожидалось.",
+      "today": "Сегодня",
+      "goToToday": "Перейти к сегодняшнему дню",
+      "noUpcomingToday": "Сегодня нет предстоящих событий",
+      "allDay": "Весь день",
+      "now": "Сейчас",
+      "inMinutes": "через {{minutes}}м"
     },
     "toolbar": {
-      "viewDropdown": "View ▾",
-      "moreDropdown": "More ▾",
-      "workspace": "Workspace",
-      "goToDate": "Go to date",
-      "timelineDropdown": "Timeline ▾",
-      "timelineWeek": "Timeline week",
-      "timelineDay": "Timeline day",
-      "searchEvents": "Search events",
+      "viewDropdown": "Посмотреть ▾",
+      "moreDropdown": "Подробнее ▾",
+      "workspace": "Рабочее пространство",
+      "goToDate": "Перейти на свидание",
+      "timelineDropdown": "Хронология ▾",
+      "timelineWeek": "Хронология неделя",
+      "timelineDay": "Хронология дня",
+      "searchEvents": "Поиск событий",
       "timelineMultiWeeksOption": "Шкала ({{count}}н)",
       "timelineMultiDaysOption": "Шкала ({{count}}д)",
       "multiWeekOption": "{{count}} нед.",
@@ -2130,22 +2130,22 @@
       }
     },
     "agenda": {
-      "noEvents": "No events"
+      "noEvents": "Нет событий"
     },
     "breakTimer": {
-      "shooCat": "Shoo cat"
+      "shooCat": "Шу кот"
     },
     "milestones": {
-      "closeNotification": "Close notification"
+      "closeNotification": "Закрыть уведомление"
     },
     "statusBar": {
-      "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events",
-      "goToNote": "Go to note for \"{{title}}\""
+      "upcomingEvents": "Предстоящие события",
+      "noUpcomingEvents": "Нет предстоящих событий",
+      "goToNote": "Перейти к примечанию к \"{{title}}\""
     },
     "onboarding": {
-      "noCalendarsTitle": "No calendars available",
-      "noCalendarsDesc": "Thanks for downloading Full Calendar. Create a calendar below to begin."
+      "noCalendarsTitle": "Нет доступных календарей",
+      "noCalendarsDesc": "Благодарим за загрузку полного календаря. Для начала создайте календарь ниже."
     }
   },
   "notifications": {
@@ -2198,8 +2198,8 @@
       "patSuccessCopy": "Копировать",
       "patSuccessCopied": "Скопировано!",
       "patSuccessClose": "Я скопировал токен",
-      "configureTooltip": "Configure API, REST server, and access tokens",
-      "rowDesc": "Toggle the local HTTP REST server or configure Personal Access Tokens (PATs) and external plugin permissions."
+      "configureTooltip": "Настройте API, сервер REST и токены доступа.",
+      "rowDesc": "Переключите локальный сервер HTTP REST или настройте токены личного доступа (PAT) и разрешения внешнего плагина."
     }
   },
   "nlp": {
@@ -2266,8 +2266,8 @@
       "privacyCleanupTitle": "Конфиденциальность данных и очистка",
       "privacyCleanupDesc": "Данные календаря, расписания или детали событий никогда не отправляются на наши серверы. Все вычисления выполняются локально на вашем устройстве. Опубликованные веб-ссылки хранятся как секретные Gists в вашем собственном аккаунте GitHub.",
       "cleanupTokenHelp": "Чтобы очистить Access Token локально, удалите поле токена выше. Чтобы удалить опубликованную веб-ссылку, удалите секретный Gist из вашего",
-      "cleanupGistLink": "GitHub Gists Dashboard.",
-      "githubPat": "GitHub Personal Access Token",
+      "cleanupGistLink": "Панель управления GitHub.",
+      "githubPat": "Токен личного доступа GitHub",
       "githubPatDesc": "Используется для загрузки доступности как секретных Gists. Требуется область \"gist\".",
       "githubPatLink": "👉 Сгенерировать токен GitHub с предварительно выбранной областью Gist",
       "exportPath": "Путь экспорта по умолчанию",
@@ -2276,10 +2276,10 @@
       "startTimeDesc": "Начальный час для вычисляемых дневных слотов при публикации доступности.",
       "endTime": "Время окончания дня по умолчанию",
       "endTimeDesc": "Конечный час для вычисляемых дневных слотов при публикации доступности.",
-      "exportPathPlaceholder": "E.g., calendars/availability",
-      "configureTooltip": "Configure availability sharing",
+      "exportPathPlaceholder": "Например, календари/доступность",
+      "configureTooltip": "Настройка совместного использования доступности",
       "statusGist": "GitHub Gist · {{range}}",
-      "statusLocal": "Local export · {{range}}"
+      "statusLocal": "Локальный экспорт · {{range}}"
     },
     "modal": {
       "title": "Поделиться доступностью",
@@ -2358,7 +2358,7 @@
     "taskStatusAll": "Все задачи",
     "taskStatusIncomplete": "Только незавершённые задачи",
     "taskStatusCompleted": "Только завершённые задачи",
-    "savePathPlaceholder": "E.g., calendars/exports"
+    "savePathPlaceholder": "Например, календари/экспорт"
   },
   "linkedNotes": {
     "untitledNote": "Связанная заметка без названия"
@@ -2383,8 +2383,8 @@
       "retryPrompt": "Повторить запрос",
       "promptCopiedNotice": "Запрос скопирован в буфер обмена.",
       "promptCopyFailedNotice": "Не удалось скопировать запрос.",
-      "openSettings": "Open agent settings",
-      "upgrade": "Upgrade"
+      "openSettings": "Открыть настройки агента",
+      "upgrade": "Обновление"
     },
     "suggestions": {
       "today": "Какое у меня расписание сегодня?",
@@ -2394,11 +2394,11 @@
       "importUrl": "Импорт из URL...",
       "importUrlPrompt": "Просмотри расписание по этому URL и извлеки события: ",
       "analyzeTime": "Analyze my time",
-      "analyzeTimePrompt": "Analyze how I spent my time this week with a breakdown chart and key insights.",
-      "rescheduleAfternoon": "Something came up — reschedule my afternoon",
-      "rescheduleAfternoonPrompt": "Something came up this afternoon. Find my flexible events after 1 PM and propose moving them to open slots this week.",
-      "checkWeather": "Check weather for my upcoming plans",
-      "checkWeatherPrompt": "Check the weather forecast for my upcoming events over the next few days and flag any outdoor conflicts."
+      "analyzeTimePrompt": "Проанализируйте, как я провел время на этой неделе, с помощью диаграммы и ключевых идей.",
+      "rescheduleAfternoon": "Что-то произошло — перенеси мой день",
+      "rescheduleAfternoonPrompt": "Кое-что произошло сегодня днем. Найдите мои гибкие мероприятия после 13:00 и предложите перенести их в свободные слоты на этой неделе.",
+      "checkWeather": "Проверьте погоду, чтобы узнать мои ближайшие планы",
+      "checkWeatherPrompt": "Проверьте прогноз погоды, чтобы узнать о моих предстоящих мероприятиях на ближайшие несколько дней, и отмечайте любые конфликты на открытом воздухе."
     },
     "proposals": {
       "allDay": "Весь день",
@@ -2413,31 +2413,31 @@
       "notes": "Примечания: {{notes}}",
       "deleteWarning": "Это безвозвратно удалит событие из вашего календаря.",
       "foundBatch": "Найдено {{count}} событий для календаря: {{calendar}}",
-      "expired": "Expired",
-      "pendingCount": "{{count}} pending proposals",
-      "approveAll": "Approve all ({{count}})",
-      "rejectAll": "Reject all",
-      "applyingProgress": "Applying {{current}}/{{total}}...",
-      "bulkAppliedSummary": "Applied {{applied}} of {{total}} proposals.",
-      "bulkAppliedPartial": "Applied {{applied}} of {{total}} proposals ({{failed}} failed).",
-      "bulkRejectedSummary": "Rejected {{count}} pending proposals.",
-      "createBadge": "New event",
-      "updateBadge": "Update",
-      "deleteBadge": "Delete",
-      "batchBadge": "Batch import ({{count}})",
-      "recurring": "Recurring",
-      "timedEvent": "Timed",
-      "noneValue": "None",
-      "failedStatus": "Failed",
-      "fieldTitle": "Title",
-      "fieldDate": "Date",
-      "fieldStartTime": "Start time",
-      "fieldEndTime": "End time",
-      "fieldAllDay": "All day",
-      "fieldCategory": "Category",
-      "fieldSubCategory": "Subcategory",
-      "fieldDescription": "Description",
-      "categorizationDisabledNotice": "Advanced categorization is disabled; no remaining fields to update."
+      "expired": "Срок действия истек",
+      "pendingCount": "{{count}} предложения на рассмотрении",
+      "approveAll": "Одобрить все ({{count}})",
+      "rejectAll": "Отклонить все",
+      "applyingProgress": "Применение {{current}}/{{total}}...",
+      "bulkAppliedSummary": "Применено {{applied}} из предложений {{total}}.",
+      "bulkAppliedPartial": "Применено {{applied}} из {{total}} предложений ({{failed}} не удалось).",
+      "bulkRejectedSummary": "Отклонено {{count}} ожидающих предложения.",
+      "createBadge": "Новое событие",
+      "updateBadge": "Обновить",
+      "deleteBadge": "Удалить",
+      "batchBadge": "Пакетный импорт ({{count}})",
+      "recurring": "повторяющийся",
+      "timedEvent": "Приурочено",
+      "noneValue": "Нет",
+      "failedStatus": "Не удалось",
+      "fieldTitle": "Заголовок",
+      "fieldDate": "Дата",
+      "fieldStartTime": "Время начала",
+      "fieldEndTime": "Время окончания",
+      "fieldAllDay": "Весь день",
+      "fieldCategory": "Категория",
+      "fieldSubCategory": "Подкатегория",
+      "fieldDescription": "Описание",
+      "categorizationDisabledNotice": "Расширенная категоризация отключена; нет оставшихся полей для обновления."
     },
     "audit": {
       "title": "Агент Full Calendar: журнал аудита и диагностика",
@@ -2449,7 +2449,7 @@
       "clearedNotice": "Журналы аудита очищены.",
       "noEntries": "Записи аудита пока не зафиксированы.",
       "payloadDetails": "Полезная нагрузка / детали",
-      "errorPrefix": "Error: {{error}}"
+      "errorPrefix": "Ошибка: {{error}}"
     },
     "settings": {
       "title": "Агентные автоматизации",
@@ -2485,28 +2485,28 @@
       "viewAuditTrailBtn": "Просмотреть журнал аудита",
       "clearHistoryBtn": "Очистить историю",
       "historyClearedNotice": "История чата агента очищена.",
-      "temperatureName": "Model temperature",
-      "temperatureDesc": "Sampling temperature (e.g. 0.2). Leave empty to use provider default (recommended for Claude, o1/o3, and reasoning models).",
-      "temperaturePlaceholder": "Provider default (recommended)",
-      "configureTooltip": "Configure agent settings",
+      "temperatureName": "Температура модели",
+      "temperatureDesc": "Температура отбора проб (например, 0,2). Оставьте пустым, чтобы использовать поставщика по умолчанию (рекомендуется для моделей Claude, o1/o3 и моделей рассуждений).",
+      "temperaturePlaceholder": "По умолчанию поставщика (рекомендуется)",
+      "configureTooltip": "Настройте параметры агента",
       "providerMode": {
-        "name": "Provider mode",
-        "desc": "Choose between the free trial and managed plans or bring your own key (BYOK).",
-        "managed": "Free trial and managed plans",
-        "byok": "Bring your own key (BYOK)"
+        "name": "Режим провайдера",
+        "desc": "Выбирайте между бесплатной пробной версией и управляемыми планами или возьмите с собой собственный ключ (BYOK).",
+        "managed": "Бесплатная пробная версия и управляемые планы",
+        "byok": "Принесите свой ключ (BYOK)"
       },
       "docs": {
-        "agentGuide": "Full Calendar Agent guide",
-        "architectureSpec": "Agent architecture spec"
+        "agentGuide": "Полное руководство по календарю для агентов",
+        "architectureSpec": "Спецификация архитектуры агента"
       },
-      "testFailed": "Connection test failed.",
-      "refreshSpecFailed": "Failed to refresh specification.",
-      "refreshSpecUnreachable": "offline, or the remote endpoint is unreachable",
+      "testFailed": "Проверка соединения не удалась.",
+      "refreshSpecFailed": "Не удалось обновить спецификацию.",
+      "refreshSpecUnreachable": "отключен от сети или удаленная конечная точка недоступна",
       "status": {
-        "byok": "BYOK · {{model}}",
-        "byokCustom": "BYOK · custom model",
-        "managed": "Managed LLM",
-        "managedPlan": "Managed LLM · {{plan}}"
+        "byok": "БЁК · {{model}}",
+        "byokCustom": "BYOK · нестандартная модель",
+        "managed": "Управляемый LLM",
+        "managedPlan": "Управляемый LLM · {{plan}}"
       }
     },
     "writeBar": {
@@ -2519,332 +2519,332 @@
       "proposalRejected": "Предложение события отклонено."
     },
     "welcome": {
-      "greeting": "Hi, how can I help?",
-      "subtitle": "Tell me what you need with your schedule, and we can get started.",
-      "chooseModeTitle": "Choose how to run Calendar Agent",
-      "chooseModeSubtitle": "100% of features work free with BYOK — zero paywalls. Reads only your calendar events and optional weather, never your notes.",
-      "recommended": "Recommended",
-      "startInstantly": "Start instantly",
-      "trialCardDesc": "{{credits}} free trial credits ({{estimate}}). No API key, no signup, no credit card.",
-      "trialCardMeta": "Strictly GDPR & ZDR on stateless EU inference · pre-tuned for FCR tool-calling.",
-      "startFreeTrial": "Start free trial",
-      "alreadyHaveLicense": "Already have a license key?",
-      "pasteLicensePlaceholder": "Paste license key",
-      "activate": "Activate",
-      "activating": "Activating...",
-      "activatingTrial": "Activating free trial...",
-      "unableToStartTrial": "Unable to start free trial.",
-      "enterLicenseNotice": "Please enter a license key.",
-      "licenseActivatedNotice": "License activated.",
-      "unableToActivateLicense": "Unable to activate license key.",
-      "freeForever": "Free forever",
-      "byokTitle": "Bring your own key (BYOK)",
-      "byokDesc": "Connect any OpenAI-compatible endpoint (cloud or local) directly from your device with zero gateway traffic.",
-      "byokMeta": "Every single feature works free — zero paywalls.",
-      "useMyOwnKey": "Use my own key"
+      "greeting": "Привет, как я могу помочь?",
+      "subtitle": "Скажите мне, что вам нужно в вашем графике, и мы сможем начать.",
+      "chooseModeTitle": "Выберите способ запуска агента календаря",
+      "chooseModeSubtitle": "100 % функций работают бесплатно с BYOK — отсутствие платного доступа. Читает только события календаря и дополнительную погоду, но не ваши заметки.",
+      "recommended": "Рекомендуется",
+      "startInstantly": "Начните немедленно",
+      "trialCardDesc": "{{credits}} бесплатные пробные кредиты ({{estimate}}). Нет ключа API, нет регистрации, нет кредитной карты.",
+      "trialCardMeta": "Строго GDPR и ZDR по выводам ЕС без гражданства · предварительно настроены для вызова инструментов FCR.",
+      "startFreeTrial": "Начать бесплатную пробную версию",
+      "alreadyHaveLicense": "У вас уже есть лицензионный ключ?",
+      "pasteLicensePlaceholder": "Вставить лицензионный ключ",
+      "activate": "Активировать",
+      "activating": "Активация...",
+      "activatingTrial": "Активация бесплатной пробной версии...",
+      "unableToStartTrial": "Не удалось начать бесплатную пробную версию.",
+      "enterLicenseNotice": "Пожалуйста, введите лицензионный ключ.",
+      "licenseActivatedNotice": "Лицензия активирована.",
+      "unableToActivateLicense": "Невозможно активировать лицензионный ключ.",
+      "freeForever": "Бесплатно навсегда",
+      "byokTitle": "Принесите свой ключ (BYOK)",
+      "byokDesc": "Подключите любую конечную точку, совместимую с OpenAI (облачную или локальную), непосредственно со своего устройства с нулевым трафиком шлюза.",
+      "byokMeta": "Каждая функция работает бесплатно — никакого платного доступа.",
+      "useMyOwnKey": "Использовать мой собственный ключ"
     },
     "trace": {
-      "working": "Working...",
-      "usedTools": "Completed {{count}} steps",
-      "cancelled": "Cancelled",
-      "failed": "Failed",
-      "stepsRecorded": "{{count}} steps",
-      "usedToolSingle": "Completed {{count}} step",
-      "stepRecordedSingle": "{{count}} step",
-      "jumpToProgress": "Jump to live progress"
+      "working": "Работаю...",
+      "usedTools": "Выполнено {{count}} шагов.",
+      "cancelled": "Отменено",
+      "failed": "Не удалось",
+      "stepsRecorded": "{{count}} шагов",
+      "usedToolSingle": "Завершен шаг {{count}}",
+      "stepRecordedSingle": "{{count}} шаг",
+      "jumpToProgress": "Перейти к живому прогрессу"
     },
     "ghosts": {
-      "approve": "Approve",
-      "close": "Close",
-      "includeInBatch": "Include in batch import",
-      "includeBatchItem": "Include item",
-      "skipBatchItem": "Skip item",
-      "showInChat": "Show in chat",
-      "openOriginal": "Open original event",
-      "locateOnCalendar": "Locate on calendar",
-      "prevProposal": "Previous proposal",
-      "nextProposal": "Next proposal",
-      "toggleVisibility": "Toggle ghost preview",
-      "pendingCount": "{{count}} LLM proposals",
-      "offScreenCount": "{{count}} off-screen",
-      "pendingCountSingle": "1 LLM proposal",
-      "rejectBatch": "Reject batch",
-      "badgeNew": "+ New",
-      "badgeSkipped": "Skipped",
-      "badgeMoving": "↗ Moving",
-      "badgeMoved": "~ Moved",
-      "badgeEdit": "~ Edit",
-      "badgeDelete": "× Delete"
+      "approve": "Одобрить",
+      "close": "Закрыть",
+      "includeInBatch": "Включить в пакетный импорт",
+      "includeBatchItem": "Включить элемент",
+      "skipBatchItem": "Пропустить элемент",
+      "showInChat": "Показать в чате",
+      "openOriginal": "Открыть исходное мероприятие",
+      "locateOnCalendar": "Найдите в календаре",
+      "prevProposal": "Предыдущее предложение",
+      "nextProposal": "Следующее предложение",
+      "toggleVisibility": "Переключить предварительный просмотр призрака",
+      "pendingCount": "{{count}} Предложения LLM",
+      "offScreenCount": "{{count}} за кадром",
+      "pendingCountSingle": "1 предложение LLM",
+      "rejectBatch": "Отклонить пакет",
+      "badgeNew": "+ Новый",
+      "badgeSkipped": "Пропущено",
+      "badgeMoving": "↗ Переезд",
+      "badgeMoved": "~ Перемещено",
+      "badgeEdit": "~ Редактировать",
+      "badgeDelete": "× Удалить"
     },
     "error": {
-      "unexpected": "An unexpected error occurred while communicating with the model.",
-      "entitlementCtaPrefix": "Activate it now on ",
-      "pricingPlans": "Pricing & LLM plans",
-      "entitlementCtaOr": " or use ",
-      "byok": "BYOK",
-      "entitlementCtaSuffix": " (free forever).",
-      "upgradeToPlan": "Upgrade to {{plan}} ({{price}}/mo)",
-      "enterLicenseKey": "Enter license key",
-      "switchToFreeByok": "Switch to free BYOK",
+      "unexpected": "При общении с моделью произошла непредвиденная ошибка.",
+      "entitlementCtaPrefix": "Активируйте его сейчас ",
+      "pricingPlans": "Ценообразование и планы LLM",
+      "entitlementCtaOr": " или используйте ",
+      "byok": "БЁК",
+      "entitlementCtaSuffix": " (бесплатно навсегда).",
+      "upgradeToPlan": "Обновление до {{plan}} ({{price}}/мес)",
+      "enterLicenseKey": "Введите лицензионный ключ",
+      "switchToFreeByok": "Перейти на бесплатный BYOK",
       "quota": {
         "dailyLimit": "You reached your {{plan}} daily credit limit ({{limit}} credits/day). It resets at 00:00 UTC.",
-        "upgradeHint": "Upgrade to {{plan}} ({{price}}/mo · {{credits}} credits/mo) for higher limits.",
+        "upgradeHint": "Обновите подписку до {{plan}} ({{price}}/мес · {{credits}} кредитов/мес) для более высоких лимитов.",
         "outOfCredits": "You have run out of {{plan}} credits for this billing period ({{credits}} credits/mo).",
         "renewalReset": "Credits reset on your next renewal date.",
-        "dailyLimitNoAmount": "You reached your {{plan}} daily credit limit. It resets at 00:00 UTC.",
-        "outOfCreditsNoAmount": "You have used all credits of your {{plan}} plan for this period.",
-        "renewsOn": "Your credits renew on {{date}}."
+        "dailyLimitNoAmount": "Вы достигли дневного кредитного лимита {{plan}}. Он сбрасывается в 00:00 UTC.",
+        "outOfCreditsNoAmount": "Вы использовали все кредиты вашего плана {{plan}} за этот период.",
+        "renewsOn": "Ваши кредиты будут продлены на {{date}}."
       }
     },
     "analytics": {
-      "loadingChart": "Loading chart...",
-      "chartControls": "Chart controls",
-      "hours": "Hours",
-      "count": "Count",
-      "expandChart": "Expand chart",
-      "openInChrono": "Open in ChronoAnalyser",
-      "copyCodeblock": "Copy codeblock",
-      "codeblockCopied": "Codeblock copied to clipboard.",
-      "codeblockCopyFailed": "Failed to copy codeblock.",
-      "pie": "Pie",
-      "sunburst": "Sunburst",
-      "line": "Line",
-      "stacked": "Stacked"
+      "loadingChart": "Загрузка диаграммы...",
+      "chartControls": "Элементы управления диаграммой",
+      "hours": "Часы",
+      "count": "Граф",
+      "expandChart": "Развернуть диаграмму",
+      "openInChrono": "Открыть в ChronoAnalyser",
+      "copyCodeblock": "Копировать кодовый блок",
+      "codeblockCopied": "Кодовый блок скопирован в буфер обмена.",
+      "codeblockCopyFailed": "Не удалось скопировать кодовый блок.",
+      "pie": "Пирог",
+      "sunburst": "Санберст",
+      "line": "Линия",
+      "stacked": "Сложенный"
     },
     "managed": {
-      "pledgeLabel": "No-paywall pledge: ",
-      "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
-      "currentPlan": "Current plan",
-      "upgradeTo": "Upgrade to {{plan}}",
-      "registering": "Registering...",
-      "unableToStartTrial": "Unable to start trial.",
-      "licenseActivationName": "License key activation",
-      "licenseActivationDescActive": "Active license: {{masked}}. Paste a new key to switch plans or devices.",
+      "pledgeLabel": "Залог без платного доступа: ",
+      "pledgeBody": "100% функций работают бесплатно с любым OpenAI-совместимым ключом (облачным или локальным). Подписка покрывает ваше управляемое использование LLM в ЕС и напрямую финансирует разработку Full Calendar Remastered.",
+      "currentPlan": "Текущий план",
+      "upgradeTo": "Обновите до {{plan}}",
+      "registering": "Регистрация...",
+      "unableToStartTrial": "Не удалось начать пробную версию.",
+      "licenseActivationName": "Активация лицензионного ключа",
+      "licenseActivationDescActive": "Активная лицензия: {{masked}}. Вставьте новый ключ для переключения планов или устройств.",
       "licenseActivationDescEmpty": "Paste your Pro ($7/mo) or Power ($11/mo) license key from your purchase email.",
-      "activateKey": "Activate key",
-      "activationFailed": "Activation failed.",
-      "enterYourLicenseNotice": "Please enter your license key.",
-      "deviceActivatedNotice": "Device activated successfully.",
-      "refreshBalance": "Refresh balance",
-      "unableToRefreshBalance": "Unable to refresh balance.",
-      "balanceRefreshedNotice": "Balance refreshed.",
-      "deactivateDevice": "Deactivate device",
-      "deactivationFailed": "Deactivation failed.",
-      "deviceDeactivatedNotice": "Device deactivated and local credentials cleared.",
-      "stagingGatewayName": "Staging gateway endpoint",
-      "stagingGatewayDesc": "Non-production builds only. Production builds always use the official gateway.",
+      "activateKey": "Активировать ключ",
+      "activationFailed": "Активация не удалась.",
+      "enterYourLicenseNotice": "Пожалуйста, введите лицензионный ключ.",
+      "deviceActivatedNotice": "Устройство успешно активировано.",
+      "refreshBalance": "Обновить баланс",
+      "unableToRefreshBalance": "Невозможно обновить баланс.",
+      "balanceRefreshedNotice": "Баланс обновлен.",
+      "deactivateDevice": "Деактивировать устройство",
+      "deactivationFailed": "Деактивация не удалась.",
+      "deviceDeactivatedNotice": "Устройство деактивировано, локальные учетные данные удалены.",
+      "stagingGatewayName": "Конечная точка промежуточного шлюза",
+      "stagingGatewayDesc": "Только непроизводственные сборки. Производственные сборки всегда используют официальный шлюз.",
       "onboarding": {
-        "title": "Welcome to Full Calendar Agent",
-        "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
-        "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
+        "title": "Добро пожаловать в Агент полного календаря",
+        "gdprHeadline": "Строгое соответствие GDPR с нулевым сохранением данных (ZDR)",
+        "gdprBody": "Запросы временно выполняются через конечные точки вывода EU без сохранения состояния с отключенным обучением модели. Агент считывает только ваши кэшированные события календаря и дополнительный прогноз погоды, но не считывает заметки хранилища или журналы ActivityWatch. Каждое изменение календаря требует вашего явного одобрения.",
         "trialBullet": "Free plan ($0): Includes {{credits}} credits / month ({{estimate}}) with no signup or credit card.",
         "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
-        "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
-        "licensePlaceholder": "Already have a license key? Paste it here",
-        "activateAndContinue": "Activate key and continue",
-        "activatingKey": "Activating key...",
-        "startTrialAndContinue": "Start free trial and continue",
-        "switchToByok": "Switch to bring your own key"
+        "byokBullet": "Принесите свой собственный ключ (BYOK — бесплатно навсегда): каждая функция работает бесплатно с любой конечной точкой, совместимой с OpenAI (облачной или локальной).",
+        "licensePlaceholder": "У вас уже есть лицензионный ключ? Вставьте это сюда",
+        "activateAndContinue": "Активируйте ключ и продолжайте",
+        "activatingKey": "Активация ключа...",
+        "startTrialAndContinue": "Начать бесплатную пробную версию и продолжить",
+        "switchToByok": "Переключитесь, чтобы принести свой ключ"
       },
       "verification": {
-        "trialActivatedWithCredits": "Free trial activated ({{credits}} credits).",
-        "trialActivated": "Free trial activated.",
-        "title": "Verify trial registration",
-        "body": "Complete the quick security check in your browser to activate your free trial.",
-        "openPage": "Open verification page",
-        "failed": "Verification did not complete: {{message}}"
+        "trialActivatedWithCredits": "Активирована бесплатная пробная версия (кредиты {{credits}}).",
+        "trialActivated": "Бесплатная пробная версия активирована.",
+        "title": "Подтвердите регистрацию пробной версии",
+        "body": "Завершите быструю проверку безопасности в своем браузере, чтобы активировать бесплатную пробную версию.",
+        "openPage": "Открыть страницу подтверждения",
+        "failed": "Проверка не завершена: {{message}}"
       },
-      "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
+      "trialOnOtherDeviceStrip": "Пробная версия активна на другом устройстве · Pro или BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
       "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
       "compaction": {
-        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast.",
-        "lowBudget": "Earlier history was auto-compacted early because less than {{threshold}} of your {{plan}} credits remain ({{plan}} limit: {{limit}} context). ",
-        "planLimit": "Earlier history was auto-compacted at the {{plan}} plan limit ({{limit}} context). ",
-        "upgradeLink": "Upgrade to {{plan}} ({{context}} context)",
-        "upgradeSuffix": " for longer conversations."
+        "generic": "Более ранняя история автоматически сжималась (контекст {{limit}}), чтобы обеспечить быстроту ответов.",
+        "lowBudget": "Более ранняя история была автоматически сжата досрочно, поскольку осталось менее {{threshold}} ваших кредитов {{plan}} (ограничение {{plan}}: контекст {{limit}}). ",
+        "planLimit": "Более ранняя история автоматически сжималась при пределе плана {{plan}} (контекст {{limit}}). ",
+        "upgradeLink": "Обновление до {{plan}} (контекст {{context}})",
+        "upgradeSuffix": " для более длительных разговоров."
       },
-      "freePlanName": "Free plan",
-      "freePlanDesc": "Activate your {{credits}} credits/month Free plan on this device (no signup required).",
+      "freePlanName": "Бесплатный план",
+      "freePlanDesc": "Активируйте бесплатный план {{credits}} в месяц на этом устройстве (регистрация не требуется).",
       "plans": {
         "trial": {
-          "name": "Free",
-          "perk": "No signup or credit card required"
+          "name": "Бесплатно",
+          "perk": "Никакой регистрации или кредитной карты не требуется"
         },
         "pro": {
-          "name": "Pro",
-          "perk": "Instant license key emailed after checkout"
+          "name": "Про",
+          "perk": "Мгновенный лицензионный ключ, отправленный по электронной почте после оформления заказа"
         },
         "power": {
-          "name": "Power",
-          "perk": "High-volume allowance with prorated upgrades"
+          "name": "Мощность",
+          "perk": "Надбавка за большие объемы с пропорциональными обновлениями"
         },
-        "price": "{{price}} / month",
-        "allowance": "{{credits}} credits / month",
-        "estimate": "Est. ~{{min}}–{{max}} typical requests / month",
-        "dailyCapRolling": "{{credits}} daily credit cap · resets every 30 days",
-        "dailyCapMonthly": "{{credits}} daily credit cap · resets monthly",
-        "devicesAndCompaction": "Active devices: {{devices}} · auto-compacts at {{context}} context"
+        "price": "{{price}} / месяц",
+        "allowance": "{{credits}} кредитов в месяц",
+        "estimate": "Оценка. ~{{min}}–{{max}} типичных запросов в месяц",
+        "dailyCapRolling": "{{credits}} дневной лимит кредита · сбрасывается каждые 30 дней",
+        "dailyCapMonthly": "{{credits}} дневной лимит кредита · сбрасывается ежемесячно",
+        "devicesAndCompaction": "Активные устройства: {{devices}} · автоматическое сжатие в контексте {{context}}"
       },
       "status": {
-        "active": "Active",
-        "pastDue": "Past due",
-        "paused": "Paused",
-        "canceled": "Canceled",
-        "revoked": "Revoked",
-        "unknown": "Status: {{status}}"
+        "active": "Активно",
+        "pastDue": "Просроченный платеж",
+        "paused": "Приостановлено",
+        "canceled": "Отменено",
+        "revoked": "Отозван",
+        "unknown": "Статус: {{status}}"
       },
       "account": {
-        "configuredPlan": "Configured plan: {{plan}}",
-        "startWithFreeCredits": "Start with {{credits}} free credits / month",
-        "creditRates": "1 uncached input = {{uncached}} credit · 1 cached input = {{cached}} credit · 1 output = {{output}} credits (output costs {{multiplier}}× input).",
-        "planPill": "{{plan}} Plan",
-        "creditsRemaining": "{{remaining}} / {{total}} credits remaining",
-        "resetsOn": "Resets {{date}}",
-        "todayUsage": "Today: {{used}} / {{limit}} credits · ",
-        "billingCycle": "Billing cycle: {{start}} to {{end}}",
-        "uncachedTokens": "Uncached input tokens: {{count}} ({{rate}} credit each)",
-        "cachedTokens": "Cached input tokens: {{count}} ({{rate}} credits each)",
-        "outputTokens": "Generated output tokens: {{count}} ({{rate}} credits each — output generation costs {{multiplier}}× input tokens)",
-        "ratesIdentical": "Credit rates are identical across all plans.",
-        "tokenBreakdownToggle": "ⓘ Token breakdown & credit rates",
-        "activeLicenseSummary": "Active license ({{masked}}) · Change key",
-        "changeLicenseKey": "Change license key",
-        "compactionContext": "Auto-compacts at {{context}} context"
+        "configuredPlan": "Настроенный план: {{plan}}",
+        "startWithFreeCredits": "Начните с {{credits}} бесплатных кредитов в месяц.",
+        "creditRates": "1 некэшированный вход = кредит {{uncached}} · 1 кэшированный вход = кредит {{cached}} · 1 выход = кредиты {{output}} (выход стоит {{multiplier}} × вход).",
+        "planPill": "{{plan}} План",
+        "creditsRemaining": "Осталось {{remaining}} / {{total}} кредитов",
+        "resetsOn": "Сбрасывает {{date}}",
+        "todayUsage": "Сегодня: кредиты {{used}} / {{limit}} · ",
+        "billingCycle": "Цикл выставления счетов: от {{start}} до {{end}}",
+        "uncachedTokens": "Некэшированные входные токены: {{count}} (каждый кредит {{rate}})",
+        "cachedTokens": "Кэшированные входные токены: {{count}} (каждый из {{rate}} кредитов)",
+        "outputTokens": "Сгенерированные выходные токены: {{count}} ({{rate}} кредитов каждый — затраты на генерацию выходных данных {{multiplier}} × входные токены)",
+        "ratesIdentical": "Кредитные ставки одинаковы для всех планов.",
+        "tokenBreakdownToggle": "ⓘ Разбивка токенов и кредитные ставки",
+        "activeLicenseSummary": "Активная лицензия ({{masked}}) · Сменить ключ",
+        "changeLicenseKey": "Изменить лицензионный ключ",
+        "compactionContext": "Автосжатие в контексте {{context}}"
       },
       "statusBar": {
-        "byok": "BYOK · OpenAI-compatible",
-        "freePlanReady": "{{plan}} plan ready · GDPR EU",
-        "connected": "{{plan}} · GDPR EU",
-        "credits": "{{plan}} · {{credits}} credits ({{percent}}%)"
+        "byok": "BYOK · Совместимость с OpenAI",
+        "freePlanReady": "План {{plan}} готов · GDPR ЕС",
+        "connected": "{{plan}} · GDPR ЕС",
+        "credits": "{{plan}} · {{credits}} кредитов ({{percent}}%)"
       }
     }
   },
   "dailyNoteSources": {
     "errors": {
-      "dailyNotesUnavailable": "Daily Notes: the Daily Notes core plugin (or Periodic Notes) is not enabled. Enable it in Obsidian's settings, or choose another source under Full Calendar → General → Date links open.",
-      "dailyNotesSettingsUnavailable": "Daily Notes: Obsidian's Daily Notes settings could not be read, so the note's folder and file name are unknown.",
-      "dailyNotesCreateFailed": "Daily Notes: could not create {{path}}. Check the folder and template in Obsidian's Daily Notes settings.",
-      "journalsMissing": "Journals: the Journals plugin is not installed or enabled.",
-      "journalsUnsupported": "Journals: this version of the Journals plugin is not supported by Full Calendar. Update Journals or Full Calendar.",
-      "journalsApiGone": "Journals: the Journals plugin stopped responding. Reload Obsidian and try again.",
-      "journalNotSelected": "Journals: no Day journal is selected.",
-      "journalUnavailable": "Journals: the Day journal \"{{journal}}\" was not found. It may have been renamed or deleted.",
-      "journalEntryUnresolved": "Journals: the journal \"{{journal}}\" has no entry for {{date}}.",
-      "journalCreateFailed": "Journals: the journal \"{{journal}}\" did not create an entry for {{date}}.",
-      "journalsRequestFailed": "Journals: the Journals plugin reported an error for \"{{journal}}\": {{detail}}",
-      "noSourceAvailable": "Date links: no note source is available. Enable Obsidian's Daily Notes core plugin (or Periodic Notes), or choose a journal under Full Calendar → General → Date links open.",
-      "journalCreateCancelled": "Journals: creating the entry in \"{{journal}}\" was cancelled.",
-      "dailyNotesCreateFailedWithReason": "Daily Notes: could not create {{path}}: {{detail}}"
+      "dailyNotesUnavailable": "Ежедневные заметки: основной плагин ежедневных заметок (или периодических заметок) не включен. Включите его в настройках Obsidian или выберите другой источник в разделе «Полный календарь» → «Основные» → «Дата открытия ссылок».",
+      "dailyNotesSettingsUnavailable": "Ежедневные заметки: настройки ежедневных заметок Obsidian не удалось прочитать, поэтому папка и имя файла заметки неизвестны.",
+      "dailyNotesCreateFailed": "Ежедневные заметки: не удалось создать {{path}}. Проверьте папку и шаблон в настройках ежедневных заметок Obsidian.",
+      "journalsMissing": "Журналы: плагин «Журналы» не установлен и не включен.",
+      "journalsUnsupported": "Журналы: эта версия плагина журналов не поддерживается Full Calendar. Обновите журналы или полный календарь.",
+      "journalsApiGone": "Журналы: плагин «Журналы» перестал отвечать. Перезагрузите Obsidian и повторите попытку.",
+      "journalNotSelected": "Журналы: Дневной журнал не выбран.",
+      "journalUnavailable": "Журналы: журнал дня \"{{journal}}\" не найден. Возможно, он был переименован или удален.",
+      "journalEntryUnresolved": "Журналы: в журнале «{{journal}}» нет записей для {{date}}.",
+      "journalCreateFailed": "Журналы: журнал «{{journal}}» не создал запись для {{date}}.",
+      "journalsRequestFailed": "Журналы: плагин «Журналы» сообщил об ошибке для «{{journal}}»: {{detail}}",
+      "noSourceAvailable": "Ссылки на даты: источник примечаний недоступен. Включите основной плагин Obsidian Daily Notes (или Periodic Notes) или выберите журнал в разделе «Полный календарь» → «Основные» → «Ссылки на дату открытия».",
+      "journalCreateCancelled": "Журналы: создание записи в «{{journal}}» отменено.",
+      "dailyNotesCreateFailedWithReason": "Ежедневные заметки: не удалось создать {{path}}: {{detail}}"
     }
   },
   "keyboard": {
     "actions": {
       "nav": {
-        "prev": "Previous period",
-        "next": "Next period",
-        "prevJump": "Jump backward",
-        "nextJump": "Jump forward",
-        "today": "Go to today",
-        "goto": "Go to date menu"
+        "prev": "Предыдущий период",
+        "next": "Следующий период",
+        "prevJump": "Перейти назад",
+        "nextJump": "Перейти вперёд",
+        "today": "Перейти к сегодняшнему дню",
+        "goto": "Перейти в меню дат"
       },
       "view": {
-        "day": "Day view",
-        "week": "Week view",
-        "month": "Month view",
-        "list": "List view",
-        "menu": "Open views menu",
-        "timeline": "Open timeline menu",
-        "zoomIn": "Zoom in time slots",
-        "zoomOut": "Zoom out time slots"
+        "day": "Дневной вид",
+        "week": "Просмотр недели",
+        "month": "Просмотр месяца",
+        "list": "Просмотр списка",
+        "menu": "Открыть меню представлений",
+        "timeline": "Открыть меню временной шкалы",
+        "zoomIn": "Увеличить временные интервалы",
+        "zoomOut": "Уменьшить временные интервалы"
       },
       "panel": {
-        "workspace": "Switch workspace",
-        "search": "Search events",
-        "analysis": "Open ChronoAnalyser",
-        "cockpit": "Toggle cockpit sidebar",
-        "section1": "Toggle cockpit section 1",
-        "section2": "Toggle cockpit section 2",
-        "section3": "Toggle cockpit section 3",
-        "section4": "Toggle cockpit section 4",
-        "agent": "Focus calendar agent input",
-        "refresh": "Refresh cockpit",
-        "toggleAllSections": "Collapse or expand all cockpit sections"
+        "workspace": "Переключить рабочее пространство",
+        "search": "Поиск событий",
+        "analysis": "Открыть ChronoAnalyser",
+        "cockpit": "Переключить боковую панель кабины",
+        "section1": "Переключить раздел кабины 1",
+        "section2": "Переключить раздел кабины 2",
+        "section3": "Переключить раздел кабины 3",
+        "section4": "Переключить раздел кабины 4",
+        "agent": "Ввод агента календаря фокуса",
+        "refresh": "Обновить кабину",
+        "toggleAllSections": "Свернуть или развернуть все разделы кабины"
       },
       "event": {
-        "new": "New event",
-        "quickAdd": "Quick add (NLP)",
-        "focusFirst": "Focus first visible event",
-        "open": "Open focused event",
-        "contextMenu": "Open focused event menu",
-        "delete": "Delete focused event",
-        "moveEarlier": "Move focused event earlier",
-        "moveLater": "Move focused event later",
-        "movePrevDay": "Move focused event to previous day",
-        "moveNextDay": "Move focused event to next day",
-        "shorten": "Shorten focused event",
-        "lengthen": "Lengthen focused event",
-        "focusNext": "Focus next visible event",
-        "focusPrev": "Focus previous visible event",
-        "openNote": "Open focused event note",
-        "toggleDone": "Toggle focused task completion"
+        "new": "Новое событие",
+        "quickAdd": "Быстрое добавление (НЛП)",
+        "focusFirst": "Фокус на первое видимое событие",
+        "open": "Открытое специализированное мероприятие",
+        "contextMenu": "Открыть выделенное меню событий",
+        "delete": "Удалить выбранное событие",
+        "moveEarlier": "Переместить выбранное событие раньше",
+        "moveLater": "Переместить важное событие позже",
+        "movePrevDay": "Переместить выбранное событие на предыдущий день",
+        "moveNextDay": "Перенести выбранное мероприятие на следующий день",
+        "shorten": "Сократить целенаправленное мероприятие",
+        "lengthen": "Продлите целенаправленное мероприятие",
+        "focusNext": "Сосредоточиться на следующем видимом событии",
+        "focusPrev": "Фокус на предыдущее видимое событие",
+        "openNote": "Открыть заметку о событии",
+        "toggleDone": "Переключить целенаправленное выполнение задачи"
       },
       "help": {
-        "shortcuts": "Open keyboard shortcuts",
-        "toggleHints": "Toggle key mapping hints"
+        "shortcuts": "Открытие сочетаний клавиш",
+        "toggleHints": "Переключить подсказки по назначению клавиш"
       }
     },
     "deleteConfirm": {
-      "title": "Delete event",
-      "body": "Delete \"{{title}}\"?",
-      "bodyRecurring": "Delete this occurrence of \"{{title}}\"?"
+      "title": "Удалить мероприятие",
+      "body": "Удалить \"{{title}}\"?",
+      "bodyRecurring": "Удалить это вхождение «{{title}}»?"
     },
     "modal": {
-      "title": "Keyboard shortcuts",
-      "searchPlaceholder": "Filter shortcuts by action or key…",
-      "noMatches": "No shortcuts match your filter.",
-      "edit": "Edit",
-      "pressKeys": "Press key(s)…",
-      "replacesAllHint": "Recording replaces all keys for this action.",
-      "unbound": "Unbound",
-      "resetOne": "Reset to default",
-      "resetAll": "Reset all",
-      "resetAllTitle": "Reset all shortcuts?",
-      "resetAllBody": "This removes every custom key mapping and restores the default shortcuts.",
-      "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
-      "replace": "Replace",
-      "openObsidianHotkeys": "Global hotkeys in Obsidian",
+      "title": "Сочетания клавиш",
+      "searchPlaceholder": "Фильтрация ярлыков по действию или клавише…",
+      "noMatches": "Нет ярлыков, соответствующих вашему фильтру.",
+      "edit": "Редактировать",
+      "pressKeys": "Нажмите клавишу(и)…",
+      "replacesAllHint": "Запись заменяет все клавиши для этого действия.",
+      "unbound": "Несвязанный",
+      "resetOne": "Сбросить настройки по умолчанию",
+      "resetAll": "Сбросить все",
+      "resetAllTitle": "Сбросить все ярлыки?",
+      "resetAllBody": "При этом удаляются все пользовательские сопоставления клавиш и восстанавливаются сочетания клавиш по умолчанию.",
+      "conflictWarning": "{{key}} уже используется «{{action}}». Заменить?",
+      "replace": "Заменить",
+      "openObsidianHotkeys": "Глобальные горячие клавиши в Obsidian",
       "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints.",
-      "obsidianSummary": "{{count}} active shortcut(s) overlap Obsidian global hotkeys and override them while the calendar view is focused.",
-      "obsidianRowOverride": "Overrides Obsidian: {{commands}} (while calendar is focused)",
-      "obsidianRowOverrideFocusedEvent": "Overrides Obsidian: {{commands}} (only when an event is focused)",
-      "obsidianConflictWarning": "{{key}} is assigned in Obsidian to {{commands}}. Using it here will override that Obsidian hotkey while the calendar view is focused.",
-      "obsidianAndInternalConflictWarning": "{{key}} is already used by \"{{action}}\" and is also assigned in Obsidian to {{commands}}.",
-      "useAnyway": "Use anyway",
-      "replaceAndUse": "Replace & use"
+      "obsidianSummary": "{{count}} активные сочетания клавиш перекрывают глобальные горячие клавиши Obsidian и переопределяют их, когда вид календаря находится в фокусе.",
+      "obsidianRowOverride": "Переопределяет Obsidian: {{commands}} (пока календарь находится в фокусе)",
+      "obsidianRowOverrideFocusedEvent": "Переопределяет Obsidian: {{commands}} (только когда событие в фокусе)",
+      "obsidianConflictWarning": "{{key}} назначен в Obsidian для {{commands}}. Использование его здесь переопределит горячую клавишу Obsidian, пока вид календаря находится в фокусе.",
+      "obsidianAndInternalConflictWarning": "{{key}} уже используется «{{action}}» и также назначен в Obsidian для {{commands}}.",
+      "useAnyway": "Использовать в любом случае",
+      "replaceAndUse": "Заменить и использовать"
     },
     "settings": {
-      "heading": "Keyboard shortcuts",
+      "heading": "Сочетания клавиш",
       "enabled": {
-        "label": "Enable calendar keyboard shortcuts",
-        "description": "Use single keys, Shift/Alt combinations, and two-key sequences when the calendar view is focused."
+        "label": "Включить сочетания клавиш календаря",
+        "description": "Используйте отдельные клавиши, комбинации Shift/Alt и последовательности двух клавиш, когда вид календаря находится в фокусе."
       },
       "showHints": {
-        "label": "Show key mapping hints",
+        "label": "Показать подсказки по сопоставлению клавиш",
         "description": "Display dynamic key badges next to supported buttons. When off, hold Alt briefly to peek."
       },
       "customize": {
-        "label": "Customize key mappings",
-        "description": "View all shortcuts, remap keys, resolve conflicts, or reset to defaults.",
-        "button": "Customize shortcuts…"
+        "label": "Настройте сопоставления клавиш",
+        "description": "Просматривайте все сочетания клавиш, переназначайте клавиши, разрешайте конфликты или восстанавливайте настройки по умолчанию.",
+        "button": "Настроить ярлыки…"
       }
     },
     "groups": {
-      "navigate": "Navigation",
-      "view": "Views & zoom",
-      "panels": "Panels & cockpit",
-      "events": "Events",
-      "help": "Help & hints"
+      "navigate": "Навигация",
+      "view": "Просмотры и масштабирование",
+      "panels": "Панели и кабина",
+      "events": "События",
+      "help": "Помощь и подсказки"
     }
   }
 }

@@ -245,6 +245,12 @@
 }
 
 /* Edit/Create Event Modal */
+.modal.ofc-edit-event-modal {
+  width: min(640px, 92vw);
+  max-width: 640px;
+  padding: 24px 32px;
+}
+
 .full-calendar-edit-modal .setting-item {
   display: flex;
   align-items: center;
@@ -791,6 +797,12 @@
 }
 
 @media (max-width: 520px) {
+  .modal.ofc-edit-event-modal {
+    width: min(94vw, 640px);
+    max-width: 94vw;
+    padding: 20px;
+  }
+
   .full-calendar-edit-modal .ofc-premium-fields-row {
     flex-direction: column;
     gap: 10px;
@@ -821,6 +833,16 @@
 }
 
 /* Mobile Edit/Create Event Modal */
+.is-phone .modal.ofc-edit-event-modal {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+}
+
+.is-phone .modal.ofc-edit-event-modal .modal-content {
+  padding: 0;
+}
+
 .is-phone .full-calendar-edit-modal {
   padding: 0;
 }

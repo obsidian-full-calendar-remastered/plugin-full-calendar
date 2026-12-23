@@ -84,6 +84,15 @@
 }
 
 /* Shared Settings Modal Shell & Typography */
+.modal.ofc-settings-modal:not(.ofc-settings-modal-wide) {
+  padding: 24px 32px;
+}
+
+.modal.ofc-settings-modal:not(.ofc-settings-modal-wide):not(.ofc-agent-settings-modal) {
+  width: min(680px, 90vw);
+  max-width: 680px;
+}
+
 .ofc-settings-modal-wide {
   width: min(900px, 88vw);
   max-width: 900px;
@@ -408,6 +417,15 @@ a.ofc-holiday-doc-link:focus-visible {
 }
 
 @media (max-width: 640px) {
+  .modal.ofc-settings-modal:not(.ofc-settings-modal-wide) {
+    padding: 20px 18px;
+  }
+
+  .modal.ofc-settings-modal:not(.ofc-settings-modal-wide):not(.ofc-agent-settings-modal) {
+    width: 96vw;
+    max-width: 96vw;
+  }
+
   .ofc-settings-modal-wide {
     width: 96vw;
     max-height: 94vh;
@@ -429,4 +447,14 @@ a.ofc-holiday-doc-link:focus-visible {
   .ofc-settings-modal-footer button {
     flex: 1 1 0;
   }
+}
+
+.is-phone .modal.ofc-settings-modal:not(.ofc-settings-modal-wide) {
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+}
+
+.is-phone .modal.ofc-settings-modal:not(.ofc-settings-modal-wide) .modal-content {
+  padding: 16px 20px;
 }

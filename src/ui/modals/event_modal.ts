@@ -152,6 +152,7 @@ export function launchEditModal(
       new ConfirmModal(plugin.app, {
         title: t('modals.editEvent.confirmations.editParentTitle'),
         body: t('modals.editEvent.confirmations.editParentMessage'),
+        confirmText: t('modals.editEvent.confirmations.editParentConfirm'),
         onConfirm: () => {
           void (async () => {
             if (

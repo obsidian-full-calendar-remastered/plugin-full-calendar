@@ -566,6 +566,15 @@ export default class FullCalendarPlugin extends Plugin {
       // void runMonthlyReportScheduler(this.app, this);
       if (!this.#isPluginUnloaded) {
         void triggerDevMilestoneIfActive();
+        void import('./providers/journals/JournalsSourceIdentity').then(
+          ({ watchJournalRenames }) => {
+            if (this.#isPluginUnloaded) return;
+            watchJournalRenames(this, {
+              get: () => PluginState.getSettings(),
+              save: () => PluginState.saveSettings()
+            });
+          }
+        );
       }
       this.#lazyPopulateTimer = window.setTimeout(() => {
         this.#lazyPopulateTimer = null;

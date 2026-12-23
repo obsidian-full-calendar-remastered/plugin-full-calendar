@@ -1,7 +1,6 @@
 import { moment as obsidianMoment, TFile } from 'obsidian';
 import type { CachedMetadata } from 'obsidian';
 import {
-  appHasDailyNotesPluginLoaded,
   createDailyNote,
   getAllDailyNotes,
   getDailyNote,
@@ -177,8 +176,6 @@ describe('DailyNoteProvider workflow', () => {
       makePlugin(),
       app
     );
-
-    expect(appHasDailyNotesPluginLoaded).toHaveBeenCalledTimes(1);
 
     const event: OFCEvent = {
       title: 'Daily workflow event',

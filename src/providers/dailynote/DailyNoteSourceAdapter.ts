@@ -1,15 +1,21 @@
 import { App, TFile } from 'obsidian';
 import {
-  appHasDailyNotesPluginLoaded,
   createDailyNote,
+  DailyNotesFolderMissingError,
   getAllDailyNotes,
   getDailyNote,
   getDailyNoteSettings,
-  getDateFromFile
+  getDateFromFile,
+  type IPeriodicNoteSettings
 } from 'obsidian-daily-notes-interface';
 
 import type { Moment } from 'moment';
-import type { DailyNoteProviderConfig } from './typesDaily';
+import { getDailyNoteSourceProvider, type DailyNoteProviderConfig } from './typesDaily';
+import {
+  DailyNoteSourceError,
+  describeErrorDetail,
+  isDailyNoteSourceError
+} from './DailyNoteSourceError';
 import {
   isMarkdownFile,
   isPathInFolder,
@@ -31,13 +37,22 @@ import {
 export type JournalsDayJournal = LegacyDayJournal;
 export type JournalsPluginApi = LegacyJournalsPluginApi;
 
+/** What a note that does not exist yet will be, so a confirmation can name it accurately. */
+export type MissingNoteTarget =
+  { source: 'daily-notes'; path: string } | { source: 'journals'; journal: string };
+
 export type DailyNoteSourceAdapter = {
   getAllFiles(range?: JournalsDateRange): MaybePromise<TFile[]>;
   getExistingFileForDate(date: string, dateMoment: Moment): TFile | null;
   resolveExistingFileForDate(date: string, dateMoment: Moment): MaybePromise<TFile | null>;
+  /** Rejects with a {@link DailyNoteSourceError} when creation was requested and failed. */
   getFileForDate(date: string, dateMoment: Moment, create: boolean): Promise<TFile | null>;
-  /** Name to show for a note that may not exist yet. */
-  getDisplayNameForDate(date: string, dateMoment: Moment): string;
+  /**
+   * Create the note of a day the caller has just found missing, without looking it up again.
+   * Rejects with a {@link DailyNoteSourceError} naming the source when creation fails.
+   */
+  createFileForDate(date: string, dateMoment: Moment): Promise<TFile>;
+  describeMissingNote(date: string, dateMoment: Moment): MissingNoteTarget;
   getDateForFile(file: TFile): MaybePromise<string | null>;
   isFileRelevant(file: TFile): boolean;
 };
@@ -67,35 +82,95 @@ export function getJournalsTemplateHeadings(app: App, journalId: string): string
 }
 
 export function getObsidianDailyNoteTemplateHeadings(app: App): string[] {
-  const { template } = getDailyNoteSettings();
+  const template = getDailyNoteSettingsOrNull()?.template;
   return template ? getHeadingsFromTemplates(app, [template]) : [];
 }
 
-export class ObsidianDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
-  constructor() {
-    appHasDailyNotesPluginLoaded();
-  }
+/**
+ * The Daily Notes (or Periodic Notes) settings, or `null` when Obsidian's settings cannot be read.
+ * `obsidian-daily-notes-interface` returns `undefined` in that case although its type says
+ * otherwise; every caller goes through here so none of them destructures `undefined`.
+ */
+export function getDailyNoteSettingsOrNull(): IPeriodicNoteSettings | null {
+  const settings: IPeriodicNoteSettings | undefined = getDailyNoteSettings();
+  return settings ?? null;
+}
 
+/**
+ * The Daily Notes settings, or a {@link DailyNoteSourceError} when they cannot be read. Without
+ * them the folder and file-name format are unknown, so no note can be found or created safely.
+ */
+function readDailyNoteSettings(): IPeriodicNoteSettings {
+  const settings = getDailyNoteSettingsOrNull();
+  if (!settings) {
+    throw new DailyNoteSourceError('dailyNotesSettingsUnavailable');
+  }
+  return settings;
+}
+
+/**
+ * The vault path `createDailyNote` writes for a day, built the way `obsidian-daily-notes-interface`
+ * builds it (`.md` added once, path normalized), so the confirmation names the real file.
+ */
+function getDailyNotePath(dateMoment: Moment): string {
+  const { folder, format } = readDailyNoteSettings();
+  const name = dateMoment.format(format);
+  const fileName = name.endsWith('.md') ? name : `${name}.md`;
+  return normalizeVaultPath(folder ? `${folder}/${fileName}` : fileName);
+}
+
+/** Every daily note by date key; none while the Daily Notes folder does not exist yet. */
+function getAllDailyNotesOrNone(): Record<string, TFile> {
+  try {
+    return getAllDailyNotes();
+  } catch (error) {
+    // No folder means no daily notes yet; `createDailyNote` creates the folder.
+    if (error instanceof DailyNotesFolderMissingError) return {};
+    throw error;
+  }
+}
+
+export class ObsidianDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
   getAllFiles(): TFile[] {
-    return Object.values(getAllDailyNotes());
+    return Object.values(getAllDailyNotesOrNone());
   }
 
   getExistingFileForDate(_date: string, dateMoment: Moment): TFile | null {
-    return getDailyNote(dateMoment, getAllDailyNotes()) ?? null;
+    readDailyNoteSettings();
+    return getDailyNote(dateMoment, getAllDailyNotesOrNone()) ?? null;
   }
 
   resolveExistingFileForDate(date: string, dateMoment: Moment): TFile | null {
     return this.getExistingFileForDate(date, dateMoment);
   }
 
-  async getFileForDate(_date: string, dateMoment: Moment, create: boolean): Promise<TFile | null> {
-    const existing = this.getExistingFileForDate(_date, dateMoment);
-    if (existing instanceof TFile || !create) return existing ?? null;
-    return (await createDailyNote(dateMoment)) ?? null;
+  async getFileForDate(date: string, dateMoment: Moment, create: boolean): Promise<TFile | null> {
+    const existing = this.getExistingFileForDate(date, dateMoment);
+    if (existing || !create) return existing;
+    return this.createFileForDate(date, dateMoment);
   }
 
-  getDisplayNameForDate(_date: string, dateMoment: Moment): string {
-    return dateMoment.format(getDailyNoteSettings().format);
+  async createFileForDate(_date: string, dateMoment: Moment): Promise<TFile> {
+    const path = getDailyNotePath(dateMoment);
+    let created: TFile | undefined;
+    try {
+      created = await createDailyNote(dateMoment);
+    } catch (error) {
+      // Creating the folder happens outside the library's own error handling.
+      throw new DailyNoteSourceError(
+        'dailyNotesCreateFailedWithReason',
+        { path, detail: describeErrorDetail(error) },
+        { cause: error }
+      );
+    }
+    if (!created) {
+      throw new DailyNoteSourceError('dailyNotesCreateFailed', { path });
+    }
+    return created;
+  }
+
+  describeMissingNote(_date: string, dateMoment: Moment): MissingNoteTarget {
+    return { source: 'daily-notes', path: getDailyNotePath(dateMoment) };
   }
 
   getDateForFile(file: TFile): string | null {
@@ -106,7 +181,11 @@ export class ObsidianDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
     if (!isMarkdownFile(file)) {
       return false;
     }
-    const { folder, format } = getDailyNoteSettings();
+    const settings = getDailyNoteSettingsOrNull();
+    if (!settings) {
+      return false;
+    }
+    const { folder, format } = settings;
     const normalizedFolder = normalizeFolderPrefix(folder || '');
     if (normalizedFolder) {
       if (!isPathInFolder(file.path, normalizedFolder)) {
@@ -138,7 +217,7 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
 
   private getJournalId(): string {
     if (!this.journalId) {
-      throw new Error('No Journals Day journal is selected.');
+      throw new DailyNoteSourceError('journalNotSelected');
     }
     return this.journalId;
   }
@@ -147,9 +226,22 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
     const resolution = resolveJournalsBridge(this.app);
     if (resolution.state === 'available') return resolution.bridge;
     if (resolution.state === 'missing') {
-      throw new Error('Journals is not installed/enabled.');
+      throw new DailyNoteSourceError('journalsMissing');
     }
-    throw new Error('Journals is enabled, but its API is unsupported by Full Calendar.');
+    throw new DailyNoteSourceError('journalsUnsupported');
+  }
+
+  /** Name errors raised by the Journals plugin itself, so notices say where they came from. */
+  private toJournalsError(error: unknown): DailyNoteSourceError {
+    if (isDailyNoteSourceError(error)) return error;
+    return new DailyNoteSourceError(
+      'journalsRequestFailed',
+      {
+        journal: this.journalId ?? '',
+        detail: describeErrorDetail(error)
+      },
+      { cause: error }
+    );
   }
 
   private remember(note: JournalsNoteDescriptor): TFile | null {
@@ -217,8 +309,17 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
   }
 
   resolveExistingFileForDate(date: string, _dateMoment: Moment): MaybePromise<TFile | null> {
-    const note = this.getBridge().getNoteForDate(this.getJournalId(), date);
-    return this.mapMaybePromise(note, value => (value ? this.remember(value) : null));
+    try {
+      const note = this.getBridge().getNoteForDate(this.getJournalId(), date);
+      const file = this.mapMaybePromise(note, value => (value ? this.remember(value) : null));
+      return file instanceof Promise
+        ? file.catch((error: unknown) => {
+            throw this.toJournalsError(error);
+          })
+        : file;
+    } catch (error) {
+      throw this.toJournalsError(error);
+    }
   }
 
   getExistingFileForDate(date: string, _dateMoment: Moment): TFile | null {
@@ -233,18 +334,26 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
   async getFileForDate(date: string, _dateMoment: Moment, create: boolean): Promise<TFile | null> {
     const existing = await this.resolveExistingFileForDate(date, _dateMoment);
     if (existing || !create) return existing;
+    return this.createFileForDate(date, _dateMoment);
+  }
 
-    const note = await this.getBridge().ensureNote(this.getJournalId(), date);
+  async createFileForDate(date: string, _dateMoment: Moment): Promise<TFile> {
+    const journal = this.getJournalId();
+    let note: JournalsNoteDescriptor;
+    try {
+      note = await this.getBridge().ensureNote(journal, date);
+    } catch (error) {
+      throw this.toJournalsError(error);
+    }
     const created = this.remember(note);
     if (!created) {
-      throw new Error(`Journals did not create the expected entry for ${date}.`);
+      throw new DailyNoteSourceError('journalCreateFailed', { journal, date });
     }
     return created;
   }
 
-  /** Journals does not expose the file name of a missing note, so name the day instead. */
-  getDisplayNameForDate(date: string, _dateMoment: Moment): string {
-    return date;
+  describeMissingNote(_date: string, _dateMoment: Moment): MissingNoteTarget {
+    return { source: 'journals', journal: this.getJournalId() };
   }
 
   getDateForFile(file: TFile): MaybePromise<string | null> {
@@ -279,4 +388,21 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
       return false;
     }
   }
+}
+
+/** Whether a daily-note calendar reads its notes from Journals instead of core Daily Notes. */
+export function isJournalsNoteSource(
+  config: Pick<DailyNoteProviderConfig, 'type' | 'provider'>
+): boolean {
+  return config.type === 'journals' || getDailyNoteSourceProvider(config) === 'journals';
+}
+
+/** The note source a daily-note calendar reads from and creates notes in. */
+export function createDailyNoteSourceAdapter(
+  app: App,
+  config: DailyNoteProviderConfig
+): DailyNoteSourceAdapter {
+  return isJournalsNoteSource(config)
+    ? new JournalsDailyNoteSourceAdapter(app, config)
+    : new ObsidianDailyNoteSourceAdapter();
 }

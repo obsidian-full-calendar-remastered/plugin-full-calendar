@@ -22,11 +22,14 @@ import {
   resolveEffectiveManagedTier
 } from './infrastructure/managed';
 import {
-  MANAGED_PLAN_CATALOG,
+  MANAGED_LOW_CREDIT_RATIO,
   type ManagedPlanTier
 } from './infrastructure/managed/protocol/managedTypes';
+import {
+  formatCompactNumber,
+  getManagedPlanName
+} from './infrastructure/managed/ui/managedPlanLabels';
 import { startTrialWithVerification } from './infrastructure/managed/ui/ExternalVerificationModal';
-import { microcreditsToWtc } from './domain/Usage';
 import { AgentWriteBar } from './ui/AgentWriteBar';
 import { AgentSidebarView, FULL_CALENDAR_AGENT_VIEW } from './ui/AgentSidebarView';
 import { openAgentSidebarLeaf } from './ui/openAgentSidebar';
@@ -67,7 +70,9 @@ export class AgentManager {
       const tier = this.getActiveManagedTier() ?? 'trial';
       const snap = this.getManagedSubsystem().usageService.getUsageSnapshot();
       const monthlyLow =
-        snap && snap.totalCredits > 0 ? snap.remainingCredits / snap.totalCredits < 0.15 : false;
+        snap && snap.totalCredits > 0
+          ? snap.remainingCredits / snap.totalCredits < MANAGED_LOW_CREDIT_RATIO
+          : false;
       const sameUtcDay = snap
         ? new Date(snap.syncedAt).toISOString().slice(0, 10) ===
           new Date().toISOString().slice(0, 10)
@@ -83,7 +88,8 @@ export class AgentManager {
         typeof snap.dailyCreditsLimit === 'number' &&
         snap.dailyCreditsLimit > 0 &&
         typeof effectiveDailyUsed === 'number'
-          ? (snap.dailyCreditsLimit - effectiveDailyUsed) / snap.dailyCreditsLimit < 0.15
+          ? (snap.dailyCreditsLimit - effectiveDailyUsed) / snap.dailyCreditsLimit <
+            MANAGED_LOW_CREDIT_RATIO
           : false;
       return { tier, lowBudgetRemaining: monthlyLow || dailyLow };
     });
@@ -200,7 +206,7 @@ export class AgentManager {
     const mode = ag?.mode ?? 'managed';
     if (mode === 'byok') {
       return {
-        label: 'BYOK · OpenAI-compatible',
+        label: t('agent.managed.statusBar.byok'),
         showUpgrade: false,
         isWarning: false
       };
@@ -216,7 +222,9 @@ export class AgentManager {
         };
       }
       return {
-        label: 'Free trial ready · GDPR EU',
+        label: t('agent.managed.statusBar.freePlanReady', {
+          plan: getManagedPlanName('trial')
+        }),
         showUpgrade: false,
         isWarning: false
       };
@@ -230,29 +238,26 @@ export class AgentManager {
           localKind: subsystem.activationService.getLocalSessionKind(),
           syncedTier: ag?.managed?.planTier
         }) ?? 'trial';
-      const tierLabel = MANAGED_PLAN_CATALOG[tier].title;
       return {
-        label: `${tierLabel} · GDPR EU`,
+        label: t('agent.managed.statusBar.connected', { plan: getManagedPlanName(tier) }),
         showUpgrade: false,
         isWarning: false
       };
     }
 
-    const remainingWtc = microcreditsToWtc(snapshot.remainingMicrocredits);
-    const totalWtc = Math.max(1, microcreditsToWtc(snapshot.totalMicrocredits));
-    const pct = Math.max(0, Math.min(100, Math.round((remainingWtc / totalWtc) * 100)));
-    const tierLabel = MANAGED_PLAN_CATALOG[snapshot.planTier].title;
-    const isLow = pct <= 20 || snapshot.status !== 'active';
-
-    const creditsLabel =
-      remainingWtc >= 999_500
-        ? `${(remainingWtc / 1_000_000).toFixed(1)}M`
-        : remainingWtc >= 1_000
-          ? `${Math.round(remainingWtc / 1_000)}K`
-          : String(remainingWtc);
+    // The same balance and low threshold as the settings bar and the context budget.
+    const ratio =
+      snapshot.totalCredits > 0
+        ? Math.max(0, Math.min(1, snapshot.remainingCredits / snapshot.totalCredits))
+        : 0;
+    const isLow = ratio < MANAGED_LOW_CREDIT_RATIO || snapshot.status !== 'active';
 
     return {
-      label: `${tierLabel} · ${creditsLabel} credits (${pct}%)`,
+      label: t('agent.managed.statusBar.credits', {
+        plan: getManagedPlanName(snapshot.planTier),
+        credits: formatCompactNumber(snapshot.remainingCredits),
+        percent: Math.round(ratio * 100)
+      }),
       showUpgrade: snapshot.planTier === 'trial' && isLow,
       isWarning: isLow
     };
@@ -281,6 +286,8 @@ export class AgentManager {
             onSwitchToByok: () => this.switchToByokAndOpenSettings(),
             isManagedMode: () => (PluginState.getSettings().agent?.mode ?? 'managed') === 'managed',
             getManagedPlanTier: () => this.getActiveManagedTier(),
+            getManagedUsageSnapshot: () =>
+              this.managedSubsystem?.usageService.getUsageSnapshot() ?? null,
             managedOnboarding: this.getManagedOnboardingOptions(),
             getPlanStripState: () => this.getPlanStripState(),
             subscribePlanUpdates: listener => {

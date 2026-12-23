@@ -59,11 +59,8 @@ import {
   setupCalendarNavigationGestures
 } from './calendarInteractions';
 import { attachListEventLocation } from './calendarEventLocation';
-import {
-  createWeatherDecorator,
-  formatCalendarDay,
-  openDailyNoteFromCalendar
-} from './calendarWeather';
+import { createWeatherDecorator } from './calendarWeather';
+import { createDailyNoteLinks } from './calendarDailyNoteLinks';
 import {
   getNowInTimezone,
   resolveDateAnchor
@@ -252,7 +249,8 @@ export async function renderCalendar(
   let blankViewTimer: number | null = null;
   let dateNavigation: ReturnType<typeof createDateNavigation> | null = null;
 
-  const weatherDecorator = createWeatherDecorator(containerEl, settings, () => cal);
+  const weatherDecorator = createWeatherDecorator(containerEl, settings);
+  const dailyNoteLinks = createDailyNoteLinks(containerEl, !!settings?.openDailyNoteOnDateClick);
   const mobileAgendaManager = createMobileAgendaManager(containerEl, settings);
   const highlightManager = createEventHighlightManager(
     containerEl,
@@ -459,9 +457,17 @@ export async function renderCalendar(
 
   let isInitialRender = true;
   cal = new CalendarCtor(fcMountEl, {
-    dayHeaderDidMount: weatherDecorator.handleDayHeaderDidMount,
-    dayCellDidMount: weatherDecorator.handleDayCellDidMount,
+    dayHeaderDidMount: arg => {
+      dailyNoteLinks.handleDayHeaderDidMount(arg);
+      weatherDecorator.handleDayHeaderDidMount(arg);
+    },
+    dayCellDidMount: arg => {
+      dailyNoteLinks.handleDayCellDidMount(arg);
+      weatherDecorator.handleDayCellDidMount(arg);
+    },
     datesSet: (info: {
+      startStr: string;
+      endStr: string;
       view: {
         activeStart: Date;
         activeEnd: Date;
@@ -470,7 +476,7 @@ export async function renderCalendar(
         type: string;
       };
     }) => {
-      void weatherDecorator.handleViewChangeAndFetchWeather(info.view);
+      void weatherDecorator.handleViewChangeAndFetchWeather(info);
       if (!isInitialRender) {
         highlightManager.updateCurrentOrNextEventHighlight();
       }
@@ -572,12 +578,9 @@ export async function renderCalendar(
     eventClick: wrappedEventClick,
 
     // FullCalendar never starts a selection or a dateClick from its own date links.
-    navLinks: !!settings?.openDailyNoteOnDateClick,
-    navLinkDayClick: date => {
-      if (cal) {
-        void openDailyNoteFromCalendar(formatCalendarDay(cal, date));
-      }
-    },
+    navLinks: dailyNoteLinks.enabled,
+    navLinkDayClick: dailyNoteLinks.handleNavLinkDayClick,
+    slotLabelDidMount: dailyNoteLinks.handleSlotLabelDidMount,
 
     selectable: select && true,
     selectMirror: select && true,

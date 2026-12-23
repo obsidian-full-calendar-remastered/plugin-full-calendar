@@ -16,6 +16,7 @@ import {
   type ManagedPlanTier,
   type ManagedSessionMetadata,
   type WireAccountUsage,
+  isManagedPlanTier,
   mapWireUsageToSnapshot
 } from '../protocol/managedTypes';
 import type { UsageSnapshotCache } from '../state/UsageSnapshotCache';
@@ -78,7 +79,8 @@ export function resolveEffectiveManagedTier(params: {
   if (params.localKind === 'paid') {
     return params.syncedTier === 'power' ? 'power' : 'pro';
   }
-  return params.syncedTier;
+  // Synced settings come from disk and may hold a tier this version does not know.
+  return isManagedPlanTier(params.syncedTier) ? params.syncedTier : undefined;
 }
 
 export class ManagedSessionStore {

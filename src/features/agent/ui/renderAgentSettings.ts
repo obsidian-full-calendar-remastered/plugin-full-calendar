@@ -26,6 +26,8 @@ import type { AgentStorage } from '../core/AgentStorage';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
 import { renderManagedSettingsSection } from '../infrastructure/managed';
+import { isManagedPlanTier } from '../infrastructure/managed/protocol/managedTypes';
+import { getManagedPlanName } from '../infrastructure/managed/ui/managedPlanLabels';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { SettingsModal } from '../../../ui/modals/SettingsModal';
@@ -192,7 +194,7 @@ function renderByokSettingsSection(
         {
           idleText: t('agent.settings.testBtn'),
           busyText: t('agent.settings.testingBtn'),
-          fallbackError: 'Connection test failed.'
+          fallbackError: t('agent.settings.testFailed')
         },
         async () => {
           const client = new AgentClient(buildByokClientOptions({ timeoutMs: 15000 }), logger);
@@ -259,7 +261,7 @@ function renderSharedDiagnosticsSection(
         {
           idleText: t('agent.settings.refreshSpecBtn'),
           busyText: t('agent.settings.refreshingSpecBtn'),
-          fallbackError: 'Failed to refresh specification.'
+          fallbackError: t('agent.settings.refreshSpecFailed')
         },
         async () => {
           const loader = new SpecLoader(storage, bridge, logger);
@@ -275,7 +277,7 @@ function renderSharedDiagnosticsSection(
             } else {
               showNotice(
                 t('agent.settings.refreshSpecFail', {
-                  error: 'Offline or remote endpoint unreachable'
+                  error: t('agent.settings.refreshSpecUnreachable')
                 })
               );
             }
@@ -400,11 +402,15 @@ export function renderAgentSettings(
 
   if (mode === 'byok') {
     const hasKey = Boolean(CredentialStore.getAgentApiKey() || ag.apiKey);
-    statusText = `BYOK · ${ag.model || 'custom'}`;
+    statusText = ag.model
+      ? t('agent.settings.status.byok', { model: ag.model })
+      : t('agent.settings.status.byokCustom');
     statusTone = hasKey || ag.endpointUrl.includes('localhost') ? 'success' : 'muted';
   } else {
     const tier = ag.managed?.planTier;
-    statusText = tier ? `Managed LLM · ${tier}` : 'Managed LLM';
+    statusText = isManagedPlanTier(tier)
+      ? t('agent.settings.status.managedPlan', { plan: getManagedPlanName(tier) })
+      : t('agent.settings.status.managed');
     statusTone = ag.managed?.activationId ? 'success' : 'muted';
   }
 

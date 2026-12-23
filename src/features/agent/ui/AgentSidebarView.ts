@@ -23,6 +23,7 @@ import { t } from '../../i18n/i18n';
 import { openExternalUrl } from '../../../utils/openExternalUrl';
 import {
   getPricingPlanUrl,
+  type AccountUsageSnapshot,
   type ManagedPlanTier
 } from '../infrastructure/managed/protocol/managedTypes';
 import { AgentChatComponent } from './AgentChatComponent';
@@ -36,6 +37,7 @@ export interface AgentSidebarExtraOptions {
   onSwitchToByok?: () => Promise<void>;
   isManagedMode?: () => boolean;
   getManagedPlanTier?: () => ManagedPlanTier | null;
+  getManagedUsageSnapshot?: () => AccountUsageSnapshot | null;
   managedOnboarding?: AgentWelcomeOnboardingOptions;
   getPlanStripState?: () => { label: string; showUpgrade: boolean; isWarning: boolean };
   subscribePlanUpdates?: (listener: () => void) => () => void;
@@ -156,6 +158,7 @@ export class AgentSidebarView extends ItemView {
       onSwitchToByok: this.extraOptions?.onSwitchToByok,
       isManagedMode: this.extraOptions?.isManagedMode,
       getManagedPlanTier: this.extraOptions?.getManagedPlanTier,
+      getManagedUsageSnapshot: this.extraOptions?.getManagedUsageSnapshot,
       managedOnboarding: this.extraOptions?.managedOnboarding
     });
 

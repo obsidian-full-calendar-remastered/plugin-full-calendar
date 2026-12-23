@@ -140,6 +140,12 @@ export const requestUrl = jest.fn().mockImplementation(async (_url: unknown) => 
 
 export const getLanguage = jest.fn().mockReturnValue("en");
 
+/** Ctrl/Cmd opens a new tab, as in Obsidian. */
+export const Keymap = {
+    isModEvent: (evt?: { ctrlKey?: boolean; metaKey?: boolean } | null): "tab" | false =>
+        evt && (evt.ctrlKey || evt.metaKey) ? "tab" : false
+};
+
 export const editorInfoField = StateField.define<unknown>({
     create: () => null,
     update: (val: unknown) => val

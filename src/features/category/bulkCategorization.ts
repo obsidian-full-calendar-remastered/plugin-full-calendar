@@ -15,7 +15,7 @@ import { showNotice } from '../../utils/showNotice';
 
 import { PluginState } from '../../core/PluginState';
 import { TFile, TFolder } from 'obsidian';
-import { getDailyNoteSettings } from 'obsidian-daily-notes-interface';
+import { getDailyNoteSettingsOrNull } from '../../providers/dailynote/DailyNoteSourceAdapter';
 
 import FullCalendarPlugin from '../../main';
 import { OFCEvent, CalendarInfo } from '../../types';
@@ -64,7 +64,7 @@ function getFilesToProcess(plugin: FullCalendarPlugin): TFile[] {
     s => s.type === 'dailynote'
   );
   if (dailyNoteSources.length > 0) {
-    const { folder } = getDailyNoteSettings();
+    const folder = getDailyNoteSettingsOrNull()?.folder;
     if (folder) {
       const dailyNotesFolder = plugin.app.vault.getAbstractFileByPath(folder);
       if (dailyNotesFolder instanceof TFolder) {
@@ -228,7 +228,7 @@ export async function bulkRemoveCategories(plugin: FullCalendarPlugin): Promise<
   // Processor for Daily Note calendars
   const dailyNoteProcessor = async (file: TFile) => {
     // Add parent folder to categories to remove
-    const { folder } = getDailyNoteSettings();
+    const folder = getDailyNoteSettingsOrNull()?.folder;
     const parentDir = folder
       ?.split('/')
       .filter(s => s)

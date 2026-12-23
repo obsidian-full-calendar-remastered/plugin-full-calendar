@@ -14,6 +14,12 @@ import {
   MANAGED_PLAN_CATALOG,
   getPricingPlanUrl
 } from '../infrastructure/managed/protocol/managedTypes';
+import {
+  formatCredits,
+  getManagedPlanEstimate,
+  getManagedPlanName,
+  getTrialClaimedElsewhereValues
+} from '../infrastructure/managed/ui/managedPlanLabels';
 
 interface StarterItem {
   label: string;
@@ -122,7 +128,7 @@ export class AgentWelcomeView {
     });
 
     const grid = this.rootEl.createDiv({ cls: 'ofc-agent-onboarding-grid' });
-    const trialCredits = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
+    const trialCredits = formatCredits(MANAGED_PLAN_CATALOG.trial.grantCredits);
 
     const trialClaimedElsewhere = Boolean(onboarding.isTrialClaimedOnAnotherDevice?.());
 
@@ -146,10 +152,10 @@ export class AgentWelcomeView {
     instantCard.createEl('p', {
       cls: 'ofc-agent-onboarding-card-desc',
       text: trialClaimedElsewhere
-        ? t('agent.managed.trialClaimedOtherDeviceDesc')
+        ? t('agent.managed.trialClaimedOtherDeviceDesc', getTrialClaimedElsewhereValues())
         : t('agent.welcome.trialCardDesc', {
             credits: trialCredits,
-            estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+            estimate: getManagedPlanEstimate('trial')
           })
     });
     if (!trialClaimedElsewhere) {
@@ -195,7 +201,7 @@ export class AgentWelcomeView {
     const upgradePlanLink = trialClaimedElsewhere
       ? instantCard.createEl('button', {
           cls: 'ofc-agent-onboarding-link',
-          text: t('agent.managed.upgradeTo', { plan: MANAGED_PLAN_CATALOG.pro.title }),
+          text: t('agent.managed.upgradeTo', { plan: getManagedPlanName('pro') }),
           attr: { type: 'button' }
         })
       : null;
@@ -250,7 +256,7 @@ export class AgentWelcomeView {
         } catch (err) {
           const msg =
             isNormalizedAgentError(err) && err.code === 'trial_registration_blocked'
-              ? t('agent.managed.trialClaimedOtherDeviceDesc')
+              ? t('agent.managed.trialClaimedOtherDeviceDesc', getTrialClaimedElsewhereValues())
               : err instanceof Error
                 ? err.message
                 : t('agent.welcome.unableToStartTrial');

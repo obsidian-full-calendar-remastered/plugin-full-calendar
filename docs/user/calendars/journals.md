@@ -72,4 +72,7 @@ The two source types may coexist. Journals calendars do not count against the on
 With **Settings → General → Open daily note on date click** enabled, date labels open the entry of
 your journal when exactly one journal is connected and there is no
 [Daily Note calendar](dailynote.md). Otherwise they open the Obsidian daily note, because a date
-label alone cannot tell which journal you mean.
+label alone cannot tell which journal you mean. To always use a specific journal, pick it under
+**Settings → General → Date links open** (see
+[Which notes date links open](dailynote.md#which-notes-date-links-open)). Problems coming from the
+Journals plugin are reported in notices that start with "Journals:".

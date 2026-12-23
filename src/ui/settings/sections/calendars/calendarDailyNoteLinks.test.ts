@@ -88,6 +88,7 @@ jest.mock('../../../modals/ConfirmModal', () => ({
 }));
 
 import { renderCalendar, type ExtraRenderProps } from './calendar';
+import { createDailyNoteLinks } from './calendarDailyNoteLinks';
 import { PluginState } from '../../../../core/PluginState';
 import {
   getDailyNoteForDate,
@@ -95,6 +96,7 @@ import {
 } from '../../../../features/daily-notes/openDailyNote';
 import { ConfirmModal, type ConfirmModalOptions } from '../../../modals/ConfirmModal';
 import { showNotice } from '../../../../utils/showNotice';
+import { DailyNoteSourceError } from '../../../../providers/dailynote/DailyNoteSourceError';
 import { DEFAULT_SETTINGS, type FullCalendarSettings } from '../../../../types/settings';
 
 // Real FullCalendar ignores the mouse for 500 ms after a touch, which would leak across tests.
@@ -265,6 +267,59 @@ describe('daily note date links', () => {
     }
   );
 
+  // DST starts at midnight on these days, so FullCalendar's `Date` for the day is 23:00 the day before.
+  it.each([
+    ['America/Santiago', '2026-09-06', 'dayGridMonth'],
+    ['America/Santiago', '2026-09-06', 'timeGridWeek'],
+    ['America/Havana', '2026-03-08', 'dayGridMonth'],
+    ['Asia/Beirut', '2026-03-29', 'timeGridWeek']
+  ])(
+    'opens the displayed day when DST starts at midnight (%s %s, %s)',
+    async (timeZone, day, view) => {
+      const host = await render({
+        timeZone,
+        defaultDate: day,
+        initialView: { desktop: view, mobile: view }
+      });
+      const dayLabel = host.querySelector<HTMLElement>(
+        `[data-date="${day}"] .fc-daygrid-day-number, [data-date="${day}"] .fc-col-header-cell-cushion`
+      )!;
+
+      dayLabel.click();
+      dayLabel.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+      expect(openNote.mock.calls[0][1]).toBe(day);
+      expect(jest.mocked(getDailyNoteForDate).mock.calls[0][1]).toBe(day);
+    }
+  );
+
+  it('opens the note from the keyboard', async () => {
+    const host = await render();
+
+    label(host).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(openNote).toHaveBeenCalledTimes(1);
+    expect(openNote.mock.calls[0][1]).toBe('2026-12-09');
+  });
+
+  it.each([
+    ['off for this calendar but on globally', false, true],
+    ['on for this calendar but off globally', true, false]
+  ])('follows only the resolved setting when it is %s', async (_name, resolved, global) => {
+    const host = await render(
+      { openDailyNoteOnDateClick: resolved },
+      { openDailyNoteOnDateClick: global }
+    );
+
+    expect(label(host).hasAttribute('data-navlink')).toBe(resolved);
+    expect(label(host).classList.contains('ofc-daily-note-link')).toBe(resolved);
+
+    await press(label(host), 'mouse');
+
+    expect(openNote).toHaveBeenCalledTimes(resolved ? 1 : 0);
+    expect(select).toHaveBeenCalledTimes(resolved ? 0 : 1);
+  });
+
   it.each(['timeGridDay', 'timeGridWeek'])('opens the note once from the %s header', async view => {
     const host = await render({ initialView: { desktop: view, mobile: view } });
 
@@ -282,13 +337,42 @@ describe('daily note date links', () => {
     const confirm = openNote.mock.calls[0][3]!.confirm!;
     const lastOptions = (): ConfirmModalOptions => jest.mocked(ConfirmModal).mock.lastCall![1];
 
-    const accepted = confirm('2026-12-09');
+    const accepted = confirm({ source: 'daily-notes', path: 'Daily/2026-12-09.md' }, '2026-12-09');
     lastOptions().onConfirm();
     await expect(accepted).resolves.toBe(true);
 
-    const declined = confirm('2026-12-09');
+    const declined = confirm({ source: 'daily-notes', path: 'Daily/2026-12-09.md' }, '2026-12-09');
     lastOptions().onCancel!();
     await expect(declined).resolves.toBe(false);
+  });
+
+  it.each([
+    [
+      { source: 'daily-notes', path: 'Daily/2026-12-09.md' } as const,
+      /^Daily Notes will create Daily\/2026-12-09\.md/
+    ],
+    [{ source: 'journals', journal: 'Work' } as const, /^The Journals journal "Work".*2026-12-09/]
+  ])('says what will be created and by which integration (%o)', async (target, body) => {
+    const host = await render();
+    await press(label(host), 'mouse');
+    const confirm = openNote.mock.calls[0][3]!.confirm!;
+
+    void confirm(target, '2026-12-09');
+
+    expect(jest.mocked(ConfirmModal).mock.lastCall![1].body).toMatch(body);
+  });
+
+  it('names the failing integration in the notice', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    openNote.mockRejectedValue(new DailyNoteSourceError('journalsMissing'));
+    const host = await render();
+
+    await press(label(host), 'mouse');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(jest.mocked(showNotice).mock.calls[0][0]).toMatch(
+      /2026-12-09\. Journals: the Journals plugin is not installed or enabled\./
+    );
   });
 
   it('does not ask when the confirmation is turned off', async () => {
@@ -322,5 +406,114 @@ describe('daily note date links', () => {
     await new Promise(resolve => setTimeout(resolve, 0));
 
     expect(showNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['opens in the current tab on a plain click', {}, false],
+    ['opens in a new tab on Ctrl+click', { ctrlKey: true }, 'tab'],
+    ['opens in a new tab on Cmd+click', { metaKey: true }, 'tab']
+  ])('%s', async (_name, modifiers, paneType) => {
+    const host = await render();
+
+    label(host).dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ...modifiers })
+    );
+
+    expect(openNote.mock.calls[0][3]?.paneType).toBe(paneType);
+  });
+
+  it.each(['Enter', ' '])(
+    'makes the single-column header a focusable link opened with %j',
+    async key => {
+      const host = await render({ initialView: { desktop: 'timeGridDay', mobile: 'timeGridDay' } });
+      const header = host.querySelector<HTMLElement>(
+        '[data-date="2026-12-09"] .fc-col-header-cell-cushion'
+      )!;
+
+      // FullCalendar does not make this label a nav link, so the calendar must.
+      expect(header.hasAttribute('data-navlink')).toBe(false);
+      expect(header.getAttribute('tabindex')).toBe('0');
+      expect(header.getAttribute('role')).toBe('link');
+      header.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+
+      expect(openNote).toHaveBeenCalledTimes(1);
+      expect(openNote.mock.calls[0][1]).toBe('2026-12-09');
+    }
+  );
+
+  it('leaves nav links to FullCalendar: no second handler on multi-column headers', async () => {
+    const host = await render({ initialView: { desktop: 'timeGridWeek', mobile: 'timeGridWeek' } });
+    const header = host.querySelector<HTMLElement>(
+      '[data-date="2026-12-09"] .fc-col-header-cell-cushion'
+    )!;
+
+    expect(header.hasAttribute('data-navlink')).toBe(true);
+    expect(header.getAttribute('role')).not.toBe('link');
+    header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    expect(openNote).toHaveBeenCalledTimes(1);
+  });
+
+  it('stays silent when the user dismisses a Journals question', async () => {
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    openNote.mockRejectedValue(
+      new DailyNoteSourceError('journalCreateCancelled', { journal: 'Work' })
+    );
+    const host = await render();
+
+    await press(label(host), 'mouse');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(showNotice).not.toHaveBeenCalled();
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it('names an error-like object by its message instead of [object Object]', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    openNote.mockRejectedValue({ code: 'x', message: 'vault is read-only' });
+    const host = await render();
+
+    await press(label(host), 'mouse');
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(jest.mocked(showNotice).mock.calls[0][0]).toMatch(
+      /Unexpected error: vault is read-only$/
+    );
+  });
+});
+
+describe('timeline day labels', () => {
+  const slotLabel = (date: string, navLink: boolean): HTMLElement => {
+    const th = document.createElement('th');
+    th.setAttribute('data-date', date);
+    const cushion = th.createEl('a', { cls: 'fc-timeline-slot-cushion' });
+    if (navLink) cushion.setAttribute('data-navlink', '');
+    return th;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    PluginState.setPlugin({ app: { workspace: { trigger: jest.fn() } } } as never);
+    PluginState.setSettings({ ...DEFAULT_SETTINGS, openDailyNoteOnDateClick: true });
+  });
+
+  it('adds the link style and preview to day labels, which FullCalendar links', () => {
+    const links = createDailyNoteLinks(document.body, true);
+    const day = slotLabel('2026-12-09T00:00:00', true);
+
+    links.handleSlotLabelDidMount({ el: day });
+    day.querySelector('a')!.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+
+    expect(day.querySelector('a')!.classList.contains('ofc-daily-note-link')).toBe(true);
+    expect(jest.mocked(getDailyNoteForDate).mock.calls[0][1]).toBe('2026-12-09');
+  });
+
+  it('leaves time-of-day labels alone', () => {
+    const links = createDailyNoteLinks(document.body, true);
+    const time = slotLabel('2026-12-09T02:00:00', false);
+
+    links.handleSlotLabelDidMount({ el: time });
+
+    expect(time.querySelector('a')!.classList.contains('ofc-daily-note-link')).toBe(false);
   });
 });

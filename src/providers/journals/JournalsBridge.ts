@@ -1,5 +1,12 @@
 import { App, TFile } from 'obsidian';
-import { getJournalsApi, type ExistingJournalNote, type JournalsApi } from 'obsidian-journals-api';
+import {
+  getJournalsApi,
+  type EnsureNoteOptions,
+  type ExistingJournalNote,
+  type JournalSelector,
+  type JournalsApi
+} from 'obsidian-journals-api';
+import { DailyNoteSourceError } from '../dailynote/DailyNoteSourceError';
 
 export const JOURNALS_PLUGIN_ID = 'journals';
 
@@ -195,6 +202,49 @@ const officialNote = (note: ExistingJournalNote): JournalsNoteDescriptor => ({
   file: note.file
 });
 
+/** Full Calendar only reads and writes Day journals, the same rule the Journals 2.x bridge applies. */
+const dayJournal = (journal: string): JournalSelector => ({ journal, writeType: 'day' });
+
+/**
+ * Full Calendar asks before creating a note when the user wants it to ("Ask before creating daily
+ * notes"), so Journals must not ask a second time. Journals' own creation questions still apply.
+ */
+const ENSURE_NOTE_OPTIONS: EnsureNoteOptions = { confirm: false };
+
+const getJournalsApiErrorCode = (error: unknown): string | null => {
+  const code = (error as { code?: unknown } | null)?.code;
+  return error instanceof Error && typeof code === 'string' ? code : null;
+};
+
+/**
+ * The Journals API error as a {@link DailyNoteSourceError} that says what went wrong in Full
+ * Calendar's words, or the original error when its code has no dedicated message.
+ */
+const fromJournalsApiError = (error: unknown, journal: string, date?: string): unknown => {
+  const cause = { cause: error };
+  switch (getJournalsApiErrorCode(error)) {
+    case 'journal-not-found':
+    case 'no-matching-journal':
+      return new DailyNoteSourceError('journalUnavailable', { journal }, cause);
+    case 'plugin-unloaded':
+      return new DailyNoteSourceError('journalsApiGone', {}, cause);
+    case 'aborted':
+      return new DailyNoteSourceError('journalCreateCancelled', { journal }, cause);
+    case 'invalid-date':
+    case 'unmappable-date':
+    case 'outside-timeline':
+      return new DailyNoteSourceError(
+        'journalEntryUnresolved',
+        { journal, date: date ?? '' },
+        cause
+      );
+    case 'creation-failed':
+      return new DailyNoteSourceError('journalCreateFailed', { journal, date: date ?? '' }, cause);
+    default:
+      return error;
+  }
+};
+
 class OfficialJournalsBridge implements JournalsBridge {
   readonly kind = 'official' as const;
 
@@ -203,7 +253,7 @@ class OfficialJournalsBridge implements JournalsBridge {
   private api(): SupportedJournalsApi {
     const api = getOfficialJournalsApi(this.app);
     if (!api) {
-      throw new Error('The Journals official API is no longer available.');
+      throw new DailyNoteSourceError('journalsApiGone');
     }
     return api;
   }
@@ -220,7 +270,7 @@ class OfficialJournalsBridge implements JournalsBridge {
     const api = this.api();
     if (range) {
       const notes = await Promise.all(
-        datesInRange(range).map(date => api.notesFor(journalName, date))
+        datesInRange(range).map(date => api.notesFor(dayJournal(journalName), date))
       );
       const unique = new Map<string, JournalsNoteDescriptor>();
       for (const note of notes.flat()) {
@@ -244,7 +294,12 @@ class OfficialJournalsBridge implements JournalsBridge {
   }
 
   async getNoteForDate(journalName: string, date: string): Promise<JournalsNoteDescriptor | null> {
-    const notes = await this.api().notesFor(journalName, date);
+    let notes: Awaited<ReturnType<SupportedJournalsApi['notesFor']>>;
+    try {
+      notes = await this.api().notesFor(dayJournal(journalName), date);
+    } catch (error) {
+      throw fromJournalsApiError(error, journalName, date);
+    }
     const note = notes.find(item => item.journal === journalName);
     return note
       ? {
@@ -257,8 +312,16 @@ class OfficialJournalsBridge implements JournalsBridge {
   }
 
   async ensureNote(journalName: string, date: string): Promise<JournalsNoteDescriptor> {
-    const { note } = await this.api().ensureNote(journalName, date);
-    return officialNote(note);
+    try {
+      const { note } = await this.api().ensureNote(
+        dayJournal(journalName),
+        date,
+        ENSURE_NOTE_OPTIONS
+      );
+      return officialNote(note);
+    } catch (error) {
+      throw fromJournalsApiError(error, journalName, date);
+    }
   }
 
   async journalOf(file: TFile): Promise<JournalsNoteDescriptor | null> {
@@ -294,7 +357,7 @@ class LegacyJournalsBridge implements JournalsBridge {
   private plugin(): LegacyJournalsPluginApi {
     const plugin = getLegacyJournalsPlugin(this.app);
     if (!plugin) {
-      throw new Error('The Journals legacy runtime API is no longer available.');
+      throw new DailyNoteSourceError('journalsApiGone');
     }
     return plugin;
   }
@@ -302,9 +365,7 @@ class LegacyJournalsBridge implements JournalsBridge {
   private journal(journalName: string): LegacyDayJournal {
     const journal = this.plugin().getJournal(journalName);
     if (!isLegacyDayJournal(journal)) {
-      throw new Error(
-        `The selected Journals Day journal "${journalName}" is unavailable. It may have been renamed or deleted.`
-      );
+      throw new DailyNoteSourceError('journalUnavailable', { journal: journalName });
     }
     return journal;
   }
@@ -349,13 +410,17 @@ class LegacyJournalsBridge implements JournalsBridge {
     const journal = this.journal(journalName);
     const entry = journal.get(date);
     if (!isLegacyJournalEntry(entry)) {
-      throw new Error(`Journals could not resolve an entry for ${date}.`);
+      throw new DailyNoteSourceError('journalEntryUnresolved', { journal: journalName, date });
     }
     if (!entry.path) await journal.open(entry);
     const path = entry.path ?? journal.getNotePath(entry);
     const file = this.app.vault.getFileByPath(path);
     if (!(file instanceof TFile)) {
-      throw new Error(`Journals did not create the expected entry for ${date} at ${path}.`);
+      throw new DailyNoteSourceError(
+        'journalCreateFailed',
+        { journal: journalName, date },
+        { cause: `Expected file at ${path}` }
+      );
     }
     return { journal: entry.journal, date: entry.date, path, file };
   }

@@ -30,16 +30,12 @@ import {
   ProviderConfigContext,
   ProviderSettingsRowProps
 } from '../typesProvider';
+import { DailyNoteProviderConfig, getDailyNoteEventFormat } from './typesDaily';
 import {
-  DailyNoteProviderConfig,
-  getDailyNoteEventFormat,
-  getDailyNoteSourceProvider
-} from './typesDaily';
-import {
+  createDailyNoteSourceAdapter,
   DailyNoteSourceAdapter,
   getObsidianDailyNoteTemplateHeadings,
-  JournalsDailyNoteSourceAdapter,
-  ObsidianDailyNoteSourceAdapter
+  JournalsDailyNoteSourceAdapter
 } from './DailyNoteSourceAdapter';
 import { DailyNoteConfigComponent } from './DailyNoteConfigComponent';
 import { DailyNoteDecorator } from './codemirror/DailyNoteDecorator';
@@ -47,7 +43,7 @@ import { LivePreviewDecorator } from '../../features/livepreview/LivePreviewDeco
 import { HeadingInput } from '../../ui/components/forms/HeadingInput';
 import { PluginState } from '../../core/PluginState';
 import { resolveJournalsBridge } from '../journals/JournalsBridge';
-import { migrateJournalsSourceRename } from '../journals/JournalsSourceIdentity';
+import { migrateJournalRename } from '../journals/JournalsSourceIdentity';
 import { waitForMetadataWithTimeout } from '../utils/noteUtils';
 
 type MomentFactory = typeof import('moment');
@@ -190,10 +186,7 @@ export class DailyNoteProvider
     this.source = { ...source, format: getDailyNoteEventFormat(source) };
     const vault = plugin?.app?.vault || (app as unknown as { app?: { vault?: Vault } })?.app?.vault;
     this.parseCache = new DailyNoteParseCache(vault);
-    this.noteSource =
-      source.type === 'journals' || getDailyNoteSourceProvider(source) === 'journals'
-        ? new JournalsDailyNoteSourceAdapter(plugin.app, source)
-        : new ObsidianDailyNoteSourceAdapter();
+    this.noteSource = createDailyNoteSourceAdapter(plugin.app, source);
   }
 
   getCapabilities(): CalendarProviderCapabilities {
@@ -269,8 +262,7 @@ export class DailyNoteProvider
         void PluginState.getProviderRegistry().handleFileDelete(path);
       },
       journalRenamed: (from, to) => {
-        const settings = PluginState.getSettings();
-        if (migrateJournalsSourceRename(settings.calendarSources, from, to)) {
+        if (migrateJournalRename(PluginState.getSettings(), from, to)) {
           void PluginState.saveSettings();
         }
       }

@@ -9,6 +9,12 @@ import { DEFAULT_SETTINGS } from '../../types/settings';
 import type { OFCEvent } from '../../types';
 import { PluginState } from '../../core/PluginState';
 
+/** Full Calendar always asks Journals for the selected journal as a Day journal. */
+type DaySelector = string | { journal?: string; writeType?: string };
+const WORK_DAY_JOURNAL = { journal: 'Work', writeType: 'day' };
+const isWorkDayJournal = (selector: DaySelector): boolean =>
+  typeof selector === 'object' && selector.journal === 'Work' && selector.writeType === 'day';
+
 jest.mock('obsidian', () => {
   const toIsoDate = (input?: string | Date): string => {
     if (!input) return '1970-01-01';
@@ -67,12 +73,12 @@ describe('Journals 3.2 Daily Note provider workflow', () => {
       file
     });
 
-    const notesFor = jest.fn(async (selector: string, date: string) => {
-      if (selector !== 'Work') return [];
+    const notesFor = jest.fn(async (selector: DaySelector, date: string) => {
+      if (!isWorkDayJournal(selector)) return [];
       return [apiNote(date, files.get(pathFor(date)) ?? null)];
     });
-    const ensureNote = jest.fn(async (selector: string, date: string) => {
-      if (selector !== 'Work') throw new Error('wrong journal');
+    const ensureNote = jest.fn(async (selector: DaySelector, date: string, _options?: unknown) => {
+      if (!isWorkDayJournal(selector)) throw new Error('wrong journal');
       const path = pathFor(date);
       const file = files.get(path) ?? makeFile(path);
       files.set(path, file);
@@ -171,7 +177,7 @@ describe('Journals 3.2 Daily Note provider workflow', () => {
     const [created, createdLocation] = await provider.createEvent(event);
     expect(createdLocation.file.path).toBe('Work/2026-08-30.md');
     expect(contents.get(createdLocation.file.path)).toContain('Official API lifecycle');
-    expect(ensureNote).toHaveBeenCalledWith('Work', '2026-08-30');
+    expect(ensureNote).toHaveBeenCalledWith(WORK_DAY_JOURNAL, '2026-08-30', { confirm: false });
 
     const renamed: OFCEvent = { ...created, title: 'Official API renamed' };
     const renameHandle = provider.getEventHandle(created);
@@ -188,11 +194,11 @@ describe('Journals 3.2 Daily Note provider workflow', () => {
     expect(movedLocation?.file.path).toBe('Work/2026-08-31.md');
     expect(contents.get('Work/2026-08-30.md')).not.toContain('Official API renamed');
     expect(contents.get('Work/2026-08-31.md')).toContain('Official API renamed');
-    expect(ensureNote).toHaveBeenCalledWith('Work', '2026-08-31');
+    expect(ensureNote).toHaveBeenCalledWith(WORK_DAY_JOURNAL, '2026-08-31', { confirm: false });
 
     await provider.deleteEvent(provider.getEventHandle(moved)!);
     expect(contents.get('Work/2026-08-31.md')).not.toContain('Official API renamed');
-    expect(notesFor.mock.calls.every(([selector]) => selector === 'Work')).toBe(true);
+    expect(notesFor.mock.calls.every(([selector]) => isWorkDayJournal(selector))).toBe(true);
 
     provider.teardown();
     subscriptionDisposers.forEach(dispose => expect(dispose).toHaveBeenCalledTimes(1));

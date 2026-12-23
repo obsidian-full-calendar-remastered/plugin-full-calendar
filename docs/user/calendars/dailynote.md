@@ -86,21 +86,43 @@ existing click and selection workflows.
   `Mon 7/9`).
 - In **List** view, click either part of a day's heading; both represent the same daily note.
 - If the daily note already exists, Full Calendar opens it in the current Obsidian leaf.
-- If it does not exist, Full Calendar shows a **New Daily Note** dialog naming the missing
-  file. **Create** asks the active Daily Notes integration to create it, including the
-  configured folder, date format, and template, then opens the new file; **Never mind**
-  closes the dialog without creating anything. Turn off **Confirm before creating a daily
-  note** in **Settings → General** to create missing notes without asking.
+- If it does not exist, Full Calendar asks before creating it. The dialog says exactly what
+  will be created and by which integration: for Daily Notes it names the file path (folder and
+  date format from the Daily Notes settings); for Journals it names the journal and the day.
+  **Create** asks that integration to create the note, including its folder and template, then
+  opens it; **Never mind** closes the dialog without creating anything. Turn off **Confirm
+  before creating a daily note** in **Settings → General** to create missing notes without
+  asking.
+- If the note cannot be opened or created, a notice says which integration failed and what to
+  check, for example "Journals: the Journals plugin is not installed or enabled." or "Daily
+  Notes: could not create Daily/2026-12-09.md. Check the folder and template in Obsidian's
+  Daily Notes settings."
 - The date is resolved in the calendar's display timezone, so the label you click is the date that opens.
 - Clicking the date label never opens the Month-view event creation modal or switches to Day
   view (when **Click to Create Event (Month View)** is off); clicking the rest of the day
   cell keeps those behaviors.
 
-This navigation uses Obsidian's **Daily Notes** core plugin or the supported **Periodic
-Notes** plugin. Enable and configure one of those prerequisites first. A Daily Note calendar
-source is not required merely to navigate from a date, although it is required if you want
-Full Calendar events stored inside the notes. If your only date-note source is a single
-Journals journal, date labels open [its entries](journals.md#date-links) instead.
+This navigation uses Obsidian's **Daily Notes** core plugin, the supported **Periodic
+Notes** plugin, or a **Journals** Day journal. A Daily Note calendar source is not required
+merely to navigate from a date, although it is required if you want Full Calendar events
+stored inside the notes.
+
+### Which notes date links open
+
+**Settings → General → Date links open** chooses where date labels look for and create
+notes:
+
+- **Auto** (default): the entry of your [Journals](journals.md#date-links) journal when
+  exactly one journal is connected and there is no Daily Note calendar; the Obsidian daily
+  note otherwise.
+- **Daily Notes**: always the Daily Notes core plugin or Periodic Notes.
+- **Journal: _name_**: always that Journals Day journal. If Journals later stops reporting
+  it (for example after a rename), the option stays selected and is marked as not found, and
+  clicking a date explains the problem instead of silently opening a different note.
+
+If the chosen source is unavailable, clicking a date shows a notice naming it (for example
+"Date links: no note source is available" when neither Daily Notes nor a journal can be
+used). Hovering stays silent.
 
 ### Hover preview
 

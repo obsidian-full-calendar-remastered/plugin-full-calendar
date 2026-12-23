@@ -1,50 +1,86 @@
-import { App, moment as obsidianMoment, TFile } from 'obsidian';
+import { App, moment as obsidianMoment, TFile, type PaneType } from 'obsidian';
 import { appHasDailyNotesPluginLoaded } from 'obsidian-daily-notes-interface';
 import {
-  JournalsDailyNoteSourceAdapter,
+  createDailyNoteSourceAdapter,
+  isJournalsNoteSource,
   ObsidianDailyNoteSourceAdapter,
-  type DailyNoteSourceAdapter
+  type DailyNoteSourceAdapter,
+  type MissingNoteTarget
 } from '../../providers/dailynote/DailyNoteSourceAdapter';
-import {
-  getDailyNoteSourceProvider,
-  type DailyNoteProviderConfig
-} from '../../providers/dailynote/typesDaily';
-import type { CalendarInfo } from '../../types';
+import { DailyNoteSourceError } from '../../providers/dailynote/DailyNoteSourceError';
+import type { DailyNoteProviderConfig } from '../../providers/dailynote/typesDaily';
+import type { FullCalendarSettings } from '../../types/settings';
 
 type MomentFactory = typeof import('moment');
 const moment = obsidianMoment as unknown as MomentFactory;
 
+/** The settings that decide where date links look for and create notes. */
+export type DateLinkSettings = Pick<FullCalendarSettings, 'calendarSources' | 'dateLinkNoteSource'>;
+
 export interface OpenDailyNoteOptions {
-  /** Asked before creating a missing note; resolving to `false` leaves the vault untouched. */
-  confirm?: (fileName: string) => Promise<boolean>;
+  /**
+   * Asked before creating a missing note, with what would be created; resolving to `false`
+   * leaves the vault untouched.
+   */
+  confirm?: (target: MissingNoteTarget, day: string) => Promise<boolean>;
+  /** Where to open the note: the active tab (default), or a new tab, split or window. */
+  paneType?: PaneType | boolean;
 }
 
-/**
- * Pick where date links look for notes, or `null` when no integration is available.
- *
- * A date link belongs to no calendar, so Journals is used only when it is unambiguous: a single
- * journal is configured and there is no Daily Note calendar.
- */
-function resolveNoteSource(
-  app: App,
-  sources: readonly CalendarInfo[]
-): DailyNoteSourceAdapter | null {
+/** The only configured journal, when there is exactly one and no Daily Note calendar. */
+function findOnlyJournal(
+  sources: DateLinkSettings['calendarSources']
+): DailyNoteProviderConfig | null {
   const journals = new Map<string, DailyNoteProviderConfig>();
   let hasDailyNoteCalendar = false;
   for (const source of sources) {
     if (source.type !== 'dailynote' && source.type !== 'journals') continue;
     const config = source as DailyNoteProviderConfig;
-    if (config.type === 'journals' || getDailyNoteSourceProvider(config) === 'journals') {
+    if (isJournalsNoteSource(config)) {
       if (config.journalId) journals.set(config.journalId, config);
     } else {
       hasDailyNoteCalendar = true;
     }
   }
   const [journal] = journals.values();
-  if (journal && journals.size === 1 && !hasDailyNoteCalendar) {
-    return new JournalsDailyNoteSourceAdapter(app, journal);
+  return journal && journals.size === 1 && !hasDailyNoteCalendar ? journal : null;
+}
+
+function requireDailyNotes(): DailyNoteSourceAdapter {
+  if (!appHasDailyNotesPluginLoaded()) {
+    throw new DailyNoteSourceError('dailyNotesUnavailable');
   }
-  return appHasDailyNotesPluginLoaded() ? new ObsidianDailyNoteSourceAdapter() : null;
+  return new ObsidianDailyNoteSourceAdapter();
+}
+
+/**
+ * Where date links look for and create notes, following the `dateLinkNoteSource` setting.
+ *
+ * @throws {DailyNoteSourceError} When the chosen source is unavailable. The error names the
+ *   source (Daily Notes, Journals, or date links when nothing is available).
+ */
+export function resolveDateLinkNoteSource(
+  app: App,
+  settings: DateLinkSettings
+): DailyNoteSourceAdapter {
+  const preference = settings.dateLinkNoteSource;
+  switch (preference.kind) {
+    case 'daily-notes':
+      return requireDailyNotes();
+    case 'journal':
+      return createDailyNoteSourceAdapter(app, {
+        id: 'date-links',
+        heading: '',
+        type: 'journals',
+        journalId: preference.journalId
+      });
+    case 'auto': {
+      const journal = findOnlyJournal(settings.calendarSources);
+      if (journal) return createDailyNoteSourceAdapter(app, journal);
+      if (appHasDailyNotesPluginLoaded()) return new ObsidianDailyNoteSourceAdapter();
+      throw new DailyNoteSourceError('noSourceAvailable');
+    }
+  }
 }
 
 /**
@@ -54,42 +90,40 @@ function resolveNoteSource(
  * moving the pointer over a calendar date must never create a note as a side effect.
  *
  * @param day Calendar day as `YYYY-MM-DD`, already resolved in the calendar's display timezone.
+ * @throws {DailyNoteSourceError} When the note source is unavailable.
  */
 export async function getDailyNoteForDate(
   app: App,
   day: string,
-  sources: readonly CalendarInfo[]
+  settings: DateLinkSettings
 ): Promise<TFile | null> {
   return (
-    (await resolveNoteSource(app, sources)?.resolveExistingFileForDate(day, moment(day))) ?? null
+    (await resolveDateLinkNoteSource(app, settings).resolveExistingFileForDate(day, moment(day))) ??
+    null
   );
 }
 
 /**
- * Open the daily note for a day, creating it when missing. Rejects if creation or opening fails.
+ * Open the daily note for a day, creating it when missing.
  *
  * @param day Calendar day as `YYYY-MM-DD`, already resolved in the calendar's display timezone.
+ * @throws {DailyNoteSourceError} When the note source is unavailable or creation fails; other
+ *   errors come from opening the file.
  */
 export async function openDailyNoteForDate(
   app: App,
   day: string,
-  sources: readonly CalendarInfo[],
-  { confirm }: OpenDailyNoteOptions = {}
+  settings: DateLinkSettings,
+  { confirm, paneType = false }: OpenDailyNoteOptions = {}
 ): Promise<void> {
-  const noteSource = resolveNoteSource(app, sources);
-  if (!noteSource) {
-    return;
-  }
-
+  const noteSource = resolveDateLinkNoteSource(app, settings);
   const date = moment(day);
   let file = await noteSource.resolveExistingFileForDate(day, date);
   if (!file) {
-    if (confirm && !(await confirm(noteSource.getDisplayNameForDate(day, date)))) {
+    if (confirm && !(await confirm(noteSource.describeMissingNote(day, date), day))) {
       return;
     }
-    file = await noteSource.getFileForDate(day, date, true);
+    file = await noteSource.createFileForDate(day, date);
   }
-  if (file) {
-    await app.workspace.getLeaf(false).openFile(file);
-  }
+  await app.workspace.getLeaf(paneType).openFile(file);
 }

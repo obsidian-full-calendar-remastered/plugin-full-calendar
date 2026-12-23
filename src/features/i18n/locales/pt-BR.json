@@ -288,7 +288,8 @@
     "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
     "taskReturnedToBacklog": "Task returned to backlog",
     "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
-    "openDailyNoteFailed": "Could not open the daily note. Check the console for details."
+    "dateLinkFailed": "Full Calendar could not open the note for {{date}}. {{reason}}",
+    "dateLinkUnexpectedError": "Unexpected error: {{detail}}"
   },
   "eventCache": {
     "calendarNotFound": "Não é possível adicionar o evento: calendário com ID {{calendarId}} não encontrado.",
@@ -395,6 +396,16 @@
       "confirmBeforeCreatingDailyNote": {
         "label": "Confirm before creating a daily note",
         "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
+      },
+      "dateLinkNoteSource": {
+        "label": "Date links open",
+        "description": "Where date links look for and create notes. Auto uses your only journal when you have no Daily Note calendar, and Daily Notes otherwise.",
+        "options": {
+          "auto": "Auto",
+          "dailyNotes": "Daily Notes",
+          "journal": "Journal: {{journal}}",
+          "journalNotFound": "Journal: {{journal}} (not found in Journals)"
+        }
       }
     },
     "reminders": {
@@ -1424,7 +1435,8 @@
       },
       "confirmations": {
         "editParentTitle": "Editar evento pai?",
-        "editParentMessage": "Esta propriedade é herdada do evento recorrente pai. Deseja abrir o evento pai para fazer alterações?"
+        "editParentMessage": "Esta propriedade é herdada do evento recorrente pai. Deseja abrir o evento pai para fazer alterações?",
+        "editParentConfirm": "Yes, open parent"
       },
       "misc": {
         "unknownCalendar": "Calendário desconhecido"
@@ -1849,9 +1861,11 @@
     },
     "newDailyNote": {
       "title": "New Daily Note",
-      "message": "File {{fileName}} does not exist. Would you like to create it?",
       "createButton": "Create",
-      "cancelButton": "Never mind"
+      "cancelButton": "Never mind",
+      "dailyNotesMessage": "Daily Notes will create {{path}}, which does not exist yet. Create it?",
+      "journalsTitle": "New journal entry",
+      "journalsMessage": "The Journals journal \"{{journal}}\" has no entry for {{date}} yet. Create it?"
     }
   },
   "google": {
@@ -2483,6 +2497,15 @@
       "docs": {
         "agentGuide": "Full Calendar Agent guide",
         "architectureSpec": "Agent architecture spec"
+      },
+      "testFailed": "Connection test failed.",
+      "refreshSpecFailed": "Failed to refresh specification.",
+      "refreshSpecUnreachable": "offline, or the remote endpoint is unreachable",
+      "status": {
+        "byok": "BYOK · {{model}}",
+        "byokCustom": "BYOK · custom model",
+        "managed": "Managed LLM",
+        "managedPlan": "Managed LLM · {{plan}}"
       }
     },
     "writeBar": {
@@ -2559,9 +2582,18 @@
       "entitlementCtaOr": " or use ",
       "byok": "BYOK",
       "entitlementCtaSuffix": " (free forever).",
-      "upgradeToPlan": "Upgrade to {{plan}} (${{price}}/mo)",
+      "upgradeToPlan": "Upgrade to {{plan}} ({{price}}/mo)",
       "enterLicenseKey": "Enter license key",
-      "switchToFreeByok": "Switch to free BYOK"
+      "switchToFreeByok": "Switch to free BYOK",
+      "quota": {
+        "dailyLimit": "You reached your {{plan}} daily credit limit ({{limit}} credits/day). It resets at 00:00 UTC.",
+        "upgradeHint": "Upgrade to {{plan}} ({{price}}/mo · {{credits}} credits/mo) for higher limits.",
+        "outOfCredits": "You have run out of {{plan}} credits for this billing period ({{credits}} credits/mo).",
+        "renewalReset": "Credits reset on your next renewal date.",
+        "dailyLimitNoAmount": "You reached your {{plan}} daily credit limit. It resets at 00:00 UTC.",
+        "outOfCreditsNoAmount": "You have used all credits of your {{plan}} plan for this period.",
+        "renewsOn": "Your credits renew on {{date}}."
+      }
     },
     "analytics": {
       "loadingChart": "Loading chart...",
@@ -2624,18 +2656,85 @@
       "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
       "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
-      "upgradeToPower": "Upgrade to Power",
       "compaction": {
-        "trialLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Free credits remaining (Free limit: {{limit}} context). ",
-        "trialLimit": "Earlier history was auto-compacted at the Free plan limit ({{limit}} context) to conserve your daily credits. ",
-        "trialUpgradeLink": "Upgrade to Pro (32K) or Power (64K)",
-        "trialUpgradeSuffix": " for deeper multi-turn context.",
-        "proLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Pro credits remaining (Pro limit: {{limit}} context). ",
-        "proLimit": "Earlier history was auto-compacted at the Pro plan limit ({{limit}} context). ",
-        "proUpgradeLink": "Upgrade to Power (64K)",
-        "proUpgradeSuffix": " for larger threads.",
-        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast."
+        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast.",
+        "lowBudget": "Earlier history was auto-compacted early because less than {{threshold}} of your {{plan}} credits remain ({{plan}} limit: {{limit}} context). ",
+        "planLimit": "Earlier history was auto-compacted at the {{plan}} plan limit ({{limit}} context). ",
+        "upgradeLink": "Upgrade to {{plan}} ({{context}} context)",
+        "upgradeSuffix": " for longer conversations."
+      },
+      "freePlanName": "Free plan",
+      "freePlanDesc": "Activate your {{credits}} credits/month Free plan on this device (no signup required).",
+      "plans": {
+        "trial": {
+          "name": "Free",
+          "perk": "No signup or credit card required"
+        },
+        "pro": {
+          "name": "Pro",
+          "perk": "Instant license key emailed after checkout"
+        },
+        "power": {
+          "name": "Power",
+          "perk": "High-volume allowance with prorated upgrades"
+        },
+        "price": "{{price}} / month",
+        "allowance": "{{credits}} credits / month",
+        "estimate": "Est. ~{{min}}–{{max}} typical requests / month",
+        "dailyCapRolling": "{{credits}} daily credit cap · resets every 30 days",
+        "dailyCapMonthly": "{{credits}} daily credit cap · resets monthly",
+        "devicesAndCompaction": "Active devices: {{devices}} · auto-compacts at {{context}} context"
+      },
+      "status": {
+        "active": "Active",
+        "pastDue": "Past due",
+        "paused": "Paused",
+        "canceled": "Canceled",
+        "revoked": "Revoked",
+        "unknown": "Status: {{status}}"
+      },
+      "account": {
+        "configuredPlan": "Configured plan: {{plan}}",
+        "startWithFreeCredits": "Start with {{credits}} free credits / month",
+        "creditRates": "1 uncached input = {{uncached}} credit · 1 cached input = {{cached}} credit · 1 output = {{output}} credits (output costs {{multiplier}}× input).",
+        "planPill": "{{plan}} Plan",
+        "creditsRemaining": "{{remaining}} / {{total}} credits remaining",
+        "resetsOn": "Resets {{date}}",
+        "todayUsage": "Today: {{used}} / {{limit}} credits · ",
+        "billingCycle": "Billing cycle: {{start}} to {{end}}",
+        "uncachedTokens": "Uncached input tokens: {{count}} ({{rate}} credit each)",
+        "cachedTokens": "Cached input tokens: {{count}} ({{rate}} credits each)",
+        "outputTokens": "Generated output tokens: {{count}} ({{rate}} credits each — output generation costs {{multiplier}}× input tokens)",
+        "ratesIdentical": "Credit rates are identical across all plans.",
+        "tokenBreakdownToggle": "ⓘ Token breakdown & credit rates",
+        "activeLicenseSummary": "Active license ({{masked}}) · Change key",
+        "changeLicenseKey": "Change license key",
+        "compactionContext": "Auto-compacts at {{context}} context"
+      },
+      "statusBar": {
+        "byok": "BYOK · OpenAI-compatible",
+        "freePlanReady": "{{plan}} plan ready · GDPR EU",
+        "connected": "{{plan}} · GDPR EU",
+        "credits": "{{plan}} · {{credits}} credits ({{percent}}%)"
       }
+    }
+  },
+  "dailyNoteSources": {
+    "errors": {
+      "dailyNotesUnavailable": "Daily Notes: the Daily Notes core plugin (or Periodic Notes) is not enabled. Enable it in Obsidian's settings, or choose another source under Full Calendar → General → Date links open.",
+      "dailyNotesSettingsUnavailable": "Daily Notes: Obsidian's Daily Notes settings could not be read, so the note's folder and file name are unknown.",
+      "dailyNotesCreateFailed": "Daily Notes: could not create {{path}}. Check the folder and template in Obsidian's Daily Notes settings.",
+      "journalsMissing": "Journals: the Journals plugin is not installed or enabled.",
+      "journalsUnsupported": "Journals: this version of the Journals plugin is not supported by Full Calendar. Update Journals or Full Calendar.",
+      "journalsApiGone": "Journals: the Journals plugin stopped responding. Reload Obsidian and try again.",
+      "journalNotSelected": "Journals: no Day journal is selected.",
+      "journalUnavailable": "Journals: the Day journal \"{{journal}}\" was not found. It may have been renamed or deleted.",
+      "journalEntryUnresolved": "Journals: the journal \"{{journal}}\" has no entry for {{date}}.",
+      "journalCreateFailed": "Journals: the journal \"{{journal}}\" did not create an entry for {{date}}.",
+      "journalsRequestFailed": "Journals: the Journals plugin reported an error for \"{{journal}}\": {{detail}}",
+      "noSourceAvailable": "Date links: no note source is available. Enable Obsidian's Daily Notes core plugin (or Periodic Notes), or choose a journal under Full Calendar → General → Date links open.",
+      "journalCreateCancelled": "Journals: creating the entry in \"{{journal}}\" was cancelled.",
+      "dailyNotesCreateFailedWithReason": "Daily Notes: could not create {{path}}: {{detail}}"
     }
   }
 }

@@ -253,6 +253,7 @@ jest.mock('obsidian', () => {
       let changeHandler: ((val: string) => void) | null = null;
       select.addEventListener('change', () => changeHandler?.(select.value));
       const dropdown = {
+        selectEl: select,
         addOption: (val: string, label: string) => {
           const opt = document.createElement('option');
           opt.value = val;
@@ -650,10 +651,86 @@ describe('Settings UX Overhaul', () => {
         el.textContent?.includes(name)
       )!;
     const confirmRow = row('Confirm before creating a daily note');
+    const sourceRow = row('Date links open');
 
     expect(confirmRow.classList.contains('is-disabled')).toBe(true);
+    expect(sourceRow.classList.contains('is-disabled')).toBe(true);
     row('Open daily note on date click').querySelector<HTMLElement>('.checkbox-container')!.click();
     expect(confirmRow.classList.contains('is-disabled')).toBe(false);
+    expect(sourceRow.classList.contains('is-disabled')).toBe(false);
+  });
+
+  it('saves the date-link note source as a typed setting', () => {
+    const plugin = createMockPlugin();
+    PluginState.getSettings().openDailyNoteOnDateClick = true;
+    const container = document.createElement('div');
+    renderGeneralSettings(container, plugin, jest.fn());
+    const select = Array.from(container.querySelectorAll<HTMLElement>('.setting-item'))
+      .find(el => el.textContent?.includes('Date links open'))!
+      .querySelector('select')!;
+
+    expect(Array.from(select.options).map(option => option.textContent)).toEqual([
+      'Auto',
+      'Daily Notes'
+    ]);
+    select.value = 'daily-notes';
+    select.dispatchEvent(new Event('change'));
+    expect(PluginState.getSettings().dateLinkNoteSource).toEqual({ kind: 'daily-notes' });
+  });
+
+  describe('a saved date-link journal', () => {
+    const journalOptionText = async (journals: unknown): Promise<string[]> => {
+      const plugin = createMockPlugin({
+        openDailyNoteOnDateClick: true,
+        dateLinkNoteSource: { kind: 'journal', journalId: 'Work' }
+      });
+      (plugin.app as unknown as { plugins: unknown }).plugins = {
+        getPlugin: (id: string) => (id === 'journals' ? journals : null)
+      };
+      const container = document.createElement('div');
+      renderGeneralSettings(container, plugin, jest.fn());
+      await flushAsync();
+      const select = Array.from(container.querySelectorAll<HTMLElement>('.setting-item'))
+        .find(el => el.textContent?.includes('Date links open'))!
+        .querySelector('select')!;
+      return Array.from(select.options).map(option => option.textContent ?? '');
+    };
+    const legacyJournals = (names: string[]) => {
+      const journals = names.map(name => ({
+        name,
+        type: 'day',
+        get: jest.fn(),
+        getNotePath: jest.fn(),
+        open: jest.fn()
+      }));
+      return {
+        journals,
+        getJournal: (name: string) => journals.find(journal => journal.name === name),
+        index: { getAllPaths: () => [], getForPath: () => null }
+      };
+    };
+
+    it('is not called "not found" while Journals is not available to ask', async () => {
+      expect(await journalOptionText(null)).toEqual(['Auto', 'Daily Notes', 'Journal: Work']);
+    });
+
+    it('is called "not found" only when Journals lists its journals without it', async () => {
+      expect(await journalOptionText(legacyJournals(['Personal']))).toEqual([
+        'Auto',
+        'Daily Notes',
+        'Journal: Work (not found in Journals)',
+        'Journal: Personal'
+      ]);
+    });
+
+    it('is listed once when Journals reports it', async () => {
+      expect(await journalOptionText(legacyJournals(['Work', 'Personal']))).toEqual([
+        'Auto',
+        'Daily Notes',
+        'Journal: Work',
+        'Journal: Personal'
+      ]);
+    });
   });
 
   it('preserves clickable doc links and status badges when highlighting search matches', async () => {

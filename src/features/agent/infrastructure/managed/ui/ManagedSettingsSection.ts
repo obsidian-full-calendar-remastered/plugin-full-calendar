@@ -17,12 +17,28 @@ import {
   type IManagedAccountService,
   type IManagedActivationService,
   type IManagedUsageService,
+  MANAGED_LOW_CREDIT_RATIO,
   MANAGED_PLAN_CATALOG,
-  type ManagedPlanSpec,
+  MANAGED_PLAN_ORDER,
+  STAGING_GATEWAY_URL,
+  getManagedUpgradeTarget,
   getPricingPlanUrl
 } from '../protocol/managedTypes';
 import { resolveEffectiveManagedTier } from '../identity/ManagedSessionStore';
 import { startTrialWithVerification } from './ExternalVerificationModal';
+import {
+  formatCompactNumber,
+  formatCredits,
+  getCreditRateValues,
+  getManagedPlanAllowance,
+  getManagedPlanDetails,
+  getManagedPlanEstimate,
+  getManagedPlanName,
+  getManagedPlanPriceLabel,
+  getManagedStatusLabel,
+  getPaidPlanValues,
+  getTrialClaimedElsewhereValues
+} from './managedPlanLabels';
 
 declare const __FCR_BUILD_ENV__: 'production' | 'staging' | undefined;
 
@@ -34,22 +50,6 @@ export interface ManagedSettingsSectionDeps {
   getManagedSettings: () => ManagedAgentSettings;
   saveSettings: () => Promise<void>;
   onStateChanged?: () => void;
-}
-
-const PLAN_CARDS: ManagedPlanSpec[] = [
-  MANAGED_PLAN_CATALOG.trial,
-  MANAGED_PLAN_CATALOG.pro,
-  MANAGED_PLAN_CATALOG.power
-];
-
-function formatNumber(n: number): string {
-  return n.toLocaleString('en-US');
-}
-
-function getDisplayTierName(tier: 'trial' | 'pro' | 'power'): string {
-  if (tier === 'trial') return 'Free';
-  if (tier === 'pro') return 'Pro';
-  return 'Power';
 }
 
 export function renderManagedSettingsSection(
@@ -88,10 +88,12 @@ export function renderManagedSettingsSection(
       topRow.createDiv({
         cls: 'ofc-managed-account-title',
         text: trialClaimedElsewhere
-          ? t('agent.managed.trialClaimedOtherDeviceStatus')
+          ? t('agent.managed.trialClaimedOtherDeviceStatus', getTrialClaimedElsewhereValues())
           : displayPlan
-            ? `Configured plan: ${getDisplayTierName(displayPlan)}`
-            : `Start with ${formatNumber(MANAGED_PLAN_CATALOG.trial.grantCredits)} free credits / month`
+            ? t('agent.managed.account.configuredPlan', { plan: getManagedPlanName(displayPlan) })
+            : t('agent.managed.account.startWithFreeCredits', {
+                credits: formatCredits(MANAGED_PLAN_CATALOG.trial.grantCredits)
+              })
       });
 
       if (canReconnectLocalTrial) {
@@ -125,9 +127,7 @@ export function renderManagedSettingsSection(
       }
 
       const subRow = accountCardEl.createDiv({ cls: 'ofc-managed-account-meta' });
-      subRow.createSpan({
-        text: '1 uncached input = 1 credit · 1 cached input = 0.1 credit · 1 output = 4 credits (output costs 4× input).'
-      });
+      subRow.createSpan({ text: t('agent.managed.account.creditRates', getCreditRateValues()) });
       return;
     }
 
@@ -141,20 +141,23 @@ export function renderManagedSettingsSection(
           )
         : 0;
     const remainingPct = Math.max(0, 100 - usedPct);
-    const tierName = getDisplayTierName(snapshot.planTier);
+    const tierName = getManagedPlanName(snapshot.planTier);
     const canDeactivateDevice =
       localKind === 'paid' ||
       (!localKind && (snapshot.planTier === 'pro' || snapshot.planTier === 'power'));
 
     const headerRow = accountCardEl.createDiv({ cls: 'ofc-managed-account-header' });
     const badgeGroup = headerRow.createDiv({ cls: 'ofc-managed-badge-group' });
-    badgeGroup.createSpan({ cls: 'ofc-managed-plan-pill', text: `${tierName} Plan` });
+    badgeGroup.createSpan({
+      cls: 'ofc-managed-plan-pill',
+      text: t('agent.managed.account.planPill', { plan: tierName })
+    });
     badgeGroup.createSpan({
       cls:
         snapshot.status === 'active'
           ? 'ofc-managed-status-pill is-active'
           : 'ofc-managed-status-pill is-warn',
-      text: snapshot.status
+      text: getManagedStatusLabel(snapshot.status)
     });
 
     const actions = headerRow.createDiv({ cls: 'ofc-managed-account-actions' });
@@ -189,13 +192,15 @@ export function renderManagedSettingsSection(
       })();
     });
 
-    if (snapshot.planTier === 'pro') {
+    // Free users compare plans in the cards below; paid users get the next plan up here.
+    const upgradeTarget = isPaidActive ? getManagedUpgradeTarget(snapshot.planTier) : null;
+    if (upgradeTarget) {
       const upBtn = actions.createEl('button', {
         cls: 'ofc-managed-inline-btn mod-cta',
-        text: t('agent.managed.upgradeToPower'),
+        text: t('agent.managed.upgradeTo', { plan: getManagedPlanName(upgradeTarget) }),
         attr: { type: 'button' }
       });
-      upBtn.addEventListener('click', () => openExternalUrl(getPricingPlanUrl('power')));
+      upBtn.addEventListener('click', () => openExternalUrl(getPricingPlanUrl(upgradeTarget)));
     }
 
     if (canDeactivateDevice) {
@@ -223,17 +228,22 @@ export function renderManagedSettingsSection(
 
     const balanceRow = accountCardEl.createDiv({ cls: 'ofc-managed-balance-row' });
     balanceRow.createEl('strong', {
-      text: `${formatNumber(remainingCredits)} / ${formatNumber(totalCredits)} credits remaining`
+      text: t('agent.managed.account.creditsRemaining', {
+        remaining: formatCredits(remainingCredits),
+        total: formatCredits(totalCredits)
+      })
     });
-    const resetEl = balanceRow.createSpan({
+    balanceRow.createSpan({
       cls: 'ofc-managed-reset-label',
-      text: `Resets ${snapshot.periodEnd.slice(0, 10)}`
+      text: t('agent.managed.account.resetsOn', { date: snapshot.periodEnd.slice(0, 10) })
     });
-    void resetEl;
 
     const barTrack = accountCardEl.createDiv({ cls: 'ofc-managed-credit-track' });
     const barFill = barTrack.createDiv({
-      cls: remainingPct < 15 ? 'ofc-managed-credit-fill is-low' : 'ofc-managed-credit-fill'
+      cls:
+        remainingPct < MANAGED_LOW_CREDIT_RATIO * 100
+          ? 'ofc-managed-credit-fill is-low'
+          : 'ofc-managed-credit-fill'
     });
     setCssProps(barFill, { '--ofc-credit-fill': `${remainingPct}%` });
 
@@ -243,26 +253,48 @@ export function renderManagedSettingsSection(
       typeof snapshot.dailyCreditsLimit === 'number'
     ) {
       metaRow.createSpan({
-        text: `Today: ${formatNumber(snapshot.dailyCreditsUsed)} / ${formatNumber(snapshot.dailyCreditsLimit)} credits · `
+        text: t('agent.managed.account.todayUsage', {
+          used: formatCredits(snapshot.dailyCreditsUsed),
+          limit: formatCredits(snapshot.dailyCreditsLimit)
+        })
       });
     } else {
-      const planSpec = MANAGED_PLAN_CATALOG[snapshot.planTier];
+      // Without today's figures from the gateway, the plan's nominal daily cap could be wrong
+      // (new subscriptions start lower), so only the context size is shown.
       metaRow.createSpan({
-        text: `Daily cap: ${formatNumber(planSpec.dailyCapCredits)} credits · Auto-compact: ${Math.round(planSpec.compactionContextTokens / 1000)}K · `
+        text: t('agent.managed.account.compactionContext', {
+          context: formatCompactNumber(
+            MANAGED_PLAN_CATALOG[snapshot.planTier].compactionContextTokens
+          )
+        })
       });
     }
 
+    const rates = getCreditRateValues();
     const tooltipLines = [
-      `Billing cycle: ${snapshot.periodStart.slice(0, 10)} to ${snapshot.periodEnd.slice(0, 10)}`,
-      `Uncached input tokens: ${formatNumber(snapshot.uncachedInputTokensUsed)} (1 credit each)`,
-      `Cached input tokens: ${formatNumber(snapshot.cachedInputTokensUsed)} (0.1 credits each)`,
-      `Generated output tokens: ${formatNumber(snapshot.outputTokensUsed)} (4 credits each — output generation costs 4× input tokens)`,
-      'Credit rates are identical across Free, Pro, and Power plans.'
+      t('agent.managed.account.billingCycle', {
+        start: snapshot.periodStart.slice(0, 10),
+        end: snapshot.periodEnd.slice(0, 10)
+      }),
+      t('agent.managed.account.uncachedTokens', {
+        count: formatCredits(snapshot.uncachedInputTokensUsed),
+        rate: rates.uncached
+      }),
+      t('agent.managed.account.cachedTokens', {
+        count: formatCredits(snapshot.cachedInputTokensUsed),
+        rate: rates.cached
+      }),
+      t('agent.managed.account.outputTokens', {
+        count: formatCredits(snapshot.outputTokensUsed),
+        rate: rates.output,
+        multiplier: rates.multiplier
+      }),
+      t('agent.managed.account.ratesIdentical')
     ].join('\n');
 
     const infoBtn = metaRow.createSpan({
       cls: 'ofc-managed-info-tip',
-      text: 'ⓘ Token breakdown & credit rates',
+      text: t('agent.managed.account.tokenBreakdownToggle'),
       attr: {
         title: tooltipLines,
         role: 'button',
@@ -299,8 +331,9 @@ export function renderManagedSettingsSection(
     pledgeEl.createSpan({ text: t('agent.managed.pledgeBody') });
 
     const plansGrid = containerEl.createDiv({ cls: 'ofc-managed-plans-grid' });
-    for (const plan of PLAN_CARDS) {
-      const isActivePlan = activeTier === plan.id && hasSession;
+    for (const tier of MANAGED_PLAN_ORDER) {
+      const planName = getManagedPlanName(tier);
+      const isActivePlan = activeTier === tier && hasSession;
       const card = plansGrid.createDiv({
         cls: isActivePlan
           ? 'ofc-managed-plan-card ofc-managed-plan-card-active'
@@ -308,30 +341,29 @@ export function renderManagedSettingsSection(
       });
 
       const header = card.createDiv({ cls: 'ofc-managed-plan-header' });
-      header.createSpan({ cls: 'ofc-managed-plan-title', text: plan.title });
-      header.createSpan({ cls: 'ofc-managed-plan-price', text: plan.priceLabel });
+      header.createSpan({ cls: 'ofc-managed-plan-title', text: planName });
+      header.createSpan({ cls: 'ofc-managed-plan-price', text: getManagedPlanPriceLabel(tier) });
 
-      card.createDiv({ cls: 'ofc-managed-plan-allowance', text: plan.allowanceSummary });
-      card.createDiv({ cls: 'ofc-managed-plan-estimate', text: plan.estimatedRequestsLabel });
+      card.createDiv({ cls: 'ofc-managed-plan-allowance', text: getManagedPlanAllowance(tier) });
+      card.createDiv({ cls: 'ofc-managed-plan-estimate', text: getManagedPlanEstimate(tier) });
 
       const list = card.createEl('ul', { cls: 'ofc-managed-plan-features' });
-      for (const item of plan.details) {
+      for (const item of getManagedPlanDetails(tier)) {
         list.createEl('li', { text: item });
       }
 
-      if (plan.id === 'pro' || plan.id === 'power') {
+      if (tier === 'pro' || tier === 'power') {
         const ctaBtn = card.createEl('button', {
-          cls: plan.id === 'pro' ? 'mod-cta ofc-managed-plan-cta' : 'ofc-managed-plan-cta',
+          cls: tier === 'pro' ? 'mod-cta ofc-managed-plan-cta' : 'ofc-managed-plan-cta',
           text: isActivePlan
             ? t('agent.managed.currentPlan')
-            : t('agent.managed.upgradeTo', { plan: plan.title }),
+            : t('agent.managed.upgradeTo', { plan: planName }),
           attr: { type: 'button' }
         });
         ctaBtn.disabled = isActivePlan;
         if (!isActivePlan) {
-          const planId = plan.id;
           ctaBtn.addEventListener('click', () => {
-            openExternalUrl(getPricingPlanUrl(planId));
+            openExternalUrl(getPricingPlanUrl(tier));
           });
         }
       }
@@ -341,9 +373,11 @@ export function renderManagedSettingsSection(
   // 3. Free plan activation (only when unactivated)
   if (!hasSession && !trialClaimedElsewhere) {
     new Setting(containerEl)
-      .setName('Free plan')
+      .setName(t('agent.managed.freePlanName'))
       .setDesc(
-        `Activate your ${formatNumber(MANAGED_PLAN_CATALOG.trial.grantCredits)} credits/month Free plan on this device (no signup required).`
+        t('agent.managed.freePlanDesc', {
+          credits: formatCredits(MANAGED_PLAN_CATALOG.trial.grantCredits)
+        })
       )
       .addButton(btn => {
         btn.setCta();
@@ -377,7 +411,7 @@ export function renderManagedSettingsSection(
       .setDesc(
         currentMasked
           ? t('agent.managed.licenseActivationDescActive', { masked: currentMasked })
-          : t('agent.managed.licenseActivationDescEmpty')
+          : t('agent.managed.licenseActivationDescEmpty', getPaidPlanValues())
       )
       .addText(text => {
         text.inputEl.type = 'password';
@@ -412,7 +446,9 @@ export function renderManagedSettingsSection(
   if (isPaidActive) {
     const details = containerEl.createEl('details', { cls: 'ofc-managed-license-details' });
     details.createEl('summary', {
-      text: currentMasked ? `Active license (${currentMasked}) · Change key` : 'Change license key'
+      text: currentMasked
+        ? t('agent.managed.account.activeLicenseSummary', { masked: currentMasked })
+        : t('agent.managed.account.changeLicenseKey')
     });
     renderLicenseInput(details, currentMasked);
   } else {
@@ -426,7 +462,7 @@ export function renderManagedSettingsSection(
       .setDesc(t('agent.managed.stagingGatewayDesc'))
       .addText(text => {
         text
-          .setPlaceholder('https://staging-gateway.full-calendar-remastered.in')
+          .setPlaceholder(STAGING_GATEWAY_URL)
           .setValue(deps.getManagedSettings().gatewayUrl || '')
           .onChange(async val => {
             deps.getManagedSettings().gatewayUrl = val.trim();

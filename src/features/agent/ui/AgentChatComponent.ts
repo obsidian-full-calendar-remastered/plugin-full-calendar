@@ -46,10 +46,20 @@ import { FollowUpChipsView } from './FollowUpChipsView';
 import { setCssProps } from '../../../utils/domUtils';
 import { openAgentSidebarLeaf } from './openAgentSidebar';
 import {
+  getManagedUpgradeTarget,
   getPricingPlanUrl,
   MANAGED_PLAN_CATALOG,
+  PRICING_PAGE_URL,
+  type AccountUsageSnapshot,
   type ManagedPlanTier
 } from '../infrastructure/managed/protocol/managedTypes';
+import {
+  formatCompactNumber,
+  formatCredits,
+  formatLowCreditThreshold,
+  formatPlanPrice,
+  getManagedPlanName
+} from '../infrastructure/managed/ui/managedPlanLabels';
 import { isNormalizedAgentError, type AgentErrorCode } from '../domain/AgentError';
 import { openExternalUrl } from '../../../utils/openExternalUrl';
 import { showNotice } from '../../../utils/showNotice';
@@ -72,6 +82,8 @@ export interface AgentChatComponentOptions {
   onSwitchToByok?: () => Promise<void>;
   isManagedMode?: () => boolean;
   getManagedPlanTier?: () => ManagedPlanTier | null;
+  /** The latest account usage from the gateway, the source of the real limits. */
+  getManagedUsageSnapshot?: () => AccountUsageSnapshot | null;
   managedOnboarding?: AgentWelcomeOnboardingOptions;
 }
 
@@ -749,48 +761,39 @@ export class AgentChatComponent extends Component {
     const iconSpan = banner.createSpan({ cls: 'ofc-agent-compaction-icon' });
     setIcon(iconSpan, 'minimize-2');
     const textWrap = banner.createDiv({ cls: 'ofc-agent-compaction-text' });
-    const limitLabel = `${Math.round(notice.thresholdTokens / 1000)}K`;
-    if (notice.tier === 'trial') {
-      const msg = notice.lowBudgetTriggered
-        ? t('agent.managed.compaction.trialLowBudget', { limit: limitLabel })
-        : t('agent.managed.compaction.trialLimit', { limit: limitLabel });
-      textWrap.append(msg);
-      const link = textWrap.createEl('a', {
-        cls: 'ofc-agent-error-link',
-        text: t('agent.managed.compaction.trialUpgradeLink'),
-        attr: {
-          href: getPricingPlanUrl('pro'),
-          target: '_blank',
-          rel: 'noopener noreferrer'
-        }
-      });
-      link.addEventListener('click', e => {
-        e.preventDefault();
-        openExternalUrl(getPricingPlanUrl('pro'));
-      });
-      textWrap.append(t('agent.managed.compaction.trialUpgradeSuffix'));
-    } else if (notice.tier === 'pro') {
-      const msg = notice.lowBudgetTriggered
-        ? t('agent.managed.compaction.proLowBudget', { limit: limitLabel })
-        : t('agent.managed.compaction.proLimit', { limit: limitLabel });
-      textWrap.append(msg);
-      const link = textWrap.createEl('a', {
-        cls: 'ofc-agent-error-link',
-        text: t('agent.managed.compaction.proUpgradeLink'),
-        attr: {
-          href: getPricingPlanUrl('power'),
-          target: '_blank',
-          rel: 'noopener noreferrer'
-        }
-      });
-      link.addEventListener('click', e => {
-        e.preventDefault();
-        openExternalUrl(getPricingPlanUrl('power'));
-      });
-      textWrap.append(t('agent.managed.compaction.proUpgradeSuffix'));
-    } else {
-      textWrap.setText(t('agent.managed.compaction.generic', { limit: limitLabel }));
+    const limit = formatCompactNumber(notice.thresholdTokens);
+    const upgradeTarget = notice.tier === 'byok' ? null : getManagedUpgradeTarget(notice.tier);
+    if (notice.tier === 'byok' || !upgradeTarget) {
+      textWrap.setText(t('agent.managed.compaction.generic', { limit }));
+      return;
     }
+    const plan = getManagedPlanName(notice.tier);
+    textWrap.append(
+      notice.lowBudgetTriggered
+        ? t('agent.managed.compaction.lowBudget', {
+            plan,
+            limit,
+            threshold: formatLowCreditThreshold()
+          })
+        : t('agent.managed.compaction.planLimit', { plan, limit })
+    );
+    const link = textWrap.createEl('a', {
+      cls: 'ofc-agent-error-link',
+      text: t('agent.managed.compaction.upgradeLink', {
+        plan: getManagedPlanName(upgradeTarget),
+        context: formatCompactNumber(MANAGED_PLAN_CATALOG[upgradeTarget].compactionContextTokens)
+      }),
+      attr: {
+        href: getPricingPlanUrl(upgradeTarget),
+        target: '_blank',
+        rel: 'noopener noreferrer'
+      }
+    });
+    link.addEventListener('click', e => {
+      e.preventDefault();
+      openExternalUrl(getPricingPlanUrl(upgradeTarget));
+    });
+    textWrap.append(t('agent.managed.compaction.upgradeSuffix'));
   }
 
   private isQuotaOrEntitlementError(errorText: string, errorCode?: AgentErrorCode): boolean {
@@ -884,6 +887,50 @@ export class AgentChatComponent extends Component {
     return userMsg;
   }
 
+  /**
+   * Localized quota message for Managed mode. Limits come from the gateway's latest usage
+   * snapshot, never from the plan catalog: the real daily cap is lower for new subscriptions and
+   * the period allowance is prorated after an upgrade. Without a snapshot, no amount is named.
+   * Only the upgrade target's advertised price and allowance come from the catalog.
+   */
+  private buildManagedQuotaMessage(tier: ManagedPlanTier, isDailyCap: boolean): string {
+    const usage = this.options.getManagedUsageSnapshot?.() ?? null;
+    const plan = getManagedPlanName(tier);
+    const upgradeTarget = getManagedUpgradeTarget(tier);
+    const upgradeHint = upgradeTarget
+      ? t('agent.error.quota.upgradeHint', {
+          plan: getManagedPlanName(upgradeTarget),
+          price: formatPlanPrice(upgradeTarget),
+          credits: formatCredits(MANAGED_PLAN_CATALOG[upgradeTarget].grantCredits)
+        })
+      : null;
+
+    const parts: string[] = [];
+    if (isDailyCap) {
+      const dailyLimit = usage?.dailyCreditsLimit;
+      parts.push(
+        typeof dailyLimit === 'number' && dailyLimit > 0
+          ? t('agent.error.quota.dailyLimit', { plan, limit: formatCredits(dailyLimit) })
+          : t('agent.error.quota.dailyLimitNoAmount', { plan })
+      );
+    } else {
+      const total = usage?.totalCredits;
+      parts.push(
+        typeof total === 'number' && total > 0
+          ? t('agent.error.quota.outOfCredits', { plan, credits: formatCredits(total) })
+          : t('agent.error.quota.outOfCreditsNoAmount', { plan })
+      );
+      const renewsOn = usage?.periodEnd?.slice(0, 10);
+      parts.push(
+        renewsOn
+          ? t('agent.error.quota.renewsOn', { date: renewsOn })
+          : t('agent.error.quota.renewalReset')
+      );
+    }
+    if (upgradeHint) parts.push(upgradeHint);
+    return parts.join(' ');
+  }
+
   public renderErrorCard(
     container: HTMLElement,
     errorText: string,
@@ -899,7 +946,7 @@ export class AgentChatComponent extends Component {
     setIcon(iconSpan, 'alert-circle');
     header.createSpan({
       cls: 'ofc-agent-error-title',
-      text: t('agent.sidebar.errorTitle') || 'Request failed'
+      text: t('agent.sidebar.errorTitle')
     });
 
     const body = container.createDiv({ cls: 'ofc-agent-error-body' });
@@ -911,26 +958,15 @@ export class AgentChatComponent extends Component {
       errorCode === 'insufficient_credits' || /insufficient.*credit/i.test(rawMessage);
     let message = rawMessage;
     if (this.options.isManagedMode?.() && (isDailyCapError || isInsufficientCredits)) {
-      const planLabel = activeTier === 'trial' ? 'Free' : activeTier === 'pro' ? 'Pro' : 'Power';
-      if (isDailyCapError) {
-        message =
-          activeTier === 'power'
-            ? `You reached your Power daily credit limit (8,000,000 credits/day). Your daily allowance resets at 00:00 UTC.`
-            : activeTier === 'pro'
-              ? `You reached your Pro daily credit limit. Your daily allowance resets at 00:00 UTC — upgrade to Power ($11/mo · 24M credits/mo) for higher limits.`
-              : `You reached your Free plan daily credit limit (500,000 credits/day). It resets at 00:00 UTC — upgrade to Pro ($7/mo · 10M credits/mo) for higher limits.`;
-      } else {
-        message =
-          activeTier === 'power'
-            ? `You have run out of ${planLabel} credits for this billing period. Credits reset on your next renewal date.`
-            : activeTier === 'pro'
-              ? `You have run out of Pro credits for this billing period. Upgrade to Power ($11/mo · 24M credits/mo) or wait for your monthly reset.`
-              : `You have run out of Free credits for this month (2,000,000 credits/mo). Upgrade to Pro ($7/mo · 10M credits/mo) or wait for your monthly reset.`;
-      }
+      message = this.buildManagedQuotaMessage(activeTier, isDailyCapError);
     }
     body.setText(message);
 
-    const isEntitlementError = this.isQuotaOrEntitlementError(message, errorCode);
+    // Classify on the gateway's own message and code, never on the localized text shown above.
+    const isEntitlementError =
+      isDailyCapError ||
+      isInsufficientCredits ||
+      this.isQuotaOrEntitlementError(rawMessage, errorCode);
     if (isEntitlementError) {
       const cta = container.createDiv({ cls: 'ofc-agent-error-cta' });
       cta.append(t('agent.error.entitlementCtaPrefix'));
@@ -938,7 +974,7 @@ export class AgentChatComponent extends Component {
         cls: 'ofc-agent-error-link',
         text: t('agent.error.pricingPlans'),
         attr: {
-          href: 'https://full-calendar-remastered.in/pricing/',
+          href: PRICING_PAGE_URL,
           target: '_blank',
           rel: 'noopener noreferrer'
         }
@@ -967,14 +1003,13 @@ export class AgentChatComponent extends Component {
       }
       if (showQuotaActions) {
         const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
-        if (activeTier !== 'power') {
-          const targetPlan = activeTier === 'pro' ? 'power' : 'pro';
-          const targetSpec = MANAGED_PLAN_CATALOG[targetPlan];
+        const targetPlan = getManagedUpgradeTarget(activeTier);
+        if (targetPlan) {
           const upgradeBtn = actions.createEl('button', {
             cls: 'mod-cta ofc-agent-btn',
             text: t('agent.error.upgradeToPlan', {
-              plan: targetSpec.title.toLowerCase(),
-              price: targetPlan === 'power' ? '11' : '7'
+              plan: getManagedPlanName(targetPlan),
+              price: formatPlanPrice(targetPlan)
             }),
             attr: { type: 'button' }
           });

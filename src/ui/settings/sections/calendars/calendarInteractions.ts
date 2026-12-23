@@ -12,6 +12,7 @@ import { DateTime } from 'luxon';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
 import { resolveEffectiveTimezone } from '../../../../features/timezone/Timezone';
 import { isLightColor } from '../../../calendar/utils';
+import { getEventTargetElement } from '../../../../utils/domUtils';
 import { createCalendarChildElement } from './calendarDom';
 import { appendEventLocationElement } from './calendarEventLocation';
 import type { ExtraRenderProps } from './calendar';
@@ -717,21 +718,7 @@ export function setupCalendarNavigationGestures(options: {
   };
 
   const isEditableTarget = (target: EventTarget | null): boolean => {
-    let element: Element | null = null;
-    if (target instanceof Element) {
-      element = target;
-    } else if (target instanceof Node && target.nodeType === Node.ELEMENT_NODE) {
-      element = target as Element;
-    } else if (
-      target &&
-      typeof (target as unknown as { instanceOf?: (cls: unknown) => boolean }).instanceOf ===
-        'function'
-    ) {
-      element = (target as unknown as { instanceOf: (cls: unknown) => boolean }).instanceOf(Element)
-        ? (target as Element)
-        : null;
-    }
-
+    const element = getEventTargetElement(target);
     if (!element || typeof element.closest !== 'function') {
       return false;
     }

@@ -84,7 +84,7 @@ import type {
   EventProposal,
   UpdateEventProposal
 } from '../types';
-import { initializeI18n, t } from '../../i18n/i18n';
+import { i18n, initializeI18n, t } from '../../i18n/i18n';
 
 function makeProposal(
   id: string,
@@ -401,6 +401,108 @@ describe('AgentChatComponent', () => {
     expect(scrollWrap?.querySelector('table')).not.toBeNull();
 
     chat.destroy();
+  });
+
+  describe('Managed quota errors', () => {
+    const DAILY_CAP_FROM_GATEWAY =
+      'Daily credit limit reached for your plan. Your daily allowance resets at 00:00 UTC.';
+    const usage = (overrides: Record<string, unknown> = {}) =>
+      ({
+        planTier: 'pro',
+        status: 'active',
+        totalCredits: 6_000_000,
+        remainingCredits: 0,
+        dailyCreditsUsed: 2_000_000,
+        dailyCreditsLimit: 2_000_000,
+        periodStart: '2026-12-15T00:00:00Z',
+        periodEnd: '2027-01-15T00:00:00Z',
+        ...overrides
+      }) as never;
+    const managedChat = (snapshot: unknown) =>
+      new AgentChatComponent(containerEl, {
+        app: mockApp,
+        engine: mockEngine as AgentEngine,
+        bridge: mockBridge as AgentCalendarBridge,
+        isManagedMode: () => true,
+        getManagedPlanTier: () => 'pro',
+        getManagedUsageSnapshot: () => snapshot as never,
+        onOpenSettings: jest.fn(),
+        onSwitchToByok: jest.fn().mockResolvedValue(undefined)
+      });
+
+    afterEach(() => {
+      i18n.language = 'en';
+    });
+
+    it('names the daily limit the gateway reports, not the plan catalog number', () => {
+      const chat = managedChat(usage());
+      const errBox = containerEl.createDiv();
+
+      chat.renderErrorCard(errBox, DAILY_CAP_FROM_GATEWAY, 'rate_limited');
+
+      const text = errBox.querySelector('.ofc-agent-error-body')?.textContent ?? '';
+      expect(text).toContain('2,000,000');
+      expect(text).not.toContain('3,500,000');
+      chat.destroy();
+    });
+
+    it('names no amount when the gateway has not reported usage yet', () => {
+      const chat = managedChat(null);
+      const errBox = containerEl.createDiv();
+
+      chat.renderErrorCard(errBox, DAILY_CAP_FROM_GATEWAY, 'rate_limited');
+
+      expect(errBox.querySelector('.ofc-agent-error-body')?.textContent).toMatch(
+        /^You reached your Pro daily credit limit\. It resets at 00:00 UTC\./
+      );
+      chat.destroy();
+    });
+
+    it('names the allowance and renewal date of this period when credits run out', () => {
+      const chat = managedChat(usage());
+      const errBox = containerEl.createDiv();
+
+      chat.renderErrorCard(errBox, 'Insufficient credits.', 'insufficient_credits');
+
+      const text = errBox.querySelector('.ofc-agent-error-body')?.textContent ?? '';
+      expect(text).toContain('6,000,000');
+      expect(text).toContain('2027-01-15');
+      expect(text).not.toMatch(/monthly|billing/i);
+      chat.destroy();
+    });
+
+    it('keeps the pricing links and quota actions when the message is translated', () => {
+      // A translation without the English words "daily", "credit" or "limit".
+      i18n.addResourceBundle(
+        'de',
+        'translation',
+        {
+          agent: {
+            error: {
+              quota: {
+                dailyLimit: 'Tageskontingent erschöpft ({{limit}}).',
+                dailyLimitNoAmount: 'Tageskontingent erschöpft.',
+                upgradeHint: 'Wechsle zu {{plan}}.'
+              }
+            }
+          }
+        },
+        true,
+        true
+      );
+      i18n.language = 'de';
+      const chat = managedChat(usage());
+      const errBox = containerEl.createDiv();
+
+      chat.renderErrorCard(errBox, DAILY_CAP_FROM_GATEWAY, 'rate_limited');
+
+      expect(errBox.querySelector('.ofc-agent-error-body')?.textContent).toMatch(
+        /^Tageskontingent/
+      );
+      expect(errBox.querySelector('.ofc-agent-error-cta')).not.toBeNull();
+      expect(errBox.querySelectorAll('.ofc-agent-error-actions button')).toHaveLength(3);
+      chat.destroy();
+    });
   });
 
   it('does not render a false error card when user clicks Stop mid-request', async () => {

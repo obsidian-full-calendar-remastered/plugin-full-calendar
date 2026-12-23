@@ -18,6 +18,7 @@ import { Calendar, ViewApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
 import { createHiddenDatePicker, type DatePicker } from '../../ui/components/forms/DatePicker';
 import { t } from '../i18n/i18n';
+import { getEventTargetElement } from '../../utils/domUtils';
 import {
   isDayGridView,
   isRollingMultiView,
@@ -218,11 +219,9 @@ export class DateNavigation {
   private getDateFromPosition(event: MouseEvent, calendar: Calendar): Date | null {
     try {
       // Get the calendar view element
-      const targetEl =
-        event.target && typeof event.target === 'object' && 'closest' in event.target
-          ? (event.target as Element)
-          : null;
-      const dateAttr = targetEl?.closest?.('[data-date]')?.getAttribute('data-date');
+      const dateAttr = getEventTargetElement(event.target)
+        ?.closest('[data-date]')
+        ?.getAttribute('data-date');
       if (dateAttr) {
         const match = dateAttr.match(/^(\d{4})-(\d{2})-(\d{2})/);
         if (match) {

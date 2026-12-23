@@ -172,6 +172,25 @@ export interface FcrReminderCompanionSettings {
   apiUrl: string;
 }
 
+/**
+ * Which notes calendar date links open and create.
+ * - `auto`: a single configured journal when there is no Daily Note calendar, Daily Notes otherwise.
+ * - `daily-notes`: always the Daily Notes core plugin (or Periodic Notes).
+ * - `journal`: always the named Journals Day journal.
+ */
+export type DateLinkNoteSource =
+  { kind: 'auto' } | { kind: 'daily-notes' } | { kind: 'journal'; journalId: string };
+
+/** A valid {@link DateLinkNoteSource} from stored settings, falling back to `auto`. */
+export function normalizeDateLinkNoteSource(value: unknown): DateLinkNoteSource {
+  const source = value as Partial<{ kind: string; journalId: unknown }> | null | undefined;
+  if (source?.kind === 'daily-notes') return { kind: 'daily-notes' };
+  if (source?.kind === 'journal' && typeof source.journalId === 'string' && source.journalId) {
+    return { kind: 'journal', journalId: source.journalId };
+  }
+  return { kind: 'auto' };
+}
+
 export interface FullCalendarSettings extends ViewSpanSettings {
   calendarSources: CalendarInfo[];
   /**
@@ -263,6 +282,8 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   availabilityDefaultTimeRange: { startTime: string; endTime: string };
   openDailyNoteOnDateClick: boolean;
   confirmBeforeCreatingDailyNote: boolean;
+  /** Which notes calendar date links open and create. */
+  dateLinkNoteSource: DateLinkNoteSource;
   agent: AgentSettings;
   sidebarConfig: SidebarSettings;
 }
@@ -435,6 +456,7 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   linkedNoteTemplatesPresets: [],
   openDailyNoteOnDateClick: false,
   confirmBeforeCreatingDailyNote: true,
+  dateLinkNoteSource: { kind: 'auto' },
   breakTimer: {
     enabled: false,
     intervalMins: 60,

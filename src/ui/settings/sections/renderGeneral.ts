@@ -17,6 +17,96 @@ import {
   attachSearchKeywords,
   createSettingsCard
 } from '../settingUiHelpers';
+import { normalizeDateLinkNoteSource, type DateLinkNoteSource } from '../../../types/settings';
+import { loadJournalsCatalog } from '../../../providers/journals/JournalsBridge';
+
+const NOTE_SOURCE_AUTO = 'auto';
+const NOTE_SOURCE_DAILY_NOTES = 'daily-notes';
+const NOTE_SOURCE_JOURNAL_PREFIX = 'journal:';
+
+const toNoteSourceOption = (source: DateLinkNoteSource): string =>
+  source.kind === 'journal' ? `${NOTE_SOURCE_JOURNAL_PREFIX}${source.journalId}` : source.kind;
+
+const fromNoteSourceOption = (value: string): DateLinkNoteSource =>
+  normalizeDateLinkNoteSource(
+    value.startsWith(NOTE_SOURCE_JOURNAL_PREFIX)
+      ? { kind: 'journal', journalId: value.slice(NOTE_SOURCE_JOURNAL_PREFIX.length) }
+      : { kind: value }
+  );
+
+/**
+ * "Date links open" dropdown: Auto, Daily Notes, or one of the Journals Day journals. Journals are
+ * listed asynchronously; a saved journal is marked as not found only when Journals answered and
+ * did not list it, so the choice is never silently replaced or wrongly flagged.
+ */
+function renderDateLinkNoteSourceSetting(
+  containerEl: HTMLElement,
+  plugin: FullCalendarPlugin
+): Setting {
+  return new Setting(containerEl)
+    .setName(t('settings.general.dateLinkNoteSource.label'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.dateLinkNoteSource.description'), [
+        {
+          text: t('settings.calendars.docs.dailyNote'),
+          path: 'user/calendars/dailynote/#which-notes-date-links-open'
+        }
+      ])
+    )
+    .addDropdown(dropdown => {
+      const saved = PluginState.getSettings().dateLinkNoteSource;
+      dropdown.addOption(NOTE_SOURCE_AUTO, t('settings.general.dateLinkNoteSource.options.auto'));
+      dropdown.addOption(
+        NOTE_SOURCE_DAILY_NOTES,
+        t('settings.general.dateLinkNoteSource.options.dailyNotes')
+      );
+      if (saved.kind === 'journal') {
+        dropdown.addOption(
+          toNoteSourceOption(saved),
+          t('settings.general.dateLinkNoteSource.options.journal', { journal: saved.journalId })
+        );
+      }
+      dropdown.setValue(toNoteSourceOption(saved));
+      dropdown.onChange(async value => {
+        PluginState.getSettings().dateLinkNoteSource = fromNoteSourceOption(value);
+        await PluginState.saveSettings();
+      });
+
+      void loadJournalsCatalog(plugin.app)
+        .then(catalog => {
+          if (catalog.state === 'error') {
+            console.warn(
+              'Full Calendar: could not list Journals Day journals for date links.',
+              catalog.error
+            );
+          }
+          // Without an answer from Journals, nothing is known about the saved journal.
+          if (catalog.state !== 'ready') return;
+          const names = catalog.journals.map(j => j.name);
+          for (const name of names) {
+            if (saved.kind === 'journal' && saved.journalId === name) continue;
+            dropdown.addOption(
+              toNoteSourceOption({ kind: 'journal', journalId: name }),
+              t('settings.general.dateLinkNoteSource.options.journal', { journal: name })
+            );
+          }
+          if (saved.kind === 'journal' && !names.includes(saved.journalId)) {
+            const option = Array.from(dropdown.selectEl.options).find(
+              item => item.value === toNoteSourceOption(saved)
+            );
+            if (option) {
+              option.text = t('settings.general.dateLinkNoteSource.options.journalNotFound', {
+                journal: saved.journalId
+              });
+            }
+          }
+        })
+        .catch((error: unknown) => {
+          // Updating the dropdown failed (for example, the settings tab closed meanwhile).
+          console.warn('Full Calendar: could not update the date-link journal list.', error);
+        });
+    });
+}
 
 const INITIAL_VIEW_OPTIONS = {
   DESKTOP: {
@@ -40,7 +130,7 @@ const INITIAL_VIEW_OPTIONS = {
 
 export function renderGeneralSettings(
   containerEl: HTMLElement,
-  _plugin: FullCalendarPlugin,
+  plugin: FullCalendarPlugin,
   _rerender: () => void
 ): void {
   const desktopViewOptions: { [key: string]: string } = { ...INITIAL_VIEW_OPTIONS.DESKTOP };
@@ -137,7 +227,7 @@ export function renderGeneralSettings(
       toggle.setValue(PluginState.getSettings().openDailyNoteOnDateClick);
       toggle.onChange(async val => {
         PluginState.getSettings().openDailyNoteOnDateClick = val;
-        syncConfirmSetting();
+        syncDateLinkSettings();
         await PluginState.saveSettings();
       });
     });
@@ -159,11 +249,14 @@ export function renderGeneralSettings(
         await PluginState.saveSettings();
       });
     });
-  // The confirmation only applies to date links, so it follows their toggle.
-  const syncConfirmSetting = (): void => {
-    confirmSetting.setDisabled(!PluginState.getSettings().openDailyNoteOnDateClick);
+  const noteSourceSetting = renderDateLinkNoteSourceSetting(coreCard.itemsEl, plugin);
+  // These only apply to date links, so they follow the date-link toggle.
+  const syncDateLinkSettings = (): void => {
+    const disabled = !PluginState.getSettings().openDailyNoteOnDateClick;
+    confirmSetting.setDisabled(disabled);
+    noteSourceSetting.setDisabled(disabled);
   };
-  syncConfirmSetting();
+  syncDateLinkSettings();
 
   // Card 2: Time & regional format (unified locale card)
   const regionalCard = createSettingsCard(containerEl, {

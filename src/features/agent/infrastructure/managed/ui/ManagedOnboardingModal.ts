@@ -17,6 +17,14 @@ import {
   getPricingPlanUrl
 } from '../protocol/managedTypes';
 import { startTrialWithVerification } from './ExternalVerificationModal';
+import {
+  formatCredits,
+  formatPlanPrice,
+  getManagedPlanEstimate,
+  getManagedPlanName,
+  getPaidPlanValues,
+  getTrialClaimedElsewhereValues
+} from './managedPlanLabels';
 
 export interface ManagedOnboardingModalOptions {
   app: App;
@@ -77,22 +85,24 @@ class ManagedOnboardingModal extends Modal {
     if (trialClaimedElsewhere) {
       intro.createEl('p', {
         cls: 'ofc-managed-status-line',
-        text: t('agent.managed.trialClaimedOtherDeviceDesc')
+        text: t('agent.managed.trialClaimedOtherDeviceDesc', getTrialClaimedElsewhereValues())
       });
     }
 
-    const trialCredits = MANAGED_PLAN_CATALOG.trial.grantWtc.toLocaleString('en-US');
+    const trialCredits = formatCredits(MANAGED_PLAN_CATALOG.trial.grantCredits);
     const detailsList = contentEl.createEl('ul', { cls: 'ofc-managed-onboarding-list' });
     if (!trialClaimedElsewhere) {
       detailsList.createEl('li', {
         text: t('agent.managed.onboarding.trialBullet', {
+          plan: getManagedPlanName('trial'),
+          price: formatPlanPrice('trial'),
           credits: trialCredits,
-          estimate: MANAGED_PLAN_CATALOG.trial.estimatedRequestsLabel
+          estimate: getManagedPlanEstimate('trial')
         })
       });
     }
     detailsList.createEl('li', {
-      text: t('agent.managed.onboarding.paidBullet')
+      text: t('agent.managed.onboarding.paidBullet', getPaidPlanValues())
     });
     detailsList.createEl('li', {
       text: t('agent.managed.onboarding.byokBullet')
@@ -126,7 +136,7 @@ class ManagedOnboardingModal extends Modal {
 
     const upgradeBtn = trialClaimedElsewhere
       ? btnRow.createEl('button', {
-          text: t('agent.managed.upgradeTo', { plan: MANAGED_PLAN_CATALOG.pro.title })
+          text: t('agent.managed.upgradeTo', { plan: getManagedPlanName('pro') })
         })
       : null;
     upgradeBtn?.addEventListener('click', () => {
@@ -191,7 +201,7 @@ class ManagedOnboardingModal extends Modal {
         } catch (err) {
           const msg =
             isNormalizedAgentError(err) && err.code === 'trial_registration_blocked'
-              ? t('agent.managed.trialClaimedOtherDeviceDesc')
+              ? t('agent.managed.trialClaimedOtherDeviceDesc', getTrialClaimedElsewhereValues())
               : err instanceof Error
                 ? err.message
                 : t('agent.welcome.unableToStartTrial');

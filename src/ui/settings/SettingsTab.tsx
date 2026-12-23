@@ -16,14 +16,14 @@
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
 import FullCalendarPlugin from '../../main';
-import { App, DropdownComponent, setIcon, Setting, TFile, TFolder } from 'obsidian';
+import { App, DropdownComponent, setIcon, Setting, TFolder } from 'obsidian';
 
 import ReactModal from '../ReactModal';
 import * as ReactDOM from 'react-dom/client';
 import React, { createElement, createRef } from 'react';
 
 import { CalendarSettingsRef } from './sections/calendars/CalendarSetting';
-import { getDailyNoteSettings } from 'obsidian-daily-notes-interface';
+import { getObsidianDailyNoteTemplateHeadings } from '../../providers/dailynote/DailyNoteSourceAdapter';
 import { CalendarInfo } from '../../types/calendar_settings';
 import { ProviderRegistry } from '../../providers/ProviderRegistry';
 import { makeDefaultPartialCalendarSource } from '../../types/calendar_settings';
@@ -182,16 +182,7 @@ export function addCalendarButton(
             .filter((f): f is TFolder => f instanceof TFolder)
             .map(f => f.path);
 
-          let headings: string[] = [];
-          let { template } = getDailyNoteSettings();
-          if (template) {
-            if (!template.endsWith('.md')) template += '.md';
-            const file = plugin.app.vault.getAbstractFileByPath(template);
-            if (file instanceof TFile) {
-              headings =
-                plugin.app.metadataCache.getFileCache(file)?.headings?.map(h => h.heading) || [];
-            }
-          }
+          const headings = getObsidianDailyNoteTemplateHeadings(plugin.app);
 
           const existingCalendarColors = PluginState.getSettings().calendarSources.map(
             s => s.color

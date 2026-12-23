@@ -5,7 +5,12 @@ import { showNotice } from '../../utils/showNotice';
  * @license See LICENSE.md
  */
 
-import { FullCalendarSettings, GoogleAccount, DEFAULT_SETTINGS } from '../../types/settings';
+import {
+  FullCalendarSettings,
+  GoogleAccount,
+  DEFAULT_SETTINGS,
+  normalizeDateLinkNoteSource
+} from '../../types/settings';
 import { CalendarInfo, generateCalendarId } from '../../types/calendar_settings';
 import { t } from '../../features/i18n/i18n';
 import { deepClone } from '../../core/SettingsPersistence';
@@ -112,6 +117,19 @@ export function migrateAndSanitizeSettings(settings: unknown): {
   let needsSave = false;
   const raw = (settings as LegacySettings) || {};
   let newSettings = mergeWithDefaults(DEFAULT_SETTINGS, raw);
+
+  const dateLinkNoteSource = normalizeDateLinkNoteSource(newSettings.dateLinkNoteSource);
+  // Compare by content, not key order, so a valid hand-edited value does not trigger a save.
+  const canonical = (value: unknown): string =>
+    JSON.stringify(
+      value && typeof value === 'object'
+        ? Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
+        : value
+    );
+  if (canonical(dateLinkNoteSource) !== canonical(newSettings.dateLinkNoteSource)) {
+    newSettings.dateLinkNoteSource = dateLinkNoteSource;
+    needsSave = true;
+  }
 
   // Migrate the initial Journals integration, which used a Daily Note source
   // discriminator plus a provider flag, to the first-class Journals source type.

@@ -5,8 +5,9 @@
  * @example
  * ```typescript
  * new ConfirmModal(app, {
- *   title: 'Confirm Action',
- *   body: 'Are you sure you want to proceed?',
+ *   title: t('agent.sidebar.confirmDeleteTitle'),
+ *   body: t('agent.sidebar.confirmDeleteBody'),
+ *   confirmText: t('agent.sidebar.confirmDeleteBtn'),
  *   onConfirm: () => {
  *     // Handle confirmation logic here
  *   }
@@ -17,11 +18,14 @@
  */
 
 import { App, ButtonComponent, Modal, Setting } from 'obsidian';
+import { t } from '../../features/i18n/i18n';
 
 export interface ConfirmModalOptions {
   title: string;
   body: string;
-  confirmText?: string;
+  /** Label of the confirm button. Required so every dialog names its own action. */
+  confirmText: string;
+  /** Label of the cancel button; defaults to the shared translated "Cancel". */
   cancelText?: string;
   /**
    * `warning` (default) uses the plugin's warning styling, `destructive` also marks the confirm
@@ -49,8 +53,8 @@ export class ConfirmModal extends Modal {
     const {
       title,
       body,
-      confirmText = 'Yes, open parent',
-      cancelText = 'Cancel',
+      confirmText,
+      cancelText = t('global.cancel'),
       tone = 'warning',
       cancelFirst = false
     } = this.options;

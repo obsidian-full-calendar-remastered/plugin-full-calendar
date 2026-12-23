@@ -219,27 +219,70 @@ describe('Journals compatibility bridge', () => {
     await expect(resolution.bridge.ensureNote('Work', '2026-08-31')).resolves.toEqual(
       expect.objectContaining({ journal: 'Work', path: 'Work/2026-08-31.md' })
     );
-    expect(mocks.notesFor).toHaveBeenCalledWith('Work', '2026-08-30');
-    expect(mocks.ensureNote).toHaveBeenCalledWith('Work', '2026-08-31');
+    expect(mocks.notesFor).toHaveBeenCalledWith(
+      { journal: 'Work', writeType: 'day' },
+      '2026-08-30'
+    );
+    // Full Calendar asks before creating, so Journals must not ask again.
+    expect(mocks.ensureNote).toHaveBeenCalledWith(
+      { journal: 'Work', writeType: 'day' },
+      '2026-08-31',
+      { confirm: false }
+    );
+  });
+
+  it.each([
+    ['journal-not-found', 'journalUnavailable', /Day journal "Work" was not found/],
+    ['no-matching-journal', 'journalUnavailable', /Day journal "Work" was not found/],
+    ['plugin-unloaded', 'journalsApiGone', /stopped responding/],
+    ['outside-timeline', 'journalEntryUnresolved', /has no entry for 2026-08-31/],
+    ['creation-failed', 'journalCreateFailed', /did not create an entry for 2026-08-31/],
+    ['aborted', 'journalCreateCancelled', /was cancelled/]
+  ])(
+    'maps the Journals API error code %s to a Journals message',
+    async (apiCode, code, message) => {
+      const mocks = makeOfficialApi();
+      mocks.ensureNote.mockRejectedValue(
+        Object.assign(new Error('raw Journals text'), { code: apiCode })
+      );
+      const resolution = resolveJournalsBridge(makeApp({ api: mocks.api }));
+      if (resolution.state !== 'available') throw new Error('bridge unavailable');
+
+      const failure = resolution.bridge.ensureNote('Work', '2026-08-31');
+      await expect(failure).rejects.toMatchObject({ code, source: 'journals' });
+      await expect(failure).rejects.toThrow(message);
+    }
+  );
+
+  it('passes Journals errors without a known code through unchanged', async () => {
+    const mocks = makeOfficialApi();
+    const unknown = Object.assign(new Error('something new'), { code: 'brand-new-code' });
+    mocks.notesFor.mockRejectedValue(unknown);
+    const resolution = resolveJournalsBridge(makeApp({ api: mocks.api }));
+    if (resolution.state !== 'available') throw new Error('bridge unavailable');
+
+    await expect(resolution.bridge.getNoteForDate('Work', '2026-08-31')).rejects.toBe(unknown);
   });
 
   it('loads an event date range through exact selected-journal note lookups', async () => {
     const work = makeFile('Work/2026-08-30.md');
     const mocks = makeOfficialApi();
-    mocks.notesFor.mockImplementation(async (selector: string, date: string) => {
-      if (selector !== 'Work') return [];
-      if (date === '2026-08-30') return [existingNote('Work', date, work)];
-      return [
-        {
-          journal: 'Work',
-          date,
-          displayDate: date,
-          endDate: date,
-          path: `Work/${date}.md`,
-          file: null
-        }
-      ];
-    });
+    mocks.notesFor.mockImplementation(
+      async (selector: { journal?: string; writeType?: string }, date: string) => {
+        if (selector.journal !== 'Work' || selector.writeType !== 'day') return [];
+        if (date === '2026-08-30') return [existingNote('Work', date, work)];
+        return [
+          {
+            journal: 'Work',
+            date,
+            displayDate: date,
+            endDate: date,
+            path: `Work/${date}.md`,
+            file: null
+          }
+        ];
+      }
+    );
     const resolution = resolveJournalsBridge(makeApp({ api: mocks.api }, [work]));
 
     expect(resolution.state).toBe('available');
@@ -253,8 +296,8 @@ describe('Journals compatibility bridge', () => {
       )
     ).resolves.toEqual([expect.objectContaining({ journal: 'Work', date: '2026-08-30' })]);
     expect(mocks.notesFor.mock.calls).toEqual([
-      ['Work', '2026-08-30'],
-      ['Work', '2026-08-31']
+      [{ journal: 'Work', writeType: 'day' }, '2026-08-30'],
+      [{ journal: 'Work', writeType: 'day' }, '2026-08-31']
     ]);
   });
 

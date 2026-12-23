@@ -996,12 +996,14 @@ export class FullCalendarSettingTab {
           { renderGeneralSettings, renderAboutAndDiagnostics },
           { renderRemindersSettings },
           { renderWhatsNew },
-          { renderBreakTimerSettings }
+          { renderBreakTimerSettings },
+          { renderKeyboardSettings }
         ] = await Promise.all([
           import('./sections/renderGeneral'),
           import('../../features/notifications/ui/renderReminders'),
           import('./changelogs/renderWhatsNew'),
-          import('../../features/break_timer/ui/renderBreakTimerSettings')
+          import('../../features/break_timer/ui/renderBreakTimerSettings'),
+          import('../../features/keyboard/ui/renderKeyboardSettings')
         ]);
         if (contentSeq !== this.contentRenderSeq) {
           return;
@@ -1011,6 +1013,8 @@ export class FullCalendarSettingTab {
         renderGeneralSettings(containerEl, this.plugin, () => {
           this.renderSettings();
         });
+
+        renderKeyboardSettings(containerEl, this.app);
 
         const remindersCard = createSettingsCard(containerEl, {
           heading: t('settings.general.remindersAndTimersTitle')

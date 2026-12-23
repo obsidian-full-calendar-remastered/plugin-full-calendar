@@ -43,6 +43,7 @@ import { ProviderRegistry } from './providers/ProviderRegistry';
 import { PublicAPI, InternalAPI } from './api/FullCalendarAPI';
 import { openNLPCommandModal, registerNLPCommand } from './features/nlp/registerNLPCommand';
 import { registerCodeBlockProcessor } from './features/codeblock/CodeBlockProcessor';
+import { KEY_ACTIONS, type KeyboardHost } from './features/keyboard/actions';
 /* Unplugged monthly report imports
 import {
   registerMilestoneProtocolHandler,
@@ -532,6 +533,49 @@ export default class FullCalendarPlugin extends Plugin {
 
     // Register FCR Command (Natural Language Orchestrator)
     registerNLPCommand(this);
+
+    // Mirror every keyboard action (except ones already registered above) as an Obsidian
+    // command so users can also bind global Mod+... hotkeys or invoke them via the palette.
+    for (const action of KEY_ACTIONS) {
+      if (action.skipCommand) {
+        continue;
+      }
+      this.addCommand({
+        id: `full-calendar-kbd-${action.id.replace(/\./g, '-').toLowerCase()}`,
+        name: t(action.labelKey),
+        checkCallback: checking => {
+          if (action.global) {
+            if (!checking) {
+              const globalHost = {
+                app: this.app,
+                plugin: this
+              } as unknown as KeyboardHost;
+              void action.run({
+                host: globalHost,
+                clickButton: () => false,
+                focusedEvent: () => null
+              });
+            }
+            return true;
+          }
+
+          const leaf = this.app.workspace.getMostRecentLeaf();
+          const view = leaf?.view;
+          const viewType = view?.getViewType?.();
+          const isCalendarView =
+            viewType === FULL_CALENDAR_VIEW_TYPE || viewType === FULL_CALENDAR_SIDEBAR_VIEW_TYPE;
+          if (!isCalendarView) {
+            return false;
+          }
+          if (!checking) {
+            (view as unknown as { runKeyboardAction?(id: string): boolean }).runKeyboardAction?.(
+              action.id
+            );
+          }
+          return true;
+        }
+      });
+    }
 
     // Register view content on hover
     workspaceEvents.registerHoverLinkSource?.(PLUGIN_SLUG, {

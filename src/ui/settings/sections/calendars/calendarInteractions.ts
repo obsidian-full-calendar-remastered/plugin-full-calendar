@@ -697,11 +697,18 @@ export function setupCalendarNavigationGestures(options: {
   getCalendar: () => Calendar | null;
   interactionDocument: Document;
   onCoarseNavigate?: (direction: -1 | 1) => void;
+  shouldSkipKeyboardNavigation?: () => boolean;
 }): {
   cancelSwipeGesture: () => void;
   teardown: () => void;
 } {
-  const { containerEl, getCalendar, interactionDocument, onCoarseNavigate } = options;
+  const {
+    containerEl,
+    getCalendar,
+    interactionDocument,
+    onCoarseNavigate,
+    shouldSkipKeyboardNavigation
+  } = options;
 
   const SWIPE_MIN_DISTANCE = 60;
   const SWIPE_DIRECTION_RATIO = 1.2;
@@ -747,6 +754,10 @@ export function setupCalendarNavigationGestures(options: {
 
   const onKeyDownNavigate = (event: KeyboardEvent) => {
     if (event.defaultPrevented) {
+      return;
+    }
+
+    if (shouldSkipKeyboardNavigation?.()) {
       return;
     }
 

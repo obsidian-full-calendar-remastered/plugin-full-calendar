@@ -257,6 +257,10 @@ export class CalendarSidebarManager extends Component {
     this.setCollapsed(!this.isCollapsed);
   }
 
+  public isCollapsedState(): boolean {
+    return this.isCollapsed;
+  }
+
   public setCollapsed(collapsed: boolean, notify = true): void {
     if (!this.isCompactShell) {
       this.store.setCollapsed(collapsed);

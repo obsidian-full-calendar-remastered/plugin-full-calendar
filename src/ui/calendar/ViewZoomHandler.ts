@@ -82,17 +82,29 @@ export class ViewZoomHandler {
     }
 
     event.preventDefault();
+    this.stepZoom(event.deltaY < 0 ? 1 : -1);
+  }
+
+  public stepZoom(direction: 1 | -1): boolean {
+    const fullCalendarView = this.ctx.fullCalendarView;
+    if (!fullCalendarView) {
+      return false;
+    }
+
+    const viewType = fullCalendarView.view.type;
+    const configKey = this.findBestZoomConfigKey(viewType);
+    if (!configKey) {
+      return false;
+    }
 
     const config = VIEW_ZOOM_CONFIG[configKey];
     const maxZoom = config.levels.length - 1;
     const currentZoom = this.zoomIndexByView[configKey] ?? config.defaultIndex;
 
-    const direction = event.deltaY < 0 ? 'in' : 'out';
-
     let newIndex = currentZoom;
-    if (direction === 'in' && currentZoom < maxZoom) {
+    if (direction === 1 && currentZoom < maxZoom) {
       newIndex++;
-    } else if (direction === 'out' && currentZoom > 0) {
+    } else if (direction === -1 && currentZoom > 0) {
       newIndex--;
     }
 
@@ -102,6 +114,7 @@ export class ViewZoomHandler {
       fullCalendarView.setOption('slotDuration', newZoomLevels.slotDuration);
       fullCalendarView.setOption('slotLabelInterval', newZoomLevels.slotLabelInterval);
     }
+    return true;
   }
 
   public applyZoomForView(viewType: string): void {

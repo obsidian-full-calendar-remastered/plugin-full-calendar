@@ -30,9 +30,9 @@ This page documents direct interactions in the calendar UI.
 
 ## Keyboard Modifiers
 
-- Left/Right arrow keys: fine step (`<` / `>`) to previous or next unit when the calendar view is focused (e.g., 1 week on Multi-Week, 1 day on Multi-Day, or 1 view unit on single-unit views).
-- `Shift` + Left/Right arrow keys: coarse jump (`<<` / `>>`) by the full rolling span on multi-unit views (e.g., `±4 weeks` on a 4-Week grid) or the next parent unit on single-unit views (`Day` → `±1 week`, `Week`/`List`/`Timeline Week` → `±1 month`, `Month` → `±1 year`). On narrow mobile layouts, coarse jump actions are also available in the `More ▾` menu.
-- Arrow keys are ignored for calendar navigation while typing in inputs/editors (embedded `fc-calendar` codeblocks still respond to arrow keys outside their search input).
+- Full Calendar provides a full, remappable keyboard shortcut layer (views, navigation, cockpit panels, event focus/open/menu/delete/move/resize, and dynamic on-screen key hints). See **[Keyboard Shortcuts](keyboard-shortcuts.md)** for the full reference.
+- Left/Right arrow keys and `Shift` + Left/Right arrow keys are handled by the configurable keymap when **Enable calendar keyboard shortcuts** is turned on (default). Disabling shortcuts or using embedded `fc-calendar` codeblocks keeps the fixed arrow-key navigation (fine step `<` / `>` and coarse jump `<<` / `>>`).
+- Arrow keys and shortcuts are ignored while typing in inputs, editors, or open overlays (embedded `fc-calendar` codeblocks still respond to arrow keys outside their search input).
 - Ctrl/Cmd + click event: open the associated note directly. For remote events (Google, CalDAV, Outlook, ICS) this also **creates** the linked note when none exists yet, then opens it.
 - Ctrl/Cmd + hover event: trigger note preview (requires Obsidian Page Preview support).
 - Ctrl/Cmd + mouse wheel: zoom the time axis for supported views.

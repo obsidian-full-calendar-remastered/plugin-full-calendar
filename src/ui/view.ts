@@ -20,7 +20,7 @@ import { showNotice } from '../utils/showNotice';
 import { PluginState } from '../core/PluginState';
 import { ItemView, WorkspaceLeaf } from 'obsidian';
 
-import type { Calendar } from '@fullcalendar/core';
+import type { Calendar, EventApi } from '@fullcalendar/core';
 
 import './calendar/styles/calendar.css';
 import FullCalendarPlugin from '../main';
@@ -35,6 +35,10 @@ import { ViewEnhancer } from '../core/ViewEnhancer';
 import { isResourceTimelineView } from './calendar/views/ViewRegistry';
 import { createDateNavigation, DateNavigation } from '../features/navigation/DateNavigation';
 import { openEventContextMenu } from './context/EventContextMenuBuilder';
+import { KeyboardController } from '../features/keyboard/KeyboardController';
+import type { KeyboardHost } from '../features/keyboard/actions';
+import { getKeyboardSettings } from '../features/keyboard/keyboardSettings';
+import { triggerCoarseJump } from './settings/sections/calendars/calendarToolbar';
 
 // Import refactored handlers
 import { ViewContext } from './calendar/ViewContext';
@@ -78,7 +82,7 @@ function throttle<TArgs extends unknown[], TReturn>(
   };
 }
 
-export class CalendarView extends ItemView implements ViewContext {
+export class CalendarView extends ItemView implements ViewContext, KeyboardHost {
   plugin: FullCalendarPlugin;
   inSidebar: boolean;
   fullCalendarView: Calendar | null = null;
@@ -98,6 +102,7 @@ export class CalendarView extends ItemView implements ViewContext {
   private uiHandler: ViewUIHandler;
   private interactionHandler: ViewEventInteractionHandler;
   private settingsHandler: ViewSettingsHandler;
+  private keyboard: KeyboardController;
   private sidebarManager: CalendarSidebarManager | null = null;
   private renderedStoreRevision = -1;
   private openGeneration = 0;
@@ -128,6 +133,70 @@ export class CalendarView extends ItemView implements ViewContext {
     );
 
     this.settingsHandler.register();
+    this.keyboard = new KeyboardController(this);
+    this.addChild(this.keyboard);
+  }
+
+  // Implementation of KeyboardHost
+  public get rootEl(): HTMLElement {
+    return this.contentEl;
+  }
+
+  public isActive(): boolean {
+    return this.app.workspace.getActiveViewOfType(CalendarView) === this;
+  }
+
+  public getCalendar(): Calendar | null {
+    return this.fullCalendarView;
+  }
+
+  public showWorkspaceSwitcher(ev?: MouseEvent): void {
+    this.uiHandler.showWorkspaceSwitcher(ev);
+  }
+
+  public openAnalysis(): Promise<void> {
+    return this.uiHandler.activateChronoAnalyser();
+  }
+
+  public showDateNavigation(ev: MouseEvent): void {
+    if (!this.dateNavigation && this.fullCalendarView) {
+      this.dateNavigation = createDateNavigation(this.fullCalendarView, this.contentEl);
+    }
+    this.dateNavigation?.showNavigationMenu(ev);
+  }
+
+  public triggerCoarseJump(direction: -1 | 1): boolean {
+    if (!this.fullCalendarView) return false;
+    triggerCoarseJump(this.fullCalendarView, direction, this.renderConfig ?? undefined);
+    return true;
+  }
+
+  public stepZoom(direction: 1 | -1): boolean {
+    return this.zoomHandler.stepZoom(direction);
+  }
+
+  public isCockpitAvailable(): boolean {
+    return this.sidebarManager !== null;
+  }
+
+  public setCockpitCollapsed(collapsed: boolean): boolean {
+    if (!this.sidebarManager) return false;
+    this.sidebarManager.setCollapsed(collapsed);
+    return true;
+  }
+
+  public toggleCockpit(): boolean {
+    if (!this.sidebarManager) return false;
+    this.sidebarManager.toggleCollapse();
+    return true;
+  }
+
+  public modifyEvent(newEvent: EventApi, oldEvent: EventApi): Promise<boolean> {
+    return this.interactionHandler.handleModifyEvent(newEvent, oldEvent);
+  }
+
+  public runKeyboardAction(id: string): boolean {
+    return this.keyboard.runAction(id);
   }
 
   // Implementation of ViewContext
@@ -444,6 +513,7 @@ export class CalendarView extends ItemView implements ViewContext {
             PluginState.getSettings(),
             {
               forceNarrow: this.inSidebar,
+              shouldSkipKeyboardNavigation: () => getKeyboardSettings().enabled,
               onViewChange: handleViewChange,
               initialSearchQuery: this.searchHandler.eventSearchQuery,
               onSearchQueryChange: (query: string) => {
@@ -459,6 +529,7 @@ export class CalendarView extends ItemView implements ViewContext {
                 this.ghostOverlayController?.handleEventsSet();
               },
               onEventDidMount: (event, el) => {
+                this.keyboard.registerEventEl(event, el);
                 this.ghostOverlayController?.handleEventDidMount(event, el);
               },
               onDatesSet: () => {

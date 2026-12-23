@@ -112,6 +112,7 @@ export interface ExtraRenderProps extends ViewSpanSettings {
   onEventDidMount?: (event: EventApi, el: HTMLElement) => void;
   onDatesSet?: (activeStart: Date, activeEnd: Date) => void;
   onBlankView?: (cal: Calendar) => void;
+  shouldSkipKeyboardNavigation?: () => boolean;
   headerToolbar?: false | object;
   footerToolbar?: false | object;
   height?: 'auto' | number | 'parent';
@@ -232,7 +233,8 @@ export async function renderCalendar(
     onEventsSet,
     onEventDidMount,
     onDatesSet,
-    onBlankView
+    onBlankView,
+    shouldSkipKeyboardNavigation
   } = settings || {};
 
   // Wrap eventClick to ignore shadow events
@@ -324,7 +326,8 @@ export async function renderCalendar(
     interactionDocument,
     onCoarseNavigate: direction => {
       triggerCoarseJump(cal, direction, getSpans());
-    }
+    },
+    shouldSkipKeyboardNavigation
   });
 
   const CalendarCtor = (core as { Calendar: typeof Calendar }).Calendar;
@@ -575,6 +578,7 @@ export async function renderCalendar(
     }),
     eventSources,
     eventOrder: settings?.eventOrder ?? DEFAULT_FC_EVENT_ORDER,
+    eventInteractive: true,
     eventClick: wrappedEventClick,
 
     // FullCalendar never starts a selection or a dateClick from its own date links.

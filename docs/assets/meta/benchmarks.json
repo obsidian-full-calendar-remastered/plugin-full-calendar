@@ -10,9 +10,9 @@
           "totalBytes": 2007533
         },
         "prod": {
-          "mainJsBytes": 2711563,
-          "stylesCssBytes": 172401,
-          "totalBytes": 2883964
+          "mainJsBytes": 2757985,
+          "stylesCssBytes": 176001,
+          "totalBytes": 2933986
         }
       },
       "runtime": {

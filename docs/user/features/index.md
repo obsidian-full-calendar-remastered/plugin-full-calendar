@@ -9,6 +9,7 @@
 |---|---|---|
 | Command the plugin via text | [FCR Command (NLP)](nlp.md) | The fastest way to create events and navigate views |
 | Master keyboard & mouse | [Interactions and Gestures](interactions.md) | Deep efficiency through zoom, search, and shortcuts |
+| Drive everything from the keyboard | [Keyboard Shortcuts](keyboard-shortcuts.md) | Remappable shortcuts, key hints, conflict-safe editor |
 | Track long-term progress | [Milestones and Progress](milestones.md) | Read-only progression based on successful event operations |
 | Never miss an event | [Reminders and Notifications](reminders.md) | Default and per-event notification behavior |
 | Alerting (Offline Daemon) | [FCR Reminder Companion](fcr-reminder.md) | Native background system notifications when Obsidian is closed |

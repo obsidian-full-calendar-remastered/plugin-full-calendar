@@ -286,6 +286,13 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   dateLinkNoteSource: DateLinkNoteSource;
   agent: AgentSettings;
   sidebarConfig: SidebarSettings;
+  keyboard: KeyboardSettings;
+}
+
+export interface KeyboardSettings {
+  enabled: boolean;
+  showHints: boolean;
+  overrides: Record<string, string[]>;
 }
 
 export type AgentMode = 'byok' | 'managed';
@@ -348,6 +355,11 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
       agent: false
     },
     moduleOrder: ['mini-month', 'up-next', 'task-backlog', 'agent']
+  },
+  keyboard: {
+    enabled: true,
+    showHints: true,
+    overrides: {}
   },
   githubToken: null,
   availabilityGistId: null,

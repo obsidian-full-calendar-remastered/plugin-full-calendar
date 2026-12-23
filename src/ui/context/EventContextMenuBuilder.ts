@@ -302,6 +302,66 @@ async function buildNavigationActions(
   return actions;
 }
 
+export async function deleteEventFromContext(context: ProviderEventContext): Promise<boolean> {
+  if (!PluginState.getCache()) {
+    return false;
+  }
+
+  if ((context.event.type === 'recurring' || context.event.type === 'rrule') && context.start) {
+    const instanceDate = getContextInstanceDate(context);
+    await PluginState.getCache().deleteEvent(context.eventId, { instanceDate });
+  } else {
+    await PluginState.getCache().deleteEvent(context.eventId);
+  }
+  return true;
+}
+
+export function canDeleteEventApi(eventApi: EventApi): boolean {
+  if (eventApi.extendedProps?.isShadow || eventApi.extendedProps?.isAgentGhost) {
+    return false;
+  }
+  const cache = PluginState.getCache();
+  if (!cache) {
+    return false;
+  }
+  const eventDetails = cache.store.getEventDetails(eventApi.id);
+  if (!eventDetails) {
+    return false;
+  }
+  if (!cache.isEventEditable(eventApi.id)) {
+    return false;
+  }
+  const capabilities = PluginState.getProviderRegistry().getCapabilities(eventDetails.calendarId);
+  return Boolean(capabilities?.canDelete);
+}
+
+export async function deleteEventApi(
+  plugin: FullCalendarPlugin,
+  eventApi: EventApi
+): Promise<boolean> {
+  if (!canDeleteEventApi(eventApi)) {
+    return false;
+  }
+  const cache = PluginState.getCache();
+  const eventDetails = cache?.store.getEventDetails(eventApi.id);
+  if (!eventDetails) {
+    return false;
+  }
+  const { event, calendarId, location } = eventDetails;
+  const context: ProviderEventContext = {
+    eventId: eventApi.id,
+    event,
+    calendarId,
+    location,
+    display: eventApi.display,
+    title: eventApi.title,
+    start: eventApi.start,
+    startStr: eventApi.startStr,
+    plugin
+  };
+  return deleteEventFromContext(context);
+}
+
 function buildDeleteActions(
   _plugin: FullCalendarPlugin,
   context: ProviderEventContext
@@ -317,19 +377,7 @@ function buildDeleteActions(
       title: t('ui.view.contextMenu.delete'),
       icon: 'trash-2',
       run: async () => {
-        if (!PluginState.getCache()) {
-          return;
-        }
-
-        if (
-          (context.event.type === 'recurring' || context.event.type === 'rrule') &&
-          context.start
-        ) {
-          const instanceDate = getContextInstanceDate(context);
-          await PluginState.getCache().deleteEvent(context.eventId, { instanceDate });
-        } else {
-          await PluginState.getCache().deleteEvent(context.eventId);
-        }
+        await deleteEventFromContext(context);
       }
     }
   ];

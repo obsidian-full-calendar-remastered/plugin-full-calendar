@@ -22,6 +22,9 @@ Corresponds to
 
 ### New Features
 
+-   **[Keyboard-First Shortcuts, Remappable Keymap & Key Mapping Hints](user/features/keyboard-shortcuts.md)**
+    _Added a view-scoped, single-source-of-truth keyboard accessibility layer covering navigation, view switching, zoom, workspace/search/analysis/cockpit panels, and focused event actions (open, context menu, confirmed delete, move, and resize). Includes dynamic CSS `::after` key mapping hints with tooltips and `Alt`-peek, a searchable `?` cheat sheet and conflict-safe remapper modal (supporting 2-key sequences, `e.code` non-US layout fallback, and AltGr safety), an input/overlay safety guard, Obsidian command palette mirroring, and settings under **General → Keyboard shortcuts** persisted without re-rendering the calendar._
+
 -   **[Managed AI Calendar Agent & Real-Time Dual-Panel Streaming](user/features/agent.md)** ([#449](https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar/pull/449))
     _Introduced an optional 1-click Managed AI mode alongside the 100% free BYOK No-Paywall Pledge. Start immediately with a signup-free 1,000,000-credit lifetime trial (or optional Pro $7/mo and Power $11/mo Paddle plans) backed by a stateless, GDPR-compliant, Zero Data Retention (ZDR) EU Cloudflare gateway with Web Crypto ECDSA P-256 request signing. Added live SSE streaming, collapsible step traces, a docked `AgentLiveActivityBar`, follow-up chips, bulk approve/reject controls, 2-card onboarding, and real-time synchronization across the Left Cockpit HUD, Right Sidebar Leaf, and Command Modal._
 

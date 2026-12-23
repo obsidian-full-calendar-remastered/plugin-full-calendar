@@ -41,7 +41,8 @@
       "weatherGuide": "Weather guide",
       "statusBarGuide": "Status bar guide",
       "livePreviewGuide": "Live Preview guide",
-      "breakTimerGuide": "Break timer guide"
+      "breakTimerGuide": "Break timer guide",
+      "keyboardShortcutsGuide": "Keyboard shortcuts guide"
     }
   },
   "chrono": {
@@ -2735,6 +2736,96 @@
       "journalsRequestFailed": "Journals: the Journals plugin reported an error for \"{{journal}}\": {{detail}}",
       "noSourceAvailable": "Date links: no note source is available. Enable Obsidian's Daily Notes core plugin (or Periodic Notes), or choose a journal under Full Calendar → General → Date links open.",
       "journalCreateCancelled": "Journals: creating the entry in \"{{journal}}\" was cancelled."
+    }
+  },
+  "keyboard": {
+    "actions": {
+      "nav": {
+        "prev": "Previous period",
+        "next": "Next period",
+        "prevJump": "Jump backward",
+        "nextJump": "Jump forward",
+        "today": "Go to today",
+        "goto": "Go to date menu"
+      },
+      "view": {
+        "day": "Day view",
+        "week": "Week view",
+        "month": "Month view",
+        "list": "List view",
+        "menu": "Open views menu",
+        "timeline": "Open timeline menu",
+        "zoomIn": "Zoom in time slots",
+        "zoomOut": "Zoom out time slots"
+      },
+      "panel": {
+        "workspace": "Switch workspace",
+        "search": "Search events",
+        "analysis": "Open ChronoAnalyser",
+        "cockpit": "Toggle cockpit sidebar",
+        "section1": "Toggle cockpit section 1",
+        "section2": "Toggle cockpit section 2",
+        "section3": "Toggle cockpit section 3",
+        "section4": "Toggle cockpit section 4",
+        "agent": "Focus calendar agent input",
+        "refresh": "Refresh cockpit"
+      },
+      "event": {
+        "new": "New event",
+        "quickAdd": "Quick add (NLP)",
+        "focusFirst": "Focus first visible event",
+        "open": "Open focused event",
+        "contextMenu": "Open focused event menu",
+        "delete": "Delete focused event",
+        "moveEarlier": "Move focused event earlier",
+        "moveLater": "Move focused event later",
+        "movePrevDay": "Move focused event to previous day",
+        "moveNextDay": "Move focused event to next day",
+        "shorten": "Shorten focused event",
+        "lengthen": "Lengthen focused event"
+      },
+      "help": {
+        "shortcuts": "Open keyboard shortcuts",
+        "toggleHints": "Toggle key mapping hints"
+      }
+    },
+    "deleteConfirm": {
+      "title": "Delete event",
+      "body": "Delete \"{{title}}\"?",
+      "bodyRecurring": "Delete this occurrence of \"{{title}}\"?"
+    },
+    "modal": {
+      "title": "Keyboard shortcuts",
+      "searchPlaceholder": "Filter shortcuts by action or key…",
+      "noMatches": "No shortcuts match your filter.",
+      "edit": "Edit",
+      "pressKeys": "Press key(s)…",
+      "replacesAllHint": "Recording replaces all keys for this action.",
+      "unbound": "Unbound",
+      "resetOne": "Reset to default",
+      "resetAll": "Reset all",
+      "resetAllTitle": "Reset all shortcuts?",
+      "resetAllBody": "This removes every custom key mapping and restores the default shortcuts.",
+      "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
+      "replace": "Replace",
+      "openObsidianHotkeys": "Global hotkeys in Obsidian",
+      "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints."
+    },
+    "settings": {
+      "heading": "Keyboard shortcuts",
+      "enabled": {
+        "label": "Enable calendar keyboard shortcuts",
+        "description": "Use single keys, Shift/Alt combinations, and two-key sequences when the calendar view is focused."
+      },
+      "showHints": {
+        "label": "Show key mapping hints",
+        "description": "Display dynamic key badges next to supported buttons. When off, hold Alt briefly to peek."
+      },
+      "customize": {
+        "label": "Customize key mappings",
+        "description": "View all shortcuts, remap keys, resolve conflicts, or reset to defaults.",
+        "button": "Customize shortcuts…"
+      }
     }
   }
 }

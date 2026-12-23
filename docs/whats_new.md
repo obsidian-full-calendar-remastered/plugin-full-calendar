@@ -3,6 +3,20 @@
 This page highlights the latest **major features and improvements** to help you get the most out of the plugin.  
 For a detailed version-by-version breakdown, see the [Changelog](changelog.md).
 
+## ⌨️ Keyboard-First Navigation & Key Mapping Hints
+
+Drive nearly every calendar control, view switch, cockpit panel, and event action directly from the keyboard — without memorizing bindings or cluttering the UI.
+
+- **Single-Key, Modifier & Sequence Shortcuts:** Use Google Calendar–style defaults (`t` today, `d`/`w`/`m`/`a` views, `/` search, `Shift+W` workspace, `[` cockpit, `i` Calendar Agent, `Alt+arrows` to move events, `Delete` to confirm delete) or remap anything to single chords or 2-key sequences.
+- **Dynamic On-Screen Key Hints & Alt-Peek:** Compact CSS badges appear next to supported buttons and update immediately when you remap. Hide them with `Shift+H` or the setting toggle — and hold `Alt` briefly anytime to peek.
+- **Searchable Remapper (`?`):** Press `?` in the calendar view to filter actions, record new shortcuts with conflict detection (including sequence prefixes), reset one or all, or jump straight to Obsidian's global Hotkeys.
+- **Typing-Safe & Layout-Aware:** Never fires inside inputs, editors, modals, menus, date pickers, or IME composition. Uses physical `e.code` fallback for non-US layouts (e.g. Czech number row) and safely ignores Windows `AltGr`.
+- **Command Palette Mirroring:** Actions are exposed as Obsidian commands so you can bind global `Mod+…` hotkeys in **Settings → Hotkeys**.
+
+➡️ Learn more about **[Keyboard Shortcuts](user/features/keyboard-shortcuts.md)**.
+
+---
+
 ## 🤖 Calendar Agent (Managed AI & BYOK)
 
 Chat with your schedule, analyze your time, and review AI-proposed edits directly on your calendar grid. The agent never reads your vault notes, and every calendar change requires your approval.

@@ -39,6 +39,7 @@ These settings allow you to focus on your active hours and clean up the UI:
 ## Interaction & UI
 
 *   **Click to Create Event (Month View)**: If enabled, clicking an empty date cell in month view immediately opens the [event creation modal](../events/manage.md).
+*   **Keyboard shortcuts** (under **General**): Enable or disable view-scoped calendar shortcuts, toggle dynamic on-screen key mapping hints (with `Alt`-peek when off), and open the searchable remapper modal. See [Keyboard Shortcuts](../features/keyboard-shortcuts.md).
 *   **Open daily note on date click**: Make calendar date labels act as daily-note links. See [Daily Note Calendar](../calendars/dailynote.md#navigation-to-daily-notes).
 *   **Confirm before creating a daily note**: When a date link points to a note that does not exist yet, ask for confirmation before creating it. Disable to create missing daily notes silently. Available only while **Open daily note on date click** is enabled.
 *   **Milestones and Progress**: Open the milestones page from Appearance to review read-only progress cards and unlock status. See [Milestones and Progress](../features/milestones.md).

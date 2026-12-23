@@ -40,6 +40,7 @@ export class ViewSettingsHandler {
   private computeSettingsFingerprint(settings: FullCalendarSettings): string {
     const {
       sidebarConfig: _sidebarConfig,
+      keyboard: _keyboard,
       taskBacklogLastProviderId: _taskBacklogLastProviderId,
       caldavTaskInboxLastCalendarId: _caldavTaskInboxLastCalendarId,
       ...calendarRelevant

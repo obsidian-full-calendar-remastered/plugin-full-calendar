@@ -287,7 +287,8 @@
     "failedToSnooze": "Failed to snooze event.",
     "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
     "taskReturnedToBacklog": "Task returned to backlog",
-    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}"
+    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
+    "openDailyNoteFailed": "Could not open the daily note. Check the console for details."
   },
   "eventCache": {
     "calendarNotFound": "Нельзя добавить событие: календарь с ID {{calendarId}} не найден.",

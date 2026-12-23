@@ -157,6 +157,11 @@ jest.mock('obsidian', () => {
       return this;
     }
 
+    setDisabled(disabled: boolean) {
+      this.settingEl.classList.toggle('is-disabled', disabled);
+      return this;
+    }
+
     setClass(cls: string) {
       this.settingEl.classList.add(cls);
       return this;

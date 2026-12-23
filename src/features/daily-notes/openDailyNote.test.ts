@@ -14,7 +14,7 @@ jest.mock('obsidian', () => {
   const obsidianMock: typeof import('obsidian') = jest.requireActual('../../../__mocks__/obsidian');
   return {
     ...obsidianMock,
-    moment: (date: Date) => ({ toDate: () => date })
+    moment: (day: string) => ({ format: () => day })
   };
 });
 
@@ -51,7 +51,7 @@ describe('openDailyNoteForDate', () => {
     file.name = '2026-03-21.md';
     getDailyNoteMock.mockReturnValue(file);
 
-    await openDailyNoteForDate(app as never, new Date(2026, 2, 21));
+    await openDailyNoteForDate(app as never, '2026-03-21', []);
 
     expect(createDailyNoteMock).not.toHaveBeenCalled();
     expect(openFile).toHaveBeenCalledWith(file);
@@ -63,7 +63,7 @@ describe('openDailyNoteForDate', () => {
     getDailyNoteMock.mockImplementation(() => null!);
     createDailyNoteMock.mockResolvedValue(file);
 
-    await openDailyNoteForDate(app as never, new Date(2026, 2, 21));
+    await openDailyNoteForDate(app as never, '2026-03-21', []);
 
     expect(createDailyNoteMock).toHaveBeenCalled();
     expect(openFile).toHaveBeenCalledWith(file);
@@ -72,7 +72,7 @@ describe('openDailyNoteForDate', () => {
   it('does nothing when Daily Notes is unavailable', async () => {
     hasDailyNotes.mockReturnValue(false);
 
-    await openDailyNoteForDate(app as never, new Date(2026, 2, 21));
+    await openDailyNoteForDate(app as never, '2026-03-21', []);
 
     expect(getDailyNoteMock).not.toHaveBeenCalled();
     expect(openFile).not.toHaveBeenCalled();
@@ -86,25 +86,25 @@ describe('getDailyNoteForDate', () => {
     getAllDailyNotesMock.mockReturnValue({});
   });
 
-  it('returns an existing note without creating one', () => {
+  it('returns an existing note without creating one', async () => {
     const file = new TFile();
     getDailyNoteMock.mockReturnValue(file);
 
-    expect(getDailyNoteForDate(new Date(2026, 2, 21))).toBe(file);
+    await expect(getDailyNoteForDate({} as never, '2026-03-21', [])).resolves.toBe(file);
     expect(createDailyNoteMock).not.toHaveBeenCalled();
   });
 
-  it('returns null when the note does not exist', () => {
+  it('returns null when the note does not exist', async () => {
     getDailyNoteMock.mockImplementation(() => null!);
 
-    expect(getDailyNoteForDate(new Date(2026, 2, 21))).toBeNull();
+    await expect(getDailyNoteForDate({} as never, '2026-03-21', [])).resolves.toBeNull();
     expect(createDailyNoteMock).not.toHaveBeenCalled();
   });
 
-  it('returns null when Daily Notes is unavailable', () => {
+  it('returns null when Daily Notes is unavailable', async () => {
     hasDailyNotes.mockReturnValue(false);
 
-    expect(getDailyNoteForDate(new Date(2026, 2, 21))).toBeNull();
+    await expect(getDailyNoteForDate({} as never, '2026-03-21', [])).resolves.toBeNull();
     expect(getAllDailyNotesMock).not.toHaveBeenCalled();
   });
 });

@@ -221,6 +221,7 @@
   "notices": {
     "settingsUpdated": "Full Calendar has updated your calendar settings to a new format.",
     "cacheReset": "Full Calendar has been reset.",
+    "openDailyNoteFailed": "Could not open the daily note. Check the console for details.",
     "chronoAnalyserMobileDisabled": "The ChronoAnalyser feature is only available on the desktop version of Obsidian.",
     "chronoAnalyserInitializing": "ChronoAnalyser: Initializing event cache...",
     "chronoAnalyserChartLoadFailed": "Failed to load charting library. Please check your internet connection.",

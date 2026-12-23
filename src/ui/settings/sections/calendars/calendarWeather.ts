@@ -6,6 +6,7 @@
  * @license See LICENSE.md
  */
 
+import type { Calendar } from '@fullcalendar/core';
 import { activeDocument, type App } from 'obsidian';
 import { t } from '../../../../features/i18n/i18n';
 import { PluginState } from '../../../../core/PluginState';
@@ -20,6 +21,8 @@ import {
   getDailyNoteForDate,
   openDailyNoteForDate
 } from '../../../../features/daily-notes/openDailyNote';
+import { ConfirmModal } from '../../../modals/ConfirmModal';
+import { showNotice } from '../../../../utils/showNotice';
 import type { ExtraRenderProps } from './calendar';
 
 export const formatDateLocal = (date: Date): string => {
@@ -29,9 +32,49 @@ export const formatDateLocal = (date: Date): string => {
   return `${year}-${month}-${day}`;
 };
 
+/**
+ * The `YYYY-MM-DD` day an instant falls on in the calendar's display timezone. `formatIso` only
+ * drops the time at midnight, and FullCalendar shifts header dates by an hour for DST gaps.
+ */
+export const formatCalendarDay = (cal: Calendar, date: Date): string =>
+  cal.formatIso(date, true).slice(0, 10);
+
+const confirmDailyNoteCreation = (app: App, fileName: string): Promise<boolean> =>
+  new Promise(resolve => {
+    new ConfirmModal(app, {
+      title: t('modals.newDailyNote.title'),
+      body: t('modals.newDailyNote.message', { fileName }),
+      confirmText: t('modals.newDailyNote.createButton'),
+      cancelText: t('modals.newDailyNote.cancelButton'),
+      tone: 'plain',
+      cancelFirst: true,
+      onConfirm: () => resolve(true),
+      onCancel: () => resolve(false)
+    }).open();
+  });
+
+/** Open the daily note of a `YYYY-MM-DD` day, asking before creating it when configured to. */
+export const openDailyNoteFromCalendar = async (day: string): Promise<void> => {
+  const { app } = PluginState.getPlugin();
+  try {
+    await openDailyNoteForDate(app, day, PluginState.getSettings().calendarSources, {
+      confirm: PluginState.getSettings().confirmBeforeCreatingDailyNote
+        ? fileName => confirmDailyNoteCreation(app, fileName)
+        : undefined
+    });
+  } catch (error) {
+    console.error('Full Calendar: failed to open daily note', error);
+    showNotice(t('notices.openDailyNoteFailed'));
+  }
+};
+
+/**
+ * Add the hover preview to a date label. Clicks belong to FullCalendar's `navLinks`, except on
+ * labels it does not turn into links (the header of a single-day view).
+ */
 export const bindDailyNoteLink = (
   el: HTMLElement,
-  date: Date,
+  getDay: () => string,
   selector: string,
   containerEl: HTMLElement
 ): void => {
@@ -45,53 +88,59 @@ export const bindDailyNoteLink = (
 
   dateLabel.dataset.ofcDailyNoteBound = 'true';
   dateLabel.addClass('ofc-daily-note-link');
-
-  // FullCalendar starts day selection on mousedown, before a click. Stopping primary
-  // mousedown keeps the date label from also opening the month-view create-event modal;
-  // pointerdown and touchstart still bubble so focus and swipe navigation keep working.
-  // Touch selections starting on a date label are ignored in calendar.ts `select`.
-  dateLabel.addEventListener('mousedown', event => {
-    if (event.button === 0) {
-      event.stopPropagation();
+  dateLabel.addEventListener('click', () => {
+    if (!dateLabel.hasAttribute('data-navlink')) {
+      void openDailyNoteFromCalendar(getDay());
     }
   });
 
-  dateLabel.addEventListener('click', event => {
-    event.preventDefault();
-    event.stopPropagation();
-    void openDailyNoteForDate(PluginState.getPlugin().app, date, {
-      confirmBeforeCreate: PluginState.getSettings().confirmBeforeCreatingDailyNote
-    });
+  let isHovered = false;
+  dateLabel.addEventListener('mouseleave', () => {
+    isHovered = false;
   });
   dateLabel.addEventListener('mouseover', event => {
-    const file = getDailyNoteForDate(date);
-    if (!file) {
-      return;
-    }
-
-    try {
-      PluginState.getPlugin().app.workspace.trigger('hover-link', {
-        event,
-        source: PLUGIN_SLUG,
-        hoverParent: containerEl,
-        targetEl: dateLabel,
-        linktext: file.path,
-        sourcePath: file.path
-      });
-    } catch {
-      // Page Preview is optional; a preview failure must not affect date navigation.
-    }
+    isHovered = true;
+    void (async () => {
+      try {
+        const { app } = PluginState.getPlugin();
+        const file = await getDailyNoteForDate(
+          app,
+          getDay(),
+          PluginState.getSettings().calendarSources
+        );
+        // The lookup can be asynchronous; do not pop up after the pointer has left.
+        if (!file || !isHovered) {
+          return;
+        }
+        app.workspace.trigger('hover-link', {
+          event,
+          source: PLUGIN_SLUG,
+          hoverParent: containerEl,
+          targetEl: dateLabel,
+          linktext: file.path,
+          sourcePath: file.path
+        });
+      } catch {
+        // Page Preview is optional; a preview failure must not affect date navigation.
+      }
+    })();
   });
 };
 
 export function createWeatherDecorator(
   containerEl: HTMLElement,
-  settings?: ExtraRenderProps
+  settings: ExtraRenderProps | undefined,
+  getCalendar: () => Calendar | null
 ): {
   handleDayHeaderDidMount: (arg: { date: Date; el: HTMLElement; view: { type: string } }) => void;
   handleDayCellDidMount: (arg: { date: Date; el: HTMLElement }) => void;
   handleViewChangeAndFetchWeather: (view: { activeStart: Date; activeEnd: Date }) => Promise<void>;
 } {
+  const getDay = (date: Date): string => {
+    const cal = getCalendar();
+    return cal ? formatCalendarDay(cal, date) : formatDateLocal(date);
+  };
+
   let pendingHeaders: { dateStr: string; el: HTMLElement }[] = [];
   let pendingCells: { dateStr: string; el: HTMLElement }[] = [];
   let activeForecast: Record<string, WeatherInfo> | null = null;
@@ -267,10 +316,10 @@ export function createWeatherDecorator(
     view: { type: string };
   }) => {
     if (arg.view.type.startsWith('timeGrid')) {
-      bindDailyNoteLink(arg.el, arg.date, '.fc-col-header-cell-cushion', containerEl);
+      bindDailyNoteLink(arg.el, () => getDay(arg.date), '.fc-col-header-cell-cushion', containerEl);
     } else if (arg.view.type.startsWith('list')) {
-      bindDailyNoteLink(arg.el, arg.date, '.fc-list-day-text', containerEl);
-      bindDailyNoteLink(arg.el, arg.date, '.fc-list-day-side-text', containerEl);
+      bindDailyNoteLink(arg.el, () => getDay(arg.date), '.fc-list-day-text', containerEl);
+      bindDailyNoteLink(arg.el, () => getDay(arg.date), '.fc-list-day-side-text', containerEl);
     }
     const pluginSettings = PluginState.getSettings();
     if (settings?.weatherHide || pluginSettings.weatherHide) {
@@ -293,7 +342,7 @@ export function createWeatherDecorator(
   };
 
   const handleDayCellDidMount = (arg: { date: Date; el: HTMLElement }) => {
-    bindDailyNoteLink(arg.el, arg.date, '.fc-daygrid-day-number', containerEl);
+    bindDailyNoteLink(arg.el, () => getDay(arg.date), '.fc-daygrid-day-number', containerEl);
     const pluginSettings = PluginState.getSettings();
     if (
       settings?.weatherHide ||

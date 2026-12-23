@@ -24,7 +24,8 @@ export const RESOLVED_CALENDAR_KEYS = [
   'headerToolbar',
   'footerToolbar',
   'height',
-  'weatherHide'
+  'weatherHide',
+  'openDailyNoteOnDateClick'
 ] as const;
 
 /**

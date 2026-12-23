@@ -137,11 +137,12 @@ export function renderGeneralSettings(
       toggle.setValue(PluginState.getSettings().openDailyNoteOnDateClick);
       toggle.onChange(async val => {
         PluginState.getSettings().openDailyNoteOnDateClick = val;
+        syncConfirmSetting();
         await PluginState.saveSettings();
       });
     });
 
-  new Setting(coreCard.itemsEl)
+  const confirmSetting = new Setting(coreCard.itemsEl)
     .setName(t('settings.general.confirmBeforeCreatingDailyNote.label'))
     .setDesc(
       createDescWithDocs(t('settings.general.confirmBeforeCreatingDailyNote.description'), [
@@ -158,6 +159,11 @@ export function renderGeneralSettings(
         await PluginState.saveSettings();
       });
     });
+  // The confirmation only applies to date links, so it follows their toggle.
+  const syncConfirmSetting = (): void => {
+    confirmSetting.setDisabled(!PluginState.getSettings().openDailyNoteOnDateClick);
+  };
+  syncConfirmSetting();
 
   // Card 2: Time & regional format (unified locale card)
   const regionalCard = createSettingsCard(containerEl, {

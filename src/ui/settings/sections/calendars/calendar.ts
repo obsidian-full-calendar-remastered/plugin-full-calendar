@@ -59,7 +59,11 @@ import {
   setupCalendarNavigationGestures
 } from './calendarInteractions';
 import { attachListEventLocation } from './calendarEventLocation';
-import { createWeatherDecorator } from './calendarWeather';
+import {
+  createWeatherDecorator,
+  formatCalendarDay,
+  openDailyNoteFromCalendar
+} from './calendarWeather';
 import {
   getNowInTimezone,
   resolveDateAnchor
@@ -115,6 +119,7 @@ export interface ExtraRenderProps extends ViewSpanSettings {
   footerToolbar?: false | object;
   height?: 'auto' | number | 'parent';
   weatherHide?: boolean;
+  openDailyNoteOnDateClick?: boolean;
   defaultDate?: string;
 }
 
@@ -247,7 +252,7 @@ export async function renderCalendar(
   let blankViewTimer: number | null = null;
   let dateNavigation: ReturnType<typeof createDateNavigation> | null = null;
 
-  const weatherDecorator = createWeatherDecorator(containerEl, settings);
+  const weatherDecorator = createWeatherDecorator(containerEl, settings, () => cal);
   const mobileAgendaManager = createMobileAgendaManager(containerEl, settings);
   const highlightManager = createEventHighlightManager(
     containerEl,
@@ -566,19 +571,20 @@ export async function renderCalendar(
     eventOrder: settings?.eventOrder ?? DEFAULT_FC_EVENT_ORDER,
     eventClick: wrappedEventClick,
 
+    // FullCalendar never starts a selection or a dateClick from its own date links.
+    navLinks: !!settings?.openDailyNoteOnDateClick,
+    navLinkDayClick: date => {
+      if (cal) {
+        void openDailyNoteFromCalendar(formatCalendarDay(cal, date));
+      }
+    },
+
     selectable: select && true,
     selectMirror: select && true,
     select:
       select &&
       ((info): void => {
         gestures.cancelSwipeGesture();
-        const startedOnDailyNoteLink =
-          info.jsEvent?.target instanceof Element &&
-          info.jsEvent.target.closest('.ofc-daily-note-link') !== null;
-        if (startedOnDailyNoteLink) {
-          info.view.calendar.unselect();
-          return;
-        }
         const isSingleDaySelection =
           info.allDay && Math.abs(info.end.getTime() - info.start.getTime()) <= 25 * 60 * 60 * 1000;
         if (

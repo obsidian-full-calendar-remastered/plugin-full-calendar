@@ -6,36 +6,38 @@ resolution from note creation so pointer movement cannot mutate the vault.
 
 ## Data flow
 
-1. FullCalendar calls `dayHeaderDidMount` for time-grid and list headers and
-   `dayCellDidMount` for month-grid cells.
-2. `renderCalendar` selects only date-label elements: `.fc-col-header-cell-cushion` for
-   time-grid headers, `.fc-daygrid-day-number` for month cells, and `.fc-list-day-text` /
-   `.fc-list-day-side-text` for list headings. It marks the element as bound so repeated
-   renders cannot attach duplicate listeners.
-3. Primary-button `mousedown` on the date label stops propagation, because FullCalendar
-   starts day selection on that event, before any `click` fires. `pointerdown` and
-   `touchstart` still bubble so the calendar shell keeps its focus handler and swipe
-   navigation keeps receiving touches. The `select` callback also ignores selections whose
-   original event started inside `.ofc-daily-note-link`, which covers touch selection. The
-   left click stops propagation and calls `openDailyNoteForDate`.
-4. `openDailyNoteForDate` resolves the note through `obsidian-daily-notes-interface`. An
-   existing file opens in the current workspace leaf. When no file exists and
-   `confirmBeforeCreatingDailyNote` is enabled, the shared `ConfirmModal` (`plain` variant,
-   cancel first) shows the expected file name and asks whether to create it; only the
-   **Create** action calls `createDailyNote`, then opens the resulting `TFile`. With the
-   setting disabled, creation happens directly.
-5. A mouseover calls `getDailyNoteForDate`, which only searches the daily-note index. When a
-   file exists, the calendar emits Obsidian's `hover-link` workspace event with the date
-   element as `targetEl` and the calendar container as `hoverParent`.
+1. `renderCalendar` passes `openDailyNoteOnDateClick` to FullCalendar as `navLinks`. FullCalendar
+   renders its date labels as `a[data-navlink]`, makes them keyboard accessible, and never starts
+   a selection or `dateClick` from them, for mouse or touch.
+2. `navLinkDayClick` converts the date with `formatCalendarDay`, which reads the day in the
+   calendar's display timezone, and calls `openDailyNoteFromCalendar`.
+3. `openDailyNoteFromCalendar` owns the UI: it passes a `confirm` callback backed by
+   `ConfirmModal` when `confirmBeforeCreatingDailyNote` is enabled, and shows a notice when
+   opening or creating the note fails.
+4. `openDailyNoteForDate` has no UI code. It resolves notes through the same
+   `DailyNoteSourceAdapter` implementations as the calendar providers: Journals when exactly one
+   journal is configured and there is no Daily Note calendar, Daily Notes otherwise. An existing
+   note opens in the current workspace leaf. For a missing note it awaits `confirm(fileName)`, if
+   given, then awaits the adapter's creation and opens the resulting `TFile`.
+5. `bindDailyNoteLink` adds the hover preview to the date labels, from `dayHeaderDidMount` and
+   `dayCellDidMount`. FullCalendar does not link the header of a single-day view, so this helper
+   also handles the click there.
+6. A mouseover awaits `getDailyNoteForDate`, which only looks up existing notes. When a file
+   exists and the pointer is still over the label, the calendar emits Obsidian's `hover-link`
+   workspace event with the date element as `targetEl` and the calendar container as
+   `hoverParent`.
 
 ## Behavioral invariants
 
-- Hover resolution must never call `createDailyNote`.
-- Creation must be delegated to `obsidian-daily-notes-interface`; constructing paths in the
+- Hover resolution must never create a note.
+- Creation must be delegated to the adapter (`obsidian-daily-notes-interface` or Journals); constructing paths in the
   calendar would bypass folder, format, template, and Periodic Notes compatibility.
-- The dialog's file name comes from `getDailyNoteSettings().format`, so it names the same
-  file that `createDailyNote` writes.
+- For Daily Notes, the dialog's file name comes from `getDailyNoteSettings().format`, so it names
+  the file that `createDailyNote` writes. Journals does not expose the name of a missing note,
+  so the dialog names the day.
 - A missing or unloaded Daily Notes integration is a no-op, not an event-creation fallback.
+- Days cross module boundaries as `YYYY-MM-DD` strings. Reading a FullCalendar `Date` with
+  `moment(date)` would use the system timezone and could open a neighboring day.
 - Only date-label elements are bound. Month cell bodies remain available to create events
   (or switch to Day view when `clickToCreateEventFromMonthView` is off), and right-button
   presses remain available to date navigation.
@@ -50,10 +52,10 @@ resolution from note creation so pointer movement cannot mutate the vault.
 
 `openDailyNote.test.ts` verifies existing-note opening, missing-note creation, unavailable
 plugin handling, and the non-creating resolver used by hover.
-`openDailyNote.confirm.test.ts` covers the confirmation dialog: create, dismiss, disabled
-confirmation, and existing-note bypass. `calendarWeather.dailyNoteLink.test.ts` verifies that
-primary `mousedown` and click on the label do not bubble to the day cell, `pointerdown` and
-`touchstart` still bubble for focus and swipe navigation, right clicks and cell-body clicks
-still reach FullCalendar, and the current confirmation preference is forwarded.
+`openDailyNote.journals.test.ts` covers the choice between Journals and Daily Notes.
+`openDailyNote.confirm.test.ts` covers the confirmation callback and failure propagation.
+`calendarWeather.dailyNoteLink.test.ts` runs the real FullCalendar: pressing a day number by
+mouse or touch opens only the note, pressing the cell body still selects the day, and display
+timezones resolve to the visible day.
 Settings migration tests verify the `openDailyNoteOnDateClick` and
 `confirmBeforeCreatingDailyNote` defaults and explicit preferences.

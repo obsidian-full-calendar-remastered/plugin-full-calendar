@@ -91,7 +91,7 @@ existing click and selection workflows.
   configured folder, date format, and template, then opens the new file; **Never mind**
   closes the dialog without creating anything. Turn off **Confirm before creating a daily
   note** in **Settings → General** to create missing notes without asking.
-- The date is resolved in local calendar time, so the label you click is the date that opens.
+- The date is resolved in the calendar's display timezone, so the label you click is the date that opens.
 - Clicking the date label never opens the Month-view event creation modal or switches to Day
   view (when **Click to Create Event (Month View)** is off); clicking the rest of the day
   cell keeps those behaviors.
@@ -99,7 +99,8 @@ existing click and selection workflows.
 This navigation uses Obsidian's **Daily Notes** core plugin or the supported **Periodic
 Notes** plugin. Enable and configure one of those prerequisites first. A Daily Note calendar
 source is not required merely to navigate from a date, although it is required if you want
-Full Calendar events stored inside the notes.
+Full Calendar events stored inside the notes. If your only date-note source is a single
+Journals journal, date labels open [its entries](journals.md#date-links) instead.
 
 ### Hover preview
 

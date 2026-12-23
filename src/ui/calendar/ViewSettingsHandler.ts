@@ -105,6 +105,7 @@ export class ViewSettingsHandler {
 
         const seq = ++this.updateSeq;
         const prevCategorization = Boolean(renderConfig.enableAdvancedCategorization);
+        const prevDateLinks = Boolean(renderConfig.openDailyNoteOnDateClick);
         viewEnhancer.updateSettings(updatedSettings);
 
         if (hasBasisQuery) {
@@ -129,6 +130,7 @@ export class ViewSettingsHandler {
         if (
           !updatedSettings.calendarSources.some(s => s.type !== 'FOR_TEST_ONLY') ||
           (!prevCategorization && Boolean(resolvedProps.enableAdvancedCategorization)) ||
+          prevDateLinks !== Boolean(resolvedProps.openDailyNoteOnDateClick) ||
           nextWorkspaceId !== this.mountedWorkspaceId ||
           nextWorkspaceName !== this.mountedWorkspaceName ||
           nextInitialView !== this.mountedInitialView ||

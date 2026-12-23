@@ -66,3 +66,10 @@ The two source types may coexist. Journals calendars do not count against the on
 - Recurring events and multi-day single events are not supported by date-note calendars; use a [Full Note calendar](local.md) for those events.
 
 [Daily Note Calendar](dailynote.md) · [Working with Events](../events/index.md) · [Troubleshooting](../guides/troubleshooting.md)
+
+## Date links
+
+With **Settings → General → Open daily note on date click** enabled, date labels open the entry of
+your journal when exactly one journal is connected and there is no
+[Daily Note calendar](dailynote.md). Otherwise they open the Obsidian daily note, because a date
+label alone cannot tell which journal you mean.

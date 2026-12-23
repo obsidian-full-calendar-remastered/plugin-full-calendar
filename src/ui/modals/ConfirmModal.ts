@@ -2,18 +2,14 @@
  * @file ConfirmModal.ts
  * @brief A modal dialog for confirming user actions within the Full Calendar plugin.
  *
- * @description
- * This modal displays a customizable title and body text, and provides two buttons:
- * - "Yes, open parent": Confirms the action and triggers the provided callback.
- * - "Cancel": Closes the modal without taking further action.
- *
- * @remarks
- * This modal is styled with the `full-calendar-confirm-modal` CSS class.
- *
  * @example
  * ```typescript
- * new ConfirmModal(app, "Confirm Action", "Are you sure you want to proceed?", () => {
- *   // Handle confirmation logic here
+ * new ConfirmModal(app, {
+ *   title: 'Confirm Action',
+ *   body: 'Are you sure you want to proceed?',
+ *   onConfirm: () => {
+ *     // Handle confirmation logic here
+ *   }
  * }).open();
  * ```
  *
@@ -23,59 +19,74 @@
 import { App, ButtonComponent, Modal, Setting } from 'obsidian';
 
 export interface ConfirmModalOptions {
-  /** `warning` applies the red confirmation style; `plain` keeps the native modal look. */
-  variant?: 'warning' | 'plain';
+  title: string;
+  body: string;
+  confirmText?: string;
+  cancelText?: string;
+  /**
+   * `warning` (default) uses the plugin's warning styling, `destructive` also marks the confirm
+   * button as dangerous, and `plain` keeps the native modal look.
+   */
+  tone?: 'plain' | 'warning' | 'destructive';
   /** Render the cancel button before the confirm button. */
   cancelFirst?: boolean;
+  onConfirm: () => void;
+  /** Called when the modal closes in any way other than the confirm button. */
+  onCancel?: () => void;
 }
 
 export class ConfirmModal extends Modal {
+  private confirmed = false;
+
   constructor(
     app: App,
-    private titleText: string,
-    private bodyText: string,
-    private onConfirm: () => void,
-    private confirmButtonText = 'Yes, open parent',
-    private cancelButtonText = 'Cancel',
-    private isDestructive = false,
-    private options: ConfirmModalOptions = {}
+    private options: ConfirmModalOptions
   ) {
     super(app);
   }
 
   onOpen() {
-    const { variant = 'warning', cancelFirst = false } = this.options;
-    if (variant === 'warning') {
+    const {
+      title,
+      body,
+      confirmText = 'Yes, open parent',
+      cancelText = 'Cancel',
+      tone = 'warning',
+      cancelFirst = false
+    } = this.options;
+    if (tone !== 'plain') {
       this.modalEl.addClass('full-calendar-confirm-modal');
     }
     const { contentEl } = this;
-    contentEl.createEl('h2', { text: this.titleText });
-    contentEl.createEl('p', { text: this.bodyText });
+    contentEl.createEl('h2', { text: title });
+    contentEl.createEl('p', { text: body });
 
-    const setting = new Setting(contentEl);
     const addConfirm = (btn: ButtonComponent): void => {
-      btn.setButtonText(this.confirmButtonText);
-      if (this.isDestructive) {
+      btn.setButtonText(confirmText);
+      if (tone === 'destructive') {
         btn.buttonEl.addClass('mod-warning');
       } else {
         btn.setCta();
       }
       btn.onClick(() => {
+        this.confirmed = true;
         this.close();
-        this.onConfirm();
+        this.options.onConfirm();
       });
     };
     const addCancel = (btn: ButtonComponent): void => {
-      btn.setButtonText(this.cancelButtonText).onClick(() => this.close());
+      btn.setButtonText(cancelText).onClick(() => this.close());
     };
-    if (cancelFirst) {
-      setting.addButton(addCancel).addButton(addConfirm);
-    } else {
-      setting.addButton(addConfirm).addButton(addCancel);
+    const setting = new Setting(contentEl);
+    for (const addButton of cancelFirst ? [addCancel, addConfirm] : [addConfirm, addCancel]) {
+      setting.addButton(addButton);
     }
   }
 
   onClose() {
     this.contentEl.empty();
+    if (!this.confirmed) {
+      this.options.onCancel?.();
+    }
   }
 }

@@ -13,7 +13,7 @@ import {
 import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
-import { getEventInstanceDate } from '../../features/timezone/Timezone';
+import { getEventInstanceDate } from '../../core/time';
 import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 import { extractMeetingUrl } from '../../utils/meetingUrl';
 import { openExternalUrl } from '../../utils/openExternalUrl';
@@ -249,7 +249,7 @@ function getContextInstanceDate(context: ProviderEventContext): string | undefin
   return getEventInstanceDate(
     context.start,
     context.event.allDay,
-    context.event.timezone,
+    context.event.allDay ? undefined : context.event.timezone,
     context.startStr
   );
 }

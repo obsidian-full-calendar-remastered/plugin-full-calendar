@@ -288,8 +288,9 @@ function createLoadDebugProfiler() {
     const lines: string[] = [
       `[FullCalendar Load Debug & UI Freeze Diagnostic Report${report.isColdBoot ? ' (Cold Boot Startup)' : ''}]`
     ];
-    if (report.onloadDurationMs !== null)
+    if (report.onloadDurationMs !== null) {
       lines.push(`Plugin onload(): ${report.onloadDurationMs} ms`);
+    }
     if (report.timeToLayoutReadyMs !== null) {
       lines.push(`Time to layoutReady: ${report.timeToLayoutReadyMs} ms`);
     }

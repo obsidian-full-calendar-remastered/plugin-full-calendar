@@ -11,6 +11,7 @@ import {
   shiftEndDatePreservingSpan
 } from '../../../utils/eventTimeUtils';
 import { classifyTimezone } from '../../../utils/timezoneUtils';
+import { extractPrimaryRRuleLine } from '../../../core/time/ICalLineScanner';
 
 export interface OutlookEventLike {
   id?: string;
@@ -504,7 +505,8 @@ function buildOutlookRecurrenceFromRRule(
     throw new Error('Recurring RRULE Outlook event requires a non-empty rrule.');
   }
 
-  const parsed = rrulestr(event.rrule);
+  const cleanRule = extractPrimaryRRuleLine(event.rrule) ?? event.rrule;
+  const parsed = rrulestr(cleanRule);
   if (!('origOptions' in parsed)) {
     throw new Error('Outlook does not support multi-rule recurrence sets.');
   }

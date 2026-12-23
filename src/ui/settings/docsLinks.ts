@@ -32,21 +32,15 @@ export function toDocsUrl(path: string): string {
   return `${DOCS_ROOT}${rawPagePath}/${suffix}`;
 }
 
-function newDocumentFragment(): DocumentFragment {
-  return typeof createFragment === 'function'
-    ? createFragment()
-    : document.createDocumentFragment();
-}
-
 export function createDocsLinksFragment(
   links: DocsLink[],
   prefix = t('global.learnMore')
 ): DocumentFragment {
   if (links.length === 0) {
-    return newDocumentFragment();
+    return createFragment();
   }
 
-  const fragment = newDocumentFragment();
+  const fragment = createFragment();
   fragment.append(prefix, ' ');
 
   const linkItems: LinkItem[] = links.map(link => ({
@@ -59,7 +53,7 @@ export function createDocsLinksFragment(
 }
 
 export function createDescWithDocs(description: string, links: DocsLink[]): DocumentFragment {
-  const fragment = newDocumentFragment();
+  const fragment = createFragment();
   fragment.append(createMarkdownLinksFragment(description));
   if (links.length > 0) {
     fragment.append(' ');

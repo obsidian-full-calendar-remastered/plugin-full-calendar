@@ -188,6 +188,26 @@ export class SseChunkParser {
     if (typeof delta.content === 'string' && delta.content.length > 0) {
       this.content += delta.content;
       this.callbacks?.onChunk?.(delta.content);
+    } else if (Array.isArray(delta.content)) {
+      for (const part of delta.content as Record<string, unknown>[]) {
+        if (!part || typeof part !== 'object') continue;
+        if (part.type === 'text' && typeof part.text === 'string' && part.text.length > 0) {
+          this.content += part.text;
+          this.callbacks?.onChunk?.(part.text);
+        } else if (part.type === 'thinking' && Array.isArray(part.thinking)) {
+          for (const inner of part.thinking as Record<string, unknown>[]) {
+            if (
+              inner &&
+              typeof inner === 'object' &&
+              inner.type === 'text' &&
+              typeof inner.text === 'string' &&
+              inner.text.length > 0
+            ) {
+              this.callbacks?.onReasoningDelta?.(inner.text);
+            }
+          }
+        }
+      }
     }
 
     if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {

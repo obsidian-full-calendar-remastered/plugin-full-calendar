@@ -15,6 +15,12 @@ import { StoredEvent } from './EventStore';
 import { EnrichedOFCEvent } from './TimeEngine';
 import { DateTime } from 'luxon';
 import { PluginState } from './PluginState';
+import {
+  isExplicitFloatingTimezone,
+  resolveEffectiveTimezonePure,
+  toLuxonZoneName
+} from './time/TimezoneResolver';
+import { normalizeTimeString } from './time/WallClockCodec';
 import { isTask as isOFCTask } from '../types/tasks';
 import { shouldIncludeEventByTitle } from '../features/workspaces/titleFilter';
 import type { TitleFilterSettings } from '../types/settings';
@@ -90,13 +96,21 @@ export interface EventSortCriteria {
 // ==========================================
 
 function parseDateTimeToMillis(dateStr: string, timeStr?: string, timezone?: string): number {
-  const dateTimeString = timeStr ? `${dateStr}T${timeStr}` : dateStr;
-  if (!timezone) {
-    const dt = DateTime.fromISO(dateTimeString);
+  const normalizedTime = timeStr ? normalizeTimeString(timeStr) : undefined;
+  const dateTimeString = normalizedTime ? `${dateStr}T${normalizedTime}` : dateStr;
+  if (!timezone || isExplicitFloatingTimezone(timezone)) {
+    let displayTz: string | null | undefined;
+    try {
+      displayTz = PluginState.getSettings()?.displayTimezone;
+    } catch {
+      displayTz = undefined;
+    }
+    const zone = resolveEffectiveTimezonePure(undefined, displayTz);
+    const dt = DateTime.fromISO(dateTimeString, { zone });
     return dt.isValid ? dt.toMillis() : new Date(dateTimeString).getTime();
   }
 
-  const zone = timezone === 'Z' || timezone.toLowerCase() === 'utc' ? 'utc' : timezone;
+  const zone = toLuxonZoneName(timezone) ?? timezone;
   const zoned = DateTime.fromISO(dateTimeString, { zone });
   if (zoned.isValid) {
     return zoned.toMillis();

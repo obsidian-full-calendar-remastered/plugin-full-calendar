@@ -59,11 +59,39 @@ export class AgentManager {
       this.bridge,
       this.specLoader
     );
+    this.engine.setContextBudgetResolver(() => {
+      const mode = PluginState.getSettings().agent?.mode ?? 'managed';
+      if (mode !== 'managed') {
+        return { tier: 'byok', lowBudgetRemaining: false };
+      }
+      const tier = this.getActiveManagedTier() ?? 'trial';
+      const snap = this.getManagedSubsystem().usageService.getUsageSnapshot();
+      const monthlyLow =
+        snap && snap.totalCredits > 0 ? snap.remainingCredits / snap.totalCredits < 0.15 : false;
+      const sameUtcDay = snap
+        ? new Date(snap.syncedAt).toISOString().slice(0, 10) ===
+          new Date().toISOString().slice(0, 10)
+        : false;
+      const effectiveDailyUsed =
+        snap && typeof snap.dailyCreditsUsed === 'number'
+          ? sameUtcDay
+            ? snap.dailyCreditsUsed
+            : 0
+          : undefined;
+      const dailyLow =
+        snap &&
+        typeof snap.dailyCreditsLimit === 'number' &&
+        snap.dailyCreditsLimit > 0 &&
+        typeof effectiveDailyUsed === 'number'
+          ? (snap.dailyCreditsLimit - effectiveDailyUsed) / snap.dailyCreditsLimit < 0.15
+          : false;
+      return { tier, lowBudgetRemaining: monthlyLow || dailyLow };
+    });
   }
 
   public getManagedSubsystem(): ManagedAgentSubsystem {
     if (!this.managedSubsystem) {
-      this.managedSubsystem = createPluginManagedSubsystem(this.plugin.app);
+      this.managedSubsystem = createPluginManagedSubsystem(this.plugin.app, this.logger);
     }
     return this.managedSubsystem;
   }

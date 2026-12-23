@@ -35,15 +35,36 @@ export class UsageSnapshotCache {
     tokenDeltas?: { uncachedInput: number; cachedInput: number; output: number }
   ): void {
     if (!this.snapshot) return;
+    const nextRemainingCredits =
+      typeof usage.creditsRemaining === 'number' && Number.isFinite(usage.creditsRemaining)
+        ? Math.max(0, Math.floor(usage.creditsRemaining))
+        : Math.floor(Math.max(0, usage.microcreditsRemaining) / 10);
+    const settledDeltaCredits =
+      typeof usage.creditsSettled === 'number' && Number.isFinite(usage.creditsSettled)
+        ? Math.max(0, Math.floor(usage.creditsSettled))
+        : Math.floor(Math.max(0, usage.microcreditsSettled) / 10);
+    const nowMs = Date.now();
+    const sameUtcDay =
+      new Date(this.snapshot.syncedAt).toISOString().slice(0, 10) ===
+      new Date(nowMs).toISOString().slice(0, 10);
+    const baseDailyUsed =
+      typeof this.snapshot.dailyCreditsUsed === 'number'
+        ? sameUtcDay
+          ? this.snapshot.dailyCreditsUsed
+          : 0
+        : undefined;
     this.snapshot = {
       ...this.snapshot,
+      remainingCredits: nextRemainingCredits,
+      dailyCreditsUsed:
+        typeof baseDailyUsed === 'number' ? baseDailyUsed + settledDeltaCredits : undefined,
       remainingMicrocredits: usage.microcreditsRemaining,
       priceVersion: usage.priceVersion,
       uncachedInputTokensUsed:
         this.snapshot.uncachedInputTokensUsed + (tokenDeltas?.uncachedInput ?? 0),
       cachedInputTokensUsed: this.snapshot.cachedInputTokensUsed + (tokenDeltas?.cachedInput ?? 0),
       outputTokensUsed: this.snapshot.outputTokensUsed + (tokenDeltas?.output ?? 0),
-      syncedAt: Date.now()
+      syncedAt: nowMs
     };
     this.notify();
   }

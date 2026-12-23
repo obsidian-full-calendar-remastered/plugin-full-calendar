@@ -3,6 +3,7 @@
 module.exports = {
   preset: 'ts-jest',
   testEnvironment: 'jsdom',
+  setupFiles: ['<rootDir>/test_helpers/obsidianDomPolyfill.ts'],
   testPathIgnorePatterns: ['/node_modules/', '<rootDir>/externals/'],
   moduleNameMapper: {
     '\\.css$': '<rootDir>/__mocks__/styleMock.js',

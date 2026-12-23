@@ -3,7 +3,10 @@
  * These helpers are used for date manipulation, duration calculation, and other reusable logic.
  */
 
-import { RRule, rrulestr } from 'rrule';
+import { DateTime } from 'luxon';
+import { expandEventOccurrences } from '../../core/time/RecurrenceExpander';
+import { resolveEffectiveTimezonePure } from '../../core/time/TimezoneResolver';
+import { PluginState } from '../../core/PluginState';
 import { OFCEvent } from '../../types';
 import { TimeRecord } from './types';
 
@@ -94,87 +97,86 @@ export function calculateDuration(
   }
 }
 
+function normalizeIsoDateField(val: unknown): string | undefined {
+  if (val instanceof Date) {
+    return getISODate(val) ?? undefined;
+  }
+  return typeof val === 'string' ? val : undefined;
+}
+
+function expandSeriesToUtcDayDates(
+  event: Extract<OFCEvent, { type: 'recurring' | 'rrule' }>,
+  filterStartDate: Date | null,
+  filterEndDate: Date | null
+): Date[] {
+  const startDt = filterStartDate
+    ? DateTime.fromJSDate(filterStartDate, { zone: 'utc' }).startOf('day')
+    : DateTime.utc(1900, 1, 1).startOf('day');
+  const endDt = filterEndDate
+    ? DateTime.fromJSDate(filterEndDate, { zone: 'utc' }).endOf('day')
+    : DateTime.utc(2100, 12, 31).endOf('day');
+
+  if (!startDt.isValid || !endDt.isValid || endDt < startDt) {
+    return [];
+  }
+
+  const startIso = startDt.toISODate();
+  const endIso = endDt.toISODate();
+  if (!startIso || !endIso) {
+    return [];
+  }
+
+  // DataManager may hydrate startRecur/endRecur/startDate as JS Date objects in TimeRecord.metadata.
+  const normalizedEvent: Extract<OFCEvent, { type: 'recurring' | 'rrule' }> =
+    event.type === 'recurring'
+      ? {
+          ...event,
+          startRecur: normalizeIsoDateField(event.startRecur),
+          endRecur: normalizeIsoDateField(event.endRecur),
+          endDate: normalizeIsoDateField(event.endDate) ?? null
+        }
+      : {
+          ...event,
+          startDate: normalizeIsoDateField(event.startDate) ?? '',
+          endDate: normalizeIsoDateField(event.endDate) ?? null
+        };
+
+  let displayTzSetting: string | null | undefined;
+  try {
+    displayTzSetting = PluginState.getSettings()?.displayTimezone;
+  } catch {
+    displayTzSetting = undefined;
+  }
+  const occs = expandEventOccurrences(normalizedEvent, startDt, endDt, {
+    displayTimezone: normalizedEvent.allDay
+      ? 'UTC'
+      : resolveEffectiveTimezonePure(normalizedEvent.timezone, displayTzSetting)
+  });
+
+  const out: Date[] = [];
+  for (const occ of occs) {
+    // Filter strictly by civil instanceDate so timed events on end-day are never clipped at 00:00Z.
+    if (occ.instanceDate < startIso || occ.instanceDate > endIso) {
+      continue;
+    }
+    const [y, m, d] = occ.instanceDate.split('-').map(Number);
+    if (y && m && d) {
+      out.push(new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0)));
+    }
+  }
+  return out;
+}
+
 export function getRecurringInstances(
   record: TimeRecord,
   filterStartDate: Date | null,
   filterEndDate: Date | null
 ): Date[] {
   if (record.metadata.type !== 'recurring') return [];
-  const event = record.metadata;
-
   try {
-    const dtstart = event.startRecur ? new Date(event.startRecur) : new Date('1970-01-01');
-    if (isNaN(dtstart.getTime())) return [];
-
-    const weekdays = {
-      U: RRule.SU,
-      M: RRule.MO,
-      T: RRule.TU,
-      W: RRule.WE,
-      R: RRule.TH,
-      F: RRule.FR,
-      S: RRule.SA
-    };
-
-    const ruleOptions: Partial<import('rrule').Options> = { dtstart };
-
-    if (event.fcrDaily) {
-      ruleOptions.freq = RRule.DAILY;
-    } else if (event.daysOfWeek && event.daysOfWeek.length > 0) {
-      ruleOptions.freq = RRule.WEEKLY;
-      ruleOptions.byweekday = event.daysOfWeek.map(c => weekdays[c]);
-    } else if (event.repeatOn) {
-      ruleOptions.freq = RRule.MONTHLY;
-      const weekdaysList = [RRule.SU, RRule.MO, RRule.TU, RRule.WE, RRule.TH, RRule.FR, RRule.SA];
-      const rruleWeekday = weekdaysList[event.repeatOn.weekday];
-      ruleOptions.byweekday = [rruleWeekday.nth(event.repeatOn.week)];
-    } else if (event.dayOfMonth) {
-      ruleOptions.freq = RRule.MONTHLY;
-      ruleOptions.bymonthday = event.dayOfMonth;
-      if (event.month) {
-        ruleOptions.freq = RRule.YEARLY;
-        ruleOptions.bymonth = event.month;
-      }
-    } else {
-      return [];
-    }
-
-    if (event.repeatInterval && event.repeatInterval > 1) {
-      ruleOptions.interval = event.repeatInterval;
-    }
-
-    if (event.endRecur) {
-      const endRecurDate = new Date(event.endRecur);
-      if (!isNaN(endRecurDate.getTime())) {
-        const until = new Date(
-          Date.UTC(
-            endRecurDate.getFullYear(),
-            endRecurDate.getMonth(),
-            endRecurDate.getDate(),
-            23,
-            59,
-            59
-          )
-        );
-        ruleOptions.until = until;
-      }
-    }
-
-    const rule = new RRule(ruleOptions);
-
-    const rangeStart = filterStartDate || new Date('1900-01-01');
-    const rangeEnd = filterEndDate || new Date('2100-12-31');
-
-    const instances = rule.between(rangeStart, rangeEnd, true);
-
-    const skipDatesSet = new Set(event.skipDates || []);
-
-    return instances.filter(date => {
-      const dateStr = getISODate(date);
-      return dateStr && !skipDatesSet.has(dateStr);
-    });
+    return expandSeriesToUtcDayDates(record.metadata, filterStartDate, filterEndDate);
   } catch (error) {
-    console.warn('Failed to expand recurring instances:', event, error);
+    console.warn('Failed to expand recurring instances:', record.metadata, error);
     return [];
   }
 }
@@ -185,19 +187,12 @@ export function calculateRecurringInstancesInDateRange(
   filterEndDate: Date | null
 ): number {
   if (metadata.type !== 'recurring') return 0;
-  const dummyRecord: TimeRecord = {
-    metadata,
-    project: '',
-    duration: 0,
-    date: new Date(),
-    _id: '',
-    path: '',
-    hierarchy: '',
-    subproject: '',
-    subprojectFull: '',
-    file: ''
-  };
-  return getRecurringInstances(dummyRecord, filterStartDate, filterEndDate).length;
+  try {
+    return expandSeriesToUtcDayDates(metadata, filterStartDate, filterEndDate).length;
+  } catch (error) {
+    console.warn('Failed to count recurring instances:', metadata, error);
+    return 0;
+  }
 }
 
 /**
@@ -210,32 +205,11 @@ export function getRruleInstances(
   filterEndDate: Date | null
 ): Date[] {
   if (record.metadata.type !== 'rrule') return [];
-
-  const { rrule: rruleString, startDate, skipDates = [] } = record.metadata;
+  const { rrule: rruleString, startDate } = record.metadata;
   if (!rruleString || !startDate) return [];
 
   try {
-    // Parse the start date
-    const dtstart = new Date(startDate);
-    if (isNaN(dtstart.getTime())) return [];
-
-    // Create rrule object
-    const rule = rrulestr(rruleString, { dtstart });
-
-    // Set up date range for expansion
-    const rangeStart = filterStartDate || new Date('1900-01-01');
-    const rangeEnd = filterEndDate || new Date('2100-12-31');
-
-    // Get all instances in the range
-    const instances = rule.between(rangeStart, rangeEnd, true);
-
-    // Filter out skipDates
-    const skipDatesSet = new Set(skipDates);
-
-    return instances.filter(date => {
-      const dateStr = getISODate(date);
-      return dateStr && !skipDatesSet.has(dateStr);
-    });
+    return expandSeriesToUtcDayDates(record.metadata, filterStartDate, filterEndDate);
   } catch (error) {
     console.warn('Failed to expand rrule:', rruleString, error);
     return [];
@@ -252,32 +226,11 @@ export function calculateRruleInstancesInDateRange(
   filterEndDate: Date | null
 ): number {
   if (metadata.type !== 'rrule') return 0;
-
-  const { rrule: rruleString, startDate, skipDates = [] } = metadata;
+  const { rrule: rruleString, startDate } = metadata;
   if (!rruleString || !startDate) return 0;
 
   try {
-    // Parse the start date
-    const dtstart = new Date(startDate);
-    if (isNaN(dtstart.getTime())) return 0;
-
-    // Create rrule object
-    const rule = rrulestr(rruleString, { dtstart });
-
-    // Set up date range for expansion
-    const rangeStart = filterStartDate || new Date('1900-01-01');
-    const rangeEnd = filterEndDate || new Date('2100-12-31');
-
-    // Get all instances in the range
-    const instances = rule.between(rangeStart, rangeEnd, true);
-
-    // Filter out skipDates and count
-    const skipDatesSet = new Set(skipDates);
-
-    return instances.filter(date => {
-      const dateStr = getISODate(date);
-      return dateStr && !skipDatesSet.has(dateStr);
-    }).length;
+    return expandSeriesToUtcDayDates(metadata, filterStartDate, filterEndDate).length;
   } catch (error) {
     console.warn('Failed to count rrule instances:', rruleString, error);
     return 0;

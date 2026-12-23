@@ -188,7 +188,7 @@ export const EventSchema = z
       });
     }
 
-    if (weeklyDefined && monthlyOrYearlyDefined) {
+    if (weeklyDefined && (monthlyOrYearlyDefined || positionalMonthlyDefined)) {
       ctx.addIssue({
         code: 'custom',
         message:
@@ -207,10 +207,10 @@ export const EventSchema = z
     }
     // --- END MODIFIED CHECK ---
 
-    if (data.month !== undefined && data.dayOfMonth === undefined) {
+    if (data.month !== undefined && data.dayOfMonth === undefined && data.repeatOn === undefined) {
       ctx.addIssue({
         code: 'custom',
-        message: 'A yearly recurring event (with month) must also have a dayOfMonth.',
+        message: 'A yearly recurring event (with month) must also have a dayOfMonth or repeatOn.',
         path: ['month']
       });
     }

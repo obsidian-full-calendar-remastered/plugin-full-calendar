@@ -20,6 +20,11 @@
 import ical from 'ical.js';
 import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
 import { toSeriesLocalDate } from '../../utils/eventTimeUtils';
+import {
+  findICalValueSeparator,
+  quoteICalPropertyTzidParam,
+  unfoldICalLines
+} from '../../core/time/ICalLineScanner';
 
 const EXDATE_LINE = /^EXDATE[;:]/i;
 const DATE_ONLY_VALUE = /^\d{8}$/;
@@ -81,20 +86,6 @@ export function exdateTimesToSkipDates(
 }
 
 /**
- * Index of the `:` separating property name/parameters from the value list, skipping any
- * `:` inside DQUOTE-quoted parameter values (RFC 5545 §3.1, e.g. `TZID="urn:x:Zone"`).
- */
-function findValueSeparator(line: string): number {
-  let inQuotes = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') inQuotes = !inQuotes;
-    else if (ch === ':' && !inQuotes) return i;
-  }
-  return -1;
-}
-
-/**
  * Extracts OFC `skipDates` from raw iCalendar content lines (e.g. Google Calendar's
  * `recurrence` array). Non-`EXDATE` lines are ignored.
  *
@@ -109,10 +100,11 @@ export function parseExdateLines(
 ): string[] {
   const values: unknown[] = [];
 
-  for (const line of lines) {
+  for (const rawLine of lines) {
+    const line = quoteICalPropertyTzidParam(unfoldICalLines(rawLine));
     if (!EXDATE_LINE.test(line)) continue;
 
-    const separator = findValueSeparator(line);
+    const separator = findICalValueSeparator(line);
     if (separator < 0) {
       console.warn(`Full Calendar: Skipping malformed EXDATE line for ${context}: "${line}"`);
       continue;

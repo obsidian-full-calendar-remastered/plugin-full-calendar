@@ -1,6 +1,49 @@
 {
   "schemaVersion": 1,
   "entries": {
+    "0.13.8.13": {
+      "date": "2026-12-23",
+      "builds": {
+        "lean": {
+          "mainJsBytes": 1835132,
+          "stylesCssBytes": 172401,
+          "totalBytes": 2007533
+        },
+        "prod": {
+          "mainJsBytes": 2711563,
+          "stylesCssBytes": 172401,
+          "totalBytes": 2883964
+        }
+      },
+      "runtime": {
+        "prod": {
+          "runs": 3,
+          "vault": "obsidian-bench-vault",
+          "obsidianVersion": "1.16.2",
+          "obsidianInstallerVersion": "1.15.1",
+          "platform": "win32",
+          "measuredAt": "2026-12-23",
+          "pluginLoadMs": 128.4,
+          "calendarUiMs": 167.9,
+          "pluginLoadHeapDeltaKb": 3778.9,
+          "calendarUiHeapDeltaKb": 1825.5,
+          "gcExposed": true
+        },
+        "lean": {
+          "runs": 3,
+          "vault": "obsidian-bench-vault",
+          "obsidianVersion": "1.16.2",
+          "obsidianInstallerVersion": "1.15.1",
+          "platform": "win32",
+          "measuredAt": "2026-12-23",
+          "pluginLoadMs": 190.3,
+          "calendarUiMs": 209.5,
+          "pluginLoadHeapDeltaKb": 4248.5,
+          "calendarUiHeapDeltaKb": 1939.5,
+          "gcExposed": true
+        }
+      }
+    },
     "0.13.8.12": {
       "date": "2026-12-22",
       "builds": {
@@ -10,9 +53,9 @@
           "totalBytes": 1985185
         },
         "prod": {
-          "mainJsBytes": 2692244,
-          "stylesCssBytes": 169372,
-          "totalBytes": 2861616
+          "mainJsBytes": 2711563,
+          "stylesCssBytes": 172401,
+          "totalBytes": 2883964
         }
       },
       "runtime": {

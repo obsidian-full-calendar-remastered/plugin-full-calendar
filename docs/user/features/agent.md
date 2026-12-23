@@ -1,7 +1,7 @@
 # Calendar Agent
 
 !!! abstract "At a Glance"
-    Schedule, reschedule, scrape timetables, and analyze your time inside Obsidian with an AI assistant that **never reads your vault notes** and **never writes without your approval**. Start in one click via the **Managed AI API** (signup-free 1M-credit trial · GDPR & Zero Data Retention) or run **100% free via BYOK** (cloud or offline local models).
+    Schedule, reschedule, scrape timetables, and analyze your time inside Obsidian with an AI assistant that **never reads your vault notes** and **never writes without your approval**. Start in one click via the **Managed AI API** (signup-free 2M-credit/month Free plan · GDPR & Zero Data Retention) or run **100% free via BYOK** (cloud or offline local models).
 
 Fast track: [Setup](#setup-managed-ai-or-byok) · [Open the Agent](#open-the-agent) · [On-Grid Ghost Review](#visual-ghost-cards-on-grid-reviews) · [Write Safety](#write-approval-gate) · [Built-in Tools](#inline-chrono-analytics-weather-plugin-help-tools) · [Privacy & Audit](#privacy-audit-trail)
 
@@ -18,13 +18,13 @@ Configure in **Settings → Full Calendar Remastered → Integrations → Agenti
 
     Uses the stateless EU gateway (`gateway.full-calendar-remastered.in`) with **Zero Data Retention** and **no model training**.
 
-    | Plan | Price | Credits (WTC) | Devices | Context |
-    | :--- | :---: | :---: | :---: | :---: |
-    | **Free Trial** | **$0** | **1,000,000** *(lifetime, no signup)* | 1 | 16k |
-    | **Pro** | **$7 / mo** | **10,000,000** / mo | 3 | 32k |
-    | **Power** | **$11 / mo** | **24,000,000** / mo | 5 | 32k |
+    | Plan | Price | Monthly Credits | Daily Cap | Devices | Auto-Compaction Context |
+    | :--- | :---: | :---: | :---: | :---: | :---: |
+    | **Free** | **$0 / mo** | **2,000,000** *(resets every 30 days)* | `500,000` / day | 1 | `16K` |
+    | **Pro** | **$7 / mo** | **10,000,000** / mo | `3,500,000` / day | 3 | `32K` |
+    | **Power** | **$11 / mo** | **24,000,000** / mo | `8,000,000` / day | 5 | `64K` |
 
-    *Weighted Token Credits (WTC):* `1` uncached input = `1` · `1` cached input = `0.1` · `1` output = `4`.
+    *Token Credits (same rates on all plans):* `1` uncached input token = `1` credit · `1` cached input token = `0.1` credits · `1` output token = `4` credits *(generated output tokens cost 4× input tokens)*. During the initial 14-day refund window on new paid subscriptions, daily caps start at `2,000,000` / day on Pro and `4,000,000` / day on Power. Earlier conversation turns auto-compact transparently when approaching your plan's context limit (or below 15% remaining daily/monthly credits).
 
     1. Keep **Provider mode** on **Free trial and managed plans**.
     2. Click **Start free trial** — or subscribe at **[Pricing & AI Plans](https://full-calendar-remastered.in/pricing/)**, paste your `fcr_live_...` key, and click **Activate key**.

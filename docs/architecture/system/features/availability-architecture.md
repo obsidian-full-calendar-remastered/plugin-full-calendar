@@ -32,8 +32,10 @@ The following pipeline describes how availability is fetched, resolved, and shar
 ### 1. Slot Solver (`AvailabilityService`)
 The [AvailabilityService](file:///d:/Codes/plugin-full-calendar/src/features/availability/AvailabilityService.ts) acts as the core logical engine:  
 
-- Queries timed events using [PluginState.getInternalAPI().getEvents()](file:///d:/Codes/plugin-full-calendar/src/api/FullCalendarAPI.ts#L119).
+- Queries events using [PluginState.getInternalAPI().getEvents()](file:///d:/Codes/plugin-full-calendar/src/api/FullCalendarAPI.ts#L119).
 - Filters out all-day events to prevent holidays from blocking schedules.
+- Expands timed `recurring` and `rrule` series over `[startDate, endDate]` using `TimeEngine.expandEventOccurrences` so recurring meetings accurately block free/busy slots.
+- Resolves display timezone via `TimeEngine.resolveEffectiveTimezone` and parses daily bounds via `TimeEngine.parseWallTimeParts`.
 - Sorts and merges overlapping/adjacent busy slots into continuous intervals.
 - Generates the complement gaps within the configured daily bounds to determine available slots.
 

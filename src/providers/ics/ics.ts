@@ -24,6 +24,11 @@ import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
 import { exdateTimesToSkipDates } from '../utils/exdate';
 import { extractICalPropertyTimezone, readICalRecurrenceId } from '../utils/icalendar';
 import { recurrenceIdToMasterDate } from '../../utils/eventTimeUtils';
+import {
+  findICalValueSeparator,
+  quoteUnquotedColonTzids,
+  unfoldICalLines
+} from '../../core/time/ICalLineScanner';
 import { yieldToMainThread, yieldIfFrameBudgetExceeded } from '../../utils/async';
 import { LoadDebugProfiler } from '../../utils/LoadDebugProfiler';
 
@@ -654,33 +659,47 @@ function todoToOFC(todo: ical.Component): OFCEvent | null {
  * Converts YYYYMMDD and YYYYMMDDTHHMMSSZ formats to ensure proper parsing.
  */
 function preprocessICSText(text: string): string {
-  let correctedText = text;
+  // Always unfold RFC 5545 continuation lines BEFORE token rewriting so folded
+  // date-only / multi-value EXDATE lines never lose their trailing comma or fail detection (A3).
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = quoteUnquotedColonTzids(unfoldICalLines(text)).split(/\r?\n/);
 
-  // Handle DTSTART:YYYYMMDD (date only, missing VALUE=DATE)
-  correctedText = correctedText.replace(/DTSTART:(\d{8})(\r?\n|$)/gm, 'DTSTART;VALUE=DATE:$1$2');
-
-  // Handle DTEND:YYYYMMDD (date only, missing VALUE=DATE)
-  correctedText = correctedText.replace(/DTEND:(\d{8})(\r?\n|$)/gm, 'DTEND;VALUE=DATE:$1$2');
-
-  // Handle EXDATE:YYYYMMDD[,YYYYMMDD...][,] (date-only values, missing VALUE=DATE)
-  correctedText = correctedText.replace(
-    /^EXDATE([^:\r\n]*):(\d{8}(?:,\d{8})*),?(\r?\n|$)/gim,
-    (_match, params: string, dates: string, eol: string) =>
-      `EXDATE${params}${/;VALUE=/i.test(params) ? '' : ';VALUE=DATE'}:${dates}${eol}`
-  );
-
-  // Handle RECURRENCE-ID:YYYYMMDD (date only, missing VALUE=DATE)
-  correctedText = correctedText.replace(/RECURRENCE-ID[^:]*:(\d{8})(\r?\n|$)/gm, (match, date) => {
-    const prefix = match.substring(0, match.indexOf(':'));
-    const eol = match.endsWith('\r\n') ? '\r\n' : match.endsWith('\n') ? '\n' : '';
-    const valueParam = /;VALUE=/i.test(prefix) ? '' : ';VALUE=DATE';
-    return `${prefix}${valueParam}:${date}${eol}`;
-  });
-
-  // Note: YYYYMMDDTHHMMSSZ format should be handled correctly by ical.js,
-  // but we ensure it's properly formatted if needed
-
-  return correctedText;
+  return lines
+    .map(line => {
+      if (/^DTSTART:\d{8}$/i.test(line)) {
+        return line.replace(/^DTSTART:(\d{8})$/i, 'DTSTART;VALUE=DATE:$1');
+      }
+      if (/^DTEND:\d{8}$/i.test(line)) {
+        return line.replace(/^DTEND:(\d{8})$/i, 'DTEND;VALUE=DATE:$1');
+      }
+      // F5: Use findICalValueSeparator so quoted colon-containing TZIDs (e.g. TZID="UTC+05:45")
+      // still get ;VALUE=DATE injected cleanly without matching across quotes or newlines.
+      if (/^EXDATE[;:]/i.test(line)) {
+        const sep = findICalValueSeparator(line);
+        if (sep > 0) {
+          const head = line.slice(0, sep);
+          const rawValue = line.slice(sep + 1);
+          const dateListMatch = /^(\d{8}(?:,\d{8})*),?$/.exec(rawValue);
+          if (dateListMatch) {
+            const valueParam = /;VALUE=/i.test(head) ? '' : ';VALUE=DATE';
+            return `${head}${valueParam}:${dateListMatch[1]}`;
+          }
+        }
+      }
+      if (/^RECURRENCE-ID[;:]/i.test(line)) {
+        const sep = findICalValueSeparator(line);
+        if (sep > 0) {
+          const head = line.slice(0, sep);
+          const rawValue = line.slice(sep + 1);
+          if (/^\d{8}$/.test(rawValue)) {
+            const valueParam = /;VALUE=/i.test(head) ? '' : ';VALUE=DATE';
+            return `${head}${valueParam}:${rawValue}`;
+          }
+        }
+      }
+      return line;
+    })
+    .join(eol);
 }
 
 // MODIFICATION: Remove settings parameter from getEventsFromICS

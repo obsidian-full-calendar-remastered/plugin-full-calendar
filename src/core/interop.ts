@@ -1,11 +1,12 @@
 /**
  * @file interop.ts
- * @brief Provides data conversion functions between OFCEvent and FullCalendar's EventInput.
+ * @brief Thin presentation adapter between OFCEvent and FullCalendar's EventInput / EventApi.
  *
  * @description
- * This module acts as a data-translation layer between the plugin's internal `OFCEvent` format and FullCalendar's `EventInput` format.
- * It ensures correct INTEROPerability for displaying events and handling user interactions such as dragging and resizing.
- * The conversion logic supports single, recurring, and rrule-based events, including timezone-aware processing and category coloring.
+ * All timezone resolution, wall-clock parsing, RRULE/EXDATE canonicalization, duration math,
+ * and FullCalendar coordinate projection/inversion live in `TimeEngine` (`src/core/time/`).
+ * This module only maps presentation fields (IDs, titles, colors, resources, metadata) and
+ * delegates timing to `FullCalendarTimeBridge`.
  *
  * @packageDocumentation
  * @module interop
@@ -13,154 +14,24 @@
  * @exports toEventInput
  * @exports fromEventApi
  * @exports dateEndpointsToFrontmatter
+ * @exports resolveEventBaseColor
  *
  * @license See LICENSE.md
  */
 
-import { rrulestr } from 'rrule';
-import { DateTime, Duration } from 'luxon';
-
 import { OFCEvent } from '../types';
 import { getCalendarColors } from '../ui/calendar/utils';
 import { FullCalendarSettings } from '../types/settings';
-
 import { EventApi, EventInput } from '@fullcalendar/core';
-import { resolveSourceZone } from '../features/timezone/Timezone';
 import { getCategoryLookup } from '../features/category/categoryParser';
-import { parseWallTimeParts, shiftEndDatePreservingSpan } from '../utils/eventTimeUtils';
-
-/**
- * Functions for converting between the types used by the FullCalendar view plugin and
- * types used internally by Obsidian Full Calendar.
- *
- */
-function formatRRuleDate(name: 'DTSTART' | 'EXDATE', zone: string, date: DateTime): string {
-  // rrule.js treats the first colon as the value separator even inside
-  // a quoted TZID. Escape it only for the internal FullCalendar rule.
-  return `${name};TZID=${zone.replace(':', '%3A')}:${date.toFormat("yyyyMMdd'T'HHmmss")}`;
-}
-
-const parseTime = (time: string): Duration | null => {
-  const parts = parseWallTimeParts(time);
-  if (!parts) {
-    console.error(`FC: Error parsing time string '${time}'`);
-    return null;
-  }
-  return Duration.fromObject(parts);
-};
-
-const add = (date: DateTime, time: Duration): DateTime => {
-  const hours = time.hours;
-  const minutes = time.minutes;
-  return date.set({ hour: hours, minute: minutes });
-};
-
-const getTime = (date: Date, displayZone: string): string => {
-  const isoTime = DateTime.fromJSDate(date).setZone(displayZone).toISOTime({
-    suppressMilliseconds: true,
-    includeOffset: false,
-    suppressSeconds: true
-  });
-  if (!isoTime) {
-    console.error('FC: Invalid time conversion from date:', date);
-    return '';
-  }
-  return isoTime;
-};
-
-const getDate = (date: Date, displayZone: string): string =>
-  DateTime.fromJSDate(date).setZone(displayZone).toISODate() ?? '';
-
-const combineDateTimeStrings = (date: string, time: string): string | null => {
-  const parsedDate = DateTime.fromISO(date);
-  if (parsedDate.invalidReason) {
-    console.error(`FC: Error parsing time string '${date}': ${parsedDate.invalidReason}`);
-    return null;
-  }
-
-  const parsedTime = parseTime(time);
-  if (!parsedTime) {
-    return null;
-  }
-
-  return add(parsedDate, parsedTime).toISO({
-    includeOffset: false,
-    suppressMilliseconds: true
-  });
-};
+import { formatDateInZone, shiftEndDatePreservingSpan } from './time/WallClockCodec';
+import {
+  applyEventTimingToInput,
+  extractTimingFromEventApi,
+  invertEndpointsToFrontmatter
+} from './time/FullCalendarTimeBridge';
 
 const DAYS = 'UMTWRFS';
-
-/**
- * Computes FullCalendar `EventInput.duration` for both `recurring` and `rrule` events.
- * Uses UTC wall-clock arithmetic so DST transitions on the master anchor date do not
- * distort occurrence durations, and uses `toFormat('hh:mm')` so >=24h timed durations
- * never collapse to `null` (unlike `Duration.toISOTime()`).
- *
- * Returns `null` when timed endpoints are unparseable (caller should reject event),
- * `undefined` when no explicit duration applies.
- */
-function computeRecurringEventDuration(params: {
-  allDay: boolean;
-  anchorStartDate: string;
-  hasExplicitStartDate: boolean;
-  endDate?: string | null;
-  startTime?: string;
-  endTime?: string | null;
-}): { days: number } | string | undefined | null {
-  const { allDay, anchorStartDate, hasExplicitStartDate, endDate, startTime, endTime } = params;
-
-  if (allDay) {
-    if (!hasExplicitStartDate || !endDate) {
-      return undefined;
-    }
-    const startDay = DateTime.fromISO(anchorStartDate, { zone: 'utc' }).startOf('day');
-    const endDay = DateTime.fromISO(endDate, { zone: 'utc' }).startOf('day');
-    if (startDay.isValid && endDay.isValid && endDay > startDay) {
-      const days = Math.round(endDay.diff(startDay, 'days').days) + 1;
-      return days > 1 ? { days } : undefined;
-    }
-    return undefined;
-  }
-
-  const hasMultiDaySpan = Boolean(hasExplicitStartDate && endDate && endDate !== anchorStartDate);
-  const effectiveEndTime = endTime || (hasMultiDaySpan ? startTime : undefined);
-  if (!startTime || !effectiveEndTime) {
-    return undefined;
-  }
-
-  const parsedStart = parseTime(startTime);
-  const parsedEnd = parseTime(effectiveEndTime);
-  if (!parsedStart || !parsedEnd) {
-    return undefined;
-  }
-
-  const effectiveEndDate = hasExplicitStartDate && endDate ? endDate : anchorStartDate;
-  const startBaseDay = DateTime.fromISO(anchorStartDate, { zone: 'utc' });
-  const endBaseDay = DateTime.fromISO(effectiveEndDate, { zone: 'utc' });
-  if (!startBaseDay.isValid || !endBaseDay.isValid) {
-    return null;
-  }
-
-  const startDt = startBaseDay.set({
-    hour: parsedStart.hours,
-    minute: parsedStart.minutes,
-    second: 0,
-    millisecond: 0
-  });
-  let endDt = endBaseDay.set({
-    hour: parsedEnd.hours,
-    minute: parsedEnd.minutes,
-    second: 0,
-    millisecond: 0
-  });
-  if (endDt < startDt) {
-    endDt = endDt.plus({ days: 1 });
-  }
-
-  const duration = endDt.diff(startDt);
-  return duration.as('milliseconds') > 0 ? duration.toFormat('hh:mm') : undefined;
-}
 
 export function dateEndpointsToFrontmatter(
   start: Date,
@@ -168,34 +39,8 @@ export function dateEndpointsToFrontmatter(
   allDay: boolean,
   displayZone: string
 ): Partial<OFCEvent> {
-  const date = getDate(start, displayZone);
-  const endDate = getDate(end, displayZone);
-  return {
-    type: 'single',
-    date,
-    endDate: date !== endDate ? endDate : undefined,
-    allDay,
-    ...(allDay
-      ? {}
-      : {
-          startTime: getTime(start, displayZone),
-          endTime: getTime(end, displayZone),
-          timezone: displayZone
-        })
-  };
+  return invertEndpointsToFrontmatter(start, end, allDay, displayZone);
 }
-
-/**
- * Converts an OFCEvent from the cache into an EventInput object that FullCalendar can render.
- * This function handles all event types (single, recurring, rrule) and correctly
- * formats dates, times, and recurrence rules.
- *
- * @param id The unique ID of the event.
- * @param event The OFCEvent object from the cache. Its dates/times are recorded
- *                    in its original source timezone.
- * @param settings The plugin settings, used for category coloring.
- * @returns An `EventInput` object, or `null` if the event data is invalid.
- */
 
 /**
  * Resolves the display color for an event with precedence:
@@ -218,6 +63,10 @@ export function resolveEventBaseColor(
   return fallbackColor;
 }
 
+/**
+ * Converts an OFCEvent from the cache into a FullCalendar `EventInput`.
+ * Delegates all timing, timezone, RRULE, EXDATE, and duration logic to `FullCalendarTimeBridge`.
+ */
 export function toEventInput(
   id: string,
   event: OFCEvent,
@@ -236,14 +85,12 @@ export function toEventInput(
       location: event.location,
       description: event.description,
       url: event.url,
-      isShadow: false // Flag to identify the real event
+      isShadow: false
     },
-    // Support for background events and other display types
     ...(event.display && { display: event.display })
   };
 
   if (settings.enableAdvancedCategorization && event.category) {
-    // NEW: Assign resource ID for timeline view
     const subCategoryName = event.subCategory || '__NONE__';
     baseEvent.resourceId = `${event.category}::${subCategoryName}`;
   }
@@ -255,311 +102,12 @@ export function toEventInput(
     baseEvent.textColor = textColor;
   }
 
-  // --- Main Event Logic (largely the same, but populates baseEvent) ---
-  if (event.type === 'recurring') {
-    // ====================================================================
-    // Time-zone–aware conversion (fixed version)
-    // ====================================================================
-
-    // 1  Pick the zone
-    const sourceZone = resolveSourceZone(
-      event.allDay ? undefined : event.timezone,
-      settings.displayTimezone || DateTime.local().zoneName
-    );
-
-    // Use a recent default start date to avoid massive recurrence expansions when startRecur is absent.
-    const startRecurDate =
-      event.startRecur ||
-      DateTime.local().startOf('year').toISODate() ||
-      DateTime.local().toISODate() ||
-      '2025-01-01';
-    let dtstart: DateTime;
-
-    // 2  Build the local start-of-series DateTime
-    if (event.allDay) {
-      dtstart = DateTime.fromISO(startRecurDate, { zone: sourceZone }).startOf('day'); // 00:00 in sourceZone
-    } else {
-      const startTimeDt = parseTime(event.startTime);
-      if (!startTimeDt) return null;
-
-      dtstart = DateTime.fromISO(startRecurDate, { zone: sourceZone }).set({
-        hour: startTimeDt.hours,
-        minute: startTimeDt.minutes,
-        second: 0,
-        millisecond: 0
-      });
-    }
-
-    // 3  RRULE string (plus UNTIL if endRecur exists)
-    // START REPLACEMENT
-    let rruleString: string;
-    const weekdays = { U: 'SU', M: 'MO', T: 'TU', W: 'WE', R: 'TH', F: 'FR', S: 'SA' };
-    const rruleWeekdays = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
-
-    if (event.fcrDaily) {
-      rruleString = 'FREQ=DAILY';
-    } else if (event.daysOfWeek?.length) {
-      const byday = event.daysOfWeek.map((c: keyof typeof weekdays) => weekdays[c]);
-      rruleString = `FREQ=WEEKLY;BYDAY=${byday.join(',')}`;
-    } else if (event.repeatOn) {
-      const byday = rruleWeekdays[event.repeatOn.weekday];
-      const bysetpos = event.repeatOn.week;
-      // Note: rrule.js seems to use BYSETPOS for this, which is correct.
-      rruleString = `FREQ=MONTHLY;BYDAY=${byday};BYSETPOS=${bysetpos}`;
-    } else if (event.month && event.dayOfMonth) {
-      rruleString = `FREQ=YEARLY;BYMONTH=${event.month};BYMONTHDAY=${event.dayOfMonth}`;
-    } else if (event.dayOfMonth) {
-      rruleString = `FREQ=MONTHLY;BYMONTHDAY=${event.dayOfMonth}`;
-    } else {
-      console.error('FullCalendar: invalid recurring event data.', event);
-      return null;
-    }
-
-    if (event.repeatInterval && event.repeatInterval > 1) {
-      rruleString += `;INTERVAL=${event.repeatInterval}`;
-    }
-    // END REPLACEMENT
-
-    if (event.endRecur) {
-      const endLocal = DateTime.fromISO(event.endRecur, { zone: sourceZone }).endOf('day');
-
-      // Only add UNTIL if it occurs on/after the first generated instance
-      const firstOccurDate = rrulestr(`RRULE:${rruleString}`, {
-        dtstart: dtstart.toJSDate()
-      }).after(dtstart.toJSDate(), true);
-
-      if (firstOccurDate) {
-        const firstOccur = DateTime.fromJSDate(firstOccurDate, { zone: sourceZone });
-        if (endLocal >= firstOccur.startOf('day')) {
-          const until = endLocal.toUTC().toFormat("yyyyMMdd'T'HHmmss'Z'");
-          rruleString += `;UNTIL=${until}`;
-        }
-      }
-    }
-
-    // 4  DTSTART – always include TZID to avoid floating-date bugs
-    const dtstartString = formatRRuleDate('DTSTART', sourceZone, dtstart);
-
-    // 5  EXDATEs – also anchored to the same zone
-    const exdateStrings = (event.skipDates || [])
-      .map((skipDate: string) => {
-        if (event.allDay) {
-          const exDt = DateTime.fromISO(skipDate, { zone: sourceZone }).startOf('day');
-          return formatRRuleDate('EXDATE', sourceZone, exDt);
-        }
-        const startTimeDt = parseTime(event.startTime);
-        if (!startTimeDt) return null;
-
-        const exDt = DateTime.fromISO(skipDate, { zone: sourceZone }).set({
-          hour: startTimeDt.hours,
-          minute: startTimeDt.minutes,
-          second: 0,
-          millisecond: 0
-        });
-        return formatRRuleDate('EXDATE', sourceZone, exDt);
-      })
-      .filter(Boolean) as string[];
-
-    // 6  Assemble the full iCalendar text
-    baseEvent.rrule = [dtstartString, `RRULE:${rruleString}`, ...exdateStrings].join('\n');
-
-    // 7  Duration for timed or multi-day all-day recurring events
-    const recurringDuration = computeRecurringEventDuration({
-      allDay: Boolean(event.allDay),
-      anchorStartDate: startRecurDate,
-      hasExplicitStartDate: Boolean(event.startRecur),
-      endDate: event.endDate,
-      startTime: event.allDay ? undefined : event.startTime,
-      endTime: event.allDay ? undefined : event.endTime
-    });
-    if (recurringDuration === null) {
-      return null;
-    }
-    if (recurringDuration !== undefined) {
-      baseEvent.duration = recurringDuration;
-    }
-
-    // 8  Misc. extended props
-    baseEvent.extendedProps = {
-      ...baseEvent.extendedProps,
-      isTask: !!event.isTask,
-      ...(event.allDay ? {} : { sourceTimezone: sourceZone }),
-      fcrDaily: event.fcrDaily,
-      repeatInterval: event.repeatInterval,
-      repeatOn: event.repeatOn
-    };
-
-    // Tell FullCalendar it’s all-day when relevant
-    baseEvent.allDay = !!event.allDay;
-  } else if (event.type === 'rrule') {
-    const fm = event as unknown as {
-      startDate: string;
-      startTime: string;
-      skipDates?: string[];
-    };
-
-    // Determine source and display timezones
-    const sourceZone = resolveSourceZone(
-      event.allDay ? undefined : event.timezone,
-      settings.displayTimezone || DateTime.local().zoneName
-    );
-
-    // Parse the event time in its source timezone first
-    const dtstartStr = event.allDay ? null : combineDateTimeStrings(fm.startDate, fm.startTime);
-    if (!event.allDay && !dtstartStr) {
-      return null;
-    }
-
-    const dtInSource = event.allDay
-      ? DateTime.fromISO(fm.startDate, { zone: sourceZone })
-      : dtstartStr
-        ? DateTime.fromISO(dtstartStr, { zone: sourceZone })
-        : DateTime.invalid('Missing DTSTART for timed event');
-
-    // Validate that the source date is valid
-    if (!dtInSource.isValid) {
-      console.error(
-        `Invalid start date for rrule event "${event.title}": ${dtInSource.invalidReason}`,
-        { startDate: fm.startDate, startTime: fm.startTime, sourceZone }
-      );
-      return null;
-    }
-
-    // Exdates are built as EXDATE strings with TZID, directly embedded into the rrule
-    const exdateStrings = (fm.skipDates || [])
-      .filter((d: string) => d && d.trim() !== '') // Filter out empty/invalid dates
-      .map((d: string) => {
-        if (event.allDay) {
-          const exDate = DateTime.fromISO(d, { zone: sourceZone }).startOf('day');
-          if (!exDate.isValid) {
-            console.warn(`Invalid skip date "${d}" for all-day event: ${exDate.invalidReason}`);
-            return null;
-          }
-          return formatRRuleDate('EXDATE', sourceZone, exDate);
-        }
-
-        if (!fm.startTime) {
-          console.warn(`Missing startTime for timed event skip date "${d}"`);
-          return null;
-        }
-
-        const exInSource = DateTime.fromISO(`${d}T${fm.startTime}`, { zone: sourceZone });
-        if (!exInSource.isValid) {
-          console.warn(
-            `Invalid skip date "${d}" with start time "${fm.startTime}" in timezone "${sourceZone}": ${exInSource.invalidReason}`
-          );
-          return null;
-        }
-
-        return formatRRuleDate('EXDATE', sourceZone, exInSource);
-      })
-      .filter(Boolean) as string[];
-
-    // Construct the rrule string with SOURCE timezone
-    // FullCalendar's luxon plugin will expand occurrences in SourceTZ and shift to DisplayTZ natively
-    const dtstartString = formatRRuleDate('DTSTART', sourceZone, dtInSource);
-    const rruleString = event.rrule;
-
-    baseEvent.rrule = [dtstartString, rruleString, ...exdateStrings].join('\n');
-
-    baseEvent.extendedProps = {
-      ...baseEvent.extendedProps,
-      isTask: !!event.isTask,
-      ...(event.allDay ? {} : { sourceTimezone: sourceZone })
-    };
-    try {
-      // NOTE: Even though rrule is provided, FullCalendar requires explicit timezone
-      // and base start fields on the EventInput itself for some edge cases.
-      baseEvent.timeZone = sourceZone;
-    } catch (e) {
-      console.warn('FC explicit timeZone EventInput assignment failed', e);
-    }
-
-    const rruleDuration = computeRecurringEventDuration({
-      allDay: Boolean(event.allDay),
-      anchorStartDate: event.startDate,
-      hasExplicitStartDate: Boolean(event.startDate),
-      endDate: event.endDate,
-      startTime: event.allDay ? undefined : event.startTime,
-      endTime: event.allDay ? undefined : event.endTime
-    });
-    if (rruleDuration === null) {
-      return null;
-    }
-    if (rruleDuration !== undefined) {
-      baseEvent.duration = rruleDuration;
-    }
-  } else if (event.type === 'single') {
-    const sourceZone = resolveSourceZone(
-      event.timezone,
-      settings.displayTimezone || DateTime.local().zoneName
-    );
-
-    if (!event.allDay) {
-      const startLocalStr = combineDateTimeStrings(event.date, event.startTime);
-      if (!startLocalStr) {
-        return null;
-      }
-
-      const startDt = DateTime.fromISO(startLocalStr, { zone: sourceZone });
-      baseEvent.start = startDt.toISO() ?? undefined; // Full absolute ISO timestamp
-
-      let end: string | null | undefined = undefined;
-      const hasMultiDaySpan = Boolean(event.endDate && event.endDate !== event.date);
-      const effectiveEndTime = event.endTime || (hasMultiDaySpan ? event.startTime : null);
-      if (effectiveEndTime) {
-        const endLocalStr = combineDateTimeStrings(event.endDate || event.date, effectiveEndTime);
-        if (!endLocalStr) {
-          return null;
-        }
-
-        let endDt = DateTime.fromISO(endLocalStr, { zone: sourceZone });
-        if (endDt < startDt) {
-          endDt = endDt.plus({ days: 1 });
-        }
-        end = endDt.toISO() ?? undefined;
-      }
-
-      baseEvent.end = end;
-      baseEvent.extendedProps = {
-        ...baseEvent.extendedProps,
-        isTask: event.completed !== undefined && event.completed !== null,
-        taskCompleted: event.completed,
-        sourceTimezone: sourceZone
-      };
-    } else {
-      let adjustedEndDate: string | undefined;
-
-      if (event.endDate) {
-        // OFCEvent has an inclusive endDate. FullCalendar needs an exclusive one.
-        // Add one day to any multi-day all-day event's end date (using UTC to prevent local TZ shifts).
-        adjustedEndDate =
-          DateTime.fromISO(event.endDate, { zone: 'utc' }).plus({ days: 1 }).toISODate() ??
-          undefined;
-      }
-
-      baseEvent.start = event.date;
-      baseEvent.end = adjustedEndDate;
-      baseEvent.extendedProps = {
-        ...baseEvent.extendedProps,
-        isTask: event.completed !== undefined && event.completed !== null,
-        taskCompleted: event.completed
-      };
-    }
-  }
-
-  // REMOVED SHADOW EVENT LOGIC
-  return baseEvent;
+  return applyEventTimingToInput(baseEvent, event, settings);
 }
 
 /**
- * Converts an `EventApi` object from FullCalendar back into an `OFCEvent`.
- * This is typically used after a user interaction, like dragging or resizing an event,
- * to get the new event data in a format that can be saved back to the cache and disk.
- *
- * @param event The `EventApi` object from FullCalendar.
- * @param settings The plugin settings.
- * @returns An `OFCEvent` object.
+ * Converts a FullCalendar `EventApi` back into an `OFCEvent` after drag/resize/drop.
+ * Delegates coordinate inversion to `FullCalendarTimeBridge`.
  */
 export function fromEventApi(
   event: EventApi,
@@ -572,7 +120,6 @@ export function fromEventApi(
   let category: string | undefined = extendedProps.category as string | undefined;
   let subCategory: string | undefined = extendedProps.subCategory as string | undefined;
 
-  // Check for resource ID safely - resource property may be added by FullCalendar resource plugin
   const resourceId =
     newResource ||
     (() => {
@@ -583,20 +130,18 @@ export function fromEventApi(
   if (resourceId) {
     const parts = resourceId.split('::');
     if (parts.length === 2) {
-      // This is a sub-category resource, e.g., "Work::Project"
       category = parts[0];
       subCategory = parts[1] === '__NONE__' ? undefined : parts[1];
     } else {
-      // This is a top-level category resource, e.g., "Work"
       category = resourceId;
-      subCategory = undefined; // Dropped on a parent, so it has no sub-category.
+      subCategory = undefined;
     }
   }
 
-  const sourceZone = resolveSourceZone(
-    !event.allDay ? (extendedProps.sourceTimezone as string) : undefined,
-    settings.displayTimezone || DateTime.local().zoneName
-  );
+  const timing = extractTimingFromEventApi(event, settings);
+  const { sourceZone, startDate, endDate } = timing;
+  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
+
   const isRecurring: boolean =
     !options?.forceSingle &&
     (extendedProps.daysOfWeek !== undefined ||
@@ -606,29 +151,6 @@ export function fromEventApi(
       extendedProps.month !== undefined ||
       extendedProps.dayOfMonth !== undefined ||
       (extendedProps.type === 'recurring' && !extendedProps.rrule));
-  const startDate = event.allDay
-    ? (event.startStr ? DateTime.fromISO(event.startStr).toISODate() : null) ||
-      DateTime.fromJSDate(event.start as Date).toISODate() ||
-      ''
-    : getDate(event.start as Date, sourceZone);
-  const taskCompleted = extendedProps.taskCompleted as string | boolean | null | undefined;
-  const timedStart = event.start as Date;
-  const timedEnd = event.end ?? new Date(timedStart.getTime() + 60 * 60 * 1000);
-  // Correctly calculate endDate for multi-day events.
-  // FullCalendar's all-day end date is exclusive (subtract 1 day), whereas timed end is an exact instant.
-  const endDate = event.allDay
-    ? (() => {
-        const exclusiveEnd = event.endStr
-          ? DateTime.fromISO(event.endStr)
-          : event.end
-            ? DateTime.fromJSDate(event.end)
-            : null;
-        if (!exclusiveEnd) return startDate;
-
-        const inclusiveEnd = exclusiveEnd.minus({ days: 1 }).toISODate();
-        return inclusiveEnd ?? startDate;
-      })()
-    : getDate(timedEnd, sourceZone);
 
   const {
     isShadow: _isShadow,
@@ -674,16 +196,17 @@ export function fromEventApi(
       ? { allDay: true as const }
       : {
           allDay: false as const,
-          startTime: getTime(timedStart, sourceZone),
-          endTime: getTime(timedEnd, sourceZone)
+          startTime: timing.startTime ?? '00:00',
+          endTime: timing.endTime ?? '01:00'
         })
   };
 
   if (isRecurring) {
+    const dateFieldZone = event.allDay || timing.isFloating ? 'utc' : sourceZone;
     const resolvedStartRecur = extendedProps.startRecur
       ? typeof extendedProps.startRecur === 'string'
         ? extendedProps.startRecur
-        : getDate(extendedProps.startRecur as Date, sourceZone)
+        : formatDateInZone(extendedProps.startRecur as Date, dateFieldZone)
       : undefined;
     const recurringEndDate =
       resolvedStartRecur && startDate && endDate && endDate !== startDate
@@ -721,7 +244,7 @@ export function fromEventApi(
       endRecur: extendedProps.endRecur
         ? typeof extendedProps.endRecur === 'string'
           ? extendedProps.endRecur
-          : getDate(extendedProps.endRecur as Date, sourceZone)
+          : formatDateInZone(extendedProps.endRecur as Date, dateFieldZone)
         : undefined,
       skipDates: (extendedProps.skipDates as string[]) || [],
       isTask: extendedProps.isTask as boolean | undefined

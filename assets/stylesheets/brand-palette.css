@@ -1,0 +1,139 @@
+/* Brand palette synced with full-calendar-remastered.in (Obsidian-inspired violet/purple) */
+
+[data-md-color-scheme="default"] {
+  --fc-bg-canvas: #f8f9fc;
+  --fc-bg-surface: #ffffff;
+  --fc-bg-surface-elevated: #f1f3f9;
+  --fc-bg-surface-hover: #eaedf6;
+  --fc-border-subtle: rgba(17, 22, 37, 0.08);
+  --fc-accent: #7c3aed;
+  --fc-accent-bright: #6d28d9;
+  --fc-accent-soft: rgba(124, 58, 237, 0.1);
+  --fc-accent-border: rgba(124, 58, 237, 0.3);
+
+  --md-default-bg-color: #f8f9fc;
+  --md-default-bg-color--light: rgba(248, 249, 252, 0.7);
+  --md-default-bg-color--lighter: rgba(248, 249, 252, 0.3);
+  --md-default-bg-color--lightest: rgba(248, 249, 252, 0.12);
+
+  --md-default-fg-color: #111625;
+  --md-default-fg-color--light: #4a536b;
+  --md-default-fg-color--lighter: #6e7791;
+  --md-default-fg-color--lightest: rgba(17, 22, 37, 0.08);
+
+  --md-primary-fg-color: #ffffff;
+  --md-primary-fg-color--light: #f8f9fc;
+  --md-primary-fg-color--dark: #f1f3f9;
+  --md-primary-bg-color: #111625;
+  --md-primary-bg-color--light: #4a536b;
+
+  --md-accent-fg-color: #7c3aed;
+  --md-accent-fg-color--transparent: rgba(124, 58, 237, 0.1);
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: rgba(255, 255, 255, 0.85);
+
+  --md-typeset-a-color: #6d28d9;
+  --md-code-bg-color: #f1f3f9;
+  --md-code-fg-color: #111625;
+
+  --md-footer-bg-color: #f1f3f9;
+  --md-footer-bg-color--dark: #eaedf6;
+  --md-footer-fg-color: #111625;
+  --md-footer-fg-color--light: #4a536b;
+  --md-footer-fg-color--lighter: #6e7791;
+}
+
+[data-md-color-scheme="slate"] {
+  --fc-bg-canvas: #0b0d14;
+  --fc-bg-surface: #121521;
+  --fc-bg-surface-elevated: #181c2c;
+  --fc-bg-surface-hover: #1e2336;
+  --fc-border-subtle: rgba(255, 255, 255, 0.08);
+  --fc-accent: #8b5cf6;
+  --fc-accent-bright: #a78bfa;
+  --fc-accent-soft: rgba(139, 92, 246, 0.14);
+  --fc-accent-border: rgba(167, 139, 250, 0.35);
+
+  --md-default-bg-color: #0b0d14;
+  --md-default-bg-color--light: rgba(11, 13, 20, 0.78);
+  --md-default-bg-color--lighter: rgba(11, 13, 20, 0.35);
+  --md-default-bg-color--lightest: rgba(11, 13, 20, 0.14);
+
+  --md-default-fg-color: #f4f6fb;
+  --md-default-fg-color--light: #a4adc4;
+  --md-default-fg-color--lighter: #76809b;
+  --md-default-fg-color--lightest: rgba(255, 255, 255, 0.08);
+
+  --md-primary-fg-color: #121521;
+  --md-primary-fg-color--light: #181c2c;
+  --md-primary-fg-color--dark: #0b0d14;
+  --md-primary-bg-color: #f4f6fb;
+  --md-primary-bg-color--light: #a4adc4;
+
+  --md-accent-fg-color: #8b5cf6;
+  --md-accent-fg-color--transparent: rgba(139, 92, 246, 0.14);
+  --md-accent-bg-color: #ffffff;
+  --md-accent-bg-color--light: rgba(255, 255, 255, 0.88);
+
+  --md-typeset-a-color: #a78bfa;
+  --md-code-bg-color: #121521;
+  --md-code-fg-color: #f4f6fb;
+
+  --md-footer-bg-color: #121521;
+  --md-footer-bg-color--dark: #0b0d14;
+  --md-footer-fg-color: #f4f6fb;
+  --md-footer-fg-color--light: #a4adc4;
+  --md-footer-fg-color--lighter: #76809b;
+}
+
+/* Header, tabs bar, and brand logo polish */
+.md-header {
+  border-bottom: 1px solid var(--fc-border-subtle);
+  box-shadow: none;
+}
+
+.md-tabs {
+  background-color: var(--md-primary-fg-color);
+  border-bottom: 1px solid var(--fc-border-subtle);
+}
+
+.md-header__button.md-logo img,
+.md-nav__button.md-logo img {
+  border-radius: 6px;
+}
+
+.md-tabs__link--active,
+.md-tabs__link:hover {
+  color: var(--fc-accent-bright);
+  opacity: 1;
+}
+
+.md-sidebar .md-nav__link--active {
+  color: var(--fc-accent-bright);
+  background-color: var(--fc-accent-soft);
+}
+
+/* Search input matches elevated surface tokens */
+.md-search__form {
+  background-color: var(--fc-bg-surface-elevated);
+  border: 1px solid var(--fc-border-subtle);
+  border-radius: 8px;
+}
+
+.md-search__form:hover {
+  background-color: var(--fc-bg-surface-hover);
+}
+
+/* Primary action buttons in docs content */
+.md-typeset .md-button--primary {
+  background-color: var(--fc-accent);
+  border-color: var(--fc-accent);
+  color: #ffffff;
+}
+
+.md-typeset .md-button--primary:hover,
+.md-typeset .md-button--primary:focus {
+  background-color: var(--fc-accent-bright);
+  border-color: var(--fc-accent-bright);
+  color: #ffffff;
+}

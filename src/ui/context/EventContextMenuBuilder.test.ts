@@ -1,40 +1,86 @@
-import { getContextMenuCapabilities } from './EventContextMenuBuilder';
+import { formatEventDuration, getContextMenuCapabilities } from './EventContextMenuBuilder';
 
-const mockMenuItems: { title: string; onClick?: () => void }[] = [];
+const mockMenuItems: {
+  title: string;
+  isLabel?: boolean;
+  onClick?: () => void;
+  titleFragment?: DocumentFragment;
+}[] = [];
+
+const menuMockState: { lastDom: HTMLElement | null } = { lastDom: null };
 
 jest.mock(
   'obsidian',
   () => ({
     Menu: class {
+      dom: HTMLElement;
+      constructor() {
+        this.dom = document.createElement('div');
+        this.dom.className = 'menu';
+      }
       addItem = (
         cb: (item: {
-          setTitle: (t: string) => {
+          setTitle: (t: string | DocumentFragment) => {
             setIcon: () => { setDisabled: () => void };
             setDisabled: () => void;
+            setIsLabel: (isLabel: boolean) => void;
           };
           setIcon: () => void;
           setDisabled: () => void;
+          setIsLabel: (isLabel: boolean) => void;
           onClick: (fn: () => void) => void;
         }) => void
       ) => {
+        const itemEl = document.createElement('div');
+        itemEl.className = 'menu-item';
+        const titleEl = document.createElement('div');
+        titleEl.className = 'menu-item-title';
+        itemEl.appendChild(titleEl);
         let title = '';
+        let titleFragment: DocumentFragment | undefined;
+        let isLabel = false;
         let clickHandler: (() => void) | undefined;
         const fluentItem = {
-          setTitle: (t: string) => {
-            title = t;
+          setTitle: (t: string | DocumentFragment) => {
+            titleEl.innerHTML = '';
+            if (typeof t === 'string') {
+              title = t;
+              titleEl.textContent = t;
+            } else {
+              titleFragment = t;
+              title = t.textContent ?? '';
+              titleEl.appendChild(t.cloneNode(true));
+            }
             return fluentItem;
           },
           setIcon: () => fluentItem,
-          setDisabled: () => fluentItem,
+          setDisabled: (val = true) => {
+            itemEl.classList.toggle('is-disabled', Boolean(val));
+            return fluentItem;
+          },
+          setIsLabel: (val: boolean) => {
+            isLabel = val;
+            itemEl.classList.toggle('is-label', Boolean(val));
+            return fluentItem;
+          },
           onClick: (fn: () => void) => {
             clickHandler = fn;
           }
         };
         cb(fluentItem);
-        mockMenuItems.push({ title, onClick: clickHandler });
+        this.dom.appendChild(itemEl);
+        mockMenuItems.push({ title, isLabel, onClick: clickHandler, titleFragment });
       };
-      addSeparator = jest.fn();
-      showAtMouseEvent = jest.fn();
+      addSeparator = jest.fn(() => {
+        const sep = document.createElement('div');
+        sep.className = 'menu-separator';
+        this.dom.appendChild(sep);
+      });
+      showAtMouseEvent = jest.fn(() => {
+        menuMockState.lastDom = this.dom;
+        document.body.appendChild(this.dom);
+      });
+      onHide = jest.fn();
     },
     Modal: class {
       open = jest.fn();
@@ -47,9 +93,18 @@ jest.mock(
   { virtual: true }
 );
 
-jest.mock('../../features/i18n/i18n', () => ({
-  t: (key: string) => key
-}));
+jest.mock('../../features/i18n/i18n', () => {
+  const mockI18n = {
+    language: 'en',
+    changeLanguage: async (lang: string) => {
+      mockI18n.language = lang;
+    }
+  };
+  return {
+    t: (key: string) => key,
+    i18n: mockI18n
+  };
+});
 
 describe('EventContextMenuBuilder capabilities', () => {
   it('preserves generic task actions by default for existing providers', () => {
@@ -613,5 +668,313 @@ describe('EventContextMenuBuilder location URL actions', () => {
       {} as MouseEvent
     );
     expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.turnIntoTask')).toBe(false);
+  });
+
+  it('shows event title and duration as a label heading at the top of the menu', async () => {
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { PluginState } = await import('../../core/PluginState');
+
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'timed-1',
+            title: 'Team Standup',
+            type: 'single' as const,
+            date: '2026-09-05',
+            startTime: '09:00',
+            endTime: '10:30',
+            allDay: false
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => undefined,
+      getCapabilities: () => undefined
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'timed-1',
+        title: 'Team Standup',
+        allDay: false,
+        start: new Date('2026-09-05T09:00:00Z'),
+        end: new Date('2026-09-05T10:30:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    expect(mockMenuItems[0].isLabel).toBe(true);
+    expect(mockMenuItems[0].title).toBe('Team Standup · 1h 30m');
+    expect(
+      mockMenuItems[0].titleFragment
+        ?.querySelector('.ofc-context-menu-heading')
+        ?.getAttribute('title')
+    ).toBe('Team Standup · 1h 30m');
+    expect(mockMenuItems.some(i => i.title === 'ui.view.contextMenu.noActions')).toBe(true);
+  });
+
+  it('excludes the .is-label heading from keyboard digit shortcut numbering', async () => {
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { PluginState } = await import('../../core/PluginState');
+    const { DEFAULT_SETTINGS } = await import('../../types/settings');
+
+    document.body.innerHTML = '';
+    menuMockState.lastDom = null;
+    mockMenuItems.length = 0;
+    PluginState.setSettings(
+      JSON.parse(JSON.stringify(DEFAULT_SETTINGS)) as typeof DEFAULT_SETTINGS
+    );
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'timed-url-1',
+            title: 'Sprint Review',
+            type: 'single' as const,
+            date: '2026-09-05',
+            startTime: '09:00',
+            endTime: '10:00',
+            allDay: false,
+            location: 'https://zoom.us/j/123456789'
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => undefined,
+      getCapabilities: () => undefined
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'timed-url-1',
+        title: 'Sprint Review',
+        allDay: false,
+        start: new Date('2026-09-05T09:00:00Z'),
+        end: new Date('2026-09-05T10:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    const renderedMenu = menuMockState.lastDom as HTMLElement | null;
+    const items = Array.from(renderedMenu?.querySelectorAll('.menu-item') ?? []);
+    expect(items[0].classList.contains('is-label')).toBe(true);
+    expect(items[0].getAttribute('data-ofc-kbd-index')).toBeNull();
+    expect(items[1].getAttribute('data-ofc-kbd-index')).toBe('1');
+    renderedMenu?.remove();
+  });
+
+  it('omits duration for all-day events, falls back to event.title, and skips empty titles', async () => {
+    const { openEventContextMenu } = await import('./EventContextMenuBuilder');
+    const { PluginState } = await import('../../core/PluginState');
+
+    jest.spyOn(PluginState, 'getProviderRegistry').mockReturnValue({
+      getInstance: () => undefined,
+      getCapabilities: () => undefined
+    } as unknown as ReturnType<typeof PluginState.getProviderRegistry>);
+
+    // 1. All-day event with whitespace eventApi.title falls back to event.title without duration
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'allday-1',
+            title: 'Company Offsite',
+            type: 'single' as const,
+            date: '2026-09-05',
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'allday-1',
+        title: '   ',
+        allDay: true,
+        start: new Date('2026-09-05T00:00:00Z'),
+        end: new Date('2026-09-06T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    expect(mockMenuItems[0].isLabel).toBe(true);
+    expect(mockMenuItems[0].title).toBe('Company Offsite');
+
+    // 2. Empty/whitespace title skips heading entirely
+    mockMenuItems.length = 0;
+    jest.spyOn(PluginState, 'getCache').mockReturnValue({
+      store: {
+        getEventDetails: () => ({
+          calendarId: 'ics-cal',
+          event: {
+            id: 'empty-1',
+            title: '   ',
+            type: 'single' as const,
+            date: '2026-09-05',
+            allDay: true
+          },
+          location: null
+        })
+      },
+      isEventEditable: () => false
+    } as unknown as ReturnType<typeof PluginState.getCache>);
+
+    await openEventContextMenu(
+      {} as import('../../main').default,
+      {
+        id: 'empty-1',
+        title: '',
+        allDay: true,
+        start: new Date('2026-09-05T00:00:00Z'),
+        display: 'auto'
+      } as unknown as import('@fullcalendar/core').EventApi,
+      {} as MouseEvent
+    );
+
+    expect(mockMenuItems[0].isLabel).toBe(false);
+    expect(mockMenuItems[0].title).toBe('ui.view.contextMenu.noActions');
+  });
+});
+
+describe('formatEventDuration', () => {
+  it('formats minutes, hours, mixed, and multi-day durations', () => {
+    const start = new Date('2026-09-05T09:00:00Z');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-05T09:45:00Z')
+      })
+    ).toBe('45m');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-05T11:00:00Z')
+      })
+    ).toBe('2h');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-05T10:30:00Z')
+      })
+    ).toBe('1h 30m');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-06T11:00:00Z')
+      })
+    ).toBe('1d 2h');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-06T09:45:00Z')
+      })
+    ).toBe('1d 45m');
+    expect(
+      formatEventDuration({
+        allDay: false,
+        start,
+        end: new Date('2026-09-06T11:30:00Z')
+      })
+    ).toBe('1d 2h 30m');
+  });
+
+  it('uses authoritative OFCEvent instants across DST fall-back when eventApi.end collapses', () => {
+    expect(
+      formatEventDuration(
+        {
+          allDay: false,
+          start: new Date('2026-11-01T06:00:00Z'),
+          end: new Date('2026-11-01T06:30:00Z')
+        },
+        {
+          id: 'dst-fall-1',
+          title: 'Overnight',
+          type: 'single',
+          date: '2026-11-01',
+          endDate: null,
+          startTime: '05:00',
+          endTime: '06:30',
+          timezone: 'UTC',
+          allDay: false
+        }
+      )
+    ).toBe('1h 30m');
+    expect(
+      formatEventDuration(
+        {
+          allDay: false,
+          start: new Date('2026-11-01T06:45:00Z'),
+          end: null
+        },
+        {
+          id: 'dst-fall-2',
+          title: 'Short Shift',
+          type: 'single',
+          date: '2026-11-01',
+          endDate: null,
+          startTime: '05:45',
+          endTime: '06:15',
+          timezone: 'UTC',
+          allDay: false
+        }
+      )
+    ).toBe('30m');
+  });
+
+  it('localizes duration units via active i18n language', async () => {
+    const { i18n } = await import('../../features/i18n/i18n');
+    const prevLang = i18n.language;
+    try {
+      await i18n.changeLanguage('zh');
+      const start = new Date('2026-09-05T09:00:00Z');
+      expect(
+        formatEventDuration({
+          allDay: false,
+          start,
+          end: new Date('2026-09-05T10:30:00Z')
+        })
+      ).toBe('1小时 30分钟');
+    } finally {
+      await i18n.changeLanguage(prevLang || 'en');
+    }
+  });
+
+  it('returns null for all-day, missing dates, or non-positive durations', () => {
+    const start = new Date('2026-09-05T09:00:00Z');
+    expect(
+      formatEventDuration({
+        allDay: true,
+        start,
+        end: new Date('2026-09-06T09:00:00Z')
+      })
+    ).toBeNull();
+    expect(formatEventDuration({ allDay: false, start, end: null })).toBeNull();
+    expect(formatEventDuration({ allDay: false, start, end: start })).toBeNull();
   });
 });

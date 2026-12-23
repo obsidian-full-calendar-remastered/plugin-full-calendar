@@ -1,15 +1,26 @@
-import { App, Component, parseYaml, MarkdownRenderChild } from 'obsidian';
+import { App, Component, parseYaml, MarkdownRenderChild, EventRef, Workspace } from 'obsidian';
 import { t } from '../i18n/i18n';
 import { Calendar, EventSourceInput, EventClickArg, EventApi } from '@fullcalendar/core';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
-import type { TitleFilterSettings } from '../../types/settings';
+import type {
+  AllDaySlotMode,
+  FullCalendarSettings,
+  TitleFilterSettings
+} from '../../types/settings';
 import { ViewContext } from '../../ui/calendar/ViewContext';
 import { ViewEnhancer } from '../../core/ViewEnhancer';
 import { ViewEventInteractionHandler } from '../../ui/calendar/ViewEventInteractionHandler';
 import { findBestZoomConfigKey, VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
 import { ViewTimelineHandler } from '../../ui/calendar/ViewTimelineHandler';
-import { resolveCalendarRenderConfig } from '../../ui/calendar/CalendarViewConfigResolver';
+import {
+  mergeInheritedAllDaySlotFields,
+  normalizeAllDaySlotBoolean,
+  normalizeAllDaySlotMode,
+  RESOLVED_CALENDAR_KEYS,
+  resolveCalendarRenderConfig,
+  type ResolvedCalendarProps
+} from '../../ui/calendar/CalendarViewConfigResolver';
 import { replaceAllEventSourcesBatched } from '../../ui/calendar/utils';
 import {
   assignViewSpans,
@@ -58,6 +69,8 @@ export interface ViewConfig extends ViewSpanSettings {
   slotLabelInterval?: string;
   slotMinTime?: string;
   slotMaxTime?: string;
+  allDaySlot?: boolean;
+  allDaySlotMode?: AllDaySlotMode;
   duration?: string;
   styles?: Record<string, string>;
   weather?: boolean;
@@ -117,6 +130,14 @@ export function sanitizeEmbeddedConfig(config: Record<string, unknown>): Record<
   return isPlainRecord(sanitized) ? sanitized : {};
 }
 
+type WorkspaceWithSettingsUpdated = Workspace & {
+  on(
+    name: 'full-calendar:settings-updated',
+    callback: (settings: FullCalendarSettings) => void,
+    ctx?: unknown
+  ): EventRef;
+};
+
 export class EmbeddedCalendar extends Component implements ViewContext {
   plugin: FullCalendarPlugin;
   app: App;
@@ -126,6 +147,12 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
   private config: CodeBlockConfig;
   private calendars: Calendar[] = [];
+  private mountedEntries: {
+    cal: Calendar;
+    config: ViewConfig;
+    renderProps: ResolvedCalendarProps;
+  }[] = [];
+  private settingsEventRef: EventRef | null = null;
   private activeCalendar: Calendar | null = null;
   private enhancerInstance: ViewEnhancer;
   private interactionHandler: ViewEventInteractionHandler;
@@ -158,23 +185,175 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
   onload(): void {
     this.isUnloaded = false;
+    this.registerSettingsListener();
     void this.initializeCalendars();
   }
 
   onunload(): void {
     this.isUnloaded = true;
+    this.unregisterSettingsListener();
     if (this.pendingUpdateRaf !== null) {
       window.cancelAnimationFrame(this.pendingUpdateRaf);
       this.pendingUpdateRaf = null;
     }
     this.calendars.forEach(cal => cal.destroy());
     this.calendars = [];
+    this.mountedEntries = [];
     this.activeCalendar = null;
     this.resizeObservers.forEach(obs => obs.disconnect());
     this.resizeObservers = [];
     if (this.callback) {
       this.callback = null;
     }
+  }
+
+  private registerSettingsListener(): void {
+    const workspace = this.app?.workspace as WorkspaceWithSettingsUpdated | undefined;
+    if (!workspace || typeof workspace.on !== 'function' || this.settingsEventRef) {
+      return;
+    }
+    this.settingsEventRef = workspace.on('full-calendar:settings-updated', updatedSettings => {
+      void this.handleSettingsUpdated(updatedSettings);
+    });
+  }
+
+  private unregisterSettingsListener(): void {
+    if (!this.settingsEventRef) {
+      return;
+    }
+    const workspace = this.app?.workspace;
+    if (workspace && typeof workspace.offref === 'function') {
+      workspace.offref(this.settingsEventRef);
+    }
+    this.settingsEventRef = null;
+  }
+
+  private resolveEmbedRenderProps(
+    config: ViewConfig,
+    globalSettings: FullCalendarSettings,
+    extraOverrides: ResolvedCalendarProps = {}
+  ): ResolvedCalendarProps {
+    const { resolvedView, spans: resolvedSpans } = resolveEmbeddedViewAndSpans(
+      config.view,
+      config.duration,
+      pickViewSpans(config)
+    );
+    const viewType = resolvedView || 'dayGridMonth';
+
+    let slotDuration = config.slotDuration;
+    let slotLabelInterval = config.slotLabelInterval;
+    if (config.zoomLevel !== undefined) {
+      const bestMatchKey = findBestZoomConfigKey(viewType);
+      if (bestMatchKey) {
+        const levels = VIEW_ZOOM_CONFIG[bestMatchKey].levels;
+        const idx = Math.max(0, Math.min(levels.length - 1, config.zoomLevel));
+        const levelConfig = levels[idx];
+        if (levelConfig) {
+          if (!slotDuration) slotDuration = levelConfig.slotDuration;
+          if (!slotLabelInterval) slotLabelInterval = levelConfig.slotLabelInterval;
+        }
+      }
+    }
+
+    const isTimelineView = isResourceTimelineView(resolvedView);
+    const calendarConfig = this.enhancerInstance.getCalendarConfig();
+    const embedBaseConfig = {
+      ...calendarConfig,
+      headerToolbar: undefined,
+      footerToolbar: undefined,
+      height: undefined,
+      slotMinTime: undefined,
+      slotMaxTime: undefined
+    };
+    assignViewSpans(embedBaseConfig, {});
+
+    return resolveCalendarRenderConfig(embedBaseConfig, globalSettings, {
+      initialView: {
+        desktop: resolvedView || 'dayGridMonth',
+        mobile: resolvedView || 'timeGrid3Days'
+      },
+      dayMaxEvents: true,
+      slotMinTime: config.slotMinTime ?? '00:00',
+      slotMaxTime: config.slotMaxTime ?? '24:00',
+      ...(normalizeAllDaySlotBoolean(config.allDaySlot) !== undefined && {
+        allDaySlot: normalizeAllDaySlotBoolean(config.allDaySlot)
+      }),
+      ...(normalizeAllDaySlotMode(config.allDaySlotMode) !== undefined && {
+        allDaySlotMode: normalizeAllDaySlotMode(config.allDaySlotMode)
+      }),
+      ...pickViewSpans(resolvedSpans),
+      height: config.height === 'fit' ? 'auto' : undefined,
+      headerToolbar: config.header === false ? false : undefined,
+      footerToolbar: config.header === false ? false : undefined,
+      weatherHide: config.weather === false,
+      ...(slotDuration !== undefined && { slotDuration }),
+      ...(slotLabelInterval !== undefined && { slotLabelInterval }),
+      ...(isTimelineView && { enableAdvancedCategorization: true }),
+      ...extraOverrides
+    });
+  }
+
+  private async handleSettingsUpdated(updatedSettings: FullCalendarSettings): Promise<void> {
+    if (this.isUnloaded || this.mountedEntries.length === 0) {
+      return;
+    }
+    this.enhancerInstance.updateSettings(updatedSettings);
+    if (this.enhancerInstance.getActiveWorkspace()?.basisQueryPath) {
+      await this.enhancerInstance.reloadBasesFilter();
+      if (this.isUnloaded) {
+        return;
+      }
+    }
+
+    for (const entry of this.mountedEntries) {
+      const { cal, config, renderProps } = entry;
+      const nextProps = this.resolveEmbedRenderProps(config, updatedSettings);
+
+      const mutableRenderConfig = renderProps as unknown as Record<string, unknown>;
+      for (const key of RESOLVED_CALENDAR_KEYS) {
+        if (nextProps[key] === undefined) {
+          delete mutableRenderConfig[key];
+        } else {
+          mutableRenderConfig[key] = nextProps[key];
+        }
+      }
+      renderProps.timeZone = nextProps.timeZone;
+      renderProps.dayMaxEvents = nextProps.dayMaxEvents;
+      renderProps.timeGridDayHeaderFormat = nextProps.timeGridDayHeaderFormat;
+      assignViewSpans(renderProps, pickViewSpans(nextProps));
+
+      const timeFormat = {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: !renderProps.timeFormat24h
+      } as const;
+
+      const calWithHelpers = cal as unknown as {
+        resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
+        refreshDynamicViewsAndToolbar?: () => void;
+      };
+      cal.setOption('timeZone', renderProps.timeZone);
+      cal.setOption('firstDay', renderProps.firstDay);
+      cal.setOption('eventTimeFormat', timeFormat);
+      cal.setOption('slotLabelFormat', timeFormat);
+      cal.setOption('businessHours', renderProps.businessHours);
+      cal.setOption('weekends', renderProps.weekends ?? true);
+      cal.setOption('hiddenDays', renderProps.hiddenDays ?? []);
+      cal.setOption('slotMinTime', renderProps.slotMinTime ?? '00:00');
+      cal.setOption('slotMaxTime', renderProps.slotMaxTime ?? '24:00');
+      cal.setOption('allDaySlot', renderProps.allDaySlot ?? true);
+      if (typeof calWithHelpers.resetOptions === 'function') {
+        calWithHelpers.resetOptions({ dayMaxEvents: renderProps.dayMaxEvents ?? true }, [
+          'dayMaxEvents'
+        ]);
+      } else {
+        cal.setOption('dayMaxEvents', renderProps.dayMaxEvents ?? true);
+      }
+      calWithHelpers.refreshDynamicViewsAndToolbar?.();
+      cal.render();
+    }
+
+    await this.refreshView();
   }
 
   get fullCalendarView(): Calendar | null {
@@ -207,6 +386,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
     this.contentEl.empty();
     this.calendars = [];
+    this.mountedEntries = [];
 
     if (this.config.height) {
       this.contentEl.setCssProps({
@@ -252,6 +432,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
     if (this.isUnloaded) {
       this.calendars.forEach(cal => cal.destroy());
       this.calendars = [];
+      this.mountedEntries = [];
       this.activeCalendar = null;
       return;
     }
@@ -273,7 +454,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
     const { sources, initialDate } = this.getSourcesAndConfig(config);
 
-    const { resolvedView, spans: resolvedSpans } = resolveEmbeddedViewAndSpans(
+    const { resolvedView } = resolveEmbeddedViewAndSpans(
       config.view,
       config.duration,
       pickViewSpans(config)
@@ -281,58 +462,16 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
     const viewType = resolvedView || 'dayGridMonth';
 
-    let slotDuration = config.slotDuration;
-    let slotLabelInterval = config.slotLabelInterval;
-
-    if (config.zoomLevel !== undefined) {
-      const bestMatchKey = findBestZoomConfigKey(viewType);
-      if (bestMatchKey) {
-        const levels = VIEW_ZOOM_CONFIG[bestMatchKey].levels;
-        const idx = Math.max(0, Math.min(levels.length - 1, config.zoomLevel));
-        const levelConfig = levels[idx];
-        if (levelConfig) {
-          if (!slotDuration) slotDuration = levelConfig.slotDuration;
-          if (!slotLabelInterval) slotLabelInterval = levelConfig.slotLabelInterval;
-        }
-      }
-    }
-
     const isTimelineView = isResourceTimelineView(resolvedView);
     const resources = isTimelineView
       ? this.timelineHandler.buildTimelineResources({ forceEnable: true })
       : undefined;
 
-    const calendarConfig = this.enhancerInstance.getCalendarConfig();
-    const embedBaseConfig = {
-      ...calendarConfig,
-      headerToolbar: undefined,
-      footerToolbar: undefined,
-      height: undefined,
-      slotMinTime: undefined,
-      slotMaxTime: undefined
-    };
-    assignViewSpans(embedBaseConfig, {});
-
     // Render using renderCalendar factory
     let lastViewType = viewType;
     let cal: Calendar | null = null;
-    const renderProps = resolveCalendarRenderConfig(embedBaseConfig, PluginState.getSettings(), {
-      initialView: {
-        desktop: resolvedView || 'dayGridMonth',
-        mobile: resolvedView || 'timeGrid3Days'
-      },
+    const renderProps = this.resolveEmbedRenderProps(config, PluginState.getSettings(), {
       defaultDate: initialDate ?? 'today',
-      dayMaxEvents: true,
-      slotMinTime: config.slotMinTime ?? '00:00',
-      slotMaxTime: config.slotMaxTime ?? '24:00',
-      ...pickViewSpans(resolvedSpans),
-      height: config.height === 'fit' ? 'auto' : undefined,
-      headerToolbar: config.header === false ? false : undefined,
-      footerToolbar: config.header === false ? false : undefined,
-      weatherHide: config.weather === false,
-      ...(slotDuration !== undefined && { slotDuration }),
-      ...(slotLabelInterval !== undefined && { slotLabelInterval }),
-      ...(isTimelineView && { enableAdvancedCategorization: true }),
       ...(resources !== undefined && { resources }),
       onViewChange: () => {
         if (!cal) return;
@@ -392,6 +531,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
 
     const mountedCal = cal;
     this.calendars.push(mountedCal);
+    this.mountedEntries.push({ cal: mountedCal, config, renderProps });
 
     const resizeObserver = new ResizeObserver(() => {
       mountedCal.updateSize();
@@ -682,6 +822,10 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
             const shouldInherit =
               viewConfig.inheritFilters !== false && parsedConfig.inheritFilters !== false;
             const childViewName = typeof viewConfig.view === 'string' ? viewConfig.view : undefined;
+            const mergedAllDay = mergeInheritedAllDaySlotFields(
+              shouldInherit ? parsedConfig : undefined,
+              viewConfig
+            );
             const mergedViewConfig = {
               ...(shouldInherit && {
                 calendars: parsedConfig.calendars,
@@ -715,7 +859,9 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
                 showFooter: parsedConfig.showFooter,
                 showDateSelector: parsedConfig.showDateSelector
               }),
-              ...viewConfig
+              ...viewConfig,
+              allDaySlot: mergedAllDay.allDaySlot,
+              allDaySlotMode: mergedAllDay.allDaySlotMode
             };
             await renderItem(viewEl, mergedViewConfig);
           }

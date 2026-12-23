@@ -139,4 +139,16 @@ describe('menuTracker', () => {
     const otherDoc = document.implementation.createHTMLDocument('Popout');
     expect(getTrackedMenu(otherDoc)).toBeNull();
   });
+
+  it('skips non-interactive .is-label items when numbering menu shortcuts', () => {
+    const { menu, items } = createFakeMenu(3);
+    items[0].classList.add('is-label');
+    trackMenu(menu, 'eventContext');
+
+    const tracked = getTrackedMenu();
+    expect(items[0].getAttribute(MENU_INDEX_ATTR)).toBeNull();
+    expect(items[1].getAttribute(MENU_INDEX_ATTR)).toBe('1');
+    expect(items[2].getAttribute(MENU_INDEX_ATTR)).toBe('2');
+    expect(tracked?.items).toEqual([items[1], items[2]]);
+  });
 });

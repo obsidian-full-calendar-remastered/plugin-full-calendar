@@ -422,8 +422,13 @@
           "description": "Establece la hora más tardía visible en las vistas de cuadrícula de tiempo (formato: HH:mm)"
         },
         "allDaySlot": {
-          "label": "Mostrar fila de todo el día (vistas semana/día)",
-          "description": "Alterna la fila de todo el día en la parte superior de las vistas de cuadrícula de tiempo de semana y día."
+          "label": "Fila de todo el día (vistas semana/día)",
+          "description": "Controla cómo se muestra la fila de todo el día en la parte superior de las vistas de semana y día.",
+          "options": {
+            "full": "Completa (mostrar todo)",
+            "capped": "Limitada (5 filas, +más)",
+            "hidden": "Oculta"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Formato de fecha del encabezado (semana/día)",

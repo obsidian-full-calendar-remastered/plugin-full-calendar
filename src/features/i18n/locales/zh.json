@@ -422,8 +422,13 @@
           "description": "设置时间网格视图中可见的最晚时间（格式：HH:mm）"
         },
         "allDaySlot": {
-          "label": "显示全天行（周/日视图）",
-          "description": "在周和日时间网格视图顶部切换全天行。"
+          "label": "全天行（周/日视图）",
+          "description": "控制周和日时间网格视图顶部全天行的显示方式。",
+          "options": {
+            "full": "完整（全部显示）",
+            "capped": "折叠（5 行，+更多）",
+            "hidden": "隐藏"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "周/日头部日期格式",

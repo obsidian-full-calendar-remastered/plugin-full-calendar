@@ -18,21 +18,23 @@ jest.mock(
     Menu: class {
       addItem = (
         cb: (item: {
-          setTitle: (t: string) => unknown;
+          setTitle: (t: string | DocumentFragment) => unknown;
           setIcon: () => unknown;
           setDisabled: () => unknown;
+          setIsLabel: (isLabel: boolean) => unknown;
           onClick: (fn: () => void) => void;
         }) => void
       ) => {
         let title = '';
         let clickHandler: (() => void) | undefined;
         const fluentItem = {
-          setTitle: (t: string) => {
-            title = t;
+          setTitle: (t: string | DocumentFragment) => {
+            title = typeof t === 'string' ? t : (t.textContent ?? '');
             return fluentItem;
           },
           setIcon: () => fluentItem,
           setDisabled: () => fluentItem,
+          setIsLabel: () => fluentItem,
           onClick: (fn: () => void) => {
             clickHandler = fn;
           }

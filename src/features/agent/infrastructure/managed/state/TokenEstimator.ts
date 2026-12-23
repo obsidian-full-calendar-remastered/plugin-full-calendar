@@ -10,13 +10,12 @@
  */
 
 import type { ChatMessage, ToolDefinition } from '../../../types';
-import { computeWeightedMicrocredits, microcreditsToWtc } from '../../../domain/Usage';
+import { computeWeightedCredits } from '../../../domain/Usage';
 import { encodeUtf8Bytes } from '../../../domain/crypto/sha256';
 
 export interface PreFlightEstimate {
   estimatedInputTokens: number;
   maxOutputTokens: number;
-  worstCaseMicrocredits: number;
   worstCaseWtc: number;
 }
 
@@ -33,17 +32,12 @@ export class TokenEstimator {
     maxOutputTokens = 1024
   ): PreFlightEstimate {
     const estimatedInputTokens = this.estimateInputTokens(messages, tools);
-    const rawWorstMicrocredits = computeWeightedMicrocredits(
-      estimatedInputTokens,
-      0,
-      maxOutputTokens
-    );
-    const worstCaseMicrocredits = Math.ceil(rawWorstMicrocredits * 1.1);
+    const rawWorstCredits = computeWeightedCredits(estimatedInputTokens, 0, maxOutputTokens);
+    const worstCaseWtc = Math.ceil((rawWorstCredits * 11) / 10);
     return {
       estimatedInputTokens,
       maxOutputTokens,
-      worstCaseMicrocredits,
-      worstCaseWtc: microcreditsToWtc(worstCaseMicrocredits)
+      worstCaseWtc
     };
   }
 }

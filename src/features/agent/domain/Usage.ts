@@ -15,12 +15,15 @@ export const CREDITS_PER_UNCACHED_INPUT_TOKEN = 1;
 export const CREDITS_PER_CACHED_INPUT_TOKEN = 0.1;
 export const CREDITS_PER_OUTPUT_TOKEN = 4;
 
-// Internal integer subunit scale (10 subunits = 1 credit) used strictly by legacy
-// SQLite/wire compatibility fields so 0.1 credit stays integer-exact.
-export const MICROCREDITS_PER_UNCACHED_INPUT_TOKEN = 10;
-export const MICROCREDITS_PER_CACHED_INPUT_TOKEN = 1;
-export const MICROCREDITS_PER_OUTPUT_TOKEN = 40;
-export const MICROCREDITS_PER_WTC = 10;
+// Exact tenth-credit integer scale (10 subunits = 1 credit) so 0.1 credit stays integer-exact.
+const SUBUNITS_PER_CREDIT = 10;
+const SUBUNITS_PER_UNCACHED_INPUT_TOKEN = Math.round(
+  CREDITS_PER_UNCACHED_INPUT_TOKEN * SUBUNITS_PER_CREDIT
+);
+const SUBUNITS_PER_CACHED_INPUT_TOKEN = Math.round(
+  CREDITS_PER_CACHED_INPUT_TOKEN * SUBUNITS_PER_CREDIT
+);
+const SUBUNITS_PER_OUTPUT_TOKEN = Math.round(CREDITS_PER_OUTPUT_TOKEN * SUBUNITS_PER_CREDIT);
 
 export interface TokenUsage {
   prompt: number;
@@ -34,69 +37,53 @@ export interface TokenUsage {
  * The server (Principal Durable Object) is the sole balance authority.
  */
 export interface ManagedUsageMetadata {
-  creditsReserved?: number;
-  creditsSettled?: number;
-  creditsRemaining?: number;
-  /** @deprecated Legacy 10× integer alias kept for compatibility */
-  microcreditsReserved: number;
-  /** @deprecated Legacy 10× integer alias kept for compatibility */
-  microcreditsSettled: number;
-  /** @deprecated Legacy 10× integer alias kept for compatibility */
-  microcreditsRemaining: number;
+  creditsReserved: number;
+  creditsSettled: number;
+  creditsRemaining: number;
   priceVersion: string;
   requestId: string;
   providerRequestId?: string;
 }
 
 /**
- * Resolves a single user-facing integer credit amount from either the new first-class
- * `credits` wire field or a legacy `microcredits` (10×) wire field.
+ * Resolves an optional user-facing integer credit amount from a wire value,
+ * returning `undefined` when missing or non-finite.
  */
-export function resolveCreditsFromWire(
-  creditsValue?: number,
-  legacyMicrocreditsValue?: number
-): number {
+export function resolveOptionalCreditsFromWire(creditsValue?: unknown): number | undefined {
   if (typeof creditsValue === 'number' && Number.isFinite(creditsValue)) {
     return Math.max(0, Math.floor(creditsValue));
   }
-  return microcreditsToWtc(legacyMicrocreditsValue ?? 0);
+  return undefined;
 }
 
 /**
- * Computes weighted integer subunits strictly in integer arithmetic (never floats).
+ * Resolves a single user-facing integer credit amount from a wire value.
  */
-export function computeWeightedMicrocredits(
-  uncachedInputTokens: number,
-  cachedInputTokens: number,
-  outputTokens: number
-): number {
-  const safeUncached = Math.max(0, Math.trunc(uncachedInputTokens));
-  const safeCached = Math.max(0, Math.trunc(cachedInputTokens));
-  const safeOutput = Math.max(0, Math.trunc(outputTokens));
+export function resolveCreditsFromWire(creditsValue?: unknown, fallback = 0): number {
+  return resolveOptionalCreditsFromWire(creditsValue) ?? fallback;
+}
 
-  return (
-    safeUncached * MICROCREDITS_PER_UNCACHED_INPUT_TOKEN +
-    safeCached * MICROCREDITS_PER_CACHED_INPUT_TOKEN +
-    safeOutput * MICROCREDITS_PER_OUTPUT_TOKEN
-  );
+function toSafeTokenCount(value: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
 }
 
 /**
- * Computes display credits (floored integer) from token counts.
+ * Computes display credits (floored integer) from token counts using exact integer tenths.
  */
 export function computeWeightedCredits(
   uncachedInputTokens: number,
   cachedInputTokens: number,
   outputTokens: number
 ): number {
-  return microcreditsToWtc(
-    computeWeightedMicrocredits(uncachedInputTokens, cachedInputTokens, outputTokens)
-  );
-}
-
-/**
- * Converts internal 10× integer subunits to display credits (floored integer).
- */
-export function microcreditsToWtc(microcredits: number): number {
-  return Math.floor(Math.max(0, Math.trunc(microcredits)) / MICROCREDITS_PER_WTC);
+  const safeUncached = toSafeTokenCount(uncachedInputTokens);
+  const safeCached = toSafeTokenCount(cachedInputTokens);
+  const safeOutput = toSafeTokenCount(outputTokens);
+  const tenths =
+    safeUncached * SUBUNITS_PER_UNCACHED_INPUT_TOKEN +
+    safeCached * SUBUNITS_PER_CACHED_INPUT_TOKEN +
+    safeOutput * SUBUNITS_PER_OUTPUT_TOKEN;
+  if (!Number.isFinite(tenths)) {
+    return Number.MAX_SAFE_INTEGER;
+  }
+  return Math.floor(tenths / SUBUNITS_PER_CREDIT);
 }

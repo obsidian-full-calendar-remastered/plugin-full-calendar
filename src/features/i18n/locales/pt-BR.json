@@ -577,8 +577,13 @@
           "description": "Defina o último horário visível nas visualizações de grade de horários (formato: HH:mm)"
         },
         "allDaySlot": {
-          "label": "Mostrar linha de dia inteiro (visualizações de semana/dia)",
-          "description": "Mostra ou oculta a linha de dia inteiro no topo das visualizações de grade de horários de semana e dia."
+          "label": "Linha de dia inteiro (semana/dia)",
+          "description": "Controla como a linha de dia inteiro é exibida no topo das visualizações de semana e dia.",
+          "options": {
+            "full": "Completa (mostrar tudo)",
+            "capped": "Limitada (5 linhas, +mais)",
+            "hidden": "Oculta"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Formato de data do cabeçalho de semana/dia",

@@ -1,10 +1,154 @@
-import { FullCalendarSettings } from '../../types/settings';
+import { AllDaySlotMode, FullCalendarSettings } from '../../types/settings';
 import { ExtraRenderProps } from '../settings/sections/calendars/calendar';
 import { resolveViewSpans } from './views/ViewRegistry';
 
 export type ResolvedCalendarProps = ExtraRenderProps & {
   enableAdvancedCategorization?: boolean;
 };
+
+export interface ResolvedAllDaySlotState {
+  mode: AllDaySlotMode;
+  allDaySlot: boolean;
+  dayMaxEventRows?: boolean;
+  dayMaxEvents?: boolean;
+}
+
+const VALID_ALL_DAY_SLOT_MODES = new Set<AllDaySlotMode>(['capped', 'full', 'hidden']);
+
+export function normalizeAllDaySlotMode(value: unknown): AllDaySlotMode | undefined {
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const normalized = value.trim().toLowerCase() as AllDaySlotMode;
+  return VALID_ALL_DAY_SLOT_MODES.has(normalized) ? normalized : undefined;
+}
+
+export function normalizeAllDaySlotBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') {
+    return value;
+  }
+  if (typeof value === 'string') {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'true') {
+      return true;
+    }
+    if (normalized === 'false') {
+      return false;
+    }
+  }
+  return undefined;
+}
+
+type AllDayLayerIntent = AllDaySlotMode | 'show';
+
+function classifyAllDaySlotLayer(
+  layer?: { allDaySlot?: unknown; allDaySlotMode?: unknown } | null
+): AllDayLayerIntent | undefined {
+  if (!layer) {
+    return undefined;
+  }
+  const mode = normalizeAllDaySlotMode(layer.allDaySlotMode);
+  const bool = normalizeAllDaySlotBoolean(layer.allDaySlot);
+  if (bool === false || mode === 'hidden') {
+    return 'hidden';
+  }
+  if (mode === 'full' || mode === 'capped') {
+    return mode;
+  }
+  if (bool === true) {
+    return 'show';
+  }
+  return undefined;
+}
+
+/**
+ * Stepwise SSOT fold for paired `allDaySlot` (legacy boolean) and `allDaySlotMode` fields
+ * across an ordered list of unmerged config layers (lowest priority first).
+ *
+ * Per-layer rule:
+ * - `allDaySlot: false` or `allDaySlotMode: 'hidden'` -> `'hidden'`
+ * - `allDaySlotMode: 'full' | 'capped'` -> that mode
+ * - `allDaySlot: true` (without mode) -> `'show'` (preserves inherited `'full'`, un-hides to `'capped'`)
+ */
+export function reconcileAllDaySlotLayers(
+  ...layers: ({ allDaySlot?: unknown; allDaySlotMode?: unknown } | null | undefined)[]
+): { allDaySlot: boolean; allDaySlotMode: AllDaySlotMode } {
+  let mode: AllDaySlotMode = 'capped';
+  for (const layer of layers) {
+    const intent = classifyAllDaySlotLayer(layer);
+    if (intent === undefined) {
+      continue;
+    }
+    if (intent === 'show') {
+      mode = mode === 'full' ? 'full' : 'capped';
+    } else {
+      mode = intent;
+    }
+  }
+  return { allDaySlotMode: mode, allDaySlot: mode !== 'hidden' };
+}
+
+/**
+ * Reconciles paired `allDaySlot` (legacy boolean) and `allDaySlotMode` fields when layering
+ * an override object over a base config.
+ */
+export function reconcileAllDaySlotOverrides(
+  base: { allDaySlot?: unknown; allDaySlotMode?: unknown },
+  override: { allDaySlot?: unknown; allDaySlotMode?: unknown }
+): { allDaySlot: boolean; allDaySlotMode: AllDaySlotMode } {
+  return reconcileAllDaySlotLayers(base, override);
+}
+
+/**
+ * Merges parent/child embed layers without prematurely resolving `'show'` (`allDaySlot: true`
+ * without mode) before workspace/global `embedBaseConfig` is known.
+ */
+export function mergeInheritedAllDaySlotFields(
+  parent?: { allDaySlot?: unknown; allDaySlotMode?: unknown } | null,
+  child?: { allDaySlot?: unknown; allDaySlotMode?: unknown } | null
+): { allDaySlot?: boolean; allDaySlotMode?: AllDaySlotMode } {
+  const pIntent = classifyAllDaySlotLayer(parent);
+  const cIntent = classifyAllDaySlotLayer(child);
+  const toFields = (
+    intent: AllDayLayerIntent | undefined
+  ): { allDaySlot?: boolean; allDaySlotMode?: AllDaySlotMode } => {
+    if (intent === undefined) return {};
+    if (intent === 'show') return { allDaySlot: true };
+    return { allDaySlot: intent !== 'hidden', allDaySlotMode: intent };
+  };
+  if (cIntent === undefined) {
+    return toFields(pIntent);
+  }
+  if (cIntent === 'show') {
+    if (pIntent === 'full') {
+      return { allDaySlot: true, allDaySlotMode: 'full' };
+    }
+    if (pIntent === 'hidden' || pIntent === 'capped') {
+      return { allDaySlot: true, allDaySlotMode: 'capped' };
+    }
+    return { allDaySlot: true };
+  }
+  return toFields(cIntent);
+}
+
+/**
+ * Resolves the effective all-day strip mode and FullCalendar timeGrid options.
+ * When `allDaySlot` is `false` or `allDaySlotMode` is `'hidden'`, the strip is hidden.
+ * Defaults to `'capped'` (FullCalendar's built-in 5-row auto cap with `+more`).
+ */
+export function resolveAllDaySlotState(
+  allDaySlot?: boolean,
+  allDaySlotMode?: AllDaySlotMode
+): ResolvedAllDaySlotState {
+  const { allDaySlotMode: mode } = reconcileAllDaySlotLayers({ allDaySlot, allDaySlotMode });
+  if (mode === 'hidden') {
+    return { mode: 'hidden', allDaySlot: false };
+  }
+  if (mode === 'full') {
+    return { mode: 'full', allDaySlot: true, dayMaxEventRows: false, dayMaxEvents: false };
+  }
+  return { mode: 'capped', allDaySlot: true, dayMaxEventRows: true };
+}
 
 export const RESOLVED_CALENDAR_KEYS = [
   'initialView',
@@ -17,6 +161,7 @@ export const RESOLVED_CALENDAR_KEYS = [
   'slotMinTime',
   'slotMaxTime',
   'allDaySlot',
+  'allDaySlotMode',
   'weekends',
   'hiddenDays',
   'slotDuration',
@@ -74,6 +219,15 @@ export function resolveCalendarRenderConfig(
     }
   }
 
+  // Keep legacy boolean `allDaySlot` and `allDaySlotMode` consistent and normalized across layers.
+  const reconciledAllDay = reconcileAllDaySlotLayers(
+    globalSettings,
+    calendarConfig,
+    definedOverrides
+  );
+  extraResolvedFields.allDaySlot = reconciledAllDay.allDaySlot;
+  extraResolvedFields.allDaySlotMode = reconciledAllDay.allDaySlotMode;
+
   const baseResolvedProps: ResolvedCalendarProps = {
     timeZone: resolvedTimeZone,
     dayMaxEvents: resolvedDayMaxEvents,
@@ -84,6 +238,8 @@ export function resolveCalendarRenderConfig(
 
   return {
     ...baseResolvedProps,
-    ...definedOverrides
+    ...definedOverrides,
+    allDaySlot: reconciledAllDay.allDaySlot,
+    allDaySlotMode: reconciledAllDay.allDaySlotMode
   };
 }

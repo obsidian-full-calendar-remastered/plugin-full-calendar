@@ -5,6 +5,8 @@ import { CalendarInfo } from './calendar_settings';
 import type { InsightsConfig } from '../chrono_analyser/ui/ui';
 import type { ViewSpanSettings } from '../ui/calendar/views/ViewRegistry';
 
+export type AllDaySlotMode = 'capped' | 'full' | 'hidden';
+
 export interface TriggerRule {
   id: string;
   bucketType: string;
@@ -124,6 +126,7 @@ export interface WorkspaceSettings extends ViewSpanSettings {
   slotMinTime?: string; // Format: 'HH:mm' - earliest time to display
   slotMaxTime?: string; // Format: 'HH:mm' - latest time to display
   allDaySlot?: boolean; // Whether to show all-day slot in week/day time-grid views
+  allDaySlotMode?: AllDaySlotMode; // Display mode for the all-day row in week/day views ('capped' | 'full' | 'hidden')
   timeGridDayHeaderFormat?: string; // Format for week/day column headers in time-grid views
   weekends?: boolean; // Whether to display weekends
   hiddenDays?: number[]; // Array of day numbers to hide (0=Sunday, 1=Monday, etc.)
@@ -235,6 +238,7 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   slotMinTime?: string; // Format: 'HH:mm' - earliest time to display
   slotMaxTime?: string; // Format: 'HH:mm' - latest time to display
   allDaySlot?: boolean; // Whether to show all-day slot in week/day time-grid views
+  allDaySlotMode?: AllDaySlotMode; // Display mode for the all-day row in week/day views ('capped' | 'full' | 'hidden')
   timeGridDayHeaderFormat?: string; // Format for week/day column headers in time-grid views
   weekends?: boolean; // Whether to display weekends
   hiddenDays?: number[]; // Array of day numbers to hide (0=Sunday, 1=Monday, etc.)
@@ -407,6 +411,7 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   slotMinTime: '00:00', // Show all hours by default
   slotMaxTime: '24:00', // Show all hours by default
   allDaySlot: true, // Show all-day row in week/day views by default
+  allDaySlotMode: 'capped', // Default to capped all-day row (5 rows, +more) so users discover the mode
   timeGridDayHeaderFormat: 'day-mmdd', // Default: Wed 4/9
   weekends: true, // Show weekends by default
   hiddenDays: [], // Show all days by default

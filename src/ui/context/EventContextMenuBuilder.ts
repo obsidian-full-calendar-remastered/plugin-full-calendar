@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon';
 import { PluginState } from '../../core/PluginState';
 import { EventApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
@@ -10,10 +11,15 @@ import {
   resolveProviderSupportsRecurrence,
   resolveProviderTaskSupport
 } from '../../providers/Provider';
-import { t } from '../../features/i18n/i18n';
+import { i18n, t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
-import { getEventInstanceDate } from '../../core/time';
+import {
+  combineDateAndWallTime,
+  getEventInstanceDate,
+  isExplicitFloatingTimezone,
+  resolveSourceZone
+} from '../../core/time';
 import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 import { extractMeetingUrl } from '../../utils/meetingUrl';
 import { openExternalUrl } from '../../utils/openExternalUrl';
@@ -69,6 +75,116 @@ export function getContextMenuCapabilities(capabilities: CalendarProviderCapabil
   };
 }
 
+function formatDurationPart(value: number, unit: 'day' | 'hour' | 'minute'): string {
+  const lang = i18n?.language || 'en';
+  try {
+    return new Intl.NumberFormat(lang, {
+      style: 'unit',
+      unit,
+      unitDisplay: 'narrow'
+    }).format(value);
+  } catch {
+    const suffix = unit === 'day' ? 'd' : unit === 'hour' ? 'h' : 'm';
+    return `${value}${suffix}`;
+  }
+}
+
+function computeSingleEventDurationMs(event: OFCEvent): number | null {
+  if (event.allDay || event.type !== 'single' || !event.startTime) {
+    return null;
+  }
+  let displayTz: string | undefined;
+  try {
+    displayTz = PluginState.getSettings()?.displayTimezone ?? undefined;
+  } catch {
+    displayTz = undefined;
+  }
+  const isFloating = isExplicitFloatingTimezone(event.timezone);
+  const sourceZone = isFloating
+    ? 'utc'
+    : resolveSourceZone(event.timezone, displayTz || DateTime.local().zoneName);
+  const startDt = combineDateAndWallTime(event.date, event.startTime, sourceZone);
+  const hasMultiDaySpan = Boolean(event.endDate && event.endDate !== event.date);
+  const effectiveEndTime = event.endTime || (hasMultiDaySpan ? event.startTime : null);
+  if (!startDt || !effectiveEndTime) {
+    return null;
+  }
+  let endDt = combineDateAndWallTime(event.endDate || event.date, effectiveEndTime, sourceZone);
+  if (!endDt) {
+    return null;
+  }
+  if (endDt < startDt) {
+    endDt = endDt.plus({ days: 1 });
+  }
+  return endDt.toMillis() - startDt.toMillis();
+}
+
+export function formatEventDuration(
+  eventApi: Pick<EventApi, 'allDay' | 'start' | 'end'>,
+  event?: OFCEvent
+): string | null {
+  if (eventApi.allDay || event?.allDay) {
+    return null;
+  }
+
+  let diffMs = event ? computeSingleEventDurationMs(event) : null;
+  if (diffMs === null || !Number.isFinite(diffMs) || diffMs <= 0) {
+    if (!eventApi.start || !eventApi.end) {
+      return null;
+    }
+    diffMs = eventApi.end.getTime() - eventApi.start.getTime();
+  }
+
+  const totalMinutes = Math.round(diffMs / 60000);
+  if (!Number.isFinite(totalMinutes) || totalMinutes <= 0) {
+    return null;
+  }
+
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts: string[] = [];
+  if (days > 0) parts.push(formatDurationPart(days, 'day'));
+  if (hours > 0) parts.push(formatDurationPart(hours, 'hour'));
+  if (minutes > 0) parts.push(formatDurationPart(minutes, 'minute'));
+  return parts.join(' ');
+}
+
+function addEventHeading(
+  menu: Menu,
+  eventApi: EventApi,
+  event: OFCEvent,
+  hasPriorItems: { value: boolean }
+): void {
+  const headingTitle = eventApi.title?.trim() || event.title?.trim() || '';
+  if (!headingTitle) {
+    return;
+  }
+
+  const duration = formatEventDuration(eventApi, event);
+  const fullHeadingText = duration ? `${headingTitle} · ${duration}` : headingTitle;
+  const fragment = createFragment(frag => {
+    const container = frag.createSpan({
+      cls: 'ofc-context-menu-heading',
+      attr: { title: fullHeadingText }
+    });
+    container.createSpan({
+      cls: 'ofc-context-menu-heading-title',
+      text: headingTitle
+    });
+    if (duration) {
+      container.createSpan({
+        cls: 'ofc-context-menu-heading-duration',
+        text: ` · ${duration}`
+      });
+    }
+  });
+  menu.addItem(item => {
+    item.setTitle(fragment).setIsLabel(true);
+  });
+  hasPriorItems.value = true;
+}
+
 export async function openEventContextMenu(
   plugin: FullCalendarPlugin,
   eventApi: EventApi,
@@ -86,8 +202,11 @@ export async function openEventContextMenu(
 
   const { event, calendarId, location } = eventDetails;
 
-  // Location URL & video conference actions: available for all events regardless of provider or editability.
   const hasPriorItems = { value: false };
+  addEventHeading(menu, eventApi, event, hasPriorItems);
+  let hasActionItems = false;
+
+  // Location URL & video conference actions: available for all events regardless of provider or editability.
   const locationUrl = normalizeEventLocation(event.location);
   const urlActions: ActionGroup = [];
   if (locationUrl && isHttpLocationUrl(locationUrl)) {
@@ -113,10 +232,18 @@ export async function openEventContextMenu(
   }
   if (urlActions.length > 0) {
     addActionGroup(menu, urlActions, hasPriorItems);
+    hasActionItems = true;
   }
 
   const provider = PluginState.getProviderRegistry().getInstance(calendarId);
   const capabilities = PluginState.getProviderRegistry().getCapabilities(calendarId);
+
+  const addTrackedGroup = (group: ActionGroup) => {
+    if (group.some(shouldShow)) {
+      hasActionItems = true;
+    }
+    addActionGroup(menu, group, hasPriorItems);
+  };
 
   if (provider && capabilities) {
     const context: ProviderEventContext = {
@@ -135,30 +262,23 @@ export async function openEventContextMenu(
     if (isEditable) {
       const menuCapabilities = getContextMenuCapabilities(capabilities);
 
-      addActionGroup(menu, buildDisplayActions(plugin, eventApi, menuCapabilities), hasPriorItems);
-      addActionGroup(
-        menu,
-        await buildGenericTaskActions(plugin, capabilities, context, menuCapabilities),
-        hasPriorItems
+      addTrackedGroup(buildDisplayActions(plugin, eventApi, menuCapabilities));
+      addTrackedGroup(
+        await buildGenericTaskActions(plugin, capabilities, context, menuCapabilities)
       );
-      addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
-      addActionGroup(
-        menu,
-        await buildNavigationActions(plugin, provider, context, true),
-        hasPriorItems
-      );
-      addActionGroup(menu, buildDeleteActions(plugin, context), hasPriorItems);
+      addTrackedGroup(await buildProviderActions(provider, context));
+      addTrackedGroup(await buildNavigationActions(plugin, provider, context, true));
+      addTrackedGroup(buildDeleteActions(plugin, context));
     } else {
-      addActionGroup(menu, await buildProviderActions(provider, context), hasPriorItems);
-      addActionGroup(
-        menu,
-        await buildNavigationActions(plugin, provider, context, false),
-        hasPriorItems
-      );
+      addTrackedGroup(await buildProviderActions(provider, context));
+      addTrackedGroup(await buildNavigationActions(plugin, provider, context, false));
     }
   }
 
-  if (!hasPriorItems.value) {
+  if (!hasActionItems) {
+    if (hasPriorItems.value) {
+      menu.addSeparator();
+    }
     menu.addItem(item => {
       item.setTitle(t('ui.view.contextMenu.noActions')).setIcon('info').setDisabled(true);
     });

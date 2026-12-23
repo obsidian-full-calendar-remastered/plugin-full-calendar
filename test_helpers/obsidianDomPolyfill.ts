@@ -108,7 +108,7 @@ function applySvgInfo(el: SVGElement, o?: PolyfillSvgElementInfo | string): void
 }
 
 function getOwnerDocument(node: Node): Document {
-  return node instanceof Document ? node : (node.ownerDocument ?? document);
+  return node.nodeType === Node.DOCUMENT_NODE ? (node as Document) : (node.ownerDocument ?? document);
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
@@ -251,13 +251,17 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
 
   if (typeof htmlProto.hide !== 'function') {
     htmlProto.hide = function hide(this: HTMLElement): void {
-      this.style.display = 'none';
+      (this as HTMLElement & { setCssProps: (props: Record<string, string>) => void }).setCssProps({
+        display: 'none'
+      });
     };
   }
 
   if (typeof htmlProto.show !== 'function') {
     htmlProto.show = function show(this: HTMLElement): void {
-      this.style.display = '';
+      (this as HTMLElement & { setCssProps: (props: Record<string, string>) => void }).setCssProps({
+        display: ''
+      });
     };
   }
 
@@ -305,24 +309,20 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     return frag;
   };
 
-  for (const target of [
-    window as unknown as Record<string, unknown>,
-    globalThis as unknown as Record<string, unknown>
-  ]) {
-    if (typeof target.createEl !== 'function') {
-      target.createEl = globalCreateEl;
-    }
-    if (typeof target.createDiv !== 'function') {
-      target.createDiv = globalCreateDiv;
-    }
-    if (typeof target.createSpan !== 'function') {
-      target.createSpan = globalCreateSpan;
-    }
-    if (typeof target.createSvg !== 'function') {
-      target.createSvg = globalCreateSvg;
-    }
-    if (typeof target.createFragment !== 'function') {
-      target.createFragment = globalCreateFragment;
-    }
+  const target = window as unknown as Record<string, unknown>;
+  if (typeof target.createEl !== 'function') {
+    target.createEl = globalCreateEl;
+  }
+  if (typeof target.createDiv !== 'function') {
+    target.createDiv = globalCreateDiv;
+  }
+  if (typeof target.createSpan !== 'function') {
+    target.createSpan = globalCreateSpan;
+  }
+  if (typeof target.createSvg !== 'function') {
+    target.createSvg = globalCreateSvg;
+  }
+  if (typeof target.createFragment !== 'function') {
+    target.createFragment = globalCreateFragment;
   }
 }

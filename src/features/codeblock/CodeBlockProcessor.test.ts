@@ -424,6 +424,7 @@ describe('EmbeddedCalendar multi-day all-day event rendering', () => {
       const fakeCtx = {
         isUnloaded: false,
         calendars: [],
+        mountedEntries: [],
         resizeObservers: [],
         enhancerInstance: {
           getCalendarConfig: () => ({}),
@@ -433,7 +434,16 @@ describe('EmbeddedCalendar multi-day all-day event rendering', () => {
           buildTimelineResources: () => [],
           addShadowEventsToView: jest.fn()
         },
-        getSourcesAndConfig: () => ({ sources: [], initialDate: undefined })
+        getSourcesAndConfig: () => ({ sources: [], initialDate: undefined }),
+        resolveEmbedRenderProps: (
+          _config: ViewConfig,
+          _settings: FullCalendarSettings,
+          extra: Record<string, unknown> = {}
+        ) => ({
+          initialView: { desktop: 'dayGridMonth', mobile: 'timeGrid3Days' },
+          dayMaxEvents: true,
+          ...extra
+        })
       };
 
       const renderSingleCalendar = (

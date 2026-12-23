@@ -1,4 +1,5 @@
 import { showNotice } from '../../utils/showNotice';
+import { reconcileAllDaySlotLayers } from '../../ui/calendar/CalendarViewConfigResolver';
 /**
  * @file WorkspaceManager.ts
  * @brief Centralizes workspace-related logic for the Full Calendar view.
@@ -119,7 +120,16 @@ export class WorkspaceManager {
    */
   public getCalendarConfig(): Partial<FullCalendarSettings> {
     const workspace = this.getActiveWorkspace();
-    if (!workspace) return this.settings;
+    if (!workspace) {
+      const reconciled = reconcileAllDaySlotLayers(this.settings);
+      if (
+        this.settings.allDaySlot !== reconciled.allDaySlot ||
+        this.settings.allDaySlotMode !== reconciled.allDaySlotMode
+      ) {
+        return { ...this.settings, ...reconciled };
+      }
+      return this.settings;
+    }
 
     const workspaceSettings = { ...this.settings };
 
@@ -158,6 +168,7 @@ export class WorkspaceManager {
       'slotMinTime',
       'slotMaxTime',
       'allDaySlot',
+      'allDaySlotMode',
       'timeGridDayHeaderFormat',
       'weekends',
       'hiddenDays',
@@ -186,6 +197,15 @@ export class WorkspaceManager {
         targetRecord[key] = sourceRecord[key];
       }
     }
+
+    // Stepwise 3-layer reconciliation across unmerged global -> workspace -> .base settings.
+    const reconciledAllDay = reconcileAllDaySlotLayers(
+      this.settings,
+      workspace,
+      this.cachedBasesData?.settings
+    );
+    workspaceSettings.allDaySlot = reconciledAllDay.allDaySlot;
+    workspaceSettings.allDaySlotMode = reconciledAllDay.allDaySlotMode;
 
     // Apply rolling view span overrides
     Object.assign(workspaceSettings, pickViewSpans(activeConfig));

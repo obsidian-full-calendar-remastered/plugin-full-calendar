@@ -29,6 +29,8 @@ These parameters control the appearance, density, and layout structure of the ca
 | `slotLabelInterval` | `string` | `01:00:00`, `02:00:00` | Grid line label occurrence frequency. | [Display Settings](../settings/fc_config.md) |
 | `slotMinTime` | `string` | `06:00:00`, `08:00:00` | First visible time slot in the calendar. | [Display Settings](../settings/fc_config.md) |
 | `slotMaxTime` | `string` | `22:00:00`, `23:00:00` | Last visible time slot in the calendar. | [Display Settings](../settings/fc_config.md) |
+| `allDaySlot` | `boolean` | `true`, `false` | Shows or hides the all-day event row in week/day time-grid views. | [Display Settings](../settings/fc_config.md) |
+| `allDaySlotMode` | `string` | `capped`, `full`, `hidden` | Controls the week/day all-day row display mode (default: `capped`): `capped` limits to 5 rows with `+more`, `full` shows all all-day events, and `hidden` hides the row (equivalent to `allDaySlot: false`). | [Display Settings](../settings/fc_config.md) |
 | `weather` | `boolean` | `true`, `false` | Displays weather forecast icons inline. | [Weather Forecasts](../features/weather.md) |
 | `inheritFilters` | `boolean` | `true`, `false` | Toggles parent-to-child filter cascading. | [Dashboard Layouts](#dashboard-layouts-inheritance) |
 

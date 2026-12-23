@@ -131,6 +131,7 @@ You can customize almost all [Full Calendar Configuration](../settings/fc_config
 - `slotDuration`: Grid slot duration (e.g., `"00:30:00"`).
 - `slotLabelInterval`: Label interval (e.g., `"01:00:00"`).
 - `allDaySlot`: Show/hide all-day event row (`true` / `false`).
+- `allDaySlotMode`: Display mode for the week/day all-day row (`"capped"`, `"full"`, or `"hidden"`; default `"capped"`). `"capped"` limits the row to 5 rows with `+more`; `"hidden"` hides it (same as `allDaySlot: false`).
 
 #### Layout & Appearance
 - `weekends`: Show/hide weekends (`true` / `false`).

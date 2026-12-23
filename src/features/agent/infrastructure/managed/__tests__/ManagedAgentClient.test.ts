@@ -90,8 +90,6 @@ describe('ManagedAgentClient & StreamingTransport', () => {
       periodEnd: '2026-12-01T00:00:00Z',
       totalCredits: 10_000_000,
       remainingCredits: 10_000_000,
-      totalMicrocredits: 100_000_000,
-      remainingMicrocredits: 100_000_000,
       uncachedInputTokensUsed: 0,
       cachedInputTokensUsed: 0,
       outputTokensUsed: 0,
@@ -125,7 +123,7 @@ describe('ManagedAgentClient & StreamingTransport', () => {
       'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"mistral-small","choices":[{"index":0,"delta":{"content":"Hi 🌍"},"finish_reason":null}]}\n\n',
       'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"mistral-small","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"get_events","arguments":"{\\"start"}}]},"finish_reason":null}]}\n\n',
       'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"mistral-small","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\\":\\"2026-11-19\\"}"}}]},"finish_reason":"tool_calls"}]}\n\n',
-      'event: fcr:usage\ndata: {"request_id":"req_99","provider_request_id":"prov_1","price_version":"2026-11-16-v1","uncached_input_tokens":100,"cached_input_tokens":50,"output_tokens":25,"microcredits_reserved":5000,"microcredits_settled":2050,"microcredits_remaining":99997950}\n\n',
+      'event: fcr:usage\ndata: {"request_id":"req_99","provider_request_id":"prov_1","price_version":"2026-11-16-v1","uncached_input_tokens":100,"cached_input_tokens":50,"output_tokens":25,"credits_reserved":500,"credits_settled":205,"credits_remaining":9999795}\n\n',
       'data: [DONE]\n\n'
     ].join('');
 
@@ -167,8 +165,8 @@ describe('ManagedAgentClient & StreamingTransport', () => {
         }
       }
     ]);
-    expect(result.managedUsage?.microcreditsSettled).toBe(2050);
-    expect(usageCache.getSnapshot()?.remainingMicrocredits).toBe(99_997_950);
+    expect(result.managedUsage?.creditsSettled).toBe(205);
+    expect(usageCache.getSnapshot()?.remainingCredits).toBe(9_999_795);
   });
 
   it('refreshes expired access token once on 401 and retries with the identical idempotency key', async () => {

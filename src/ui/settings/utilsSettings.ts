@@ -14,6 +14,11 @@ import {
 import { CalendarInfo, generateCalendarId } from '../../types/calendar_settings';
 import { t } from '../../features/i18n/i18n';
 import { deepClone } from '../../core/SettingsPersistence';
+import {
+  normalizeAllDaySlotBoolean,
+  normalizeAllDaySlotMode,
+  reconcileAllDaySlotLayers
+} from '../calendar/CalendarViewConfigResolver';
 import { isResourceTimelineView } from '../calendar/views/ViewRegistry';
 
 interface ObsidianSecretStorage {
@@ -117,6 +122,72 @@ export function migrateAndSanitizeSettings(settings: unknown): {
   let needsSave = false;
   const raw = (settings as LegacySettings) || {};
   let newSettings = mergeWithDefaults(DEFAULT_SETTINGS, raw);
+
+  // Migrate legacy `allDaySlot` boolean before DEFAULT_SETTINGS.allDaySlotMode masks it.
+  const rawRecord = (settings && typeof settings === 'object' ? settings : {}) as Record<
+    string,
+    unknown
+  >;
+  const reconciledGlobalAllDay = reconcileAllDaySlotLayers({
+    allDaySlot: rawRecord.allDaySlot,
+    allDaySlotMode: rawRecord.allDaySlotMode
+  });
+  if (
+    newSettings.allDaySlot !== reconciledGlobalAllDay.allDaySlot ||
+    newSettings.allDaySlotMode !== reconciledGlobalAllDay.allDaySlotMode
+  ) {
+    newSettings.allDaySlot = reconciledGlobalAllDay.allDaySlot;
+    newSettings.allDaySlotMode = reconciledGlobalAllDay.allDaySlotMode;
+    if (rawRecord.allDaySlot !== undefined || rawRecord.allDaySlotMode !== undefined) {
+      needsSave = true;
+    }
+  }
+
+  if (Array.isArray(newSettings.workspaces)) {
+    let wsAllDayModified = false;
+    const nextWorkspaces = newSettings.workspaces.map(w => {
+      if (w.allDaySlot === undefined && w.allDaySlotMode === undefined) {
+        return w;
+      }
+      const wsMode = normalizeAllDaySlotMode(w.allDaySlotMode);
+      const wsBool = normalizeAllDaySlotBoolean(w.allDaySlot);
+      let nextSlot: boolean | undefined;
+      let nextMode: typeof w.allDaySlotMode;
+      if (wsBool === false || wsMode === 'hidden') {
+        nextSlot = false;
+        nextMode = 'hidden';
+      } else if (wsMode === 'full' || wsMode === 'capped') {
+        nextSlot = true;
+        nextMode = wsMode;
+      } else if (wsBool === true) {
+        nextSlot = true;
+        nextMode = undefined;
+      } else {
+        nextSlot = undefined;
+        nextMode = undefined;
+      }
+      if (w.allDaySlot !== nextSlot || w.allDaySlotMode !== nextMode) {
+        wsAllDayModified = true;
+        const cloned = { ...w };
+        if (nextSlot === undefined) {
+          delete cloned.allDaySlot;
+        } else {
+          cloned.allDaySlot = nextSlot;
+        }
+        if (nextMode === undefined) {
+          delete cloned.allDaySlotMode;
+        } else {
+          cloned.allDaySlotMode = nextMode;
+        }
+        return cloned;
+      }
+      return w;
+    });
+    if (wsAllDayModified) {
+      newSettings.workspaces = nextWorkspaces;
+      needsSave = true;
+    }
+  }
 
   const dateLinkNoteSource = normalizeDateLinkNoteSource(newSettings.dateLinkNoteSource);
   // Compare by content, not key order, so a valid hand-edited value does not trigger a save.

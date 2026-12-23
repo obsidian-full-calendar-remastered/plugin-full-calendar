@@ -11,6 +11,7 @@ import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs, createDocsLinksFragment } from '../docsLinks';
 import { renderWeatherSettings } from '../../../features/weather/WeatherSettings';
+import { resolveAllDaySlotState } from '../../calendar/CalendarViewConfigResolver';
 import {
   WEEKDAY_SHORT_KEYS,
   createFoldableSetting,
@@ -150,10 +151,26 @@ export function renderAppearanceSettings(
         }
       ])
     )
-    .addToggle(toggle => {
-      toggle.setValue(settings.allDaySlot ?? true);
-      toggle.onChange(async val => {
-        PluginState.getSettings().allDaySlot = val;
+    .addDropdown(dropdown => {
+      dropdown.addOption(
+        'capped',
+        t('settings.appearance.viewTimeRange.allDaySlot.options.capped')
+      );
+      dropdown.addOption('full', t('settings.appearance.viewTimeRange.allDaySlot.options.full'));
+      dropdown.addOption(
+        'hidden',
+        t('settings.appearance.viewTimeRange.allDaySlot.options.hidden')
+      );
+      const { mode: currentMode } = resolveAllDaySlotState(
+        settings.allDaySlot,
+        settings.allDaySlotMode
+      );
+      dropdown.setValue(currentMode);
+      dropdown.onChange(async value => {
+        const mode = value === 'full' || value === 'hidden' ? value : 'capped';
+        const pluginSettings = PluginState.getSettings();
+        pluginSettings.allDaySlotMode = mode;
+        pluginSettings.allDaySlot = mode !== 'hidden';
         await PluginState.saveSettings();
       });
     });

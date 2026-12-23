@@ -422,8 +422,13 @@
           "description": "Définir l'heure la plus tardive visible dans les vues en grille (format : HH:mm)"
         },
         "allDaySlot": {
-          "label": "Afficher la ligne toute la journée (semaine/jour)",
-          "description": "Activer ou désactiver la ligne toute la journée en haut des vues semaine et jour."
+          "label": "Ligne toute la journée (semaine/jour)",
+          "description": "Contrôle l'affichage de la ligne toute la journée en haut des vues semaine et jour.",
+          "options": {
+            "full": "Complète (tout afficher)",
+            "capped": "Limitée (5 lignes, +autres)",
+            "hidden": "Masquée"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Format de date de l'en-tête semaine/jour",

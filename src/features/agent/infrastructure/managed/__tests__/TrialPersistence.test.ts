@@ -98,8 +98,8 @@ function makeTrialRegisterPayload(principalId: string, keyId: string, remaining 
       status: 'active' as const,
       period_start: '2026-12-01T00:00:00Z',
       period_end: '2036-12-01T00:00:00Z',
-      total_microcredits: 10_000_000,
-      remaining_microcredits: remaining,
+      total_credits: 1_000_000,
+      remaining_credits: remaining,
       uncached_input_tokens_used: 200_000,
       cached_input_tokens_used: 0,
       output_tokens_used: 12_500,
@@ -204,7 +204,7 @@ describe('Trial persistence, 30-day idle reconnect, and cross-device vault guard
     expect(calls[3].idem).toBe('idem-reconnect-1');
     expect(calls[3].auth).toBe('Bearer tok_reconnected');
     expect(adapter.getSecret('refresh-tok')).toBe('ref_reconnected');
-    expect(subsystem.usageService.getUsageSnapshot()?.remainingMicrocredits).toBe(7_500_000);
+    expect(subsystem.usageService.getUsageSnapshot()?.remainingCredits).toBe(7_500_000);
   });
 
   it('auto-reconnects Device A trial even when synced data.json was clobbered to pro by Device B (H1 regression)', async () => {
@@ -263,7 +263,7 @@ describe('Trial persistence, 30-day idle reconnect, and cross-device vault guard
 
     const snapshot = await subsystem.usageService.refreshUsage();
     expect(snapshot.principalId).toBe('trial_device_a');
-    expect(snapshot.remainingMicrocredits).toBe(6_000_000);
+    expect(snapshot.remainingCredits).toBe(6_000_000);
     expect(paths).toContain('/v1/trials/register');
   });
 
@@ -302,7 +302,7 @@ describe('Trial persistence, 30-day idle reconnect, and cross-device vault guard
     expect(subsystem.accountService.canReconnectTrialOnThisDevice()).toBe(true);
     const snapshot = await subsystem.usageService.refreshUsage();
     expect(snapshot.principalId).toBe('trial_device_a');
-    expect(snapshot.remainingMicrocredits).toBe(5_500_000);
+    expect(snapshot.remainingCredits).toBe(5_500_000);
   });
 
   it('detects cross-device trial on COLD START synchronously even when Device B already has a different stored keypair (C1 regression)', async () => {
@@ -558,7 +558,7 @@ describe('Trial persistence, 30-day idle reconnect, and cross-device vault guard
     expect(outcome.status).toBe('active');
     if (outcome.status === 'active') {
       expect(outcome.session.principalId).toBe('trial_same_device');
-      expect(outcome.usage.remainingMicrocredits).toBe(4_000_000);
+      expect(outcome.usage.remainingCredits).toBe(4_000_000);
     }
   });
 

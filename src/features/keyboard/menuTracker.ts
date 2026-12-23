@@ -48,7 +48,9 @@ export function trackMenu(menu: Menu, source: TrackedMenuSource): void {
 
   if (el && activeKbd) {
     const enabledItems = Array.from(el.querySelectorAll<HTMLElement>('.menu-item'))
-      .filter(item => !item.classList.contains('is-disabled'))
+      .filter(
+        item => !item.classList.contains('is-disabled') && !item.classList.contains('is-label')
+      )
       .slice(0, 10);
 
     enabledItems.forEach((item, index) => {

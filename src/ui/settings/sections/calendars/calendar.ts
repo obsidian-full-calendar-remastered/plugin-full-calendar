@@ -24,6 +24,8 @@ import type {
 
 import { activeDocument, Platform } from 'obsidian';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
+import type { AllDaySlotMode } from '../../../../types/settings';
+import { resolveAllDaySlotState } from '../../../calendar/CalendarViewConfigResolver';
 import { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import {
   patchRRuleTimezoneExpansion,
@@ -106,6 +108,7 @@ export interface ExtraRenderProps extends ViewSpanSettings {
   slotDuration?: string;
   slotLabelInterval?: string;
   allDaySlot?: boolean;
+  allDaySlotMode?: AllDaySlotMode;
   timeGridDayHeaderFormat?: string;
   weekends?: boolean;
   hiddenDays?: number[];
@@ -315,10 +318,12 @@ export async function renderCalendar(
   const getSpans = (): ViewSpanSettings => pickViewSpans(settings);
   const getInitialView = () => settings?.initialView;
 
+  const initialAllDayState = resolveAllDaySlotState(settings?.allDaySlot, settings?.allDaySlotMode);
   const views = buildCalendarViews({
     isNarrow,
     showResourceViews,
     timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
+    allDaySlotMode: initialAllDayState.mode,
     spans: getSpans()
   });
 
@@ -576,7 +581,7 @@ export async function renderCalendar(
     ...(settings?.slotLabelInterval !== undefined && {
       slotLabelInterval: settings.slotLabelInterval
     }),
-    ...(settings?.allDaySlot !== undefined && { allDaySlot: settings.allDaySlot }),
+    allDaySlot: initialAllDayState.allDaySlot,
     ...(settings?.weekends !== undefined && { weekends: settings.weekends }),
     ...(settings?.hiddenDays !== undefined && { hiddenDays: settings.hiddenDays }),
     ...(settings?.timeFormat24h && {
@@ -873,10 +878,12 @@ export async function renderCalendar(
     ) {
       cal.changeView(isNarrow ? 'timeGrid3Days' : 'timeGridWeek');
     }
+    const nextAllDayState = resolveAllDaySlotState(settings?.allDaySlot, settings?.allDaySlotMode);
     const nextViews = buildCalendarViews({
       isNarrow,
       showResourceViews: nextShowResourceViews,
       timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
+      allDaySlotMode: nextAllDayState.mode,
       spans: getSpans()
     });
     const resetOptions = (

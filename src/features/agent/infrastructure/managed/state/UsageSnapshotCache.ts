@@ -9,7 +9,11 @@
  * @license See LICENSE.md
  */
 
-import type { ManagedUsageMetadata } from '../../../domain/Usage';
+import {
+  resolveCreditsFromWire,
+  resolveOptionalCreditsFromWire,
+  type ManagedUsageMetadata
+} from '../../../domain/Usage';
 import type { AccountUsageSnapshot } from '../protocol/managedTypes';
 
 export class UsageSnapshotCache {
@@ -36,13 +40,8 @@ export class UsageSnapshotCache {
   ): void {
     if (!this.snapshot) return;
     const nextRemainingCredits =
-      typeof usage.creditsRemaining === 'number' && Number.isFinite(usage.creditsRemaining)
-        ? Math.max(0, Math.floor(usage.creditsRemaining))
-        : Math.floor(Math.max(0, usage.microcreditsRemaining) / 10);
-    const settledDeltaCredits =
-      typeof usage.creditsSettled === 'number' && Number.isFinite(usage.creditsSettled)
-        ? Math.max(0, Math.floor(usage.creditsSettled))
-        : Math.floor(Math.max(0, usage.microcreditsSettled) / 10);
+      resolveOptionalCreditsFromWire(usage.creditsRemaining) ?? this.snapshot.remainingCredits;
+    const settledDeltaCredits = resolveCreditsFromWire(usage.creditsSettled);
     const nowMs = Date.now();
     const sameUtcDay =
       new Date(this.snapshot.syncedAt).toISOString().slice(0, 10) ===
@@ -58,12 +57,13 @@ export class UsageSnapshotCache {
       remainingCredits: nextRemainingCredits,
       dailyCreditsUsed:
         typeof baseDailyUsed === 'number' ? baseDailyUsed + settledDeltaCredits : undefined,
-      remainingMicrocredits: usage.microcreditsRemaining,
       priceVersion: usage.priceVersion,
       uncachedInputTokensUsed:
-        this.snapshot.uncachedInputTokensUsed + (tokenDeltas?.uncachedInput ?? 0),
-      cachedInputTokensUsed: this.snapshot.cachedInputTokensUsed + (tokenDeltas?.cachedInput ?? 0),
-      outputTokensUsed: this.snapshot.outputTokensUsed + (tokenDeltas?.output ?? 0),
+        this.snapshot.uncachedInputTokensUsed + resolveCreditsFromWire(tokenDeltas?.uncachedInput),
+      cachedInputTokensUsed:
+        this.snapshot.cachedInputTokensUsed + resolveCreditsFromWire(tokenDeltas?.cachedInput),
+      outputTokensUsed:
+        this.snapshot.outputTokensUsed + resolveCreditsFromWire(tokenDeltas?.output),
       syncedAt: nowMs
     };
     this.notify();

@@ -33,7 +33,7 @@ These settings allow you to focus on your active hours and clean up the UI:
 *   **Slot Min/Max Time**: Set the start and end of the visible day (e.g., `08:00` to `20:00`).
 *   **Show Weekends**: Toggle the visibility of Saturday and Sunday.
 *   **Hidden Days**: Precisely hide specific days of the week (0=Sun, 1=Mon, etc.).
-*   **Show All-Day Slot**: Toggle the all-day event row in week/day views.
+*   **All-day row (week/day views)**: Choose how the all-day event row is displayed in week and day time-grid views — **Capped (5 rows, +more)** (default), **Full (show all)**, or **Hidden**.
 *   **Day Max Events**: In Month view, limit the number of events shown per day before showing a "+ more" link.
 
 ## Interaction & UI

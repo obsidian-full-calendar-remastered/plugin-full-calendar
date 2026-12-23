@@ -588,8 +588,13 @@
           "description": "Set the latest time visible in time grid views (format: HH:mm)"
         },
         "allDaySlot": {
-          "label": "Show all-day row (week/day views)",
-          "description": "Toggle the all-day row at the top of week and day time-grid views."
+          "label": "All-day row (week/day views)",
+          "description": "Control how the all-day row is displayed at the top of week and day time-grid views.",
+          "options": {
+            "full": "Full (show all)",
+            "capped": "Capped (5 rows, +more)",
+            "hidden": "Hidden"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Week/day header date format",

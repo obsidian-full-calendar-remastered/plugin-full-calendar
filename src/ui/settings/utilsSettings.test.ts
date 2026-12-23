@@ -404,4 +404,23 @@ describe('utilsSettings - migrateAndSanitizeSettings', () => {
     expect(DEFAULT_SETTINGS.sidebarConfig.width).toBe(originalSidebarWidth);
     expect(DEFAULT_SETTINGS.agent?.mode).toBe(originalAgentMode);
   });
+
+  it('migrates legacy allDaySlot: false to allDaySlotMode: hidden cleanly for global and workspaces', () => {
+    const { settings, needsSave } = migrateAndSanitizeSettings({ allDaySlot: false });
+    expect(settings.allDaySlot).toBe(false);
+    expect(settings.allDaySlotMode).toBe('hidden');
+    expect(needsSave).toBe(true);
+
+    const freshDefaults = migrateAndSanitizeSettings({});
+    expect(freshDefaults.settings.allDaySlot).toBe(true);
+    expect(freshDefaults.settings.allDaySlotMode).toBe('capped');
+
+    const withWorkspace = migrateAndSanitizeSettings({
+      ...DEFAULT_SETTINGS,
+      workspaces: [{ id: 'ws1', name: 'Focus', visibleCalendars: [], allDaySlot: false }]
+    });
+    expect(withWorkspace.settings.workspaces[0].allDaySlot).toBe(false);
+    expect(withWorkspace.settings.workspaces[0].allDaySlotMode).toBe('hidden');
+    expect(withWorkspace.needsSave).toBe(true);
+  });
 });

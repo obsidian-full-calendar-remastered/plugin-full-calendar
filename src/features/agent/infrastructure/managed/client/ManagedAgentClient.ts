@@ -161,13 +161,11 @@ export class ManagedAgentClient implements IAgentClient {
         completion: ue.output_tokens,
         total: totalInput + ue.output_tokens
       };
+      const priorRemaining = this.deps.usageCache.getSnapshot()?.remainingCredits ?? 0;
       managedUsage = {
-        creditsReserved: resolveCreditsFromWire(ue.credits_reserved, ue.microcredits_reserved),
-        creditsSettled: resolveCreditsFromWire(ue.credits_settled, ue.microcredits_settled),
-        creditsRemaining: resolveCreditsFromWire(ue.credits_remaining, ue.microcredits_remaining),
-        microcreditsReserved: ue.microcredits_reserved,
-        microcreditsSettled: ue.microcredits_settled,
-        microcreditsRemaining: ue.microcredits_remaining,
+        creditsReserved: resolveCreditsFromWire(ue.credits_reserved),
+        creditsSettled: resolveCreditsFromWire(ue.credits_settled),
+        creditsRemaining: resolveCreditsFromWire(ue.credits_remaining, priorRemaining),
         priceVersion: ue.price_version,
         requestId: ue.request_id,
         providerRequestId: ue.provider_request_id

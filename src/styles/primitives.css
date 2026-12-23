@@ -458,3 +458,25 @@ a.ofc-holiday-doc-link:focus-visible {
 .is-phone .modal.ofc-settings-modal:not(.ofc-settings-modal-wide) .modal-content {
   padding: 16px 20px;
 }
+
+.menu-item.is-label .ofc-context-menu-heading {
+  display: flex;
+  align-items: baseline;
+  max-width: min(260px, 75vw);
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+}
+
+.ofc-context-menu-heading-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ofc-context-menu-heading-duration {
+  flex-shrink: 0;
+  font-weight: var(--font-normal);
+  color: var(--text-muted);
+  white-space: nowrap;
+}

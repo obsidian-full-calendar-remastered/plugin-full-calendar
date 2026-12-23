@@ -498,4 +498,18 @@ describe('Real FullCalendar v6 Rolling Views & Dual-Step Integration', () => {
 
     cal.destroy();
   });
+
+  it('hides the all-day row when renderCalendar is called directly with allDaySlotMode: hidden', async () => {
+    const container = document.createElement('div');
+    Object.defineProperty(container, 'clientWidth', { configurable: true, get: () => 1000 });
+    document.body.appendChild(container);
+
+    const cal = await renderCalendar(container, [], {
+      initialView: { desktop: 'timeGridWeek', mobile: 'timeGrid3Days' },
+      allDaySlotMode: 'hidden'
+    });
+
+    expect(container.querySelector('.fc-daygrid-body')).toBeNull();
+    cal.destroy();
+  });
 });

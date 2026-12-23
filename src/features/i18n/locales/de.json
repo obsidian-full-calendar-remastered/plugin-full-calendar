@@ -422,8 +422,13 @@
           "description": "Setzen Sie die späteste Zeit in Zeitrasteransichten (Format: HH:mm)"
         },
         "allDaySlot": {
-          "label": "Ganztagszeile anzeigen (Woche/Tag)",
-          "description": "Aktivieren oder deaktivieren Sie die Ganztagszeile oben in den Wochen- und Tagesansichten."
+          "label": "Ganztagszeile (Woche/Tag)",
+          "description": "Steuert, wie die Ganztagszeile oben in den Wochen- und Tagesansichten angezeigt wird.",
+          "options": {
+            "full": "Vollständig (alle anzeigen)",
+            "capped": "Begrenzt (5 Zeilen, +weitere)",
+            "hidden": "Ausgeblendet"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Datumsformat für Wochen-/Tagesüberschrift",

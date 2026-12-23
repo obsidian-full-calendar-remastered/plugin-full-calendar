@@ -1,25 +1,42 @@
-import { computeWeightedMicrocredits, microcreditsToWtc } from '../domain/Usage';
+import fc from 'fast-check';
+import { computeWeightedCredits } from '../domain/Usage';
 import { isNormalizedAgentError, NormalizedAgentError } from '../domain/AgentError';
 import { FakeAgentClient } from './FakeAgentClient';
 
 describe('Agent domain contracts & FakeAgentClient', () => {
-  describe('Usage integer microcredit arithmetic', () => {
-    it('computes exact integer weighted microcredits (10 uncached, 1 cached, 40 output)', () => {
-      // 1,000 uncached (10,000) + 500 cached (500) + 250 output (10,000) = 20,500 microcredits
-      const mc = computeWeightedMicrocredits(1000, 500, 250);
-      expect(mc).toBe(20500);
-      expect(microcreditsToWtc(mc)).toBe(2050);
+  describe('Usage integer credit arithmetic', () => {
+    it('computes exact weighted credits (1 uncached, 0.1 cached, 4 output)', () => {
+      // 1,000 uncached (1,000) + 500 cached (50) + 250 output (1,000) = 2,050 credits
+      expect(computeWeightedCredits(1000, 500, 250)).toBe(2050);
     });
 
     it('matches exact single-dimension bounds for 24M WTC Power grant', () => {
-      // 24,000,000 WTC = 240,000,000 microcredits
-      expect(microcreditsToWtc(computeWeightedMicrocredits(24_000_000, 0, 0))).toBe(24_000_000);
-      expect(microcreditsToWtc(computeWeightedMicrocredits(0, 240_000_000, 0))).toBe(24_000_000);
-      expect(microcreditsToWtc(computeWeightedMicrocredits(0, 0, 6_000_000))).toBe(24_000_000);
+      expect(computeWeightedCredits(24_000_000, 0, 0)).toBe(24_000_000);
+      expect(computeWeightedCredits(0, 240_000_000, 0)).toBe(24_000_000);
+      expect(computeWeightedCredits(0, 0, 6_000_000)).toBe(24_000_000);
     });
 
     it('clamps negative or fractional inputs safely', () => {
-      expect(computeWeightedMicrocredits(-10, 5.9, 2.7)).toBe(85);
+      // 5 * 0.1 + 2 * 4 = 8.5 -> floored to 8
+      expect(computeWeightedCredits(-10, 5.9, 2.7)).toBe(8);
+    });
+
+    it('clamps non-finite inputs safely to 0 per parameter and always yields a finite non-negative integer', () => {
+      // NaN uncached -> 0; 100 * 0.1 + 100 * 4 = 410
+      expect(computeWeightedCredits(NaN, 100, 100)).toBe(410);
+      expect(computeWeightedCredits(NaN, NaN, NaN)).toBe(0);
+      expect(computeWeightedCredits(Infinity, 0, 0)).toBe(0);
+      expect(computeWeightedCredits(0, -Infinity, 0)).toBe(0);
+
+      fc.assert(
+        fc.property(fc.double(), fc.double(), fc.double(), (u, c, o) => {
+          const result = computeWeightedCredits(u, c, o);
+          expect(Number.isFinite(result)).toBe(true);
+          expect(Number.isInteger(result)).toBe(true);
+          expect(result).toBeGreaterThanOrEqual(0);
+        }),
+        { numRuns: 500 }
+      );
     });
   });
 

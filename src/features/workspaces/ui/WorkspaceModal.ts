@@ -14,6 +14,7 @@ import { t } from '../../i18n/i18n';
 import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
+import { resolveAllDaySlotState } from '../../../ui/calendar/CalendarViewConfigResolver';
 import { formatCalendarSourceLabel } from '../../../ui/settings/settingUiHelpers';
 import { parseTitlePatternLines } from '../titleFilter';
 import {
@@ -808,6 +809,39 @@ export class WorkspaceModal extends Modal {
           : null;
       }
     );
+
+    // All-day row display mode (week/day time-grid views)
+    new Setting(section)
+      .setName(t('settings.appearance.viewTimeRange.allDaySlot.label'))
+      .setDesc(t('settings.appearance.viewTimeRange.allDaySlot.description'))
+      .addDropdown(dropdown => {
+        dropdown.addOption('', t('modals.workspace.fields.slotMinTime.placeholder'));
+        dropdown.addOption(
+          'capped',
+          t('settings.appearance.viewTimeRange.allDaySlot.options.capped')
+        );
+        dropdown.addOption('full', t('settings.appearance.viewTimeRange.allDaySlot.options.full'));
+        dropdown.addOption(
+          'hidden',
+          t('settings.appearance.viewTimeRange.allDaySlot.options.hidden')
+        );
+
+        const currentValue =
+          this.workspace.allDaySlotMode === undefined && this.workspace.allDaySlot === undefined
+            ? ''
+            : resolveAllDaySlotState(this.workspace.allDaySlot, this.workspace.allDaySlotMode).mode;
+        dropdown.setValue(currentValue);
+        dropdown.onChange(value => {
+          if (value === '') {
+            this.workspace.allDaySlotMode = undefined;
+            this.workspace.allDaySlot = undefined;
+          } else {
+            const mode = value === 'full' || value === 'hidden' ? value : 'capped';
+            this.workspace.allDaySlotMode = mode;
+            this.workspace.allDaySlot = mode !== 'hidden';
+          }
+        });
+      });
 
     // Weekend visibility
     new Setting(section)

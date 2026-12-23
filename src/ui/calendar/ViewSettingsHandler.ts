@@ -164,19 +164,28 @@ export class ViewSettingsHandler {
         cal.setOption('eventTimeFormat', timeFormat);
         cal.setOption('slotLabelFormat', timeFormat);
 
-        cal.setOption('businessHours', resolvedProps.businessHours);
-        cal.setOption('weekends', resolvedProps.weekends ?? true);
-        cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
-        cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
-        cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
-        cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
-        cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
-
         const calWithHelpers = cal as unknown as {
+          resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
           updateCurrentOrNextEventHighlight?: () => void;
           refreshMobileAgenda?: () => void;
           refreshDynamicViewsAndToolbar?: () => void;
         };
+        cal.setOption('businessHours', resolvedProps.businessHours);
+        cal.setOption('weekends', resolvedProps.weekends ?? true);
+        cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
+        // Use resetOptions so `dayMaxEvents` stays in `optionOverrides` (below `viewSpec.optionOverrides`)
+        // instead of `dynamicOptionOverrides`, which would clobber `allDaySlotMode: 'full'` on timeGrid views.
+        if (typeof calWithHelpers.resetOptions === 'function') {
+          calWithHelpers.resetOptions({ dayMaxEvents: resolvedProps.dayMaxEvents ?? true }, [
+            'dayMaxEvents'
+          ]);
+        } else {
+          cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
+        }
+        cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
+        cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
+        cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
+
         calWithHelpers.refreshDynamicViewsAndToolbar?.();
 
         // Re-render FullCalendar view to apply layout/header formatting updates

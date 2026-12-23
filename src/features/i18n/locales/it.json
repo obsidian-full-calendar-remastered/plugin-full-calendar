@@ -422,8 +422,13 @@
           "description": "Imposta l'orario massimo visibile nelle viste a griglia (formato: HH:mm)"
         },
         "allDaySlot": {
-          "label": "Mostra riga tutto il giorno (settimana/giorno)",
-          "description": "Attiva o disattiva la riga tutto il giorno in alto nelle viste settimana e giorno."
+          "label": "Riga tutto il giorno (settimana/giorno)",
+          "description": "Controlla come viene mostrata la riga tutto il giorno in alto nelle viste settimana e giorno.",
+          "options": {
+            "full": "Completa (mostra tutto)",
+            "capped": "Limitata (5 righe, +altri)",
+            "hidden": "Nascosta"
+          }
         },
         "timeGridDayHeaderFormat": {
           "label": "Formato data intestazione settimana/giorno",

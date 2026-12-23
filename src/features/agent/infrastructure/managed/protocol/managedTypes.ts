@@ -6,6 +6,7 @@
  */
 
 import type { AgentErrorCode } from '../../../domain/AgentError';
+import { resolveCreditsFromWire, resolveOptionalCreditsFromWire } from '../../../domain/Usage';
 
 declare const __FCR_BUILD_ENV__: 'production' | 'staging' | undefined;
 
@@ -132,12 +133,10 @@ export interface WireAccountUsage {
   status: ManagedEntitlementStatus;
   period_start: string;
   period_end: string;
-  total_credits?: number;
-  remaining_credits?: number;
+  total_credits: number;
+  remaining_credits: number;
   daily_credits_used?: number;
   daily_credits_limit?: number;
-  total_microcredits: number;
-  remaining_microcredits: number;
   uncached_input_tokens_used: number;
   cached_input_tokens_used: number;
   output_tokens_used: number;
@@ -154,8 +153,6 @@ export interface AccountUsageSnapshot {
   remainingCredits: number;
   dailyCreditsUsed?: number;
   dailyCreditsLimit?: number;
-  totalMicrocredits: number;
-  remainingMicrocredits: number;
   uncachedInputTokensUsed: number;
   cachedInputTokensUsed: number;
   outputTokensUsed: number;
@@ -164,31 +161,19 @@ export interface AccountUsageSnapshot {
 }
 
 export function mapWireUsageToSnapshot(wire: WireAccountUsage): AccountUsageSnapshot {
-  const totalCredits =
-    typeof wire.total_credits === 'number' && Number.isFinite(wire.total_credits)
-      ? Math.max(0, Math.floor(wire.total_credits))
-      : Math.floor(Math.max(0, wire.total_microcredits) / 10);
-  const remainingCredits =
-    typeof wire.remaining_credits === 'number' && Number.isFinite(wire.remaining_credits)
-      ? Math.max(0, Math.floor(wire.remaining_credits))
-      : Math.floor(Math.max(0, wire.remaining_microcredits) / 10);
   return {
     principalId: wire.principal_id,
     planTier: normalizeManagedPlanTier(wire.plan_tier),
     status: wire.status,
     periodStart: wire.period_start,
     periodEnd: wire.period_end,
-    totalCredits,
-    remainingCredits,
-    dailyCreditsUsed:
-      typeof wire.daily_credits_used === 'number' ? wire.daily_credits_used : undefined,
-    dailyCreditsLimit:
-      typeof wire.daily_credits_limit === 'number' ? wire.daily_credits_limit : undefined,
-    totalMicrocredits: wire.total_microcredits,
-    remainingMicrocredits: wire.remaining_microcredits,
-    uncachedInputTokensUsed: wire.uncached_input_tokens_used,
-    cachedInputTokensUsed: wire.cached_input_tokens_used,
-    outputTokensUsed: wire.output_tokens_used,
+    totalCredits: resolveCreditsFromWire(wire.total_credits),
+    remainingCredits: resolveCreditsFromWire(wire.remaining_credits),
+    dailyCreditsUsed: resolveOptionalCreditsFromWire(wire.daily_credits_used),
+    dailyCreditsLimit: resolveOptionalCreditsFromWire(wire.daily_credits_limit),
+    uncachedInputTokensUsed: resolveCreditsFromWire(wire.uncached_input_tokens_used),
+    cachedInputTokensUsed: resolveCreditsFromWire(wire.cached_input_tokens_used),
+    outputTokensUsed: resolveCreditsFromWire(wire.output_tokens_used),
     priceVersion: wire.price_version,
     syncedAt: Date.now()
   };
@@ -255,12 +240,9 @@ export interface ManagedSseUsageEvent {
   uncached_input_tokens: number;
   cached_input_tokens: number;
   output_tokens: number;
-  credits_reserved?: number;
-  credits_settled?: number;
-  credits_remaining?: number;
-  microcredits_reserved: number;
-  microcredits_settled: number;
-  microcredits_remaining: number;
+  credits_reserved: number;
+  credits_settled: number;
+  credits_remaining: number;
 }
 
 export interface ManagedSessionMetadata {

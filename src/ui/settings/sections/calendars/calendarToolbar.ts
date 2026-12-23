@@ -14,6 +14,8 @@ import { trackMenu } from '../../../../features/keyboard/menuTracker';
 import type { Calendar } from '@fullcalendar/core';
 import type { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import type { ExtraRenderProps } from './calendar';
+import type { AllDaySlotMode } from '../../../../types/settings';
+import { resolveAllDaySlotState } from '../../../calendar/CalendarViewConfigResolver';
 import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorResolver';
 import { formatDateKeyInZone } from './calendarInteractions';
 import {
@@ -53,6 +55,8 @@ export type ViewSpec = {
   dayHeaderContent?: (arg: { date: Date }) => string;
   listDayFormat?: Record<string, string>;
   listDaySideFormat?: Record<string, string>;
+  dayMaxEventRows?: boolean;
+  dayMaxEvents?: boolean;
 };
 
 export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: string): string => {
@@ -85,13 +89,25 @@ export function buildCalendarViews(options: {
   isNarrow: boolean;
   showResourceViews: boolean;
   timeGridDayHeaderFormat?: string;
+  allDaySlotMode?: AllDaySlotMode;
   spans?: ViewSpanSettings;
 }): Record<string, ViewSpec> {
-  const { isNarrow, showResourceViews, timeGridDayHeaderFormat, spans } = options;
+  const { isNarrow, showResourceViews, timeGridDayHeaderFormat, allDaySlotMode, spans } = options;
   const multiWeekCount = clampMultiWeekCount(spans?.multiWeekCount);
   const multiDayCount = clampMultiDayCount(spans?.multiDayCount);
   const listSpan = normalizeListSpan(spans?.listSpan);
   const timelineSpan = normalizeTimelineSpan(spans?.timelineSpan);
+
+  // Scoped strictly to timeGrid views via the SSOT resolver so Month view's `dayMaxEvents` stays unaffected.
+  const allDayState = resolveAllDaySlotState(allDaySlotMode !== 'hidden', allDaySlotMode);
+  const timeGridAllDayOptions: Pick<ViewSpec, 'dayMaxEventRows' | 'dayMaxEvents'> = {
+    ...(allDayState.dayMaxEventRows !== undefined && {
+      dayMaxEventRows: allDayState.dayMaxEventRows
+    }),
+    ...(allDayState.dayMaxEvents !== undefined && {
+      dayMaxEvents: allDayState.dayMaxEvents
+    })
+  };
 
   const views: Record<string, ViewSpec> = {
     timeGridWeek: {
@@ -99,28 +115,32 @@ export function buildCalendarViews(options: {
       duration: { weeks: 1 },
       dateIncrement: { weeks: 1 },
       buttonText: 'week',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      ...timeGridAllDayOptions
     },
     timeGridDay: {
       type: 'timeGrid',
       duration: { days: 1 },
       dateIncrement: { days: 1 },
       buttonText: isNarrow ? '1' : 'day',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      ...timeGridAllDayOptions
     },
     timeGrid3Days: {
       type: 'timeGrid',
       duration: { days: 3 },
       dateIncrement: { days: 1 },
       buttonText: '3',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      ...timeGridAllDayOptions
     },
     timeGridMultiDay: {
       type: 'timeGrid',
       duration: { days: multiDayCount },
       dateIncrement: { days: 1 },
       buttonText: `${multiDayCount}d`,
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat)
+      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      ...timeGridAllDayOptions
     },
     dayGridMultiWeek: {
       type: 'dayGrid',

@@ -118,7 +118,7 @@ export function isLoneModifierKey(key: string): boolean {
   return LONE_MODIFIER_KEYS.has(key);
 }
 
-function normalizeKeyName(raw: string): string {
+export function normalizeKeyName(raw: string): string {
   if (!raw) return '';
   if (raw === ' ') return ' ';
   const lower = raw.toLowerCase();
@@ -293,6 +293,29 @@ export function chordFromEvent(evt: MinimalKeyEvent, isMac: boolean): string | n
 }
 
 /**
+ * Compares two parsed chords on the target platform (resolving `Mod` to `Meta` on macOS
+ * and `Ctrl` elsewhere). Used to detect overlaps with Obsidian global hotkeys.
+ */
+export function chordsMatchOnPlatform(a: KeyChord, b: KeyChord, isMac: boolean): boolean {
+  const aCtrl = a.ctrl || (!isMac && a.mod);
+  const bCtrl = b.ctrl || (!isMac && b.mod);
+  const aMeta = a.meta || (isMac && a.mod);
+  const bMeta = b.meta || (isMac && b.mod);
+
+  if (aCtrl !== bCtrl || aMeta !== bMeta || a.alt !== b.alt) {
+    return false;
+  }
+  if (a.key !== b.key) {
+    return false;
+  }
+  // Printable non-letter symbols (e.g. `?`, `/`, `+`) may omit redundant Shift when serialized.
+  if (isPrintableNonLetterKey(a.key)) {
+    return true;
+  }
+  return a.shift === b.shift;
+}
+
+/**
  * Checks whether a KeyboardEvent matches a parsed KeyChord.
  *
  * Rules:
@@ -302,6 +325,25 @@ export function chordFromEvent(evt: MinimalKeyEvent, isMac: boolean): string | n
  * - Printable non-letters matched via `e.key` (`?`, `/`, `+`, `[`) ignore Shift.
  * - Physical `e.code` fallback applies to digits and core punctuation (Czech/AZERTY support).
  */
+/**
+ * Returns `true` when the platform primary modifier (`Meta` on macOS, `Ctrl` elsewhere)
+ * is held exclusively (excluding the opposite modifier).
+ */
+export function isModChord(evt: { ctrlKey: boolean; metaKey: boolean }, isMac: boolean): boolean {
+  return isMac ? evt.metaKey && !evt.ctrlKey : evt.ctrlKey && !evt.metaKey;
+}
+
+/**
+ * Returns `true` when an event represents an `AltGr` / `AltGraph` modifier state or key,
+ * so European keyboard layouts never accidentally trigger or stick Alt-peek.
+ */
+export function isAltGraphEvent(evt: {
+  key: string;
+  getModifierState?: (keyArg: string) => boolean;
+}): boolean {
+  return evt.key === 'AltGraph' || Boolean(evt.getModifierState?.('AltGraph'));
+}
+
 export function matchesChord(evt: MinimalKeyEvent, chord: KeyChord, isMac: boolean): boolean {
   const expectedCtrl = chord.ctrl || (!isMac && chord.mod);
   const expectedMeta = chord.meta || (isMac && chord.mod);

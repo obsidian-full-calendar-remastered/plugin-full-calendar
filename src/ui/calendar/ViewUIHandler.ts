@@ -2,6 +2,7 @@ import { showNotice } from '../../utils/showNotice';
 import { Menu } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
 import { t } from '../../features/i18n/i18n';
+import { trackMenu } from '../../features/keyboard/menuTracker';
 import { ViewContext } from './ViewContext';
 
 export class ViewUIHandler {
@@ -58,6 +59,7 @@ export class ViewUIHandler {
         y: rect.top + rect.height / 2
       });
     }
+    trackMenu(menu, 'workspace');
   }
 
   public async switchToWorkspace(workspaceId: string | null) {

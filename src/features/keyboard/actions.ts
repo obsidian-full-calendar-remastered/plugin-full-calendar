@@ -17,6 +17,7 @@ import type { App } from 'obsidian';
 import type FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
 import { getKeyboardSettings, updateKeyboardSettings } from './keyboardSettings';
+import type { TrackedMenuSource } from './menuTracker';
 
 export type KeyActionGroup = 'navigate' | 'view' | 'panels' | 'events' | 'help';
 
@@ -62,6 +63,7 @@ export interface KeyActionContext {
   host: KeyboardHost;
   clickButton(selector: string): boolean;
   focusedEvent(): FocusedEventInfo | null;
+  evt?: KeyboardEvent;
 }
 
 export interface KeyAction {
@@ -75,6 +77,10 @@ export interface KeyAction {
   readonly global?: boolean;
   /** Skip registering an Obsidian command when an equivalent command already exists in main.ts. */
   readonly skipCommand?: boolean;
+  /** Toolbar dropdown menu source(s) toggled by this action. */
+  readonly menuSources?: readonly TrackedMenuSource[];
+  /** True when the shortcut only intercepts keys while an event element is focused. */
+  readonly requiresFocusedEvent?: boolean;
   run(ctx: KeyActionContext): boolean | void | Promise<unknown>;
 }
 
@@ -255,6 +261,7 @@ function toggleCockpitSection(host: KeyboardHost, index: number): boolean {
   // Cockpit modules mount lazily when expanded; wait a frame and retry.
   const win = getOwnerWindow(host.rootEl);
   win.requestAnimationFrame(() => {
+    if (!host.rootEl.isConnected) return;
     tryClick();
   });
   return true;
@@ -282,8 +289,66 @@ function focusAgentInput(host: KeyboardHost): boolean {
   if (attemptFocus()) return true;
   const win = getOwnerWindow(host.rootEl);
   win.requestAnimationFrame(() => {
+    if (!host.rootEl.isConnected) return;
     attemptFocus();
   });
+  return true;
+}
+
+function getVisibleFocusableEvents(rootEl: HTMLElement, preferredEl?: HTMLElement): HTMLElement[] {
+  const raw = Array.from(rootEl.querySelectorAll<HTMLElement>('.fc-event[tabindex]')).filter(el => {
+    if (el.classList.contains('fc-event-shadow')) return false;
+    return el.offsetParent !== null;
+  });
+
+  // Deduplicate multi-day event segments that share the same event id so focus steps
+  // cleanly across distinct events instead of hopping between segments of one event.
+  const result: HTMLElement[] = [];
+  const indexByEventId = new Map<string, number>();
+  for (const el of raw) {
+    const eventId =
+      el.getAttribute('data-event-id') ||
+      el.closest('[data-event-id]')?.getAttribute('data-event-id');
+    if (!eventId) {
+      result.push(el);
+      continue;
+    }
+    const existingIdx = indexByEventId.get(eventId);
+    if (existingIdx === undefined) {
+      indexByEventId.set(eventId, result.length);
+      result.push(el);
+    } else if (preferredEl && el === preferredEl) {
+      result[existingIdx] = el;
+    }
+  }
+  return result;
+}
+
+function focusAdjacentEvent(
+  ctx: KeyActionContext,
+  delta: 1 | -1,
+  requireExistingFocus: boolean
+): boolean {
+  const focused = ctx.focusedEvent();
+  const events = getVisibleFocusableEvents(ctx.host.rootEl, focused?.el);
+  if (events.length === 0) return false;
+  if (!focused) {
+    if (requireExistingFocus) return false;
+    const target = delta > 0 ? events[0] : events[events.length - 1];
+    target.focus();
+    target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    return true;
+  }
+  const currentIdx = events.indexOf(focused.el);
+  const nextIdx =
+    currentIdx === -1
+      ? delta > 0
+        ? 0
+        : events.length - 1
+      : (currentIdx + delta + events.length) % events.length;
+  const target = events[nextIdx];
+  target.focus();
+  target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   return true;
 }
 
@@ -362,6 +427,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.nav.goto',
     defaultKeys: ['g'],
     hintTarget: '.fc-navigate-button',
+    menuSources: ['navigate'],
     run: ctx => {
       if (ctx.clickButton('.fc-navigate-button')) return true;
       if (!ctx.host.getCalendar()) return false;
@@ -424,7 +490,8 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'view',
     labelKey: 'keyboard.actions.view.menu',
     defaultKeys: ['v'],
-    hintTarget: '.fc-views-button',
+    hintTarget: '.fc-views-button, .fc-more-button',
+    menuSources: ['views', 'more'],
     run: ctx => ctx.clickButton('.fc-views-button') || ctx.clickButton('.fc-more-button')
   },
   {
@@ -433,6 +500,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.view.timeline',
     defaultKeys: ['Shift+V'],
     hintTarget: '.fc-timeline-button',
+    menuSources: ['timeline'],
     run: ctx => ctx.clickButton('.fc-timeline-button')
   },
   {
@@ -459,6 +527,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.panel.workspace',
     defaultKeys: ['Shift+W'],
     hintTarget: '.fc-workspace-button',
+    menuSources: ['workspace'],
     run: ctx => {
       if (ctx.clickButton('.fc-workspace-button')) return true;
       ctx.host.showWorkspaceSwitcher();
@@ -548,6 +617,14 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     hintTarget: '.ofc-sidebar-refresh-btn',
     run: ctx => ctx.clickButton('.ofc-sidebar-refresh-btn')
   },
+  {
+    id: 'panel.toggleAllSections',
+    group: 'panels',
+    labelKey: 'keyboard.actions.panel.toggleAllSections',
+    defaultKeys: ['Shift+C'],
+    hintTarget: '.ofc-sidebar-toggle-all-btn',
+    run: ctx => ctx.clickButton('.ofc-sidebar-toggle-all-btn')
+  },
 
   // Events
   {
@@ -582,13 +659,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.focusFirst',
     defaultKeys: ['f'],
     run: ctx => {
-      const candidates = Array.from(
-        ctx.host.rootEl.querySelectorAll<HTMLElement>('.fc-event[tabindex]')
-      );
-      const target = candidates.find(el => {
-        if (el.classList.contains('fc-event-shadow')) return false;
-        return el.offsetParent !== null;
-      });
+      const target = getVisibleFocusableEvents(ctx.host.rootEl)[0];
       if (!target) return false;
       target.focus();
       target.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -596,10 +667,27 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     }
   },
   {
+    id: 'event.focusNext',
+    group: 'events',
+    labelKey: 'keyboard.actions.event.focusNext',
+    defaultKeys: ['ArrowDown', 'Shift+J'],
+    repeatable: true,
+    run: ctx => focusAdjacentEvent(ctx, 1, ctx.evt?.key === 'ArrowDown')
+  },
+  {
+    id: 'event.focusPrev',
+    group: 'events',
+    labelKey: 'keyboard.actions.event.focusPrev',
+    defaultKeys: ['ArrowUp', 'Shift+K'],
+    repeatable: true,
+    run: ctx => focusAdjacentEvent(ctx, -1, ctx.evt?.key === 'ArrowUp')
+  },
+  {
     id: 'event.open',
     group: 'events',
     labelKey: 'keyboard.actions.event.open',
     defaultKeys: ['e'],
+    requiresFocusedEvent: true,
     run: ctx => {
       const focused = ctx.focusedEvent();
       if (!focused) return false;
@@ -608,10 +696,42 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     }
   },
   {
+    id: 'event.openNote',
+    group: 'events',
+    labelKey: 'keyboard.actions.event.openNote',
+    defaultKeys: ['o'],
+    requiresFocusedEvent: true,
+    run: ctx => {
+      const focused = ctx.focusedEvent();
+      if (!focused) return false;
+      void import('../../ui/context/EventContextMenuBuilder').then(({ openEventNoteApi }) => {
+        void openEventNoteApi(ctx.host.plugin, focused.api);
+      });
+      return true;
+    }
+  },
+  {
+    id: 'event.toggleDone',
+    group: 'events',
+    labelKey: 'keyboard.actions.event.toggleDone',
+    defaultKeys: ['x'],
+    requiresFocusedEvent: true,
+    run: ctx => {
+      const focused = ctx.focusedEvent();
+      if (!focused) return false;
+      const checkbox = focused.el.querySelector<HTMLInputElement>('input[type="checkbox"]');
+      if (!checkbox) return false;
+      checkbox.click();
+      return true;
+    }
+  },
+  {
     id: 'event.contextMenu',
     group: 'events',
     labelKey: 'keyboard.actions.event.contextMenu',
     defaultKeys: ['Shift+F10', 'ContextMenu'],
+    menuSources: ['eventContext'],
+    requiresFocusedEvent: true,
     run: ctx => {
       const focused = ctx.focusedEvent();
       if (!focused) return false;
@@ -627,6 +747,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'events',
     labelKey: 'keyboard.actions.event.delete',
     defaultKeys: ['Delete'],
+    requiresFocusedEvent: true,
     run: ctx => {
       const focused = ctx.focusedEvent();
       if (!focused) return false;
@@ -664,6 +785,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.moveEarlier',
     defaultKeys: ['Alt+ArrowUp'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => moveFocusedEventByMs(ctx, -resolveSlotDurationMs(ctx.host.getCalendar()), false)
   },
   {
@@ -672,6 +794,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.moveLater',
     defaultKeys: ['Alt+ArrowDown'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => moveFocusedEventByMs(ctx, resolveSlotDurationMs(ctx.host.getCalendar()), false)
   },
   {
@@ -680,6 +803,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.movePrevDay',
     defaultKeys: ['Alt+ArrowLeft'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => moveFocusedEventByMs(ctx, -24 * 60 * 60 * 1000, true)
   },
   {
@@ -688,6 +812,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.moveNextDay',
     defaultKeys: ['Alt+ArrowRight'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => moveFocusedEventByMs(ctx, 24 * 60 * 60 * 1000, true)
   },
   {
@@ -696,6 +821,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.shorten',
     defaultKeys: ['Alt+Shift+ArrowUp'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => resizeFocusedEventByMs(ctx, -resolveSlotDurationMs(ctx.host.getCalendar()))
   },
   {
@@ -704,6 +830,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     labelKey: 'keyboard.actions.event.lengthen',
     defaultKeys: ['Alt+Shift+ArrowDown'],
     repeatable: true,
+    requiresFocusedEvent: true,
     run: ctx => resizeFocusedEventByMs(ctx, resolveSlotDurationMs(ctx.host.getCalendar()))
   },
 

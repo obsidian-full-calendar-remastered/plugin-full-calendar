@@ -29,7 +29,13 @@ import {
   serializeBinding,
   parseBinding
 } from '../keymap';
+import { isPlainEscapeEvent } from '../guard';
 import { getKeyboardSettings, updateKeyboardSettings } from '../keyboardSettings';
+import {
+  findAllObsidianConflicts,
+  findObsidianConflictsForBinding,
+  ObsidianHotkeyConflict
+} from '../obsidianHotkeys';
 
 const SEQUENCE_CAPTURE_WINDOW_MS = 800;
 
@@ -37,6 +43,7 @@ interface PendingConflict {
   actionId: string;
   proposedBinding: string;
   conflicts: KeyConflict[];
+  obsidianConflicts: ObsidianHotkeyConflict[];
 }
 
 interface SettingTabController {
@@ -53,6 +60,7 @@ interface SettingTabController {
 export class KeyboardShortcutsModal extends Modal {
   private readonly isMac: boolean;
   private searchQuery = '';
+  private searchInput!: HTMLInputElement;
   private listEl!: HTMLElement;
   private footerEl!: HTMLElement;
 
@@ -70,6 +78,7 @@ export class KeyboardShortcutsModal extends Modal {
   public override onOpen(): void {
     const { contentEl, modalEl } = this;
     contentEl.empty();
+    contentEl.setAttribute('tabindex', '-1');
     modalEl.addClass('ofc-kbd-modal');
 
     this.setTitle(t('keyboard.modal.title'));
@@ -82,6 +91,7 @@ export class KeyboardShortcutsModal extends Modal {
         'aria-label': t('keyboard.modal.searchPlaceholder')
       }
     });
+    this.searchInput = searchInput;
     searchInput.addEventListener('input', () => {
       this.searchQuery = searchInput.value.trim().toLowerCase();
       this.renderList();
@@ -90,8 +100,11 @@ export class KeyboardShortcutsModal extends Modal {
     this.listEl = contentEl.createDiv({ cls: 'ofc-kbd-modal-list' });
     this.footerEl = contentEl.createDiv({ cls: 'ofc-kbd-modal-footer' });
 
+    contentEl.addEventListener('keydown', this.handleModalKeyDown);
+
     this.renderList();
     this.renderFooter();
+    searchInput.focus();
 
     const tipEl = contentEl.createDiv({
       cls: 'ofc-kbd-modal-tip',
@@ -109,15 +122,90 @@ export class KeyboardShortcutsModal extends Modal {
   }
 
   public override onClose(): void {
+    this.contentEl.removeEventListener('keydown', this.handleModalKeyDown);
     this.stopRecording();
     this.pendingConflict = null;
     this.contentEl.empty();
   }
 
+  private readonly handleModalKeyDown = (evt: KeyboardEvent): void => {
+    if (this.recordingActionId) return;
+
+    const target = evt.target;
+    const isInSearch = target === this.searchInput;
+
+    if (evt.key === '/' && !isInSearch && !evt.ctrlKey && !evt.metaKey && !evt.altKey) {
+      evt.preventDefault();
+      this.searchInput.focus();
+      this.searchInput.select();
+      return;
+    }
+
+    if (isPlainEscapeEvent(evt)) {
+      if (isInSearch && this.searchInput.value) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        this.searchInput.value = '';
+        this.searchQuery = '';
+        this.renderList();
+        this.searchInput.focus();
+        return;
+      }
+      if (isInSearch) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        evt.stopImmediatePropagation();
+        this.searchInput.blur();
+        this.contentEl.focus();
+        return;
+      }
+    }
+
+    if (evt.key === 'ArrowDown' || evt.key === 'ArrowUp') {
+      const editButtons = Array.from(
+        this.listEl.querySelectorAll<HTMLButtonElement>('.ofc-kbd-modal-row button')
+      );
+      const focusable: HTMLElement[] = [this.searchInput, ...editButtons];
+      if (focusable.length <= 1) return;
+
+      const active = this.contentEl.ownerDocument.activeElement as HTMLElement | null;
+      const currentIdx = active ? focusable.indexOf(active) : -1;
+      const delta = evt.key === 'ArrowDown' ? 1 : -1;
+
+      const nextIdx =
+        currentIdx === -1
+          ? delta > 0
+            ? 1
+            : focusable.length - 1
+          : (currentIdx + delta + focusable.length) % focusable.length;
+
+      evt.preventDefault();
+      const next = focusable[nextIdx];
+      next.focus();
+      next.scrollIntoView?.({ block: 'nearest' });
+    }
+  };
+
   private renderList(): void {
     this.listEl.empty();
     const settings = getKeyboardSettings();
     const resolved = resolveBindings(KEY_ACTIONS, settings.overrides);
+    const obsidianMap = findAllObsidianConflicts(this.app, resolved, this.isMac);
+    const overlappingActionCount = Object.keys(obsidianMap).length;
+
+    if (overlappingActionCount > 0) {
+      const summary = this.listEl.createDiv({ cls: 'ofc-kbd-obsidian-summary' });
+      summary.createSpan({
+        text: t('keyboard.modal.obsidianSummary', { count: overlappingActionCount })
+      });
+      new ButtonComponent(summary)
+        .setButtonText(t('keyboard.modal.openObsidianHotkeys'))
+        .onClick(() => {
+          this.openObsidianHotkeys();
+        });
+    }
+
     let renderedCount = 0;
 
     for (const group of KEY_ACTION_GROUP_ORDER) {
@@ -134,7 +222,13 @@ export class KeyboardShortcutsModal extends Modal {
 
       for (const action of actions) {
         renderedCount++;
-        this.renderActionRow(groupEl, action, resolved[action.id] ?? [], settings.overrides);
+        this.renderActionRow(
+          groupEl,
+          action,
+          resolved[action.id] ?? [],
+          settings.overrides,
+          obsidianMap[action.id] ?? []
+        );
       }
     }
 
@@ -163,7 +257,8 @@ export class KeyboardShortcutsModal extends Modal {
     container: HTMLElement,
     action: KeyAction,
     bindings: string[],
-    overrides: Record<string, string[]>
+    overrides: Record<string, string[]>,
+    obsidianConflicts: ObsidianHotkeyConflict[]
   ): void {
     const row = container.createDiv({ cls: 'ofc-kbd-modal-row' });
     row.createDiv({
@@ -219,6 +314,17 @@ export class KeyboardShortcutsModal extends Modal {
         });
     }
 
+    if (obsidianConflicts.length > 0 && !isRecording) {
+      const commandLabels = this.formatObsidianCommands(obsidianConflicts);
+      const noteKey = action.requiresFocusedEvent
+        ? 'keyboard.modal.obsidianRowOverrideFocusedEvent'
+        : 'keyboard.modal.obsidianRowOverride';
+      container.createDiv({
+        cls: 'ofc-kbd-obsidian-note',
+        text: t(noteKey, { commands: commandLabels })
+      });
+    }
+
     if (isRecording) {
       container.createDiv({
         cls: 'ofc-kbd-modal-tip',
@@ -229,6 +335,14 @@ export class KeyboardShortcutsModal extends Modal {
     if (this.pendingConflict && this.pendingConflict.actionId === action.id) {
       this.renderConflictBanner(container, this.pendingConflict);
     }
+  }
+
+  private formatObsidianCommands(conflicts: readonly ObsidianHotkeyConflict[]): string {
+    const unique = new Set<string>();
+    for (const c of conflicts) {
+      unique.add(`${formatBinding(c.binding, this.isMac)} (${c.commandName})`);
+    }
+    return Array.from(unique).join(', ');
   }
 
   private renderConflictBanner(container: HTMLElement, conflict: PendingConflict): void {
@@ -245,17 +359,40 @@ export class KeyboardShortcutsModal extends Modal {
       })
       .join(', ');
 
-    const banner = container.createDiv({ cls: 'ofc-kbd-conflict' });
-    banner.createSpan({
-      text: t('keyboard.modal.conflictWarning', {
-        key: formatBinding(conflict.proposedBinding, this.isMac),
+    const hasInternal = otherIds.size > 0;
+    const hasObsidian = conflict.obsidianConflicts.length > 0;
+    const commandLabels = this.formatObsidianCommands(conflict.obsidianConflicts);
+    const keyLabel = formatBinding(conflict.proposedBinding, this.isMac);
+
+    let message: string;
+    let confirmLabel: string;
+    if (hasInternal && hasObsidian) {
+      message = t('keyboard.modal.obsidianAndInternalConflictWarning', {
+        key: keyLabel,
+        action: otherLabels,
+        commands: commandLabels
+      });
+      confirmLabel = t('keyboard.modal.replaceAndUse');
+    } else if (hasObsidian) {
+      message = t('keyboard.modal.obsidianConflictWarning', {
+        key: keyLabel,
+        commands: commandLabels
+      });
+      confirmLabel = t('keyboard.modal.useAnyway');
+    } else {
+      message = t('keyboard.modal.conflictWarning', {
+        key: keyLabel,
         action: otherLabels
-      })
-    });
+      });
+      confirmLabel = t('keyboard.modal.replace');
+    }
+
+    const banner = container.createDiv({ cls: 'ofc-kbd-conflict' });
+    banner.createSpan({ text: message });
 
     const actions = banner.createDiv({ cls: 'ofc-kbd-modal-controls' });
     new ButtonComponent(actions)
-      .setButtonText(t('keyboard.modal.replace'))
+      .setButtonText(confirmLabel)
       .setCta()
       .onClick(() => {
         void this.applyBinding(conflict.actionId, conflict.proposedBinding, Array.from(otherIds));
@@ -323,8 +460,9 @@ export class KeyboardShortcutsModal extends Modal {
   }
 
   private stopRecording(): void {
+    const win = this.contentEl.ownerDocument.defaultView ?? window;
     if (this.recordingTimer !== null) {
-      window.clearTimeout(this.recordingTimer);
+      win.clearTimeout(this.recordingTimer);
       this.recordingTimer = null;
     }
     if (this.recordingScope) {
@@ -361,9 +499,10 @@ export class KeyboardShortcutsModal extends Modal {
     const chord = chordFromEvent(evt, this.isMac);
     if (!chord) return;
 
+    const win = this.contentEl.ownerDocument.defaultView ?? window;
     this.recordingChords.push(chord);
     if (this.recordingTimer !== null) {
-      window.clearTimeout(this.recordingTimer);
+      win.clearTimeout(this.recordingTimer);
       this.recordingTimer = null;
     }
 
@@ -375,7 +514,7 @@ export class KeyboardShortcutsModal extends Modal {
     }
 
     this.renderList();
-    this.recordingTimer = window.setTimeout(() => {
+    this.recordingTimer = win.setTimeout(() => {
       const captured = this.recordingChords.join(' ');
       this.stopRecording();
       this.finishRecording(actionId, captured);
@@ -396,9 +535,15 @@ export class KeyboardShortcutsModal extends Modal {
     };
     const resolved = resolveBindings(KEY_ACTIONS, candidateOverrides);
     const conflicts = findConflicts(resolved).filter(c => c.actionIds.includes(actionId));
+    const obsidianConflicts = findObsidianConflictsForBinding(this.app, normalized, this.isMac);
 
-    if (conflicts.length > 0) {
-      this.pendingConflict = { actionId, proposedBinding: normalized, conflicts };
+    if (conflicts.length > 0 || obsidianConflicts.length > 0) {
+      this.pendingConflict = {
+        actionId,
+        proposedBinding: normalized,
+        conflicts,
+        obsidianConflicts
+      };
       this.renderList();
       return;
     }

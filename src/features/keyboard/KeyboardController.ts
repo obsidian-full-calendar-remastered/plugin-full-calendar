@@ -15,9 +15,16 @@ import {
   FocusedEventInfo,
   KeyboardHost
 } from './actions';
-import { isEditableOrOverlayActive, shouldIgnoreKeyEvent } from './guard';
+import {
+  hasActiveOverlay,
+  isEditableElement,
+  isEditableOrOverlayActive,
+  isPlainEscapeEvent,
+  shouldIgnoreKeyEvent
+} from './guard';
 import {
   formatBinding,
+  isAltGraphEvent,
   matchesChord,
   parseBinding,
   ParsedBinding,
@@ -25,20 +32,41 @@ import {
   toAriaKeyShortcuts
 } from './keymap';
 import {
+  areKeyboardHintsVisible,
+  areKeyboardShortcutsActive,
   getKeyboardSettings,
+  isDesktopKeyboardEnvironment,
   KeyboardSettingsListener,
   registerKeyboardController,
   unregisterKeyboardController
 } from './keyboardSettings';
+import { digitIndexFromEvent, getTrackedMenu } from './menuTracker';
 import './keyboard.css';
 
 const SEQUENCE_TIMEOUT_MS = 1000;
-const ALT_PEEK_DELAY_MS = 300;
 const KBD_ATTR = 'data-ofc-kbd';
 const KBD_SUFFIX_ATTR = 'data-ofc-kbd-suffix';
 const ARIA_SHORTCUTS_ATTR = 'aria-keyshortcuts';
 const HINTS_ON_CLASS = 'ofc-kbd-hints-on';
 const PEEK_CLASS = 'ofc-kbd-peek';
+
+const MENU_PASSTHROUGH_KEYS = new Set([
+  'Escape',
+  'Enter',
+  ' ',
+  'Tab',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'Shift',
+  'Control',
+  'Alt',
+  'Meta',
+  'AltGraph'
+]);
 
 interface CompiledBinding {
   action: KeyAction;
@@ -59,7 +87,6 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
   private pendingTimer: number | null = null;
   private pendingChipEl: HTMLElement | null = null;
 
-  private altPeekTimer: number | null = null;
   private isPeeking = false;
 
   private observer: MutationObserver | null = null;
@@ -77,9 +104,12 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
     const doc = this.host.rootEl.ownerDocument;
     const win = doc.defaultView ?? window;
 
+    this.registerDomEvent(win, 'keydown', this.handleMenuKeyDown, { capture: true });
     this.registerDomEvent(doc, 'keydown', this.handleKeyDown);
     this.registerDomEvent(doc, 'keyup', this.handleKeyUp);
+    this.registerDomEvent(doc, 'visibilitychange', this.cancelAltPeek);
     this.registerDomEvent(win, 'blur', this.cancelAltPeek);
+    this.registerDomEvent(win, 'resize', this.handleWindowResize);
 
     registerKeyboardController(this);
 
@@ -89,6 +119,12 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
         const shouldRepaint = records.some(r => {
           if (r.type === 'attributes') {
             return r.target instanceof Element && this.paintedElements.has(r.target);
+          }
+          if (
+            r.target instanceof Element &&
+            r.target.closest('.ofc-agent-messages, .fc-event, .tasks-backlog-list')
+          ) {
+            return false;
           }
           return true;
         });
@@ -149,13 +185,17 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
     if (!root || this.isPaintingHints) return;
     this.isPaintingHints = true;
     try {
-      const settings = getKeyboardSettings();
-      const showHints = settings.enabled && settings.showHints && !Platform.isMobile;
+      const win = root.ownerDocument.defaultView ?? window;
+      const active = areKeyboardShortcutsActive(undefined, win);
+      const showHints = areKeyboardHintsVisible(undefined, win);
       root.classList.toggle(HINTS_ON_CLASS, showHints);
+      if (!active) {
+        this.cancelAltPeek();
+      }
 
       const nextElements = new Set<Element>();
 
-      if (settings.enabled) {
+      if (active) {
         for (const action of KEY_ACTIONS) {
           if (!action.hintTarget) continue;
           const bindings = this.resolvedMap[action.id];
@@ -282,44 +322,132 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
     this.compiledBindings = compiled;
   }
 
+  private readonly handleWindowResize = (): void => {
+    this.schedulePaintHints();
+  };
+
+  private readonly handleMenuKeyDown = (evt: KeyboardEvent): void => {
+    const doc = this.host.rootEl.ownerDocument;
+    const win = doc.defaultView ?? window;
+    if (
+      evt.defaultPrevented ||
+      !areKeyboardShortcutsActive(undefined, win) ||
+      !this.host.isActive() ||
+      evt.isComposing
+    ) {
+      return;
+    }
+
+    const tracked = getTrackedMenu(doc);
+    if (!tracked || !tracked.el) {
+      return;
+    }
+
+    const idx = digitIndexFromEvent(evt);
+    if (idx !== null) {
+      const item = tracked.items[idx];
+      if (item) {
+        evt.preventDefault();
+        evt.stopImmediatePropagation();
+        if (!evt.repeat) {
+          item.click();
+        }
+      }
+      return;
+    }
+
+    if (MENU_PASSTHROUGH_KEYS.has(evt.key)) {
+      return;
+    }
+
+    const matches = this.compiledBindings.filter(
+      b =>
+        b.chords.length === 1 &&
+        !b.action.requiresFocusedEvent &&
+        matchesChord(evt, b.chords[0], this.isMac)
+    );
+    if (matches.length === 0) {
+      return;
+    }
+
+    evt.preventDefault();
+    evt.stopImmediatePropagation();
+    this.clearSequence();
+
+    const isSameMenu = matches.some(m => m.action.menuSources?.includes(tracked.source));
+    tracked.menu.hide();
+    if (isSameMenu) {
+      return;
+    }
+
+    this.executeMatches(evt, matches);
+  };
+
   private readonly handleKeyDown = (evt: KeyboardEvent): void => {
+    const doc = this.host.rootEl.ownerDocument;
+    const win = doc.defaultView ?? window;
     const settings = getKeyboardSettings();
-    if (!settings.enabled || !this.host.isActive()) {
+    if (!areKeyboardShortcutsActive(undefined, win) || !this.host.isActive()) {
       this.cancelAltPeek();
       this.clearSequence();
       return;
     }
 
-    const doc = this.host.rootEl.ownerDocument;
-
-    // Alt-peek: lone Alt held for 300ms temporarily reveals key hints (never over inputs/overlays).
-    if (evt.key === 'Alt' && !evt.ctrlKey && !evt.metaKey && !evt.shiftKey && !evt.repeat) {
+    // Alt-peek: lone Alt shows key hints immediately and keeps them visible while held.
+    if (evt.key === 'Alt') {
+      if (evt.ctrlKey || evt.metaKey || isAltGraphEvent(evt)) {
+        this.cancelAltPeek();
+        return;
+      }
+      if (evt.repeat) {
+        return;
+      }
       if (isEditableOrOverlayActive(evt, doc)) {
         this.cancelAltPeek();
         return;
       }
-      if (!Platform.isMobile && !settings.showHints && !this.altPeekTimer && !this.isPeeking) {
-        const win = doc.defaultView ?? window;
-        this.altPeekTimer = win.setTimeout(() => {
-          this.altPeekTimer = null;
-          this.isPeeking = true;
-          this.host.rootEl.classList.add(PEEK_CLASS);
-        }, ALT_PEEK_DELAY_MS);
+      if (isDesktopKeyboardEnvironment(win) && !settings.showHints) {
+        this.startAltPeek();
       }
       return;
     }
 
-    // Any non-Alt key cancels peek.
-    this.cancelAltPeek();
+    // Keep peek visible for Alt combinations while Alt is still held.
+    if (!evt.altKey || isAltGraphEvent(evt)) {
+      this.cancelAltPeek();
+    }
 
-    if (shouldIgnoreKeyEvent(evt, doc)) {
+    // Universal step-backward Escape (runs before editable guard so inputs can always blur).
+    if (isPlainEscapeEvent(evt)) {
+      if (hasActiveOverlay(doc)) {
+        return;
+      }
+      if (this.pendingFirstChord !== null) {
+        this.clearSequence();
+        evt.preventDefault();
+        evt.stopPropagation();
+        return;
+      }
+      const active = doc.activeElement;
+      if (
+        active instanceof HTMLElement &&
+        this.host.rootEl.contains(active) &&
+        active !== this.host.rootEl &&
+        !active.classList.contains('ofc-calendar-fc-root') &&
+        (isEditableElement(active) ||
+          active.matches(
+            '.fc-event, .ofc-mini-month-cell, .ofc-upnext-card, .ofc-sidebar-section-header, button, a, [tabindex]'
+          ))
+      ) {
+        active.blur();
+        evt.preventDefault();
+        evt.stopPropagation();
+        return;
+      }
       return;
     }
 
-    if (evt.key === 'Escape' && this.pendingFirstChord !== null) {
-      this.clearSequence();
-      evt.preventDefault();
-      evt.stopPropagation();
+    if (shouldIgnoreKeyEvent(evt, doc)) {
       return;
     }
 
@@ -364,17 +492,18 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
   };
 
   private readonly handleKeyUp = (evt: KeyboardEvent): void => {
-    if (evt.key === 'Alt') {
+    if (evt.key === 'Alt' || evt.key === 'AltGraph') {
       this.cancelAltPeek();
     }
   };
 
+  private startAltPeek(): void {
+    if (this.isPeeking) return;
+    this.isPeeking = true;
+    this.host.rootEl.classList.add(PEEK_CLASS);
+  }
+
   private readonly cancelAltPeek = (): void => {
-    if (this.altPeekTimer !== null) {
-      const win = this.host.rootEl.ownerDocument.defaultView ?? window;
-      win.clearTimeout(this.altPeekTimer);
-      this.altPeekTimer = null;
-    }
     if (this.isPeeking) {
       this.isPeeking = false;
       this.host.rootEl.classList.remove(PEEK_CLASS);
@@ -416,7 +545,7 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
   }
 
   private executeMatches(evt: KeyboardEvent, matches: CompiledBinding[]): void {
-    const ctx = this.createActionContext();
+    const ctx = this.createActionContext(evt);
     for (const match of matches) {
       if (evt.repeat && !match.action.repeatable) {
         return;
@@ -435,11 +564,12 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
     }
   }
 
-  private createActionContext(): KeyActionContext {
+  private createActionContext(evt?: KeyboardEvent): KeyActionContext {
     return {
       host: this.host,
       clickButton: selector => this.clickButton(selector),
-      focusedEvent: () => this.getFocusedEvent()
+      focusedEvent: () => this.getFocusedEvent(),
+      evt
     };
   }
 

@@ -19,8 +19,20 @@ import { AutocompleteInput } from '../components/forms/AutocompleteInput';
 import { ReminderInput, ReminderSuggestion } from '../components/forms/ReminderInput';
 import { parseSubcategoryTitle } from '../../features/category/categoryParser';
 import { t } from '../../features/i18n/i18n';
-import { setIcon } from 'obsidian';
+import { setIcon, Platform } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
+import {
+  areKeyboardHintsVisible,
+  areKeyboardShortcutsActive,
+  registerKeyboardController,
+  unregisterKeyboardController
+} from '../../features/keyboard/keyboardSettings';
+import { formatChord, isAltGraphEvent, isModChord } from '../../features/keyboard/keymap';
+import {
+  isEditableElement,
+  isModalTopMost,
+  isPlainEscapeEvent
+} from '../../features/keyboard/guard';
 import {
   resolveProviderSupportsMultiDay,
   resolveProviderSupportsRecurrence,
@@ -63,6 +75,9 @@ const DayChoice = ({ code, label, isSelected, onClick }: DayChoiceProps) => (
   <button
     type="button"
     className={`ofc-day-choice-button ${isSelected ? 'is-selected' : ''}`}
+    aria-pressed={isSelected}
+    aria-label={label}
+    title={label}
     onClick={() => onClick(code)}
   >
     <b>{label[0]}</b>
@@ -312,10 +327,49 @@ export const EditEvent = ({
   const initialDisplay: NonNullable<OFCEvent['display']> = initialEvent?.display ?? 'auto';
   const [display, setDisplay] = useState<NonNullable<OFCEvent['display']>>(initialDisplay);
 
+  const modalWrapRef = useRef<HTMLDivElement>(null);
+  const submitBtnRef = useRef<HTMLButtonElement>(null);
+  const categoryWrapRef = useRef<HTMLDivElement>(null);
+  const locationRef = useRef<HTMLInputElement>(null);
+  const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const calendarRef = useRef<HTMLSelectElement>(null);
+  const startDateRef = useRef<HTMLInputElement>(null);
+  const allDayRef = useRef<HTMLInputElement>(null);
+  const reminderWrapRef = useRef<HTMLDivElement>(null);
+  const advancedDetailsRef = useRef<HTMLDetailsElement>(null);
+  const repeatsRef = useRef<HTMLSelectElement>(null);
+
   const titleRef = useRef<HTMLInputElement>(null);
   const endDateRef = useRef<HTMLInputElement>(null);
   const startTimeRef = useRef<HTMLInputElement>(null);
   const endTimeRef = useRef<HTMLInputElement>(null);
+  const [isAltPeeking, setIsAltPeeking] = useState(false);
+  const [kbdEnvTick, setKbdEnvTick] = useState(0);
+  const [kbdWin, setKbdWin] = useState<Window | null>(() =>
+    typeof window !== 'undefined' ? window : null
+  );
+
+  useEffect(() => {
+    const win =
+      modalWrapRef.current?.ownerDocument?.defaultView ??
+      (typeof window !== 'undefined' ? window : null);
+    setKbdWin(win);
+    const bump = () => setKbdEnvTick(v => v + 1);
+    const listener = { onKeyboardSettingsChanged: bump };
+    registerKeyboardController(listener);
+    win?.addEventListener('resize', bump);
+    return () => {
+      unregisterKeyboardController(listener);
+      win?.removeEventListener('resize', bump);
+    };
+  }, []);
+
+  void kbdEnvTick;
+  const kbdEnabled = areKeyboardShortcutsActive(undefined, kbdWin);
+  const isMac = Boolean(Platform?.isMacOS);
+  const showKbdHints = areKeyboardHintsVisible(undefined, kbdWin);
+  const kbdBadge = (chord: string): string | undefined =>
+    kbdEnabled ? formatChord(chord, isMac) : undefined;
   // Tracks whether the user intentionally cleared endTime (or opened an existing open-ended timed event)
   // so we never fight them by fabricating an endTime on tab/blur.
   const endTimeManuallyClearedRef = useRef<boolean>(
@@ -803,15 +857,214 @@ export const EditEvent = ({
     await submit(finalEvent, calendarIndex);
   };
 
+  const meetingUrl = extractMeetingUrl({
+    location,
+    description,
+    url: initialEvent?.url
+  });
+
+  // Modal-scoped keyboard shortcuts (Mod+Enter/S save, Mod+Shift+Backspace delete,
+  // Linux/GTK-style Alt+<key> mnemonics). Strict Alt && !Ctrl && !Meta keeps AltGr safe.
+  const shortcutsRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  shortcutsRef.current = (e: KeyboardEvent) => {
+    if (e.defaultPrevented || !isModalTopMost(modalWrapRef.current)) {
+      setIsAltPeeking(false);
+      return;
+    }
+    if (e.key === 'Alt') {
+      if (
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !isAltGraphEvent(e) &&
+        !e.repeat &&
+        !showKbdHints &&
+        kbdEnabled
+      ) {
+        setIsAltPeeking(true);
+      }
+      return;
+    }
+    if (!e.altKey || isAltGraphEvent(e)) {
+      setIsAltPeeking(false);
+    }
+    if (e.isComposing) return;
+
+    const isMod = isModChord(e, isMac);
+    const lowerKey = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+
+    if (isMod && !e.altKey && !e.shiftKey && (e.key === 'Enter' || lowerKey === 's')) {
+      e.preventDefault();
+      e.stopPropagation();
+      submitBtnRef.current?.click();
+      return;
+    }
+
+    if (
+      deleteEvent &&
+      ((isMod && !e.altKey && e.shiftKey && e.key === 'Backspace') ||
+        (e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.shiftKey &&
+          e.key === 'Delete' &&
+          !isEditableElement(e.target)))
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      void deleteEvent();
+      return;
+    }
+
+    // Alt+<letter> mnemonics (never fire on AltGr = Ctrl+Alt)
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+
+    const isKey = (letter: string, code: string) => lowerKey === letter || e.code === code;
+
+    if (isKey('a', 'KeyA')) {
+      if (!isInheritedFieldLocked && effectiveSupportsTimedEvents) {
+        e.preventDefault();
+        e.stopPropagation();
+        handleAllDayChange(!effectiveAllDay);
+      }
+    } else if (isKey('t', 'KeyT')) {
+      if (supportsTasks && !isTaskOnlyCalendar && !taskToggleDisabledByRecurrence) {
+        e.preventDefault();
+        e.stopPropagation();
+        setIsTask(prev => !prev);
+      }
+    } else if (isKey('x', 'KeyX')) {
+      if (supportsTasks && effectiveIsTask && !isRecurringSeries) {
+        e.preventDefault();
+        e.stopPropagation();
+        setComplete(prev =>
+          !prev ? (useBooleanTaskCompletion ? true : DateTime.now().toISO()) : false
+        );
+      }
+    } else if (isKey('o', 'KeyO')) {
+      if (open) {
+        e.preventDefault();
+        e.stopPropagation();
+        void open();
+      }
+    } else if (isKey('j', 'KeyJ')) {
+      if (meetingUrl) {
+        e.preventDefault();
+        e.stopPropagation();
+        openExternalUrl(meetingUrl);
+      }
+    } else if (isKey('r', 'KeyR')) {
+      const details = advancedDetailsRef.current;
+      if (details) {
+        e.preventDefault();
+        e.stopPropagation();
+        const active = details.ownerDocument.activeElement;
+        if (details.open && active && details.contains(active)) {
+          details.open = false;
+        } else {
+          details.open = true;
+          repeatsRef.current?.focus();
+        }
+      }
+    } else if (isKey('d', 'KeyD')) {
+      e.preventDefault();
+      e.stopPropagation();
+      startDateRef.current?.focus();
+    } else if (isKey('s', 'KeyS')) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (startTimeRef.current && !startTimeRef.current.disabled) {
+        startTimeRef.current.focus();
+      } else {
+        allDayRef.current?.focus();
+      }
+    } else if (isKey('c', 'KeyC')) {
+      e.preventDefault();
+      e.stopPropagation();
+      calendarRef.current?.focus();
+    } else if (isKey('l', 'KeyL')) {
+      e.preventDefault();
+      e.stopPropagation();
+      locationRef.current?.focus();
+    } else if (isKey('n', 'KeyN')) {
+      e.preventDefault();
+      e.stopPropagation();
+      descriptionRef.current?.focus();
+    } else if (isKey('g', 'KeyG')) {
+      const catInput = categoryWrapRef.current?.querySelector<HTMLInputElement>('input');
+      if (catInput) {
+        e.preventDefault();
+        e.stopPropagation();
+        catInput.focus();
+      }
+    } else if (isKey('m', 'KeyM')) {
+      const remInput = reminderWrapRef.current?.querySelector<HTMLInputElement>('input');
+      if (remInput) {
+        e.preventDefault();
+        e.stopPropagation();
+        remInput.focus();
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!kbdEnabled) return;
+    const doc = modalWrapRef.current?.ownerDocument ?? document;
+    const win = doc.defaultView ?? window;
+    const onKeyDown = (e: KeyboardEvent) => shortcutsRef.current?.(e);
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key === 'Alt' || e.key === 'AltGraph') setIsAltPeeking(false);
+    };
+    const onBlur = () => setIsAltPeeking(false);
+
+    doc.addEventListener('keydown', onKeyDown);
+    doc.addEventListener('keyup', onKeyUp);
+    win.addEventListener('blur', onBlur);
+    return () => {
+      doc.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('keyup', onKeyUp);
+      win.removeEventListener('blur', onBlur);
+    };
+  }, [kbdEnabled]);
+
+  const modalClassName = [
+    'full-calendar-edit-modal',
+    showKbdHints ? 'ofc-kbd-hints-on' : '',
+    isAltPeeking ? 'ofc-kbd-peek' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  const handleWrapperKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (isPlainEscapeEvent(e.nativeEvent) && !e.defaultPrevented && isEditableElement(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+      e.nativeEvent.stopImmediatePropagation?.();
+      if (e.target instanceof HTMLElement) {
+        e.target.blur();
+      }
+      modalWrapRef.current?.focus();
+    }
+  };
+
   return (
-    <div className="full-calendar-edit-modal">
+    <div
+      ref={modalWrapRef}
+      tabIndex={-1}
+      className={modalClassName}
+      onKeyDown={handleWrapperKeyDown}
+    >
       <form onSubmit={e => void handleSubmit(e)}>
         <div className="modal-header">
           <h2>
             {mode === 'edit' ? t('modals.editEvent.title.edit') : t('modals.editEvent.title.new')}
           </h2>
           {open && (
-            <button type="button" className="mod-subtle" onClick={() => void open()}>
+            <button
+              type="button"
+              className="mod-subtle"
+              data-ofc-kbd={kbdBadge('Alt+o')}
+              onClick={() => void open()}
+            >
               {t('modals.editEvent.buttons.openNote')}
             </button>
           )}
@@ -838,11 +1091,17 @@ export const EditEvent = ({
 
         <div className="ofc-premium-fields-row">
           {enableCategory && (
-            <div className="premium-field-col">
+            <div className="premium-field-col" ref={categoryWrapRef}>
               <div
                 className={`ofc-premium-input-wrap ${isInheritedFieldLocked ? 'is-override-disabled' : ''}`}
                 onClick={isInheritedFieldLocked ? onAttemptEditInherited : undefined}
-                title={isInheritedFieldLocked ? disabledTooltip : ''}
+                title={
+                  isInheritedFieldLocked
+                    ? disabledTooltip
+                    : kbdEnabled
+                      ? `(${formatChord('Alt+g', isMac)})`
+                      : ''
+                }
               >
                 <Icon name="tag" />
                 <AutocompleteInput
@@ -863,8 +1122,10 @@ export const EditEvent = ({
             <div className="ofc-premium-input-wrap">
               <Icon name="map-pin" />
               <input
+                ref={locationRef}
                 type="text"
                 value={location}
+                title={kbdEnabled ? `(${formatChord('Alt+l', isMac)})` : undefined}
                 placeholder={t('modals.editEvent.fields.location.placeholder') || 'Add location...'}
                 onChange={e => setLocation(e.target.value)}
               />
@@ -889,34 +1150,27 @@ export const EditEvent = ({
           </div>
         </div>
 
-        {(() => {
-          const meetingUrl = extractMeetingUrl({
-            location,
-            description,
-            url: initialEvent?.url
-          });
-          if (!meetingUrl) {
-            return null;
-          }
-          return (
-            <div className="ofc-join-meeting-row">
-              <button
-                type="button"
-                className="ofc-join-meeting-btn"
-                onClick={() => openExternalUrl(meetingUrl)}
-              >
-                <Icon name="video" />
-                <span>{t('modals.editEvent.buttons.joinMeeting')}</span>
-              </button>
-            </div>
-          );
-        })()}
+        {meetingUrl && (
+          <div className="ofc-join-meeting-row">
+            <button
+              type="button"
+              className="ofc-join-meeting-btn"
+              data-ofc-kbd={kbdBadge('Alt+j')}
+              onClick={() => openExternalUrl(meetingUrl)}
+            >
+              <Icon name="video" />
+              <span>{t('modals.editEvent.buttons.joinMeeting')}</span>
+            </button>
+          </div>
+        )}
 
         <div className="premium-field-full">
           <div className="ofc-premium-input-wrap ofc-premium-textarea-wrap">
             <Icon name="align-left" />
             <textarea
+              ref={descriptionRef}
               value={description}
+              title={kbdEnabled ? `(${formatChord('Alt+n', isMac)})` : undefined}
               placeholder={
                 t('modals.editEvent.fields.description.placeholder') || 'Add description...'
               }
@@ -932,10 +1186,13 @@ export const EditEvent = ({
 
         <div className="setting-item">
           <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.inCalendar.label')}</div>
+            <div className="setting-item-name" data-ofc-kbd={kbdBadge('Alt+c')}>
+              {t('modals.editEvent.fields.inCalendar.label')}
+            </div>
           </div>
           <div className="setting-item-control">
             <select
+              ref={calendarRef}
               value={calendars[calendarIndex]?.id || ''}
               onChange={e => {
                 const nextIndex = calendars.findIndex(calendar => calendar.id === e.target.value);
@@ -953,11 +1210,14 @@ export const EditEvent = ({
 
         <div className="setting-item">
           <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.date.label')}</div>
+            <div className="setting-item-name" data-ofc-kbd={kbdBadge('Alt+d')}>
+              {t('modals.editEvent.fields.date.label')}
+            </div>
           </div>
           <div className="setting-item-control">
             <div className="ofc-date-inputs-wrap">
               <input
+                ref={startDateRef}
                 type="date"
                 value={date}
                 required={
@@ -1001,7 +1261,9 @@ export const EditEvent = ({
 
         <div className={`setting-item time-setting-item ${effectiveAllDay ? 'is-disabled' : ''}`}>
           <div className="setting-item-info">
-            <div className="setting-item-name">{t('modals.editEvent.fields.time.label')}</div>
+            <div className="setting-item-name" data-ofc-kbd={kbdBadge('Alt+s')}>
+              {t('modals.editEvent.fields.time.label')}
+            </div>
           </div>
           <div className="setting-item-control time-group">
             <div className="ofc-time-inputs-wrap">
@@ -1027,8 +1289,10 @@ export const EditEvent = ({
             <label
               className={`all-day-toggle-label ${effectiveAllDay ? 'is-checked' : ''}`}
               title={isInheritedFieldLocked ? disabledTooltip : ''}
+              data-ofc-kbd={kbdBadge('Alt+a')}
             >
               <input
+                ref={allDayRef}
                 type="checkbox"
                 checked={effectiveAllDay}
                 onChange={e => handleAllDayChange(e.target.checked)}
@@ -1053,6 +1317,7 @@ export const EditEvent = ({
                       ? t('modals.editEvent.tooltips.caldavTaskRecurrence')
                       : t('modals.editEvent.tooltips.task')
                 }
+                data-ofc-kbd={kbdBadge('Alt+t')}
               >
                 <input
                   type="checkbox"
@@ -1067,6 +1332,7 @@ export const EditEvent = ({
                   title={
                     isRecurringSeries ? t('modals.editEvent.tooltips.recurringTaskCompletion') : ''
                   }
+                  data-ofc-kbd={kbdBadge('Alt+x')}
                 >
                   <input
                     type="checkbox"
@@ -1110,11 +1376,11 @@ export const EditEvent = ({
             className={`setting-item ofc-notify-setting-item ${supportsProviderNotifications ? 'has-dual-reminders' : ''}`}
           >
             <div className="setting-item-info">
-              <div className="setting-item-name">
+              <div className="setting-item-name" data-ofc-kbd={kbdBadge('Alt+m')}>
                 {t('modals.editEvent.fields.notification.label')}
               </div>
             </div>
-            <div className="setting-item-control ofc-notify-group">
+            <div className="setting-item-control ofc-notify-group" ref={reminderWrapRef}>
               {(() => {
                 const commonProps = {
                   suggestions: reminderSuggestions,
@@ -1167,8 +1433,10 @@ export const EditEvent = ({
           </div>
         )}
 
-        <details className="ofc-advanced-options-details">
-          <summary>{t('modals.editEvent.advancedOptions') || 'Advanced Options'}</summary>
+        <details className="ofc-advanced-options-details" ref={advancedDetailsRef}>
+          <summary data-ofc-kbd={kbdBadge('Alt+r')}>
+            {t('modals.editEvent.advancedOptions') || 'Advanced Options'}
+          </summary>
           <div className="ofc-advanced-options-content">
             {enableBackgroundEvents && (
               <div className="setting-item">
@@ -1218,6 +1486,7 @@ export const EditEvent = ({
               </div>
               <div className="setting-item-control">
                 <select
+                  ref={repeatsRef}
                   value={effectiveRecurrenceType}
                   onChange={e => {
                     const nextRecurrence = e.target.value as RecurrenceType;
@@ -1413,13 +1682,23 @@ export const EditEvent = ({
         <div className="modal-footer">
           <div className="footer-actions-left">
             {deleteEvent && (
-              <button type="button" className="mod-warning" onClick={() => void deleteEvent()}>
+              <button
+                type="button"
+                className="mod-warning"
+                data-ofc-kbd={kbdBadge('Mod+Shift+Backspace')}
+                onClick={() => void deleteEvent()}
+              >
                 {t('modals.editEvent.buttons.delete') || 'Delete'}
               </button>
             )}
           </div>
           <div className="footer-actions-right">
-            <button type="submit" className="mod-cta">
+            <button
+              ref={submitBtnRef}
+              type="submit"
+              className="mod-cta"
+              data-ofc-kbd={kbdBadge('Mod+Enter')}
+            >
               {t('modals.editEvent.buttons.save') || 'Save Event'}
             </button>
           </div>

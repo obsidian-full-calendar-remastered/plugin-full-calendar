@@ -8,6 +8,7 @@
 
 export const MOBILE_BREAKPOINT = 500;
 export const COMPACT_DESKTOP_BREAKPOINT = 910;
+export const COMPACT_DESKTOP_HINTS_OFFSET = 250;
 
 export type ViewFamily = 'dayGrid' | 'timeGrid' | 'list' | 'resourceTimeline';
 export type ViewSpanUnit = 'day' | 'week' | 'month';

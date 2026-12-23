@@ -19,6 +19,7 @@ import { resolveSmartCalendar } from './smartCalendar';
 import { loadNLPPayload } from './loader';
 import type { NLPActionObject, NLPPayload } from './types';
 import { t } from '../i18n/i18n';
+import { isPlainEscapeEvent } from '../keyboard/guard';
 import { PluginState } from '../../core/PluginState';
 import { normalizeNLPEventTitleWithCategories } from './titleCategorization';
 
@@ -105,6 +106,7 @@ export class NLPCommandModal extends Modal {
   onOpen(): void {
     const { contentEl, titleEl } = this;
 
+    contentEl.setAttribute('tabindex', '-1');
     titleEl.setText(t('nlp.modalTitle'));
     contentEl.addClass('ofc-nlp-modal');
 
@@ -144,6 +146,14 @@ export class NLPCommandModal extends Modal {
     // Wire up live preview on input
     this.#inputEl.addEventListener('input', () => this.#schedulePreview());
     this.#inputEl.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (isPlainEscapeEvent(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        this.#inputEl.blur();
+        this.contentEl.focus();
+        return;
+      }
       if (e.key === 'Enter' && !this.#submitBtn.disabled) {
         e.preventDefault();
         this.#handleSubmit();

@@ -163,6 +163,18 @@ describe('Dual-step toolbar & rolling views', () => {
     });
   });
 
+  it('expands compact-desktop breakpoint when keyboard hints are visible', () => {
+    expect(getToolbarLayout(955, { showResourceViews: true, hintsVisible: false }).mode).toBe(
+      'desktop'
+    );
+    expect(getToolbarLayout(955, { showResourceViews: true, hintsVisible: true }).mode).toBe(
+      'compact-desktop'
+    );
+    expect(getToolbarLayout(1200, { showResourceViews: true, hintsVisible: true }).mode).toBe(
+      'desktop'
+    );
+  });
+
   it('registers dayGridMultiWeek, timeGridMultiDay, timeGrid3Days, and listMulti with fine dateIncrement', () => {
     const views = buildCalendarViews({
       isNarrow: false,

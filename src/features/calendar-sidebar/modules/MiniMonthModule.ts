@@ -84,9 +84,9 @@ export class MiniMonthModule implements ISidebarModule {
       this.changeMonth(-1);
     });
 
-    this.monthTitleEl = navBar.createSpan({
+    this.monthTitleEl = navBar.createEl('button', {
       cls: 'ofc-mini-month-title ofc-clickable',
-      attr: { title: 'Jump to current date' }
+      attr: { type: 'button', title: 'Jump to current date' }
     });
     this.monthTitleEl.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation();
@@ -153,7 +153,10 @@ export class MiniMonthModule implements ISidebarModule {
     });
 
     // Days grid
-    const daysContainer = this.gridEl.createDiv({ cls: 'ofc-mini-month-cells' });
+    const daysContainer = this.gridEl.createDiv({
+      cls: 'ofc-mini-month-cells',
+      attr: { role: 'grid' }
+    });
 
     const firstDayOfMonth = new Date(this.displayedYear, this.displayedMonth, 1).getDay();
     const leadingBlanks = (firstDayOfMonth - firstDaySetting + 7) % 7;
@@ -163,6 +166,89 @@ export class MiniMonthModule implements ISidebarModule {
     const today = new Date();
     const isCurrentYearAndMonth =
       today.getFullYear() === this.displayedYear && today.getMonth() === this.displayedMonth;
+
+    const toDateKey = (d: Date) =>
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+    const isSelectedInCurrentMonth =
+      this.selectedDate.getFullYear() === this.displayedYear &&
+      this.selectedDate.getMonth() === this.displayedMonth;
+    const tabTargetDay = isSelectedInCurrentMonth
+      ? this.selectedDate.getDate()
+      : isCurrentYearAndMonth
+        ? today.getDate()
+        : 1;
+
+    const moveFocusToDate = (target: Date): void => {
+      const nextYear = target.getFullYear();
+      const nextMonth = target.getMonth();
+      const key = toDateKey(target);
+      this.selectedDate = new Date(target);
+      if (nextYear !== this.displayedYear || nextMonth !== this.displayedMonth) {
+        this.displayedYear = nextYear;
+        this.displayedMonth = nextMonth;
+        this.updateView();
+      } else {
+        this.gridEl.querySelectorAll<HTMLElement>('.ofc-mini-month-cell').forEach(el => {
+          el.setAttribute('tabindex', el.getAttribute('data-date') === key ? '0' : '-1');
+        });
+      }
+      this.gridEl.querySelector<HTMLElement>(`.ofc-mini-month-cell[data-date="${key}"]`)?.focus();
+    };
+
+    const bindCellInteraction = (cell: HTMLElement, cellDate: Date, isTabStop: boolean): void => {
+      cell.setAttribute('role', 'gridcell');
+      cell.setAttribute('data-date', toDateKey(cellDate));
+      cell.setAttribute('tabindex', isTabStop ? '0' : '-1');
+      cell.addEventListener('click', () => {
+        this.selectDate(cellDate);
+      });
+      cell.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const next = new Date(cellDate);
+        if (e.key === 'ArrowLeft') {
+          next.setDate(next.getDate() - 1);
+        } else if (e.key === 'ArrowRight') {
+          next.setDate(next.getDate() + 1);
+        } else if (e.key === 'ArrowUp') {
+          next.setDate(next.getDate() - 7);
+        } else if (e.key === 'ArrowDown') {
+          next.setDate(next.getDate() + 7);
+        } else if (e.key === 'PageUp') {
+          next.setMonth(next.getMonth() - 1);
+        } else if (e.key === 'PageDown') {
+          next.setMonth(next.getMonth() + 1);
+        } else if (e.key === 'Home') {
+          const offset = (next.getDay() - firstDaySetting + 7) % 7;
+          next.setDate(next.getDate() - offset);
+        } else if (e.key === 'End') {
+          const offset = (next.getDay() - firstDaySetting + 7) % 7;
+          next.setDate(next.getDate() + (6 - offset));
+        } else if (e.key === 't' || e.key === 'T') {
+          const now = new Date();
+          this.selectDate(now);
+          this.gridEl
+            .querySelector<HTMLElement>(`.ofc-mini-month-cell[data-date="${toDateKey(now)}"]`)
+            ?.focus();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          this.selectDate(cellDate);
+          this.gridEl
+            .querySelector<HTMLElement>(`.ofc-mini-month-cell[data-date="${toDateKey(cellDate)}"]`)
+            ?.focus();
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        } else {
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        moveFocusToDate(next);
+      });
+    };
 
     // Retrieve events map for busy indicators
     const busyDates = this.getBusyDatesForMonth(this.displayedYear, this.displayedMonth);
@@ -178,9 +264,7 @@ export class MiniMonthModule implements ISidebarModule {
           title: MiniMonthModule.cellTitleFormatter.format(cellDate)
         }
       });
-      cell.addEventListener('click', () => {
-        this.selectDate(cellDate);
-      });
+      bindCellInteraction(cell, cellDate, false);
     }
 
     // Days of the month
@@ -211,9 +295,7 @@ export class MiniMonthModule implements ISidebarModule {
         cell.createSpan({ cls: 'ofc-mini-month-dot' });
       }
 
-      cell.addEventListener('click', () => {
-        this.selectDate(cellDate);
-      });
+      bindCellInteraction(cell, cellDate, day === tabTargetDay);
     }
 
     // Trailing days from next month to fill grid (total 35 or 42 cells)
@@ -228,9 +310,7 @@ export class MiniMonthModule implements ISidebarModule {
           title: MiniMonthModule.cellTitleFormatter.format(cellDate)
         }
       });
-      cell.addEventListener('click', () => {
-        this.selectDate(cellDate);
-      });
+      bindCellInteraction(cell, cellDate, false);
     }
   }
 

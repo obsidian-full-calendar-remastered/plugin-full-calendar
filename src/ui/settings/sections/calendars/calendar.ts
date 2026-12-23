@@ -32,6 +32,11 @@ import {
 } from '../../../../features/timezone/Timezone';
 import { i18n } from '../../../../features/i18n/i18n';
 import {
+  areKeyboardHintsVisible,
+  registerKeyboardController,
+  unregisterKeyboardController
+} from '../../../../features/keyboard/keyboardSettings';
+import {
   buildCalendarViews,
   buildCustomButtons,
   createToolbarSearchController,
@@ -287,16 +292,24 @@ export async function renderCalendar(
       })();
     });
 
-  const initialToolbarLayout = getToolbarLayout(getResponsiveWidth(), {
+  const areHintsVisible = (): boolean =>
+    areKeyboardHintsVisible(undefined, containerEl.ownerDocument?.defaultView);
+  const syncTightCompactClass = (mode: ToolbarMode, width: number): void => {
+    containerEl.classList.toggle('ofc-is-tight-compact', mode === 'compact-desktop' && width < 720);
+  };
+  const initialResponsiveWidth = getResponsiveWidth();
+  const initialToolbarLayout = getToolbarLayout(initialResponsiveWidth, {
     forceNarrow: settings?.forceNarrow,
     customButtons,
-    showResourceViews
+    showResourceViews,
+    hintsVisible: areHintsVisible()
   });
   let currentToolbarMode: ToolbarMode = initialToolbarLayout.mode;
   containerEl.classList.toggle(
     'ofc-is-compact-desktop',
     initialToolbarLayout.mode === 'compact-desktop'
   );
+  syncTightCompactClass(initialToolbarLayout.mode, initialResponsiveWidth);
 
   const getShowResourceViews = (): boolean => !!settings?.enableAdvancedCategorization;
   const getSpans = (): ViewSpanSettings => pickViewSpans(settings);
@@ -427,8 +440,10 @@ export async function renderCalendar(
     const nextToolbarLayout = getToolbarLayout(responsiveWidth, {
       forceNarrow: settings?.forceNarrow,
       customButtons,
-      showResourceViews: getShowResourceViews()
+      showResourceViews: getShowResourceViews(),
+      hintsVisible: areHintsVisible()
     });
+    syncTightCompactClass(nextToolbarLayout.mode, responsiveWidth);
     if (nextToolbarLayout.mode !== currentToolbarMode) {
       currentToolbarMode = nextToolbarLayout.mode;
       containerEl.classList.toggle(
@@ -764,8 +779,20 @@ export async function renderCalendar(
     syncResponsiveLayout(true);
   });
   resizeObserver.observe(containerEl);
+  const kbdLayoutListener = {
+    onKeyboardSettingsChanged: () => {
+      syncResponsiveLayout(false);
+    }
+  };
+  registerKeyboardController(kbdLayoutListener);
 
-  cal.render();
+  try {
+    cal.render();
+  } catch (err) {
+    resizeObserver.disconnect();
+    unregisterKeyboardController(kbdLayoutListener);
+    throw err;
+  }
   isInitialRender = false;
   searchController.ensureToolbarSearchControl();
   if (!hasSyncedNavUi) {
@@ -797,6 +824,7 @@ export async function renderCalendar(
       blankViewTimer = null;
     }
     resizeObserver.disconnect();
+    unregisterKeyboardController(kbdLayoutListener);
     gestures.teardown();
     highlightManager.destroy();
     mobileAgendaManager.destroy();
@@ -812,6 +840,7 @@ export async function renderCalendar(
       'ofc-calendar-height-auto',
       'ofc-is-narrow',
       'ofc-is-compact-desktop',
+      'ofc-is-tight-compact',
       'ofc-mobile-agenda-open'
     );
   };
@@ -861,16 +890,19 @@ export async function renderCalendar(
       cal.setOption('views', nextViews);
     }
 
-    const nextToolbarLayout = getToolbarLayout(getResponsiveWidth(), {
+    const nextWidth = getResponsiveWidth();
+    const nextToolbarLayout = getToolbarLayout(nextWidth, {
       forceNarrow: settings?.forceNarrow,
       customButtons,
-      showResourceViews: nextShowResourceViews
+      showResourceViews: nextShowResourceViews,
+      hintsVisible: areHintsVisible()
     });
     currentToolbarMode = nextToolbarLayout.mode;
     containerEl.classList.toggle(
       'ofc-is-compact-desktop',
       nextToolbarLayout.mode === 'compact-desktop'
     );
+    syncTightCompactClass(nextToolbarLayout.mode, nextWidth);
     if (settings?.headerToolbar === undefined && typeof cal.setOption === 'function') {
       cal.setOption('headerToolbar', nextToolbarLayout.headerToolbar);
     }

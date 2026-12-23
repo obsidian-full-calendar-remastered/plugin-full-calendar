@@ -17,6 +17,7 @@ import { getEventInstanceDate } from '../../core/time';
 import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
 import { extractMeetingUrl } from '../../utils/meetingUrl';
 import { openExternalUrl } from '../../utils/openExternalUrl';
+import { trackMenu } from '../../features/keyboard/menuTracker';
 
 type ActionGroup = EventContextAction[];
 
@@ -164,6 +165,7 @@ export async function openEventContextMenu(
   }
 
   menu.showAtMouseEvent(mouseEvent);
+  trackMenu(menu, 'eventContext');
 }
 
 function buildDisplayActions(
@@ -300,6 +302,40 @@ async function buildNavigationActions(
   }
 
   return actions;
+}
+
+export async function openEventNoteApi(
+  plugin: FullCalendarPlugin,
+  eventApi: EventApi
+): Promise<boolean> {
+  const cache = PluginState.getCache();
+  const eventDetails = cache?.store.getEventDetails(eventApi.id);
+  if (!eventDetails) {
+    return false;
+  }
+  const { event, calendarId } = eventDetails;
+  const provider = PluginState.getProviderRegistry().getInstance(calendarId);
+  const linkedNoteProvider = provider as unknown as {
+    createLinkedNote?: (ev: OFCEvent, instanceDate?: string) => Promise<unknown>;
+  };
+
+  if (typeof linkedNoteProvider?.createLinkedNote === 'function') {
+    const instanceDate = isRecurringEvent(event)
+      ? getEventInstanceDate(
+          eventApi.start,
+          event.allDay,
+          event.allDay ? undefined : event.timezone,
+          eventApi.startStr
+        )
+      : undefined;
+    const { openOrCreateLinkedNote } = await import('../../utils/eventActions');
+    await openOrCreateLinkedNote(plugin, calendarId, event, true, instanceDate);
+    return true;
+  }
+
+  const { openFileForEvent } = await import('../../utils/eventActions');
+  await openFileForEvent(cache, plugin.app, eventApi.id);
+  return true;
 }
 
 export async function deleteEventFromContext(context: ProviderEventContext): Promise<boolean> {

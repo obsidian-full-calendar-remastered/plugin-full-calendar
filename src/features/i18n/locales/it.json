@@ -2768,7 +2768,8 @@
         "section3": "Toggle cockpit section 3",
         "section4": "Toggle cockpit section 4",
         "agent": "Focus calendar agent input",
-        "refresh": "Refresh cockpit"
+        "refresh": "Refresh cockpit",
+        "toggleAllSections": "Collapse or expand all cockpit sections"
       },
       "event": {
         "new": "New event",
@@ -2782,7 +2783,11 @@
         "movePrevDay": "Move focused event to previous day",
         "moveNextDay": "Move focused event to next day",
         "shorten": "Shorten focused event",
-        "lengthen": "Lengthen focused event"
+        "lengthen": "Lengthen focused event",
+        "focusNext": "Focus next visible event",
+        "focusPrev": "Focus previous visible event",
+        "openNote": "Open focused event note",
+        "toggleDone": "Toggle focused task completion"
       },
       "help": {
         "shortcuts": "Open keyboard shortcuts",
@@ -2809,7 +2814,14 @@
       "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
       "replace": "Replace",
       "openObsidianHotkeys": "Global hotkeys in Obsidian",
-      "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints."
+      "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints.",
+      "obsidianSummary": "{{count}} active shortcut(s) overlap Obsidian global hotkeys and override them while the calendar view is focused.",
+      "obsidianRowOverride": "Overrides Obsidian: {{commands}} (while calendar is focused)",
+      "obsidianRowOverrideFocusedEvent": "Overrides Obsidian: {{commands}} (only when an event is focused)",
+      "obsidianConflictWarning": "{{key}} is assigned in Obsidian to {{commands}}. Using it here will override that Obsidian hotkey while the calendar view is focused.",
+      "obsidianAndInternalConflictWarning": "{{key}} is already used by \"{{action}}\" and is also assigned in Obsidian to {{commands}}.",
+      "useAnyway": "Use anyway",
+      "replaceAndUse": "Replace & use"
     },
     "settings": {
       "heading": "Keyboard shortcuts",
@@ -2826,6 +2838,13 @@
         "description": "View all shortcuts, remap keys, resolve conflicts, or reset to defaults.",
         "button": "Customize shortcuts…"
       }
+    },
+    "groups": {
+      "navigate": "Navigation",
+      "view": "Views & zoom",
+      "panels": "Panels & cockpit",
+      "events": "Events",
+      "help": "Help & hints"
     }
   }
 }

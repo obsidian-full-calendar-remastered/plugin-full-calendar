@@ -2739,6 +2739,13 @@
     }
   },
   "keyboard": {
+    "groups": {
+      "navigate": "Navigation",
+      "view": "Views & zoom",
+      "panels": "Panels & cockpit",
+      "events": "Events",
+      "help": "Help & hints"
+    },
     "actions": {
       "nav": {
         "prev": "Previous period",
@@ -2768,13 +2775,18 @@
         "section3": "Toggle cockpit section 3",
         "section4": "Toggle cockpit section 4",
         "agent": "Focus calendar agent input",
-        "refresh": "Refresh cockpit"
+        "refresh": "Refresh cockpit",
+        "toggleAllSections": "Collapse or expand all cockpit sections"
       },
       "event": {
         "new": "New event",
         "quickAdd": "Quick add (NLP)",
         "focusFirst": "Focus first visible event",
+        "focusNext": "Focus next visible event",
+        "focusPrev": "Focus previous visible event",
         "open": "Open focused event",
+        "openNote": "Open focused event note",
+        "toggleDone": "Toggle focused task completion",
         "contextMenu": "Open focused event menu",
         "delete": "Delete focused event",
         "moveEarlier": "Move focused event earlier",
@@ -2807,9 +2819,16 @@
       "resetAllTitle": "Reset all shortcuts?",
       "resetAllBody": "This removes every custom key mapping and restores the default shortcuts.",
       "conflictWarning": "{{key}} is already used by \"{{action}}\". Replace it?",
+      "obsidianSummary": "{{count}} active shortcut(s) overlap Obsidian global hotkeys and override them while the calendar view is focused.",
+      "obsidianRowOverride": "Overrides Obsidian: {{commands}} (while calendar is focused)",
+      "obsidianRowOverrideFocusedEvent": "Overrides Obsidian: {{commands}} (only when an event is focused)",
+      "obsidianConflictWarning": "{{key}} is assigned in Obsidian to {{commands}}. Using it here will override that Obsidian hotkey while the calendar view is focused.",
+      "obsidianAndInternalConflictWarning": "{{key}} is already used by \"{{action}}\" and is also assigned in Obsidian to {{commands}}.",
       "replace": "Replace",
+      "useAnyway": "Use anyway",
+      "replaceAndUse": "Replace & use",
       "openObsidianHotkeys": "Global hotkeys in Obsidian",
-      "altPeekTip": "Tip: Hold Alt briefly while viewing the calendar to peek at key hints."
+      "altPeekTip": "Tip: Hold Alt while viewing the calendar to peek at key hints."
     },
     "settings": {
       "heading": "Keyboard shortcuts",
@@ -2819,7 +2838,7 @@
       },
       "showHints": {
         "label": "Show key mapping hints",
-        "description": "Display dynamic key badges next to supported buttons. When off, hold Alt briefly to peek."
+        "description": "Display dynamic key badges next to supported buttons. When off, hold Alt to peek."
       },
       "customize": {
         "label": "Customize key mappings",

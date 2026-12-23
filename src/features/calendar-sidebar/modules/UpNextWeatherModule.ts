@@ -328,9 +328,18 @@ export class UpNextWeatherModule implements ISidebarModule {
         }
       }
 
-      // Card click interaction: jumps to date and highlights
+      // Card click / keyboard interaction: jumps to date and highlights
+      card.setAttribute('role', 'button');
+      card.setAttribute('tabindex', '0');
       card.addEventListener('click', () => {
         this.context.gotoDate(item.start);
+      });
+      card.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          e.stopPropagation();
+          this.context.gotoDate(item.start);
+        }
       });
     });
   }

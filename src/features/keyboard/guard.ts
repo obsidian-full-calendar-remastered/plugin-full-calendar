@@ -63,6 +63,13 @@ export function isEditableElement(el: EventTarget | null): boolean {
 }
 
 /**
+ * Returns `true` when an Obsidian modal, menu, suggestion popup, or open DatePicker is mounted.
+ */
+export function hasActiveOverlay(doc: Document): boolean {
+  return doc.querySelector(OVERLAY_SELECTOR) !== null;
+}
+
+/**
  * Returns `true` when focus/target is inside an editable element or an overlay is open.
  * Used both by `shouldIgnoreKeyEvent` and by Alt-peek so holding Alt in modals/editors
  * never flashes hints behind them.
@@ -74,11 +81,47 @@ export function isEditableOrOverlayActive(evt: KeyboardEvent, doc: Document): bo
     return true;
   }
 
-  if (doc.querySelector(OVERLAY_SELECTOR)) {
-    return true;
-  }
+  return hasActiveOverlay(doc);
+}
 
-  return false;
+/**
+ * Returns `true` when `modalEl` belongs to the top-most Obsidian modal and no floating menu,
+ * suggestion popup, or open date picker is rendered above it.
+ */
+export function isModalTopMost(modalEl: HTMLElement | null): boolean {
+  if (!modalEl) return false;
+  const doc = modalEl.ownerDocument;
+  if (doc.querySelector('.menu, .suggestion-container, .flatpickr-calendar.open')) {
+    return false;
+  }
+  const container = modalEl.closest('.modal-container');
+  if (!container) return true;
+  const containers = doc.querySelectorAll('.modal-container');
+  return containers.length === 0 || containers[containers.length - 1] === container;
+}
+
+/**
+ * Returns `true` when `evt` is an unmodified, non-composing, unconsumed `Escape` keypress.
+ * Used across all step-backward Escape handlers so IME cancellation and modifier chords are safe.
+ */
+export function isPlainEscapeEvent(evt: {
+  key: string;
+  defaultPrevented?: boolean;
+  isComposing?: boolean;
+  ctrlKey?: boolean;
+  metaKey?: boolean;
+  altKey?: boolean;
+  shiftKey?: boolean;
+}): boolean {
+  return (
+    evt.key === 'Escape' &&
+    !evt.defaultPrevented &&
+    !evt.isComposing &&
+    !evt.ctrlKey &&
+    !evt.metaKey &&
+    !evt.altKey &&
+    !evt.shiftKey
+  );
 }
 
 /**

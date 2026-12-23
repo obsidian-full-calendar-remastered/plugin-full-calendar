@@ -11,6 +11,7 @@ import {
 } from '../../providers/Provider';
 import { TasksBacklogDateTarget } from '../../types/settings';
 import { t } from '../i18n/i18n';
+import { isPlainEscapeEvent } from '../keyboard/guard';
 import { createDocsLinksFragment } from '../../ui/settings/docsLinks';
 import { CoalescedRunner } from '../../utils/async';
 import { showNotice } from '../../utils/showNotice';
@@ -504,17 +505,23 @@ export class EmbeddedTaskBacklog extends Component {
     });
 
     input.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !this.searchQuery.trim()) {
+      if (!isPlainEscapeEvent(event)) {
         return;
       }
       event.preventDefault();
-      this.searchQuery = '';
-      this.searchSelectionStart = 0;
-      this.searchSelectionEnd = 0;
-      this.shouldRestoreSearchFocus = true;
-      this.currentPage = 1;
-      this.updateDisplayedTasks();
-      this.render();
+      event.stopPropagation();
+      if (this.searchQuery.trim()) {
+        this.searchQuery = '';
+        this.searchSelectionStart = 0;
+        this.searchSelectionEnd = 0;
+        this.shouldRestoreSearchFocus = true;
+        this.currentPage = 1;
+        this.updateDisplayedTasks();
+        this.render();
+      } else {
+        this.shouldRestoreSearchFocus = false;
+        input.blur();
+      }
     });
 
     if (canShowAdvancedFilters) {

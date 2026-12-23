@@ -17,8 +17,13 @@
  * @license See LICENSE.md
  */
 
-import { App, ButtonComponent, Modal, Setting } from 'obsidian';
+import { App, ButtonComponent, Modal, Platform, Setting } from 'obsidian';
 import { t } from '../../features/i18n/i18n';
+import {
+  areKeyboardHintsVisible,
+  areKeyboardShortcutsActive
+} from '../../features/keyboard/keyboardSettings';
+import { formatChord, isModChord } from '../../features/keyboard/keymap';
 
 export interface ConfirmModalOptions {
   title: string;
@@ -41,6 +46,9 @@ export interface ConfirmModalOptions {
 
 export class ConfirmModal extends Modal {
   private confirmed = false;
+  private confirmBtnEl: HTMLButtonElement | null = null;
+  private cancelBtnEl: HTMLButtonElement | null = null;
+  private keydownHandler: ((evt: KeyboardEvent) => void) | null = null;
 
   constructor(
     app: App,
@@ -59,8 +67,15 @@ export class ConfirmModal extends Modal {
       cancelFirst = false
     } = this.options;
     if (tone !== 'plain') {
-      this.modalEl.addClass('full-calendar-confirm-modal');
+      this.modalEl?.addClass('full-calendar-confirm-modal');
     }
+    const ownerWin = this.contentEl.ownerDocument?.defaultView ?? null;
+    const kbdActive = areKeyboardShortcutsActive(undefined, ownerWin);
+    const showHints = areKeyboardHintsVisible(undefined, ownerWin);
+    if (showHints) {
+      this.modalEl?.addClass('ofc-kbd-hints-on');
+    }
+
     const { contentEl } = this;
     contentEl.createEl('h2', { text: title });
     contentEl.createEl('p', { text: body });
@@ -72,6 +87,13 @@ export class ConfirmModal extends Modal {
       } else {
         btn.setCta();
       }
+      if (kbdActive) {
+        btn.buttonEl.setAttribute(
+          'data-ofc-kbd',
+          formatChord('Mod+Enter', Boolean(Platform.isMacOS))
+        );
+      }
+      this.confirmBtnEl = btn.buttonEl;
       btn.onClick(() => {
         this.confirmed = true;
         this.close();
@@ -79,15 +101,52 @@ export class ConfirmModal extends Modal {
       });
     };
     const addCancel = (btn: ButtonComponent): void => {
+      this.cancelBtnEl = btn.buttonEl;
       btn.setButtonText(cancelText).onClick(() => this.close());
     };
     const setting = new Setting(contentEl);
     for (const addButton of cancelFirst ? [addCancel, addConfirm] : [addConfirm, addCancel]) {
       setting.addButton(addButton);
     }
+
+    const focusTarget = tone === 'destructive' ? this.cancelBtnEl : this.confirmBtnEl;
+    if (focusTarget) {
+      const rafWin = ownerWin ?? (typeof window !== 'undefined' ? window : null);
+      if (rafWin && typeof rafWin.requestAnimationFrame === 'function') {
+        rafWin.requestAnimationFrame(() => focusTarget.focus());
+      } else {
+        focusTarget.focus();
+      }
+    }
+
+    if (kbdActive) {
+      const isMac = Boolean(Platform.isMacOS);
+      const triggerConfirm = () => this.confirmBtnEl?.click();
+      if (this.scope) {
+        this.scope.register(['Mod'], 'Enter', () => {
+          triggerConfirm();
+          return false;
+        });
+      } else {
+        this.keydownHandler = (evt: KeyboardEvent) => {
+          if (isModChord(evt, isMac) && !evt.altKey && !evt.shiftKey && evt.key === 'Enter') {
+            evt.preventDefault();
+            evt.stopPropagation();
+            triggerConfirm();
+          }
+        };
+        (this.modalEl ?? this.contentEl).addEventListener('keydown', this.keydownHandler);
+      }
+    }
   }
 
   onClose() {
+    if (this.keydownHandler) {
+      (this.modalEl ?? this.contentEl).removeEventListener('keydown', this.keydownHandler);
+      this.keydownHandler = null;
+    }
+    this.confirmBtnEl = null;
+    this.cancelBtnEl = null;
     this.contentEl.empty();
     if (!this.confirmed) {
       this.options.onCancel?.();

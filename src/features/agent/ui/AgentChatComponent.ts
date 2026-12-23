@@ -13,6 +13,7 @@
  */
 
 import { App, Component, setIcon, MarkdownRenderer } from 'obsidian';
+import { isPlainEscapeEvent } from '../../keyboard/guard';
 import type { AgentActiveRunSnapshot, AgentEngine, AgentEngineEvent } from '../core/AgentEngine';
 import {
   isPermanentProposalFailureMessage,
@@ -255,6 +256,12 @@ export class AgentChatComponent extends Component {
     });
 
     this.inputEl.addEventListener('keydown', e => {
+      if (isPlainEscapeEvent(e)) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.inputEl.blur();
+        return;
+      }
       if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
         void this.handleSubmit();

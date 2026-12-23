@@ -10,9 +10,16 @@ import { t } from '../../i18n/i18n';
 import { createSettingsCard } from '../../../ui/settings/settingUiHelpers';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { openKeyboardShortcutsModal } from '../actions';
-import { getKeyboardSettings, updateKeyboardSettings } from '../keyboardSettings';
+import {
+  getKeyboardSettings,
+  isDesktopKeyboardEnvironment,
+  updateKeyboardSettings
+} from '../keyboardSettings';
 
 export function renderKeyboardSettings(containerEl: HTMLElement, app: App): void {
+  if (!isDesktopKeyboardEnvironment(containerEl.ownerDocument?.defaultView)) {
+    return;
+  }
   const card = createSettingsCard(containerEl, {
     heading: t('keyboard.settings.heading')
   });

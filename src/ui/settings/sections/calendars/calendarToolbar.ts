@@ -8,6 +8,9 @@
 import { Menu, Platform } from 'obsidian';
 import { DateTime } from 'luxon';
 import { t } from '../../../../features/i18n/i18n';
+import { isPlainEscapeEvent } from '../../../../features/keyboard/guard';
+import { isMobileOrTabletPlatform } from '../../../../features/keyboard/keyboardSettings';
+import { trackMenu } from '../../../../features/keyboard/menuTracker';
 import type { Calendar } from '@fullcalendar/core';
 import type { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import type { ExtraRenderProps } from './calendar';
@@ -15,6 +18,7 @@ import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorRe
 import { formatDateKeyInZone } from './calendarInteractions';
 import {
   COMPACT_DESKTOP_BREAKPOINT,
+  COMPACT_DESKTOP_HINTS_OFFSET,
   MOBILE_BREAKPOINT,
   clampMultiDayCount,
   clampMultiWeekCount,
@@ -27,7 +31,7 @@ import {
   type ViewSpanSettings
 } from '../../../calendar/views/ViewRegistry';
 
-export { COMPACT_DESKTOP_BREAKPOINT, MOBILE_BREAKPOINT };
+export { COMPACT_DESKTOP_BREAKPOINT, COMPACT_DESKTOP_HINTS_OFFSET, MOBILE_BREAKPOINT };
 
 export type ToolbarMode = 'narrow' | 'compact-desktop' | 'desktop';
 
@@ -167,10 +171,14 @@ export function getToolbarLayout(
     forceNarrow?: boolean;
     customButtons?: ExtraRenderProps['customButtons'];
     showResourceViews: boolean;
+    hintsVisible?: boolean;
   }
 ): ToolbarLayout {
-  const { forceNarrow, customButtons, showResourceViews } = options;
+  const { forceNarrow, customButtons, showResourceViews, hintsVisible } = options;
   const narrow = !!forceNarrow || Platform.isPhone || windowWidth < MOBILE_BREAKPOINT;
+  const effectiveCompactBreakpoint =
+    COMPACT_DESKTOP_BREAKPOINT +
+    (hintsVisible && !isMobileOrTabletPlatform() ? COMPACT_DESKTOP_HINTS_OFFSET : 0);
 
   const hasButton = (name: string): boolean => {
     if (['prev', 'next', 'prevYear', 'nextYear', 'today', 'title'].includes(name)) {
@@ -210,7 +218,7 @@ export function getToolbarLayout(
     };
   }
 
-  if (windowWidth < COMPACT_DESKTOP_BREAKPOINT) {
+  if (windowWidth < effectiveCompactBreakpoint) {
     return {
       mode: 'compact-desktop',
       headerToolbar: {
@@ -550,6 +558,7 @@ export function buildCustomButtons(options: {
         initialView: resolveInitView()
       });
       menu.showAtMouseEvent(ev);
+      trackMenu(menu, 'views');
     }
   };
 
@@ -631,6 +640,7 @@ export function buildCustomButtons(options: {
       }
 
       menu.showAtMouseEvent(ev);
+      trackMenu(menu, 'more');
     }
   };
 
@@ -647,6 +657,7 @@ export function buildCustomButtons(options: {
         initialView: resolveInitView()
       });
       menu.showAtMouseEvent(ev);
+      trackMenu(menu, 'timeline');
     }
   };
 
@@ -789,16 +800,19 @@ export function createToolbarSearchController(options: {
     });
 
     searchInputEl.addEventListener('keydown', evt => {
-      if (evt.key === 'Escape') {
+      if (isPlainEscapeEvent(evt)) {
+        evt.preventDefault();
+        evt.stopPropagation();
         if (searchQuery) {
           searchQuery = '';
           searchInputEl.value = '';
           scheduleSearchQueryUpdate();
+          syncState();
         } else {
           searchExpanded = false;
+          syncState();
+          searchInputEl.blur();
         }
-        syncState();
-        searchInputEl.blur();
       }
     });
 

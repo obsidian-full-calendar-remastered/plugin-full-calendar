@@ -1,14 +1,17 @@
 import {
   chordFromEvent,
+  chordsMatchOnPlatform,
   findConflicts,
   formatBinding,
   matchesChord,
   normalizeBinding,
   parseBinding,
+  parseChord,
   resolveBindings,
   toAriaKeyShortcuts
 } from './keymap';
-import { KEY_ACTIONS } from './actions';
+import { KEY_ACTION_GROUP_LABEL_KEYS, KEY_ACTION_GROUP_ORDER, KEY_ACTIONS } from './actions';
+import enLocale from '../i18n/locales/en.json';
 
 const makeEvt = (
   overrides: Partial<{
@@ -149,5 +152,40 @@ describe('keymap', () => {
     expect(toAriaKeyShortcuts(['Ctrl+Shift+r'], false)).toBe('Control+Shift+r');
     expect(toAriaKeyShortcuts(['g d', 'w'], false)).toBe('w');
     expect(toAriaKeyShortcuts(['g d'], false)).toBe('');
+  });
+
+  it('matches chords on platform for Obsidian conflict detection', () => {
+    const modK = parseChord('Mod+k')!;
+    const ctrlK = parseChord('Ctrl+k')!;
+    const metaK = parseChord('Meta+k')!;
+    expect(chordsMatchOnPlatform(modK, ctrlK, false)).toBe(true);
+    expect(chordsMatchOnPlatform(modK, ctrlK, true)).toBe(false);
+    expect(chordsMatchOnPlatform(modK, metaK, true)).toBe(true);
+    expect(chordsMatchOnPlatform(parseChord('?')!, parseChord('Shift+?')!, false)).toBe(true);
+    expect(chordsMatchOnPlatform(parseChord('w')!, parseChord('Shift+W')!, false)).toBe(false);
+  });
+
+  it('has non-empty en.json translations for every action and group label key', () => {
+    const lookup = (dotted: string): unknown =>
+      dotted
+        .split('.')
+        .reduce<unknown>(
+          (acc, part) =>
+            acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[part] : undefined,
+          enLocale
+        );
+
+    for (const group of KEY_ACTION_GROUP_ORDER) {
+      const key = KEY_ACTION_GROUP_LABEL_KEYS[group];
+      const val = lookup(key);
+      expect(typeof val).toBe('string');
+      expect((val as string).trim().length).toBeGreaterThan(0);
+    }
+
+    for (const action of KEY_ACTIONS) {
+      const val = lookup(action.labelKey);
+      expect(typeof val).toBe('string');
+      expect((val as string).trim().length).toBeGreaterThan(0);
+    }
   });
 });

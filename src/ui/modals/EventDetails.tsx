@@ -8,6 +8,14 @@ import { openExternalUrl } from '../../utils/openExternalUrl';
 import { EventAttendeesList } from './EventAttendeesList';
 import { getUpcomingOccurrences } from '../../core/time';
 import { parseFlexibleTime, shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
+import {
+  areKeyboardHintsVisible,
+  areKeyboardShortcutsActive,
+  registerKeyboardController,
+  unregisterKeyboardController
+} from '../../features/keyboard/keyboardSettings';
+import { isAltGraphEvent } from '../../features/keyboard/keymap';
+import { isEditableElement, isModalTopMost } from '../../features/keyboard/guard';
 
 interface EventDetailsProps {
   event: OFCEvent;
@@ -38,6 +46,105 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
 }) => {
   const [showInstances, setShowInstances] = React.useState(false);
   const [instances, setInstances] = React.useState<Date[]>([]);
+  const [isAltPeeking, setIsAltPeeking] = React.useState(false);
+  const [kbdEnvTick, setKbdEnvTick] = React.useState(0);
+  const wrapRef = React.useRef<HTMLDivElement>(null);
+  const [kbdWin, setKbdWin] = React.useState<Window | null>(() =>
+    typeof window !== 'undefined' ? window : null
+  );
+
+  React.useEffect(() => {
+    const win =
+      wrapRef.current?.ownerDocument?.defaultView ??
+      (typeof window !== 'undefined' ? window : null);
+    setKbdWin(win);
+    const bump = () => setKbdEnvTick(v => v + 1);
+    const listener = { onKeyboardSettingsChanged: bump };
+    registerKeyboardController(listener);
+    win?.addEventListener('resize', bump);
+    return () => {
+      unregisterKeyboardController(listener);
+      win?.removeEventListener('resize', bump);
+    };
+  }, []);
+
+  void kbdEnvTick;
+  const kbdEnabled = areKeyboardShortcutsActive(undefined, kbdWin);
+  const showKbdHints = areKeyboardHintsVisible(undefined, kbdWin);
+  const { locationUrl, meetingUrl } = getEventUrlActions(event);
+  const isRecurring = event.type === 'rrule' || event.type === 'recurring';
+
+  React.useEffect(() => {
+    if (!kbdEnabled) return;
+    const doc = wrapRef.current?.ownerDocument ?? document;
+    const win = doc.defaultView ?? window;
+
+    const onKeyDown = (evt: KeyboardEvent) => {
+      if (evt.defaultPrevented || !isModalTopMost(wrapRef.current)) {
+        setIsAltPeeking(false);
+        return;
+      }
+      if (evt.key === 'Alt') {
+        if (
+          !evt.ctrlKey &&
+          !evt.metaKey &&
+          !isAltGraphEvent(evt) &&
+          !evt.repeat &&
+          !showKbdHints &&
+          kbdEnabled
+        ) {
+          setIsAltPeeking(true);
+        }
+        return;
+      }
+      if (!evt.altKey || isAltGraphEvent(evt)) {
+        setIsAltPeeking(false);
+      }
+      if (evt.ctrlKey || evt.metaKey || evt.altKey || evt.shiftKey || evt.isComposing) {
+        return;
+      }
+      if (isEditableElement(evt.target)) {
+        return;
+      }
+
+      const key = evt.key.length === 1 ? evt.key.toLowerCase() : evt.key;
+      if (key === 'o' && onOpenNote) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        onOpenNote();
+      } else if (key === 'j' && meetingUrl) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        openExternalUrl(meetingUrl);
+      } else if (key === 'u' && locationUrl && locationUrl !== meetingUrl) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        openExternalUrl(locationUrl);
+      } else if (key === 's' && isRecurring) {
+        evt.preventDefault();
+        evt.stopPropagation();
+        setShowInstances(prev => !prev);
+      } else if (key === 'q') {
+        evt.preventDefault();
+        evt.stopPropagation();
+        onClose();
+      }
+    };
+
+    const onKeyUp = (evt: KeyboardEvent) => {
+      if (evt.key === 'Alt' || evt.key === 'AltGraph') setIsAltPeeking(false);
+    };
+    const onBlur = () => setIsAltPeeking(false);
+
+    doc.addEventListener('keydown', onKeyDown);
+    doc.addEventListener('keyup', onKeyUp);
+    win.addEventListener('blur', onBlur);
+    return () => {
+      doc.removeEventListener('keydown', onKeyDown);
+      doc.removeEventListener('keyup', onKeyUp);
+      win.removeEventListener('blur', onBlur);
+    };
+  }, [kbdEnabled, showKbdHints, onOpenNote, meetingUrl, locationUrl, isRecurring, onClose]);
 
   React.useEffect(() => {
     if (!showInstances || (event.type !== 'rrule' && event.type !== 'recurring')) {
@@ -105,10 +212,17 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
         ? formatTime(event.startTime)
         : '';
 
-  const isRecurring = event.type === 'rrule' || event.type === 'recurring';
+  const badge = (key: string): string | undefined => (kbdEnabled ? key : undefined);
+  const rootCls = [
+    'full-calendar-event-details',
+    showKbdHints ? 'ofc-kbd-hints-on' : '',
+    isAltPeeking ? 'ofc-kbd-peek' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return (
-    <div className="full-calendar-event-details">
+    <div ref={wrapRef} className={rootCls}>
       <div className="modal-header event-details-header">
         <div className="u-flex-align-center u-gap-8px">
           <div className="event-details-icon-box">
@@ -117,7 +231,12 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
           <h2 className="event-details-title">{event.title || t('modals.editEvent.title.edit')}</h2>
         </div>
         {onOpenNote && (
-          <button type="button" className="mod-subtle fc-open-note-btn" onClick={onOpenNote}>
+          <button
+            type="button"
+            className="mod-subtle fc-open-note-btn"
+            data-ofc-kbd={badge('O')}
+            onClick={onOpenNote}
+          >
             {t('modals.editEvent.buttons.openNote')}
           </button>
         )}
@@ -130,10 +249,15 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
             {dateString} {timeString}
           </span>
           {isRecurring && (
-            <span className="event-details-action" onClick={() => setShowInstances(!showInstances)}>
+            <button
+              type="button"
+              className="event-details-action ofc-link-btn"
+              data-ofc-kbd={badge('S')}
+              onClick={() => setShowInstances(!showInstances)}
+            >
               <Icon name="refresh-ccw" />
               {showInstances ? 'Hide series' : 'View series'}
-            </span>
+            </button>
           )}
         </div>
       </div>
@@ -162,7 +286,6 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
       )}
 
       {(() => {
-        const { locationUrl, meetingUrl } = getEventUrlActions(event);
         if (!meetingUrl && !locationUrl) {
           return null;
         }
@@ -172,6 +295,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
               <button
                 type="button"
                 className="ofc-join-meeting-btn"
+                data-ofc-kbd={badge('U')}
                 onClick={() => openExternalUrl(locationUrl)}
               >
                 <Icon name="external-link" />
@@ -182,6 +306,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
               <button
                 type="button"
                 className="ofc-join-meeting-btn"
+                data-ofc-kbd={badge('J')}
                 onClick={() => openExternalUrl(meetingUrl)}
               >
                 <Icon name="video" />
@@ -214,10 +339,17 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
                 </a>
               </div>
             )}
-            {location && location.path && (
-              <span className="u-selectable u-clickable-accent" onClick={onOpenNote}>
+            {location && location.path && onOpenNote && (
+              <button
+                type="button"
+                className="u-selectable u-clickable-accent ofc-link-btn"
+                onClick={onOpenNote}
+              >
                 {location.path}
-              </span>
+              </button>
+            )}
+            {location && location.path && !onOpenNote && (
+              <span className="u-selectable">{location.path}</span>
             )}
           </div>
         </div>
@@ -250,7 +382,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
 
       <div className="modal-footer">
         <div className="footer-actions-right u-ml-auto">
-          <button type="button" className="mod-cta" onClick={onClose}>
+          <button type="button" className="mod-cta" data-ofc-kbd={badge('Q')} onClick={onClose}>
             Close
           </button>
         </div>

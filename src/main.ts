@@ -44,6 +44,7 @@ import { PublicAPI, InternalAPI } from './api/FullCalendarAPI';
 import { openNLPCommandModal, registerNLPCommand } from './features/nlp/registerNLPCommand';
 import { registerCodeBlockProcessor } from './features/codeblock/CodeBlockProcessor';
 import { KEY_ACTIONS, type KeyboardHost } from './features/keyboard/actions';
+import { isMobileOrTabletPlatform } from './features/keyboard/keyboardSettings';
 /* Unplugged monthly report imports
 import {
   registerMilestoneProtocolHandler,
@@ -537,7 +538,7 @@ export default class FullCalendarPlugin extends Plugin {
     // Mirror every keyboard action (except ones already registered above) as an Obsidian
     // command so users can also bind global Mod+... hotkeys or invoke them via the palette.
     for (const action of KEY_ACTIONS) {
-      if (action.skipCommand) {
+      if (action.skipCommand || (action.group === 'help' && isMobileOrTabletPlatform())) {
         continue;
       }
       this.addCommand({

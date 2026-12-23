@@ -18,6 +18,7 @@ import { Calendar, ViewApi } from '@fullcalendar/core';
 import { Menu } from 'obsidian';
 import { createHiddenDatePicker, type DatePicker } from '../../ui/components/forms/DatePicker';
 import { t } from '../i18n/i18n';
+import { trackMenu } from '../keyboard/menuTracker';
 import { getEventTargetElement } from '../../utils/domUtils';
 import {
   isDayGridView,
@@ -123,6 +124,7 @@ export class DateNavigation {
     });
 
     menu.showAtMouseEvent(event);
+    trackMenu(menu, 'navigate');
   }
 
   /**

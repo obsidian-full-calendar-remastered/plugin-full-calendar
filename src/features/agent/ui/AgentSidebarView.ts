@@ -263,11 +263,12 @@ export class AgentSidebarView extends ItemView {
     deleteSessionBtn.addEventListener('click', () => {
       void (async () => {
         const active = await this.engine.getActiveSession();
-        new ConfirmModal(
-          this.app,
-          t('agent.sidebar.confirmDeleteTitle'),
-          t('agent.sidebar.confirmDeleteBody'),
-          () => {
+        new ConfirmModal(this.app, {
+          title: t('agent.sidebar.confirmDeleteTitle'),
+          body: t('agent.sidebar.confirmDeleteBody'),
+          confirmText: t('agent.sidebar.confirmDeleteBtn'),
+          tone: 'destructive',
+          onConfirm: () => {
             void (async () => {
               if (!this.engine.subscribe) {
                 this.chatComponent?.cancelActiveRequest();
@@ -278,11 +279,8 @@ export class AgentSidebarView extends ItemView {
                 this.chatComponent?.renderMessages();
               }
             })();
-          },
-          t('agent.sidebar.confirmDeleteBtn'),
-          'Cancel',
-          true
-        ).open();
+          }
+        }).open();
       })();
     });
 

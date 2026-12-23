@@ -149,11 +149,10 @@ export function launchEditModal(
 
   new ReactModal(plugin.app, closeModal => {
     const onAttemptEditInherited = () => {
-      new ConfirmModal(
-        plugin.app,
-        t('modals.editEvent.confirmations.editParentTitle'),
-        t('modals.editEvent.confirmations.editParentMessage'),
-        () => {
+      new ConfirmModal(plugin.app, {
+        title: t('modals.editEvent.confirmations.editParentTitle'),
+        body: t('modals.editEvent.confirmations.editParentMessage'),
+        onConfirm: () => {
           void (async () => {
             if (
               eventToEdit.type === 'single' &&
@@ -213,7 +212,7 @@ export function launchEditModal(
             }
           })();
         }
-      ).open();
+      }).open();
     };
 
     return Promise.resolve(

@@ -287,7 +287,8 @@
     "failedToSnooze": "Failed to snooze event.",
     "restServerFailedStart": "Full Calendar REST server failed to start: {{error}}",
     "taskReturnedToBacklog": "Task returned to backlog",
-    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}"
+    "taskReturnToBacklogFailed": "Failed to return task to backlog: {{message}}",
+    "openDailyNoteFailed": "Could not open the daily note. Check the console for details."
   },
   "eventCache": {
     "calendarNotFound": "Não é possível adicionar o evento: calendário com ID {{calendarId}} não encontrado.",
@@ -390,7 +391,11 @@
       },
       "timeAndRegionalTitle": "Time and regional format",
       "remindersAndTimersTitle": "Reminders and timers",
-      "aboutAndDiagnosticsTitle": "About and diagnostics"
+      "aboutAndDiagnosticsTitle": "About and diagnostics",
+      "confirmBeforeCreatingDailyNote": {
+        "label": "Confirm before creating a daily note",
+        "description": "Ask for confirmation before creating a daily note that does not exist yet when a date link is clicked."
+      }
     },
     "reminders": {
       "enableDefault": {
@@ -1841,6 +1846,12 @@
       "intro": "The following calendar sources in your settings use deprecated providers that will be removed in a future version of the plugin. Please update your settings to avoid losing access to these events:",
       "providerItem": "({{typeName}} provider) — {{message}}",
       "footer": "Please visit the plugin settings to migrate or remove these calendar sources."
+    },
+    "newDailyNote": {
+      "title": "New Daily Note",
+      "message": "File {{fileName}} does not exist. Would you like to create it?",
+      "createButton": "Create",
+      "cancelButton": "Never mind"
     }
   },
   "google": {

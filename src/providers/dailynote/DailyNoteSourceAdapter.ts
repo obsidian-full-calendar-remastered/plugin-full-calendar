@@ -36,6 +36,8 @@ export type DailyNoteSourceAdapter = {
   getExistingFileForDate(date: string, dateMoment: Moment): TFile | null;
   resolveExistingFileForDate(date: string, dateMoment: Moment): MaybePromise<TFile | null>;
   getFileForDate(date: string, dateMoment: Moment, create: boolean): Promise<TFile | null>;
+  /** Name to show for a note that may not exist yet. */
+  getDisplayNameForDate(date: string, dateMoment: Moment): string;
   getDateForFile(file: TFile): MaybePromise<string | null>;
   isFileRelevant(file: TFile): boolean;
 };
@@ -90,6 +92,10 @@ export class ObsidianDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
     const existing = this.getExistingFileForDate(_date, dateMoment);
     if (existing instanceof TFile || !create) return existing ?? null;
     return (await createDailyNote(dateMoment)) ?? null;
+  }
+
+  getDisplayNameForDate(_date: string, dateMoment: Moment): string {
+    return dateMoment.format(getDailyNoteSettings().format);
   }
 
   getDateForFile(file: TFile): string | null {
@@ -234,6 +240,11 @@ export class JournalsDailyNoteSourceAdapter implements DailyNoteSourceAdapter {
       throw new Error(`Journals did not create the expected entry for ${date}.`);
     }
     return created;
+  }
+
+  /** Journals does not expose the file name of a missing note, so name the day instead. */
+  getDisplayNameForDate(date: string, _dateMoment: Moment): string {
+    return date;
   }
 
   getDateForFile(file: TFile): MaybePromise<string | null> {

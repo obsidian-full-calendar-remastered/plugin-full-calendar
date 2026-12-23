@@ -170,6 +170,11 @@ jest.mock('obsidian', () => {
       return this;
     }
 
+    setDisabled(disabled: boolean) {
+      this.settingEl.classList.toggle('is-disabled', disabled);
+      return this;
+    }
+
     setClass(cls: string) {
       this.settingEl.classList.add(cls);
       return this;
@@ -633,6 +638,22 @@ describe('Settings UX Overhaul', () => {
     renderAboutAndDiagnostics(container, plugin);
     expect(container.textContent).toContain('Time and regional format');
     expect(container.textContent).toContain('About and diagnostics');
+  });
+
+  it('enables the daily-note confirmation only while date links are on', () => {
+    const plugin = createMockPlugin();
+    PluginState.getSettings().openDailyNoteOnDateClick = false;
+    const container = document.createElement('div');
+    renderGeneralSettings(container, plugin, jest.fn());
+    const row = (name: string) =>
+      Array.from(container.querySelectorAll<HTMLElement>('.setting-item')).find(el =>
+        el.textContent?.includes(name)
+      )!;
+    const confirmRow = row('Confirm before creating a daily note');
+
+    expect(confirmRow.classList.contains('is-disabled')).toBe(true);
+    row('Open daily note on date click').querySelector<HTMLElement>('.checkbox-container')!.click();
+    expect(confirmRow.classList.contains('is-disabled')).toBe(false);
   });
 
   it('preserves clickable doc links and status badges when highlighting search matches', async () => {

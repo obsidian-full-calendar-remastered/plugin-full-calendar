@@ -262,6 +262,7 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   breakTimer: BreakTimerSettings;
   availabilityDefaultTimeRange: { startTime: string; endTime: string };
   openDailyNoteOnDateClick: boolean;
+  confirmBeforeCreatingDailyNote: boolean;
   agent: AgentSettings;
   sidebarConfig: SidebarSettings;
 }
@@ -433,6 +434,7 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   enableLinkedNoteTemplatesPreset: false,
   linkedNoteTemplatesPresets: [],
   openDailyNoteOnDateClick: false,
+  confirmBeforeCreatingDailyNote: true,
   breakTimer: {
     enabled: false,
     intervalMins: 60,

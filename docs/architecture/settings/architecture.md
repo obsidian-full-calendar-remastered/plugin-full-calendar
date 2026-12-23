@@ -30,7 +30,7 @@ This page describes how settings are modeled and applied.
 
     Deliberately **not** merged in `WorkspaceManager.getCalendarConfig()`: that method composes the configuration handed to FullCalendar for rendering, and this field never reaches the view layer. Importing `WorkspaceManager` from the modal would also pull the view layer into the create path. Legacy numeric `defaultCalendar` values are dropped on load by [utilsSettings.ts](../../../src/ui/settings/utilsSettings.ts); the field was never read, so nothing is lost.
 
-- **Open Daily Note on click**: The `openDailyNoteOnDateClick` setting enables/disables navigation from calendar header date labels and Month view day number links to Obsidian Daily Notes. The click handler stops event propagation to prevent triggering the month view create event modal.
+- **Open Daily Note on click**: The `openDailyNoteOnDateClick` setting enables/disables navigation from calendar header date labels and Month view day number links to Obsidian Daily Notes. It is passed to FullCalendar as `navLinks`, which excludes date links from selection and `dateClick` for mouse and touch, so opening a note never also opens the create-event modal. Changing it remounts the open calendar. `confirmBeforeCreatingDailyNote` (default `true`) asks before creating a missing daily note; turning it off restores silent creation. Its control is disabled while `openDailyNoteOnDateClick` is off.
 
 ## Debounced Settings Save and Flush Lifecycle
 

@@ -5,7 +5,7 @@ This page documents direct interactions in the calendar UI.
 ## Mouse and Trackpad
 
 - Click empty date/time slot: create event.
-- With **Settings → General → Open daily note on date click** enabled, click a date label or day number to open that day's Obsidian daily note, creating it from your configured daily-note template when necessary.
+- With **Settings → General → Open daily note on date click** enabled, click a date label or day number to open that day's Obsidian daily note. When the note does not exist yet, a dialog asks whether to create it from your configured daily-note template (**Confirm before creating a daily note**, enabled by default, can turn that prompt off).
 - With the same option enabled, hover a date label or day number to preview an existing daily note with Obsidian's Page Preview popover. Hovering never creates a missing note.
 - Drag event: move event to a new day or time.
 - Resize event edge: change event duration.
@@ -45,11 +45,11 @@ supported **Periodic Notes** configuration; Full Calendar does not guess a path 
 
 | Calendar surface | Interactive target | Left click | Hover |
 | --- | --- | --- | --- |
-| Month | Day number, such as `9` | Open/create the daily note | Preview it when it exists |
-| Week | Column date, such as `Mon 7/9` | Open/create the daily note | Preview it when it exists |
-| Day | Date column header | Open/create the daily note | Preview it when it exists |
-| 3-day | Each date column header | Open/create the daily note | Preview it when it exists |
-| List | Either date in each day heading | Open/create the daily note | Preview it when it exists |
+| Month | Day number, such as `9` | Open the daily note, or ask to create it | Preview it when it exists |
+| Week | Column date, such as `Mon 7/9` | Open the daily note, or ask to create it | Preview it when it exists |
+| Day | Date column header | Open the daily note, or ask to create it | Preview it when it exists |
+| 3-day | Each date column header | Open the daily note, or ask to create it | Preview it when it exists |
+| List | Either date in each day heading | Open the daily note, or ask to create it | Preview it when it exists |
 
 Only the visible date label is a daily-note link. The rest of a Month-view day cell retains
 its normal event-creation or mobile-selection behavior. Right-click also retains Full
@@ -57,9 +57,11 @@ Calendar's date navigation menu.
 
 First enable **Open daily note on date click** in Full Calendar's General settings. Page
 Preview must also be enabled in Obsidian for hover popovers to appear. If the note does not
-exist yet, there is no content to preview and hover deliberately does nothing. Click once to
-create the note; subsequent hovers can then preview its contents. Turning off **Open daily
-note on date click** disables both navigation and preview behavior on these date labels.
+exist yet, there is no content to preview and hover deliberately does nothing. Click once,
+confirm **Create** in the dialog, and subsequent hovers can preview its contents. Turn off
+**Confirm before creating a daily note** to create missing notes without asking. Turning off
+**Open daily note on date click** disables both navigation and preview behavior on these
+date labels.
 
 ## Zoom Levels
 

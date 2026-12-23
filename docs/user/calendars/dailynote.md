@@ -86,14 +86,21 @@ existing click and selection workflows.
   `Mon 7/9`).
 - In **List** view, click either part of a day's heading; both represent the same daily note.
 - If the daily note already exists, Full Calendar opens it in the current Obsidian leaf.
-- If it does not exist, Full Calendar asks the active Daily Notes integration to create it,
-  including the configured folder, date format, and template, and then opens the new file.
-- The date is resolved in local calendar time, so the label you click is the date that opens.
+- If it does not exist, Full Calendar shows a **New Daily Note** dialog naming the missing
+  file. **Create** asks the active Daily Notes integration to create it, including the
+  configured folder, date format, and template, then opens the new file; **Never mind**
+  closes the dialog without creating anything. Turn off **Confirm before creating a daily
+  note** in **Settings → General** to create missing notes without asking.
+- The date is resolved in the calendar's display timezone, so the label you click is the date that opens.
+- Clicking the date label never opens the Month-view event creation modal or switches to Day
+  view (when **Click to Create Event (Month View)** is off); clicking the rest of the day
+  cell keeps those behaviors.
 
 This navigation uses Obsidian's **Daily Notes** core plugin or the supported **Periodic
 Notes** plugin. Enable and configure one of those prerequisites first. A Daily Note calendar
 source is not required merely to navigate from a date, although it is required if you want
-Full Calendar events stored inside the notes.
+Full Calendar events stored inside the notes. If your only date-note source is a single
+Journals journal, date labels open [its entries](journals.md#date-links) instead.
 
 ### Hover preview
 
@@ -102,9 +109,9 @@ daily note already exists. The popover renders the note's current contents just 
 Markdown and linked calendar-event notes.
 
 Hover is read-only: it never creates a file, runs a template, or modifies the vault. A date
-whose note does not exist has nothing to preview. Click it to create the note, then hover the
-date again to preview it. Obsidian's **Page Preview** core plugin must be enabled for the
-popover to appear.
+whose note does not exist has nothing to preview. Click it and confirm creation to create the
+note, then hover the date again to preview it. Obsidian's **Page Preview** core plugin must
+be enabled for the popover to appear.
 
 ### Interaction boundaries
 

@@ -28,6 +28,31 @@ const WEEKDAY_MAP: Readonly<Record<string, string>> = {
 const WEEKDAY_LIST = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'] as const;
 
 /**
+ * Single SSOT for a recurrence series' DTSTART calendar date (`YYYY-MM-DD`).
+ *
+ * - `rrule`: the date part of `startDate`.
+ * - `recurring` with `startRecur`: `startRecur`.
+ * - `recurring` without `startRecur` (open-ended): January 1 of the current year in `zone`
+ *   (system zone when `zone` is absent/floating), bounding expansion cost while guaranteeing the
+ *   FullCalendar grid, `TimeEngine`, `EventDetails`, `AvailabilityService`, ChronoAnalyser and the
+ *   Calendar Agent all observe the identical occurrence lattice.
+ */
+export function resolveSeriesAnchorDate(
+  event: Extract<OFCEvent, { type: 'recurring' | 'rrule' }>,
+  zone?: string | null
+): string {
+  if (event.type === 'rrule') {
+    return event.startDate?.includes('T') ? event.startDate.split('T')[0] : event.startDate;
+  }
+  if (event.startRecur) {
+    return event.startRecur;
+  }
+  const luxonZone = toLuxonZoneName(zone);
+  const now = luxonZone ? DateTime.now().setZone(luxonZone) : DateTime.local();
+  return (now.isValid ? now : DateTime.local()).startOf('year').toISODate();
+}
+
+/**
  * Single `recurring -> RRULE` translator used across FullCalendar, TimeEngine,
  * EventDetails, ChronoAnalyser, ICS/CalDAV, Google, and Outlook.
  */

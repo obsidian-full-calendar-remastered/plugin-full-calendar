@@ -80,7 +80,8 @@ export {
   buildRecurringRuleString,
   canonicalizeEventTiming,
   getRecurringEventRule,
-  normalizeRRuleUntil
+  normalizeRRuleUntil,
+  resolveSeriesAnchorDate
 } from './RecurrenceCanonicalizer';
 
 export { prepareWallClockRRule } from './RecurrenceExpander';
@@ -120,6 +121,7 @@ export function expandEventOccurrences(
     displayTimezone?: string;
     fallbackZone?: string;
     maxCount?: number;
+    halfOpen?: boolean;
   }
 ): ExpandedEventOccurrence[] {
   const resolvedDisplay = options?.displayTimezone ?? resolveEffectiveTimezone();

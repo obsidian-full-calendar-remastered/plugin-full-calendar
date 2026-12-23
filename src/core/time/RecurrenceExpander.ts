@@ -16,7 +16,11 @@ import { rrulestr } from 'rrule';
 import { OFCEvent } from '../../types';
 import { isExplicitFloatingTimezone, resolveSourceZone } from './TimezoneResolver';
 import { WallTimeParts, diffCivilDays, parseWallTimeParts } from './WallClockCodec';
-import { buildRecurringRuleString, canonicalizeEventTiming } from './RecurrenceCanonicalizer';
+import {
+  buildRecurringRuleString,
+  canonicalizeEventTiming,
+  resolveSeriesAnchorDate
+} from './RecurrenceCanonicalizer';
 import { splitICalRecurrenceLines } from './ICalLineScanner';
 
 export interface PreparedWallClockRRule {
@@ -101,15 +105,7 @@ export function prepareWallClockRRule(
   const isFloating = !allDay && isExplicitFloatingTimezone(event.timezone);
   const sourceZone = allDay ? 'UTC' : resolveSourceZone(event.timezone, options?.fallbackZone);
 
-  let anchorDate: string;
-  if (event.type === 'rrule') {
-    anchorDate = event.startDate?.includes('T') ? event.startDate.split('T')[0] : event.startDate;
-  } else {
-    anchorDate =
-      event.startRecur ||
-      DateTime.now().setZone(sourceZone).toISODate() ||
-      DateTime.utc().toISODate();
-  }
+  const anchorDate = resolveSeriesAnchorDate(event, allDay || isFloating ? null : sourceZone);
   const compactAnchor = formatCompactDate(anchorDate);
   if (!compactAnchor) {
     return null;
@@ -232,12 +228,21 @@ export function expandEventOccurrences(
     displayTimezone?: string;
     fallbackZone?: string;
     maxCount?: number;
+    /**
+     * When `true`, uses half-open `[windowStart, windowEnd)` overlap semantics so an occurrence
+     * ending exactly at `windowStart` (or starting exactly at `windowEnd`) is excluded.
+     */
+    halfOpen?: boolean;
   }
 ): ExpandedEventOccurrence[] {
   const event = canonicalizeEventTiming(rawEvent);
   if (!windowStart.isValid || !windowEnd.isValid || windowEnd < windowStart) {
     return [];
   }
+  const isOutsideWindow = (start: DateTime, end: DateTime): boolean =>
+    options?.halfOpen
+      ? start >= windowEnd || (end > start ? end <= windowStart : start < windowStart)
+      : end < windowStart || start > windowEnd;
 
   const displayZone = options?.displayTimezone || options?.fallbackZone || 'utc';
 
@@ -246,7 +251,7 @@ export function expandEventOccurrences(
       const start = DateTime.fromISO(event.date, { zone: displayZone }).startOf('day');
       if (!start.isValid) return [];
       const end = DateTime.fromISO(event.endDate || event.date, { zone: displayZone }).endOf('day');
-      if (!end.isValid || end < windowStart || start > windowEnd) return [];
+      if (!end.isValid || isOutsideWindow(start, end)) return [];
       return [{ start, end, instanceDate: event.date, allDay: true }];
     }
 
@@ -296,7 +301,7 @@ export function expandEventOccurrences(
       end = start.plus({ hours: 1 });
     }
 
-    if (end < windowStart || start > windowEnd) return [];
+    if (isOutsideWindow(start, end)) return [];
     return [{ start, end, instanceDate: event.date, allDay: false }];
   }
 
@@ -343,7 +348,7 @@ export function expandEventOccurrences(
     if (!start.isValid) continue;
 
     const end = computeOccurrenceEnd(start, event, masterStartDate);
-    if (end < windowStart || start > windowEnd) continue;
+    if (isOutsideWindow(start, end)) continue;
 
     const instanceDate = `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
     results.push({ start, end, instanceDate, allDay: Boolean(event.allDay) });

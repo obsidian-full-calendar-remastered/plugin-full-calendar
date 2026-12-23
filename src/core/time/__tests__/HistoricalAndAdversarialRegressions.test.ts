@@ -33,6 +33,7 @@ import type { TimeRecord } from '../../../chrono_analyser/data/types';
 import { AvailabilityService } from '../../../features/availability/AvailabilityService';
 import { EventFilterSortEngine } from '../../EventFilterSortEngine';
 import type { RRulePluginLike } from '../FullCalendarTimeBridge';
+import { expandEventOccurrences, resolveSeriesAnchorDate } from '..';
 
 function renderInFullCalendar(
   event: OFCEvent,
@@ -497,5 +498,65 @@ describe('Historical & Adversarial Regressions (A1-A13)', () => {
     } finally {
       calendar.destroy();
     }
+  });
+
+  it('G1: open-ended recurring (no startRecur) anchors identically in grid and kernel (#472)', () => {
+    // Mid-year "now": the kernel previously anchored at today, hiding Jan-Jun occurrences the grid shows.
+    Settings.now = () => Date.UTC(2026, 5, 15, 12, 0, 0);
+    const event = parseEvent({
+      type: 'recurring',
+      title: 'Open-Ended Wednesday',
+      allDay: false,
+      daysOfWeek: ['W'],
+      startTime: '19:00',
+      endTime: '20:00',
+      timezone: 'Europe/Berlin',
+      skipDates: []
+    }) as Extract<OFCEvent, { type: 'recurring' }>;
+    expect(resolveSeriesAnchorDate(event, 'Europe/Berlin')).toBe('2026-01-01');
+
+    const zone = 'Europe/Berlin';
+    const gridJan = renderInFullCalendar(event, zone, '2026-01-15')
+      .map(s => s.slice(0, 10))
+      .filter(d => d.startsWith('2026-01'));
+    const kernelJan = expandEventOccurrences(
+      event,
+      DateTime.fromISO('2026-01-01', { zone }),
+      DateTime.fromISO('2026-02-01', { zone }),
+      { displayTimezone: zone, halfOpen: true }
+    ).map(o => o.start.setZone(zone).toISODate());
+
+    expect(gridJan).toEqual(['2026-01-07', '2026-01-14', '2026-01-21', '2026-01-28']);
+    expect(kernelJan).toEqual(gridJan);
+    // Prior years are outside the bounded lattice for both consumers.
+    expect(
+      expandEventOccurrences(
+        event,
+        DateTime.fromISO('2025-12-01', { zone }),
+        DateTime.fromISO('2026-01-01', { zone }),
+        { displayTimezone: zone }
+      )
+    ).toEqual([]);
+  });
+
+  it('G2: halfOpen excludes occurrences touching only the window boundary', () => {
+    const event: OFCEvent = {
+      type: 'single',
+      title: 'Overnight',
+      allDay: false,
+      date: '2026-03-09',
+      startTime: '22:00',
+      endTime: '00:00',
+      endDate: null,
+      timezone: 'UTC'
+    };
+    const ws = DateTime.utc(2026, 3, 10);
+    const we = DateTime.utc(2026, 3, 11);
+    const opts = { displayTimezone: 'UTC' };
+    expect(expandEventOccurrences(event, ws, we, opts)).toHaveLength(1);
+    expect(expandEventOccurrences(event, ws, we, { ...opts, halfOpen: true })).toHaveLength(0);
+    expect(
+      expandEventOccurrences(event, DateTime.utc(2026, 3, 9), ws, { ...opts, halfOpen: true })
+    ).toHaveLength(1);
   });
 });

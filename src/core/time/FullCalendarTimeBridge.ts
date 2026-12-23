@@ -39,7 +39,8 @@ import {
 import {
   buildRecurringRuleString,
   canonicalizeEventTiming,
-  normalizeRRuleUntil
+  normalizeRRuleUntil,
+  resolveSeriesAnchorDate
 } from './RecurrenceCanonicalizer';
 
 /** Signature for the rrule expand function used by FullCalendar's rrule plugin. */
@@ -485,13 +486,7 @@ export function applyEventTimingToInput(
         ? 'floating'
         : resolveSourceZone(event.timezone, settings.displayTimezone || DateTime.local().zoneName);
 
-    const anchorDate =
-      event.type === 'recurring'
-        ? event.startRecur ||
-          DateTime.local().startOf('year').toISODate() ||
-          DateTime.local().toISODate() ||
-          '2025-01-01'
-        : event.startDate;
+    const anchorDate = resolveSeriesAnchorDate(event, allDay || isFloating ? null : sourceZone);
 
     let dtstart: DateTime;
     if (event.allDay) {

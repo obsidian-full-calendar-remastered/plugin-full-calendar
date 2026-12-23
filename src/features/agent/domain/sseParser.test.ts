@@ -123,4 +123,30 @@ describe('SseChunkParser', () => {
     expect(contentDeltas).toEqual(['Done.']);
     expect(parser.getResult().content).toBe('Done.');
   });
+
+  it('parses Mistral array delta.content with thinking and mixed transition text chunks', () => {
+    const reasoningDeltas: string[] = [];
+    const contentDeltas: string[] = [];
+    const parser = new SseChunkParser({
+      callbacks: {
+        onReasoningDelta: d => reasoningDeltas.push(d),
+        onChunk: d => contentDeltas.push(d)
+      }
+    });
+
+    parser.feed(
+      'data: {"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":"Step 1."}]}]},"finish_reason":null}]}\n\n'
+    );
+    parser.feed(
+      'data: {"choices":[{"delta":{"content":[{"type":"thinking","thinking":[{"type":"text","text":" Done."}]},{"type":"text","text":"Hello,"}]},"finish_reason":null}]}\n\n'
+    );
+    parser.feed(
+      'data: {"choices":[{"delta":{"content":" nice to meet you."},"finish_reason":"stop"}]}\n\n'
+    );
+    parser.flush();
+
+    expect(reasoningDeltas).toEqual(['Step 1.', ' Done.']);
+    expect(contentDeltas).toEqual(['Hello,', ' nice to meet you.']);
+    expect(parser.getResult().content).toBe('Hello, nice to meet you.');
+  });
 });

@@ -170,19 +170,23 @@ export class AgentStepTraceView {
     }
   }
 
-  public static renderStatic(containerEl: HTMLElement, steps: AgentToolStepRecord[]): void {
+  public static renderStatic(
+    containerEl: HTMLElement,
+    steps: AgentToolStepRecord[],
+    state: 'done' | 'error' = 'done'
+  ): void {
     if (!steps || steps.length === 0) {
       return;
     }
 
     const detailsEl = containerEl.createEl('details', {
-      cls: 'ofc-agent-trace ofc-agent-trace-static is-done'
+      cls: `ofc-agent-trace ofc-agent-trace-static ${state === 'error' ? 'is-error' : 'is-done'}`
     });
     detailsEl.open = false;
 
     const summaryEl = detailsEl.createEl('summary', { cls: 'ofc-agent-trace-summary' });
     const iconEl = summaryEl.createSpan({ cls: 'ofc-agent-trace-status-icon' });
-    setIcon(iconEl, 'check');
+    setIcon(iconEl, state === 'error' ? 'alert-circle' : 'check');
     summaryEl.createSpan({
       cls: 'ofc-agent-trace-phase',
       text: t(steps.length === 1 ? 'agent.trace.stepRecordedSingle' : 'agent.trace.stepsRecorded', {

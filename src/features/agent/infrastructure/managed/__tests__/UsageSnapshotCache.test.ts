@@ -16,6 +16,8 @@ describe('UsageSnapshotCache & TokenEstimator', () => {
       status: 'active',
       periodStart: '2026-11-01T00:00:00Z',
       periodEnd: '2026-12-01T00:00:00Z',
+      totalCredits: 10_000_000,
+      remainingCredits: 10_000_000,
       totalMicrocredits: 100_000_000,
       remainingMicrocredits: 100_000_000,
       uncachedInputTokensUsed: 0,
@@ -60,5 +62,41 @@ describe('UsageSnapshotCache & TokenEstimator', () => {
     expect(est.estimatedInputTokens).toBeGreaterThan(10);
     expect(est.worstCaseMicrocredits).toBeGreaterThan(1024 * 40);
     expect(est.worstCaseWtc).toBeGreaterThan(4096);
+  });
+
+  it('resets dailyCreditsUsed when settlement occurs on a new UTC day', () => {
+    const cache = new UsageSnapshotCache();
+    const yesterdayUtc = Date.now() - 24 * 60 * 60 * 1000;
+    cache.update({
+      principalId: 'p1',
+      planTier: 'trial',
+      status: 'active',
+      periodStart: '2026-12-01T00:00:00Z',
+      periodEnd: '2026-12-31T00:00:00Z',
+      totalCredits: 2_000_000,
+      remainingCredits: 1_500_000,
+      dailyCreditsUsed: 450_000,
+      dailyCreditsLimit: 500_000,
+      totalMicrocredits: 20_000_000,
+      remainingMicrocredits: 15_000_000,
+      uncachedInputTokensUsed: 0,
+      cachedInputTokensUsed: 0,
+      outputTokensUsed: 0,
+      priceVersion: '2026-12-22-v2',
+      syncedAt: yesterdayUtc
+    });
+
+    cache.applySettlement({
+      creditsReserved: 5_000,
+      creditsSettled: 1_200,
+      creditsRemaining: 1_498_800,
+      microcreditsReserved: 50_000,
+      microcreditsSettled: 12_000,
+      microcreditsRemaining: 14_988_000,
+      priceVersion: '2026-12-22-v2',
+      requestId: 'req_new_day'
+    });
+
+    expect(cache.getSnapshot()?.dailyCreditsUsed).toBe(1_200);
   });
 });

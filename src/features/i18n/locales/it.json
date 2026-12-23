@@ -2572,13 +2572,6 @@
       "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
-      "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
-      "noActiveSessionStatus": "No active session yet. Click \"Start free trial\" below for {{credits}} free credits or paste a license key.",
-      "creditWeights": "Credit weights: 1 uncached input token = 1 credit · 1 cached input token = 0.1 credits · 1 output token = 4 credits.",
-      "activePlanStatus": "Active plan: {{plan}} ({{status}}) · Remaining credits: {{remaining}} / {{total}}",
-      "billingPeriodStatus": "Billing period: {{start}} to {{end}} · Tokens used — uncached input: {{uncached}}, cached input: {{cached}}, output: {{output}} (4x rate).",
-      "freeTrialName": "Free trial",
-      "freeTrialDesc": "Activate your one-time {{credits}}-credit lifetime free trial on this device.",
       "registering": "Registering...",
       "unableToStartTrial": "Unable to start trial.",
       "licenseActivationName": "License key activation",
@@ -2588,9 +2581,6 @@
       "activationFailed": "Activation failed.",
       "enterYourLicenseNotice": "Please enter your license key.",
       "deviceActivatedNotice": "Device activated successfully.",
-      "accountSyncName": "Account synchronization",
-      "accountSyncDescDeactivate": "Refresh server-authoritative credit balance or release this device activation.",
-      "accountSyncDescRefresh": "Refresh server-authoritative credit balance.",
       "refreshBalance": "Refresh balance",
       "unableToRefreshBalance": "Unable to refresh balance.",
       "balanceRefreshedNotice": "Balance refreshed.",
@@ -2603,7 +2593,7 @@
         "title": "Welcome to Full Calendar Agent",
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
-        "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
+        "trialBullet": "Free plan ($0): Includes {{credits}} credits / month ({{estimate}}) with no signup or credit card.",
         "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
@@ -2622,7 +2612,19 @@
       },
       "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
-      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
+      "upgradeToPower": "Upgrade to Power",
+      "compaction": {
+        "trialLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Free credits remaining (Free limit: {{limit}} context). ",
+        "trialLimit": "Earlier history was auto-compacted at the Free plan limit ({{limit}} context) to conserve your daily credits. ",
+        "trialUpgradeLink": "Upgrade to Pro (32K) or Power (64K)",
+        "trialUpgradeSuffix": " for deeper multi-turn context.",
+        "proLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Pro credits remaining (Pro limit: {{limit}} context). ",
+        "proLimit": "Earlier history was auto-compacted at the Pro plan limit ({{limit}} context). ",
+        "proUpgradeLink": "Upgrade to Power (64K)",
+        "proUpgradeSuffix": " for larger threads.",
+        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast."
+      }
     }
   }
 }

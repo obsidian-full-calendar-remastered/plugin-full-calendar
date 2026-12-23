@@ -7,13 +7,35 @@
 
 import type { ChatMessage, CurrentTimeInfo } from '../types';
 
+export type ContextBudgetTier = 'trial' | 'pro' | 'power' | 'byok';
+
 export interface ContextWindowOptions {
   maxMessages?: number;
   maxTotalChars?: number;
+  tier?: ContextBudgetTier;
+  lowBudgetRemaining?: boolean;
+}
+
+export interface ContextWindowBuildResult {
+  messages: ChatMessage[];
+  didCompact: boolean;
+  evictedGroups: number;
+  compactedToolCount: number;
+  thresholdTokens: number;
+  lowBudgetTriggered: boolean;
 }
 
 const DEFAULT_MAX_MESSAGES = 80;
 const DEFAULT_MAX_TOTAL_CHARS = 22_000;
+const TIER_CONTEXT_CONFIG: Record<
+  ContextBudgetTier,
+  { thresholdTokens: number; maxTotalChars: number }
+> = {
+  trial: { thresholdTokens: 16_000, maxTotalChars: 38_000 },
+  pro: { thresholdTokens: 32_000, maxTotalChars: 90_000 },
+  power: { thresholdTokens: 64_000, maxTotalChars: 190_000 },
+  byok: { thresholdTokens: 64_000, maxTotalChars: 190_000 }
+};
 const MAX_COMPACTED_EVENTS = 25;
 const COMPACT_STUB_PREFIX_CHARS = 400;
 const BROWSE_COMPACT_THRESHOLD_CHARS = 1_200;
@@ -173,6 +195,7 @@ function sanitizeTurnGroup(msgs: ChatMessage[]): ChatMessage[] {
       m.role === 'assistant' &&
       (typeof m.content !== 'string' || m.content.trim().length === 0)
     ) {
+      // Skips empty assistant messages and persisted UI-only error records
       i++;
       continue;
     }
@@ -203,13 +226,20 @@ function measureGroups(groups: ChatMessage[][]): { totalMessages: number; totalC
  * - Turn-aware tool compaction keeping recent and structured event IDs intact
  * - Atomic 25% block eviction to stay under context/message limits while keeping cache prefix stable
  */
-export function buildContextWindowMessages(
+export function buildContextWindowWithMeta(
   messages: ChatMessage[],
   bridge: { getCurrentTime: (atMs?: number) => CurrentTimeInfo },
   options: ContextWindowOptions = {}
-): ChatMessage[] {
+): ContextWindowBuildResult {
+  const tier = options.tier;
+  const tierCfg = tier ? TIER_CONTEXT_CONFIG[tier] : undefined;
   const maxMessages = options.maxMessages ?? DEFAULT_MAX_MESSAGES;
-  const maxTotalChars = options.maxTotalChars ?? DEFAULT_MAX_TOTAL_CHARS;
+  const baseMaxChars = options.maxTotalChars ?? tierCfg?.maxTotalChars ?? DEFAULT_MAX_TOTAL_CHARS;
+  const lowBudgetTriggered = Boolean(options.lowBudgetRemaining);
+  const maxTotalChars = lowBudgetTriggered
+    ? Math.max(10_000, Math.floor(baseMaxChars * 0.5))
+    : baseMaxChars;
+  const thresholdTokens = tierCfg?.thresholdTokens ?? 16_000;
 
   const toolNameByCallId = new Map<string, string>();
   for (const m of messages) {
@@ -234,10 +264,13 @@ export function buildContextWindowMessages(
     }
   }
 
+  let compactedToolCount = 0;
   const totalGroups = rawGroups.length;
   const transformedGroups = rawGroups
     .map((group, idx) => {
       const turnsAgo = totalGroups - 1 - idx;
+      const effectiveTurnsAgo =
+        lowBudgetTriggered && turnsAgo >= 1 ? Math.max(2, turnsAgo) : turnsAgo;
       const mapped = group.map(msg => {
         if (msg.role === 'user') {
           return formatUserMessageWithTimeContext(msg, atMs => bridge.getCurrentTime(atMs));
@@ -245,14 +278,28 @@ export function buildContextWindowMessages(
         if (msg.role === 'tool') {
           const toolName =
             msg.name ?? (msg.tool_call_id ? toolNameByCallId.get(msg.tool_call_id) : undefined);
-          return compactToolMessageContent(msg, toolName, turnsAgo);
+          const compacted = compactToolMessageContent(msg, toolName, effectiveTurnsAgo);
+          if (compacted.content !== msg.content) {
+            compactedToolCount += 1;
+          }
+          return compacted;
         }
         return { ...msg };
       });
-      return sanitizeTurnGroup(mapped);
+      const sanitized = sanitizeTurnGroup(mapped);
+      if (idx < totalGroups - 1) {
+        const last = sanitized[sanitized.length - 1];
+        // Drop incomplete/failed historical turns ending on user or tool so consecutive
+        // user roles or tool->user transitions never reach strict OpenAI/Mistral APIs.
+        if (!last || last.role !== 'assistant') {
+          return [];
+        }
+      }
+      return sanitized;
     })
     .filter(g => g.length > 0);
 
+  let evictedGroups = 0;
   while (transformedGroups.length > 1) {
     const { totalMessages, totalChars } = measureGroups(transformedGroups);
     if (totalMessages <= maxMessages && totalChars <= maxTotalChars) {
@@ -263,6 +310,7 @@ export function buildContextWindowMessages(
       Math.max(1, Math.ceil(transformedGroups.length * 0.25))
     );
     transformedGroups.splice(0, evictCount);
+    evictedGroups += evictCount;
   }
 
   if (
@@ -284,10 +332,58 @@ export function buildContextWindowMessages(
         }
         const toolName =
           msg.name ?? (msg.tool_call_id ? toolNameByCallId.get(msg.tool_call_id) : undefined);
-        return compactToolMessageContent(msg, toolName, 2);
+        const compacted = compactToolMessageContent(msg, toolName, 2);
+        if (compacted.content !== msg.content) {
+          compactedToolCount += 1;
+        }
+        return compacted;
       });
+    }
+
+    const postMeasure = measureGroups(transformedGroups);
+    if (postMeasure.totalChars > maxTotalChars && lastToolIdx >= 0) {
+      const targetMsg = transformedGroups[0][lastToolIdx];
+      if (targetMsg.role === 'tool' && typeof targetMsg.content === 'string') {
+        const lastToolName =
+          targetMsg.name ??
+          (targetMsg.tool_call_id ? toolNameByCallId.get(targetMsg.tool_call_id) : undefined);
+        let nextMsg = compactToolMessageContent(targetMsg, lastToolName, 2);
+        const updatedMeasure = measureGroups([
+          transformedGroups[0].map((m, i) => (i === lastToolIdx ? nextMsg : m))
+        ]);
+        if (updatedMeasure.totalChars > maxTotalChars && typeof nextMsg.content === 'string') {
+          const origLen = targetMsg.content.length;
+          const nonTargetChars = postMeasure.totalChars - origLen;
+          const allowedChars = Math.max(1_000, maxTotalChars - nonTargetChars - 160);
+          nextMsg = {
+            ...nextMsg,
+            content: `[Compacted oversized ${lastToolName ?? 'tool'} output (${origLen} chars): ${targetMsg.content.slice(0, allowedChars)}...]`
+          };
+        }
+        if (nextMsg.content !== targetMsg.content) {
+          compactedToolCount += 1;
+          transformedGroups[0] = transformedGroups[0].map((m, i) =>
+            i === lastToolIdx ? nextMsg : m
+          );
+        }
+      }
     }
   }
 
-  return transformedGroups.flat();
+  return {
+    messages: transformedGroups.flat(),
+    didCompact: evictedGroups > 0 || compactedToolCount > 0,
+    evictedGroups,
+    compactedToolCount,
+    thresholdTokens,
+    lowBudgetTriggered
+  };
+}
+
+export function buildContextWindowMessages(
+  messages: ChatMessage[],
+  bridge: { getCurrentTime: (atMs?: number) => CurrentTimeInfo },
+  options: ContextWindowOptions = {}
+): ChatMessage[] {
+  return buildContextWindowWithMeta(messages, bridge, options).messages;
 }

@@ -7,6 +7,7 @@
 
 import type { App } from 'obsidian';
 import type { IAgentClient } from '../../domain/contracts/IAgentClient';
+import type { AgentAuditLogger } from '../../core/AgentAuditLogger';
 import { RequestSigner } from './client/RequestSigner';
 import { ManagedAgentClient } from './client/ManagedAgentClient';
 import type { FetchLike } from './client/managedHttp';
@@ -44,6 +45,7 @@ export { promptManagedOnboarding } from './ui/ManagedOnboardingModal';
 
 export interface ManagedSubsystemOptions {
   app?: App;
+  logger?: AgentAuditLogger;
   getGatewayUrl?: () => string | undefined;
   getSessionHint?: () => ManagedSessionHint | undefined;
   getVaultTrialClaim?: () => VaultTrialClaim | null;
@@ -110,6 +112,7 @@ export function createManagedAgentSubsystem(
     signer,
     tokenProvider: licenseManager,
     usageCache,
+    logger: options.logger,
     fetchFn: options.fetchFn
   });
 

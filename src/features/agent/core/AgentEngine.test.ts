@@ -732,4 +732,47 @@ describe('AgentEngine', () => {
     expect(messages[1].role).toBe('assistant');
     expect(messages[1].content).toBe('Recovered response');
   });
+
+  it('deduplicates entire failed turn including partial tool_calls and tool results on retry', async () => {
+    const engine = new AgentEngine(
+      mockClient,
+      mockStorage as AgentStorage,
+      mockLogger as AgentAuditLogger,
+      mockBridge as AgentCalendarBridge,
+      mockSpecLoader as SpecLoader
+    );
+    await engine.init();
+
+    chatCompletionFn
+      .mockResolvedValueOnce({
+        content: null,
+        toolCalls: [
+          {
+            id: 'tc-partial-1',
+            type: 'function',
+            function: { name: 'get_current_time', arguments: '{}' }
+          }
+        ],
+        durationMs: 10
+      })
+      .mockRejectedValueOnce(new Error('Daily credit limit reached'))
+      .mockResolvedValueOnce({
+        content: 'Recovered after tool retry',
+        toolCalls: [],
+        durationMs: 10
+      });
+
+    await expect(engine.prompt('Check time and fail')).rejects.toThrow(
+      'Daily credit limit reached'
+    );
+    expect(engine.getMessages().some(m => m.role === 'tool')).toBe(true);
+
+    await engine.prompt('Check time and fail');
+    const messages = engine.getMessages();
+    expect(messages.filter(m => m.role === 'user')).toHaveLength(1);
+    expect(messages.some(m => m.role === 'tool')).toBe(false);
+    expect(messages[0].content).toBe('Check time and fail');
+    expect(messages[1].role).toBe('assistant');
+    expect(messages[1].content).toBe('Recovered after tool retry');
+  });
 });

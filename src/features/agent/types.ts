@@ -57,6 +57,17 @@ export interface AgentChartAttachment {
   };
 }
 
+export interface ChatMessageError {
+  message: string;
+  code?: string;
+}
+
+export interface ChatCompactionNotice {
+  tier: 'trial' | 'pro' | 'power' | 'byok';
+  thresholdTokens: number;
+  lowBudgetTriggered: boolean;
+}
+
 export interface ChatMessage {
   id?: string;
   role: ChatRole;
@@ -68,6 +79,8 @@ export interface ChatMessage {
   suggestions?: string[];
   toolSteps?: AgentToolStepRecord[];
   charts?: AgentChartAttachment[];
+  error?: ChatMessageError;
+  compactionNotice?: ChatCompactionNotice;
 }
 
 export interface ToolParameterProperty {

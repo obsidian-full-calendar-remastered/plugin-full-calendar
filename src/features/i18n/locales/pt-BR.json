@@ -2,7 +2,6 @@
   "global": {
     "learnMore": "Saiba mais: ",
     "learnMoreLink": "Saiba mais",
-    "settingsHeader": "Alterne entre grupos de configurações específicos para deixar a configuração mais leve e fácil de percorrer.",
     "cancel": "Cancel",
     "retry": "Retry",
     "dismiss": "Dismiss",
@@ -93,7 +92,6 @@
         "saveAndClose": "Salvar e fechar",
         "discard": "Descartar alterações"
       },
-      "folderSelectPlaceholder": "Selecione uma pasta com seus arquivos de controle de tempo...",
       "docs": {
         "configurationGuide": "Guia de configuração",
         "matchingRules": "Regras de correspondência",
@@ -188,19 +186,6 @@
         "totalEvents": "Total events",
         "totalHoursFiltered": "Total hours (filtered)"
       },
-      "log": {
-        "title": "📋 Log de processamento e problemas",
-        "noIssues": "Nenhum problema encontrado."
-      },
-      "details": {
-        "title": "Detalhes da categoria",
-        "close": "Fechar",
-        "project": "Projeto",
-        "subproject": "Subprojeto (completo)",
-        "duration": "Duração (h)",
-        "date": "Data",
-        "filePath": "Caminho do arquivo"
-      },
       "detail": {
         "titleFor": "Details for: {{category}}",
         "columns": {
@@ -214,13 +199,7 @@
       "charts": {
         "period": "Period",
         "hourOfDayAxis": "Hour of Day (0-23)",
-        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)",
-        "noProcessingIssues": "No processing issues found; all data is sourced from the main cache.",
-        "foundIssues": "Found {{count}} issue(s) during data translation:",
-        "unknownFile": "Unknown file",
-        "pathLabel": "Path: ",
-        "reasonLabel": "Reason: ",
-        "noReasonProvided": "No specific reason provided."
+        "activityHeatmapTitle": "Activity Heatmap (Day vs Task Start Hour)"
       }
     }
   },
@@ -244,7 +223,6 @@
     "cacheReset": "O Full Calendar foi redefinido.",
     "chronoAnalyserMobileDisabled": "O recurso ChronoAnalyser só está disponível na versão desktop do Obsidian.",
     "chronoAnalyserInitializing": "ChronoAnalyser: Inicializando o cache de eventos...",
-    "chronoAnalyserLoadFailed": "Falha ao carregar o ChronoAnalyser. Verifique o console.",
     "chronoAnalyserChartLoadFailed": "Falha ao carregar a biblioteca de gráficos. Verifique sua conexão com a internet.",
     "chronoAnalyserConfigureFirst": "Configure primeiro seus grupos de insights usando o ícone ⚙️.",
     "chronoAnalyserGeneratingInsights": "Gerando insights (isso pode levar um momento)...",
@@ -1129,7 +1107,9 @@
         "holidays": "Holidays calendar"
       },
       "addCalendarDesc": "Choose a provider type and click + to add a calendar source.",
-      "defaultSectionTitle": "Default calendar"
+      "defaultSectionTitle": "Default calendar",
+      "removeCalendar": "Remove calendar",
+      "colorPicker": "Calendar color"
     },
     "categorization": {
       "title": "Categorização avançada e linha do tempo",
@@ -1362,7 +1342,9 @@
       "ariaLabel": "Search settings",
       "placeholder": "Search settings...",
       "clearAriaLabel": "Clear search",
-      "noMatches": "No settings match \"{{query}}\"."
+      "noMatches": "No settings match \"{{query}}\".",
+      "resultsCountOne": "1 matching setting",
+      "resultsCount": "{{count}} matching settings"
     },
     "common": {
       "off": "Off",
@@ -1424,7 +1406,9 @@
       "buttons": {
         "openNote": "Abrir nota",
         "delete": "Excluir",
-        "save": "Salvar evento"
+        "save": "Salvar evento",
+        "openLocationUrl": "Open location in browser",
+        "joinMeeting": "Join video call"
       },
       "errors": {
         "createNoCalendars": "Não é possível criar o evento: nenhum calendário com permissão de escrita está disponível.",
@@ -1490,8 +1474,22 @@
             "1h": "1 hora",
             "6h": "6 horas",
             "12h": "12 horas",
-            "24h": "24 horas"
-          }
+            "24h": "24 horas",
+            "0m": "At time of event",
+            "5m": "5 minutes",
+            "10m": "10 minutes",
+            "15m": "15 minutes",
+            "2h": "2 hours",
+            "1w": "1 week"
+          },
+          "obsidianLabel": "Obsidian",
+          "providerLabel": "Calendar provider",
+          "placeholder": "Minutes before (e.g. 15)",
+          "unitMinutes": "min",
+          "clear": "Clear reminder",
+          "obsidianTooltip": "In-app reminder inside Obsidian (0–1440 minutes before start)",
+          "providerTooltip": "Native calendar reminder synced to the provider (minutes before start)",
+          "maxMinutesError": "Obsidian reminder must be between 0 and {{max}} minutes."
         },
         "repeats": {
           "label": "Repete",
@@ -1524,6 +1522,17 @@
           },
           "yearlyText": "Repete todo ano em {{date}}.",
           "endRepeat": "Fim da repetição"
+        },
+        "attendees": {
+          "label": "Attendees ({{count}})",
+          "showMore": "+{{count}} more",
+          "showLess": "Show less",
+          "status": {
+            "accepted": "Accepted",
+            "declined": "Declined",
+            "tentative": "Tentative",
+            "needsAction": "Awaiting response"
+          }
         }
       },
       "tooltips": {
@@ -1587,7 +1596,8 @@
         "categoryFilters": "Filtros de categoria",
         "advancedBases": "Filtragem avançada do Bases",
         "appearanceOverrides": "Substituições de aparência",
-        "viewClipping": "Recorte da visualização e intervalo de horário"
+        "viewClipping": "Recorte da visualização e intervalo de horário",
+        "titleFilters": "Title Filters"
       },
       "fields": {
         "name": {
@@ -1735,7 +1745,20 @@
           "label": "Intervalo da linha do tempo",
           "description": "Duração exibida na linha do tempo móvel"
         },
-        "spanResetTooltip": "Limpar duração personalizada"
+        "spanResetTooltip": "Limpar duração personalizada",
+        "titleFilterMode": {
+          "label": "Title filter mode",
+          "description": "Choose whether to hide or only show events matching the title patterns below.",
+          "options": {
+            "hide": "Hide matching titles",
+            "showOnly": "Show only matching titles"
+          }
+        },
+        "titlePatterns": {
+          "label": "Title patterns",
+          "description": "One pattern per line. Plain text matches exact title (case-insensitive); use * for wildcards or /pattern/i for regex.",
+          "placeholder": "Office\n*Standup*"
+        }
       },
       "calendarTypes": {
         "local": "Local:",
@@ -1904,7 +1927,14 @@
     },
     "loading": "Carregando...",
     "description": "Manage Google accounts, authentication, and custom Google Cloud credentials.",
-    "configTooltip": "Configure Google accounts & credentials"
+    "configTooltip": "Configure Google accounts & credentials",
+    "settings": {
+      "useEventColors": {
+        "label": "Event colors",
+        "tooltip": "Use per-event Google Calendar colors and custom labels (overrides category and source colors for this calendar).",
+        "fallbackColorTooltip": "Fallback calendar color for events without a per-event Google color"
+      }
+    }
   },
   "outlook": {
     "auth": {
@@ -2000,7 +2030,8 @@
         "goToNote": "Ir para a nota",
         "delete": "Excluir",
         "noActions": "Nenhuma ação disponível em eventos remotos",
-        "openLocationUrl": "Abrir local no navegador"
+        "openLocationUrl": "Abrir local no navegador",
+        "joinMeeting": "Join video call"
       },
       "syncingEvents": "Syncing calendar events...",
       "unableToRender": "Unable to render calendar view"
@@ -2093,7 +2124,8 @@
     },
     "statusBar": {
       "upcomingEvents": "Upcoming events",
-      "noUpcomingEvents": "No upcoming events"
+      "noUpcomingEvents": "No upcoming events",
+      "goToNote": "Go to note for \"{{title}}\""
     },
     "onboarding": {
       "noCalendarsTitle": "No calendars available",
@@ -2519,9 +2551,6 @@
       "badgeEdit": "~ Edit",
       "badgeDelete": "× Delete"
     },
-    "commandModal": {
-      "title": "Full Calendar Agent"
-    },
     "error": {
       "unexpected": "An unexpected error occurred while communicating with the model.",
       "entitlementCtaPrefix": "Activate it now on ",
@@ -2553,13 +2582,6 @@
       "pledgeBody": "100% of features work free with any OpenAI-compatible key (cloud or local). Subscribing covers your managed EU LLM usage and directly funds Full Calendar Remastered development.",
       "currentPlan": "Current plan",
       "upgradeTo": "Upgrade to {{plan}}",
-      "configuredPlanStatus": "Configured plan: {{plan}}. Click \"Refresh balance\" or activate a license key below.",
-      "noActiveSessionStatus": "No active session yet. Click \"Start free trial\" below for {{credits}} free credits or paste a license key.",
-      "creditWeights": "Credit weights: 1 uncached input token = 1 credit · 1 cached input token = 0.1 credits · 1 output token = 4 credits.",
-      "activePlanStatus": "Active plan: {{plan}} ({{status}}) · Remaining credits: {{remaining}} / {{total}}",
-      "billingPeriodStatus": "Billing period: {{start}} to {{end}} · Tokens used — uncached input: {{uncached}}, cached input: {{cached}}, output: {{output}} (4x rate).",
-      "freeTrialName": "Free trial",
-      "freeTrialDesc": "Activate your one-time {{credits}}-credit lifetime free trial on this device.",
       "registering": "Registering...",
       "unableToStartTrial": "Unable to start trial.",
       "licenseActivationName": "License key activation",
@@ -2569,9 +2591,6 @@
       "activationFailed": "Activation failed.",
       "enterYourLicenseNotice": "Please enter your license key.",
       "deviceActivatedNotice": "Device activated successfully.",
-      "accountSyncName": "Account synchronization",
-      "accountSyncDescDeactivate": "Refresh server-authoritative credit balance or release this device activation.",
-      "accountSyncDescRefresh": "Refresh server-authoritative credit balance.",
       "refreshBalance": "Refresh balance",
       "unableToRefreshBalance": "Unable to refresh balance.",
       "balanceRefreshedNotice": "Balance refreshed.",
@@ -2584,7 +2603,7 @@
         "title": "Welcome to Full Calendar Agent",
         "gdprHeadline": "Strictly GDPR-compliant with zero data retention (ZDR)",
         "gdprBody": "Requests run transiently over stateless EU inference endpoints with model training disabled. The agent reads only your cached calendar events and optional weather forecast — never your vault notes or ActivityWatch logs. Every calendar edit requires your explicit approval.",
-        "trialBullet": "Free trial ($0): Includes {{credits}} lifetime credits ({{estimate}}) with no signup or credit card.",
+        "trialBullet": "Free plan ($0): Includes {{credits}} credits / month ({{estimate}}) with no signup or credit card.",
         "paidBullet": "Paid plans (optional): Pro ($7/month · 10m credits · 3 devices) or Power ($11/month · 24m credits · 5 devices). Covers your managed LLM usage and directly funds FCR development.",
         "byokBullet": "Bring your own key (BYOK — free forever): Every single feature works free with any OpenAI-compatible endpoint (cloud or local).",
         "licensePlaceholder": "Already have a license key? Paste it here",
@@ -2603,7 +2622,19 @@
       },
       "trialOnOtherDeviceStrip": "Trial active on another device · Pro or BYOK",
       "trialClaimedOtherDeviceStatus": "This vault's free trial is already active on another device (free trials are limited to 1 device). Activate a Pro/Power license below for 3–5 devices, or switch to BYOK.",
-      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK."
+      "trialClaimedOtherDeviceDesc": "A free trial has already been activated for this vault on another device. Free trials are limited to 1 device — paste a Pro/Power license key (3–5 devices) or switch to free BYOK.",
+      "upgradeToPower": "Upgrade to Power",
+      "compaction": {
+        "trialLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Free credits remaining (Free limit: {{limit}} context). ",
+        "trialLimit": "Earlier history was auto-compacted at the Free plan limit ({{limit}} context) to conserve your daily credits. ",
+        "trialUpgradeLink": "Upgrade to Pro (32K) or Power (64K)",
+        "trialUpgradeSuffix": " for deeper multi-turn context.",
+        "proLowBudget": "Earlier history was auto-compacted early because you have less than 15% of your Pro credits remaining (Pro limit: {{limit}} context). ",
+        "proLimit": "Earlier history was auto-compacted at the Pro plan limit ({{limit}} context). ",
+        "proUpgradeLink": "Upgrade to Power (64K)",
+        "proUpgradeSuffix": " for larger threads.",
+        "generic": "Earlier history was auto-compacted ({{limit}} context) to keep responses fast."
+      }
     }
   }
 }

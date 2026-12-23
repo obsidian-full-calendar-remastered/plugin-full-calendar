@@ -96,6 +96,32 @@ function resolveFromTree(
   return undefined;
 }
 
+let keyTable: string[] | null = null;
+
+function collectI18nKeySet(node: TranslationTree, prefix: string, out: Set<string>): void {
+  for (const k of Object.keys(node)) {
+    const p = prefix ? `${prefix}.${k}` : k;
+    const v = node[k];
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      collectI18nKeySet(v as TranslationTree, p, out);
+    } else {
+      out.add(p);
+      if (p.endsWith('_one')) out.add(p.slice(0, -4));
+      else if (p.endsWith('_other')) out.add(p.slice(0, -6));
+    }
+  }
+}
+
+export function resolveI18nKey(key: string | number): string {
+  if (typeof key === 'string') return key;
+  if (!keyTable) {
+    const s = new Set<string>();
+    collectI18nKeySet(en, '', s);
+    keyTable = [...s].sort();
+  }
+  return keyTable[key] ?? String(key);
+}
+
 interface LightweightI18nInstance {
   isInitialized: boolean;
   language: string;
@@ -113,7 +139,7 @@ interface LightweightI18nInstance {
     deep?: boolean,
     overwrite?: boolean
   ): void;
-  t(key: string, options?: InterpolationOptions): string;
+  t(key: string | number, options?: InterpolationOptions): string;
 }
 
 export const i18n: LightweightI18nInstance = {
@@ -156,19 +182,24 @@ export const i18n: LightweightI18nInstance = {
     mergeDeep(resources[lng].translation, bundle, overwrite);
   },
 
-  t(key: string, options?: InterpolationOptions): string {
+  t(key: string | number, options?: InterpolationOptions): string {
+    const resolvedKey = resolveI18nKey(key);
     const activeLang = this.language || 'en';
     if (activeLang !== this.fallbackLng) {
-      const localized = resolveFromTree(resources[activeLang]?.translation, key, options);
+      const localized = resolveFromTree(resources[activeLang]?.translation, resolvedKey, options);
       if (localized !== undefined) {
         return localized;
       }
     }
-    const fallback = resolveFromTree(resources[this.fallbackLng]?.translation, key, options);
+    const fallback = resolveFromTree(
+      resources[this.fallbackLng]?.translation,
+      resolvedKey,
+      options
+    );
     if (fallback !== undefined) {
       return fallback;
     }
-    return key;
+    return resolvedKey;
   }
 };
 
@@ -289,15 +320,19 @@ export async function initializeI18n(app: App, pluginId: string): Promise<void> 
   });
 }
 
-function resolveFallbackEn(key: string, options?: InterpolationOptions): string {
-  return resolveFromTree(en, key, options) ?? key;
+function resolveFallbackEn(key: string | number, options?: InterpolationOptions): string {
+  const resolvedKey = resolveI18nKey(key);
+  return resolveFromTree(en, resolvedKey, options) ?? resolvedKey;
 }
 
 /**
  * Type-safe translation function
  * Usage: t('commands.newEvent')
  */
-export const t = (key: string, options?: Record<string, string | number | null>): string => {
+export const t = (
+  key: string | number,
+  options?: Record<string, string | number | null>
+): string => {
   if (!i18n.isInitialized) {
     return resolveFallbackEn(key, options);
   }

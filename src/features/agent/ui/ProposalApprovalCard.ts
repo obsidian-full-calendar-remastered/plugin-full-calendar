@@ -8,7 +8,7 @@ import { t } from '../../i18n/i18n';
 import { isPermanentProposalFailureMessage } from '../core/ProposalActionExecutor';
 import { computeProposalApprovalHash } from '../domain/crypto/sha256';
 import type { EventProposal, ProposalStatus } from '../types';
-import { setCssProps } from './domUtils';
+import { setCssProps } from '../../../utils/domUtils';
 import {
   extractBatchItemDisplay,
   extractProposalCategory,

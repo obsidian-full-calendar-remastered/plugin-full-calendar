@@ -28,9 +28,7 @@ import {
 import { startTrialWithVerification } from './infrastructure/managed/ui/ExternalVerificationModal';
 import { microcreditsToWtc } from './domain/Usage';
 import { AgentWriteBar } from './ui/AgentWriteBar';
-import { AgentCommandModal } from './ui/AgentCommandModal';
 import { AgentSidebarView, FULL_CALENDAR_AGENT_VIEW } from './ui/AgentSidebarView';
-import { AgentChatComponent } from './ui/AgentChatComponent';
 import { openAgentSidebarLeaf } from './ui/openAgentSidebar';
 import { openAgentSettingsModal, renderAgentSettings } from './ui/renderAgentSettings';
 import { t } from '../i18n/i18n';
@@ -61,11 +59,39 @@ export class AgentManager {
       this.bridge,
       this.specLoader
     );
+    this.engine.setContextBudgetResolver(() => {
+      const mode = PluginState.getSettings().agent?.mode ?? 'managed';
+      if (mode !== 'managed') {
+        return { tier: 'byok', lowBudgetRemaining: false };
+      }
+      const tier = this.getActiveManagedTier() ?? 'trial';
+      const snap = this.getManagedSubsystem().usageService.getUsageSnapshot();
+      const monthlyLow =
+        snap && snap.totalCredits > 0 ? snap.remainingCredits / snap.totalCredits < 0.15 : false;
+      const sameUtcDay = snap
+        ? new Date(snap.syncedAt).toISOString().slice(0, 10) ===
+          new Date().toISOString().slice(0, 10)
+        : false;
+      const effectiveDailyUsed =
+        snap && typeof snap.dailyCreditsUsed === 'number'
+          ? sameUtcDay
+            ? snap.dailyCreditsUsed
+            : 0
+          : undefined;
+      const dailyLow =
+        snap &&
+        typeof snap.dailyCreditsLimit === 'number' &&
+        snap.dailyCreditsLimit > 0 &&
+        typeof effectiveDailyUsed === 'number'
+          ? (snap.dailyCreditsLimit - effectiveDailyUsed) / snap.dailyCreditsLimit < 0.15
+          : false;
+      return { tier, lowBudgetRemaining: monthlyLow || dailyLow };
+    });
   }
 
   public getManagedSubsystem(): ManagedAgentSubsystem {
     if (!this.managedSubsystem) {
-      this.managedSubsystem = createPluginManagedSubsystem(this.plugin.app);
+      this.managedSubsystem = createPluginManagedSubsystem(this.plugin.app, this.logger);
     }
     return this.managedSubsystem;
   }
@@ -327,31 +353,11 @@ export class AgentManager {
     await openAgentSidebarLeaf(this.plugin.app, initialPrompt);
   }
 
-  public openCommandModal(): void {
-    void this.openSidebarView();
-  }
-
   public renderSettings(containerEl: HTMLElement): void {
     renderAgentSettings(containerEl, this.plugin, this.storage, this.logger, this.bridge);
   }
 }
 
-export {
-  AgentStorage,
-  AgentAuditLogger,
-  AgentCalendarBridge,
-  AgentClient,
-  AgentEngine,
-  AgentWriteBar,
-  AgentCommandModal,
-  AgentSidebarView,
-  AgentChatComponent,
-  FULL_CALENDAR_AGENT_VIEW
-};
-export { NormalizedAgentError, isNormalizedAgentError } from './domain/AgentError';
-export type { AgentErrorCode } from './domain/AgentError';
-export { computeWeightedMicrocredits, microcreditsToWtc } from './domain/Usage';
-export type { TokenUsage, ManagedUsageMetadata } from './domain/Usage';
 export type {
   IAgentClient,
   StreamCallbacks,

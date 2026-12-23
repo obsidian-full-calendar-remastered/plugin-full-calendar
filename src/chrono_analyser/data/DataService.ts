@@ -9,12 +9,11 @@
 import EventCache, { UpdateViewCallback } from '../../core/EventCache';
 import { DataManager } from '../data/DataManager';
 import * as Translator from './translator';
-import { TimeRecord, ProcessingError } from './types';
+import { TimeRecord } from './types';
 // FullNoteCalendar class is no longer used directly; providers are stored instead.
 import { FullCalendarSettings } from '../../types/settings';
 
 export class DataService {
-  public processingErrors: ProcessingError[] = [];
   private eventCacheUpdateCallback: UpdateViewCallback;
 
   constructor(
@@ -74,8 +73,6 @@ export class DataService {
     for (const record of records) {
       this.dataManager.addRecord(record);
     }
-
-    this.dataManager.finalize();
   }
 
   public destroy(): void {

@@ -281,3 +281,27 @@ export function renderWeekdayPills(
     }
   };
 }
+
+const CALENDAR_TYPE_LABEL_KEYS: Record<string, string> = {
+  local: 'modals.workspace.calendarTypes.local',
+  dailynote: 'modals.workspace.calendarTypes.dailyNotes',
+  ical: 'modals.workspace.calendarTypes.ics',
+  caldav: 'modals.workspace.calendarTypes.caldav',
+  google: 'modals.workspace.calendarTypes.google',
+  outlook: 'modals.workspace.calendarTypes.outlook'
+};
+
+export function formatCalendarSourceLabel(source: {
+  id: string;
+  name?: string;
+  type: string;
+}): string {
+  if (source.type === 'journals') {
+    return source.name ?? '';
+  }
+  const key = CALENDAR_TYPE_LABEL_KEYS[source.type];
+  if (key) {
+    return `${t(key)} ${source.name ?? ''}`;
+  }
+  return `${source.type}: ${source.name || source.id}`;
+}

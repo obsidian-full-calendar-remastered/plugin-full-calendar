@@ -4,6 +4,10 @@ import { ISidebarModule, SidebarContext } from '../types';
 import { PluginState } from '../../../core/PluginState';
 import { CollapsibleSection } from '../components/CollapsibleSection';
 import { SidebarStateStore } from '../SidebarStateStore';
+import {
+  createTitleFilterPredicate,
+  getActiveWorkspaceTitleFilter
+} from '../../workspaces/titleFilter';
 
 export class MiniMonthModule implements ISidebarModule {
   public readonly id = 'mini-month';
@@ -251,11 +255,19 @@ export class MiniMonthModule implements ISidebarModule {
       const cache = PluginState.getCache();
       if (!cache) return busy;
 
+      const includeByTitle = createTitleFilterPredicate(
+        undefined,
+        getActiveWorkspaceTitleFilter(PluginState.getSettings())
+      );
+
       // Check occurrences (covers single and recurring events)
       try {
         const occurrences = cache.getOccurrenceCache();
         if (occurrences) {
           occurrences.forEach(occ => {
+            if (includeByTitle && !includeByTitle(occ.event)) {
+              return;
+            }
             const jsDate = occ.start.toJSDate();
             if (jsDate.getFullYear() === year && jsDate.getMonth() === month) {
               busy.add(jsDate.getDate());
@@ -271,6 +283,9 @@ export class MiniMonthModule implements ISidebarModule {
         const events = cache.store.getAllEvents();
         events.forEach(item => {
           const ev = item.event;
+          if (includeByTitle && !includeByTitle(ev)) {
+            return;
+          }
           if (ev.type === 'single' && ev.date) {
             const [y, m, d] = ev.date.split('-').map(Number);
             if (y === year && m === month + 1 && d) {

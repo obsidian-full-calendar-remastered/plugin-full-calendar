@@ -33,11 +33,13 @@ Because timezone detection is then treated as unspecified, expansion can go thro
 - First wrong value appears in recurrence expansion output.
 - Wrong calendar day is then preserved into rendered events.
 
-## Plugin-Side Fix
+## Plugin-Side Fix (Current SSOT Location)
 
-File:
+Files:
 
-- `src/features/timezone/Timezone.ts`
+- `src/core/time/FullCalendarTimeBridge.ts` (implementation)
+- `src/core/TimeEngine.ts` (SSOT façade)
+- `src/features/timezone/Timezone.ts` (backward-compatible re-export shim)
 
 Function:
 
@@ -45,15 +47,11 @@ Function:
 
 What changed:
 
-1. We bypass FullCalendar's wrapped `expand(...)` output for timezone-aware RRULEs.
-2. We expand directly from `rruleSet.between(...)` with the same framing leeway (`-1 day` / `+1 day`) used by FullCalendar.
-3. We reconstruct source-zone occurrence datetimes using:
-- UTC date fields from the raw recurrence date (`getUTCFullYear/getUTCMonth/getUTCDate`)
-- stable wall-clock time from `_dtstart` UTC fields (`getUTCHours/getUTCMinutes/getUTCSeconds`)
-4. We convert that source datetime to true UTC milliseconds.
-5. We pass true UTC into `createMarker(...)`.
-
-This avoids the incorrect `toDate(...)` branch behavior and avoids system-local date leakage.
+1. Wraps both `recurringTypes[0].parse` and `recurringTypes[0].expand` using a `WeakMap` keyed by plugin instance (preventing double-wrapping).
+2. Unfolds lines, splits semicolon-joined `DTSTART;...;RRULE:...`, and splits multi-value `EXDATE` lines into single-value lines before FullCalendar's `parseMarker`.
+3. Tags all-day (`VALUE=DATE` / `allDay`) series with `_ofcIsDateOnly: true` and returns pure UTC midnight DateMarkers (eliminating midnight-DST spring-forward shifts such as `America/Havana` `2026-03-08`).
+4. For zoned timed series, clears `tzid` during `between()`, aligns UTC `UNTIL` tokens into source-zone wall-clock time, clears internal `_cache`, and projects each occurrence via Luxon into UTC-field FullCalendar DateMarkers.
+5. Encodes/decodes all colons (`%3A`) globally via `ICalLineScanner` so fixed offsets and multi-colon `TZID`s never fail in `rrule.js`.
 
 ## Why UTC Getters Matter
 

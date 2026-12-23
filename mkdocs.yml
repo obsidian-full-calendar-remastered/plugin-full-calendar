@@ -72,6 +72,7 @@ extra_javascript:
     - assets/javascripts/analytics-events.js
     - assets/javascripts/showcase-modal.js
     - assets/javascripts/version-switcher.js
+    - assets/javascripts/build-metrics-chart.js
 
 extra_css:
       - assets/stylesheets/brand-palette.css
@@ -210,6 +211,7 @@ nav:
                 - Event Cache: architecture/system/eventcache.md
                 - Event Filtering & Sorting: architecture/system/event-filtering-sorting.md
                 - Performance and Staged Loading: architecture/system/performance.md
+                - Build Metrics & Bundle Sizes: architecture/system/build-metrics.md
                 - Event Storage and Identifiers: architecture/system/event-storage.md
                 - FullCalendar Interop: architecture/system/interop.md
                 - API Architecture: architecture/system/api-architecture.md

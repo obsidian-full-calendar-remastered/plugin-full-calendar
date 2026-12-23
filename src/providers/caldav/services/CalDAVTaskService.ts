@@ -12,11 +12,7 @@ import {
   parseTimezoneAwareString,
   resolveEffectiveTimezone
 } from '../../../features/timezone/Timezone';
-import {
-  CalDAVProviderConfig,
-  CalDAVTaskCalendarInfo,
-  CalDAVTaskInboxItem
-} from '../types/typesCalDAV';
+import { CalDAVProviderConfig, CalDAVTaskInboxItem } from '../types/typesCalDAV';
 import { createBasicAuthHeader } from '../auth/auth_caldav';
 import { canonCollection, fetchCalendarInfo } from '../client/helper_caldav';
 import {
@@ -56,13 +52,6 @@ export class CalDAVTaskService {
     private linkedNoteIndex: LinkedNoteIndex,
     private getPassword: () => string | null
   ) {}
-
-  getTaskInboxCalendarInfo(): CalDAVTaskCalendarInfo {
-    return {
-      id: this.source.id,
-      name: this.source.name
-    };
-  }
 
   getTaskBacklogInfo(): TaskBacklogInfo {
     return {
@@ -160,57 +149,89 @@ export class CalDAVTaskService {
     this.hasLoadedUndatedTasks = true;
   }
 
-  async setTaskBacklogItemComplete(taskId: string, isDone: boolean): Promise<boolean> {
+  private resolveTaskUid(taskId: string, throwOnMismatch = false): string | null {
     const parsed = parseCalDAVTaskId(taskId);
-    let taskUid = taskId;
-    if (parsed) {
-      if (parsed.calendarId !== this.source.id) {
-        return false;
+    if (!parsed) return taskId;
+    if (parsed.calendarId !== this.source.id) {
+      if (throwOnMismatch) {
+        throw new Error(`CalDAV task ID ${taskId} does not belong to this provider.`);
       }
-      taskUid = parsed.uid;
+      return null;
     }
+    return parsed.uid;
+  }
 
+  private async putTodoVcalendar(
+    object: { href: string; etag?: string },
+    vcalendar: ReturnType<typeof parseVCalendar>
+  ): Promise<string> {
+    const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
+    const body = serializeICalendar(vcalendar);
+    await doRequest(
+      url,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'text/calendar; charset=utf-8',
+          ...(object.etag ? { 'If-Match': object.etag } : {})
+        },
+        body
+      },
+      this.source.username,
+      this.getPassword() ?? undefined
+    );
+    return body;
+  }
+
+  private async mutateRemoteTodo<T>(
+    taskUid: string,
+    predicate: (todo: ical.Component) => boolean,
+    mutate: (
+      todo: ical.Component,
+      vcalendar: ReturnType<typeof parseVCalendar>,
+      object: { href: string; etag?: string; ics: string }
+    ) => Promise<T> | T
+  ): Promise<T | null> {
     const authHeader = createBasicAuthHeader(this.source.username, this.getPassword() ?? undefined);
     const objects = await fetchCalendarObjectsViaPropfindFallback(this.source.homeUrl, authHeader);
-
     for (const object of objects) {
       const vcalendar = parseVCalendar(object.ics);
       const todo = findTodoByUid(vcalendar, taskUid);
-      if (!todo || !isUnscheduledTodo(todo)) {
+      if (!todo || !predicate(todo)) {
         continue;
       }
-
-      todo.updatePropertyWithValue('status', isDone ? 'COMPLETED' : 'NEEDS-ACTION');
-      todo.updatePropertyWithValue('percent-complete', isDone ? 100 : 0);
-      if (isDone) {
-        todo.updatePropertyWithValue('completed', icalUtcNow());
-      } else {
-        todo.removeAllProperties('completed');
-      }
-      todo.updatePropertyWithValue('last-modified', icalUtcNow());
-
-      const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
-      await doRequest(
-        url,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'text/calendar; charset=utf-8',
-            ...(object.etag ? { 'If-Match': object.etag } : {})
-          },
-          body: serializeICalendar(vcalendar)
-        },
-        this.source.username,
-        this.getPassword() ?? undefined
-      );
-
-      this.undatedTaskCache = this.undatedTaskCache.filter(task => task.uid !== taskUid);
-      this.hasLoadedUndatedTasks = true;
-      PluginState.getProviderRegistry().refreshBacklogViews();
-      return true;
+      return await mutate(todo, vcalendar, object);
     }
+    return null;
+  }
 
-    return false;
+  async setTaskBacklogItemComplete(taskId: string, isDone: boolean): Promise<boolean> {
+    const taskUid = this.resolveTaskUid(taskId, false);
+    if (!taskUid) return false;
+
+    const result = await this.mutateRemoteTodo(
+      taskUid,
+      isUnscheduledTodo,
+      async (todo, vcalendar, object) => {
+        todo.updatePropertyWithValue('status', isDone ? 'COMPLETED' : 'NEEDS-ACTION');
+        todo.updatePropertyWithValue('percent-complete', isDone ? 100 : 0);
+        if (isDone) {
+          todo.updatePropertyWithValue('completed', icalUtcNow());
+        } else {
+          todo.removeAllProperties('completed');
+        }
+        todo.updatePropertyWithValue('last-modified', icalUtcNow());
+
+        await this.putTodoVcalendar(object, vcalendar);
+
+        this.undatedTaskCache = this.undatedTaskCache.filter(task => task.uid !== taskUid);
+        this.hasLoadedUndatedTasks = true;
+        PluginState.getProviderRegistry().refreshBacklogViews();
+        return true;
+      }
+    );
+
+    return result ?? false;
   }
 
   async openTaskBacklogItem(taskId: string): Promise<void> {
@@ -442,21 +463,7 @@ export class CalDAVTaskService {
       }
 
       todo.updatePropertyWithValue('last-modified', icalUtcNow());
-
-      const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
-      await doRequest(
-        url,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'text/calendar; charset=utf-8',
-            ...(object.etag ? { 'If-Match': object.etag } : {})
-          },
-          body: serializeICalendar(vcalendar)
-        },
-        this.source.username,
-        this.getPassword() ?? undefined
-      );
+      await this.putTodoVcalendar(object, vcalendar);
 
       this.undatedTaskCache = this.undatedTaskCache.filter(task => task.uid !== taskUid);
       this.hasLoadedUndatedTasks = true;
@@ -506,58 +513,35 @@ export class CalDAVTaskService {
   }
 
   async unscheduleTask(taskId: string): Promise<void> {
-    const parsed = parseCalDAVTaskId(taskId);
-    let taskUid = taskId;
-    if (parsed) {
-      if (parsed.calendarId !== this.source.id) {
-        throw new Error(`CalDAV task ID ${taskId} does not belong to this provider.`);
+    const taskUid = this.resolveTaskUid(taskId, true);
+    if (!taskUid) return;
+    const found = await this.mutateRemoteTodo(
+      taskUid,
+      () => true,
+      async (todo, vcalendar, object) => {
+        todo.removeAllProperties('dtstart');
+        todo.removeAllProperties('due');
+        todo.updatePropertyWithValue('last-modified', icalUtcNow());
+
+        const updatedIcs = await this.putTodoVcalendar(object, vcalendar);
+
+        const unscheduledTasks = parseUnscheduledTasksFromObject(
+          { ...object, ics: updatedIcs },
+          this.source.id,
+          this.source.name
+        );
+        this.undatedTaskCache = [
+          ...this.undatedTaskCache.filter(task => task.uid !== taskUid),
+          ...unscheduledTasks
+        ];
+        this.hasLoadedUndatedTasks = true;
+        await clearLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, taskUid);
+        return true;
       }
-      taskUid = parsed.uid;
+    );
+
+    if (!found) {
+      throw new Error(`CalDAV task ${taskUid} was not found.`);
     }
-    const authHeader = createBasicAuthHeader(this.source.username, this.getPassword() ?? undefined);
-    const objects = await fetchCalendarObjectsViaPropfindFallback(this.source.homeUrl, authHeader);
-
-    for (const object of objects) {
-      const vcalendar = parseVCalendar(object.ics);
-      const todo = findTodoByUid(vcalendar, taskUid);
-      if (!todo) {
-        continue;
-      }
-
-      todo.removeAllProperties('dtstart');
-      todo.removeAllProperties('due');
-      todo.updatePropertyWithValue('last-modified', icalUtcNow());
-
-      const url = resolveCollectionObjectUrl(this.source.homeUrl, object.href);
-      const updatedIcs = serializeICalendar(vcalendar);
-      await doRequest(
-        url,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'text/calendar; charset=utf-8',
-            ...(object.etag ? { 'If-Match': object.etag } : {})
-          },
-          body: updatedIcs
-        },
-        this.source.username,
-        this.getPassword() ?? undefined
-      );
-
-      const unscheduledTasks = parseUnscheduledTasksFromObject(
-        { ...object, ics: updatedIcs },
-        this.source.id,
-        this.source.name
-      );
-      this.undatedTaskCache = [
-        ...this.undatedTaskCache.filter(task => task.uid !== taskUid),
-        ...unscheduledTasks
-      ];
-      this.hasLoadedUndatedTasks = true;
-      await clearLinkedTaskNoteDates(this.plugin.app, this.linkedNoteIndex, taskUid);
-      return;
-    }
-
-    throw new Error(`CalDAV task ${taskUid} was not found.`);
   }
 }

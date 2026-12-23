@@ -1,4 +1,4 @@
-import { App, requestUrl } from 'obsidian';
+import { requestUrl } from 'obsidian';
 import { InsightsConfig } from '../ui/ui';
 
 export const DEMO_CACHE_KEY = 'ChronoAnalyzerDemoData_v1';
@@ -53,15 +53,4 @@ export async function fetchDemoPayloadText(demoDataUrl = DEMO_DATA_URL): Promise
   const rawPayload = response.text;
   parseDemoPayload(rawPayload);
   return rawPayload;
-}
-
-export async function refreshCachedChronoDemoAsset(app: App): Promise<boolean> {
-  const cachedPayload = (app.loadLocalStorage as (key: string) => unknown)(DEMO_CACHE_KEY);
-  if (typeof cachedPayload !== 'string' || !cachedPayload.trim()) {
-    return false;
-  }
-
-  const rawPayload = await fetchDemoPayloadText();
-  app.saveLocalStorage(DEMO_CACHE_KEY, rawPayload);
-  return true;
 }

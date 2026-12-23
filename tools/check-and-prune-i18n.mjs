@@ -11,7 +11,7 @@ function flattenObject(ob) {
   for (var i in ob) {
     if (!ob.hasOwnProperty(i)) continue;
 
-    if ((typeof ob[i]) == 'object' && ob[i] !== null) {
+    if (typeof ob[i] == 'object' && ob[i] !== null) {
       var flatObject = flattenObject(ob[i]);
       for (var x in flatObject) {
         if (!flatObject.hasOwnProperty(x)) continue;
@@ -35,7 +35,11 @@ function getFiles(dir, files_) {
     const name = dir + '/' + files[i];
     if (fs.statSync(name).isDirectory()) {
       getFiles(name, files_);
-    } else if ((name.endsWith('.ts') || name.endsWith('.tsx')) && !name.endsWith('.test.ts') && !name.endsWith('i18n.ts')) {
+    } else if (
+      (name.endsWith('.ts') || name.endsWith('.tsx')) &&
+      !name.endsWith('.test.ts') &&
+      !name.endsWith('i18n.ts')
+    ) {
       files_.push(name);
     }
   }
@@ -52,7 +56,7 @@ const missingKeys = [];
 
 allFiles.forEach(file => {
   const content = fs.readFileSync(file, 'utf8');
-  
+
   // 1. Scan for static t('key') calls
   let m;
   while ((m = regex.exec(content)) !== null) {
@@ -66,9 +70,27 @@ allFiles.forEach(file => {
   // 2. Detect statically-declared dynamic key mappings in objects
   while ((m = dynamicKeyPropertyRegex.exec(content)) !== null) {
     const key = m[2];
+    if (key.includes('${')) continue;
     foundKeys.add(key);
     if (!keySet.has(key)) {
       missingKeys.push({ file, key });
+    }
+  }
+
+  // 2b. Detect compact milestone definition slugs in milestones/definitions.ts
+  if (file.replace(/\\/g, '/').endsWith('src/features/milestones/definitions.ts')) {
+    const defSlugRegex = /\bdef\(\s*['"][^'"]+['"]\s*,\s*(['"])([^'"]+)\1/g;
+    while ((m = defSlugRegex.exec(content)) !== null) {
+      for (const suffix of ['title', 'description', 'target']) {
+        const key = `settings.appearance.milestones.definitions.${m[2]}.${suffix}`;
+        foundKeys.add(key);
+        if (!keySet.has(key)) missingKeys.push({ file, key });
+      }
+    }
+    if (content.includes('perfectionist.week')) {
+      for (const suffix of ['title', 'description', 'target']) {
+        foundKeys.add(`settings.appearance.milestones.definitions.perfectionist.${suffix}`);
+      }
     }
   }
 
@@ -84,13 +106,15 @@ allFiles.forEach(file => {
   });
 });
 
-const unusedKeys = flatKeys.filter(k => !foundKeys.has(k) && !k.includes('{{') && !k.match(/weekdays\.|ordinal\./));
+const unusedKeys = flatKeys.filter(
+  k => !foundKeys.has(k) && !k.includes('{{') && !k.match(/weekdays\.|ordinal\./)
+);
 
 function pruneObject(ob, keysToRemoveSet, currentPath = '') {
   for (var i in ob) {
     if (!ob.hasOwnProperty(i)) continue;
     const keyPath = currentPath ? `${currentPath}.${i}` : i;
-    if ((typeof ob[i]) == 'object' && ob[i] !== null) {
+    if (typeof ob[i] == 'object' && ob[i] !== null) {
       pruneObject(ob[i], keysToRemoveSet, keyPath);
       if (Object.keys(ob[i]).length === 0) {
         delete ob[i];
@@ -246,7 +270,7 @@ function syncNlpObjects(template, target, targetLocale) {
         break;
       }
     }
-    
+
     if (nextTemplateRuleName) {
       const insertIdx = finalRules.findIndex(r => r.name === nextTemplateRuleName);
       if (insertIdx !== -1) {
@@ -266,7 +290,8 @@ function syncNlpObjects(template, target, targetLocale) {
 }
 
 console.log(`\n🔄 Syncing and checking NLP payloads...`);
-const allLocales = fs.readdirSync(localesDir)
+const allLocales = fs
+  .readdirSync(localesDir)
   .filter(f => f.endsWith('.json'))
   .map(f => path.basename(f, '.json')); // e.g. ["de", "en", "es", "fr", "it", "zh"]
 
@@ -303,7 +328,9 @@ if (hasErrors) {
     console.error('\n🚨 Run failed due to missing i18n keys.');
     process.exit(1);
   } else {
-    console.warn('\n⚠️ Run "failed" because i18n files were modified (pruned/synced). Please review and commit the changes.');
+    console.warn(
+      '\n⚠️ Run "failed" because i18n files were modified (pruned/synced). Please review and commit the changes.'
+    );
     process.exit(1);
   }
 }

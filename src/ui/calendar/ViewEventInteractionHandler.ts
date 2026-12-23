@@ -14,7 +14,12 @@ import { ViewContext } from './ViewContext';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
 import { openLinkedFileInExistingLeafOrNew } from '../../utils/leafUtils';
-import { getEventInstanceDate, resolveEffectiveTimezone } from '../../features/timezone/Timezone';
+import {
+  addCivilDays,
+  getEventDayDelta,
+  getEventInstanceDate,
+  resolveEffectiveTimezone
+} from '../../core/time';
 import { shiftEndDatePreservingSpan } from '../../utils/eventTimeUtils';
 import { findRecurringMasterSessionIdInEntries } from '../../features/recur_events/recurringMasterLookup';
 import { isDayGridView } from './views/ViewRegistry';
@@ -24,22 +29,19 @@ const shiftIsoDate = (date: string | undefined, days: number): string | undefine
     return date;
   }
 
-  return DateTime.fromISO(date).plus({ days }).toISODate() || date;
+  return addCivilDays(date, days) || date;
 };
 
 const getEventDate = (eventApi: EventApi, timezone?: string | null): string | null =>
-  getEventInstanceDate(eventApi.start, eventApi.allDay, timezone, eventApi.startStr) ?? null;
+  getEventInstanceDate(
+    eventApi.start,
+    eventApi.allDay,
+    eventApi.allDay ? undefined : timezone,
+    eventApi.startStr
+  ) ?? null;
 
-const getDayDelta = (oldEvent: EventApi, newEvent: EventApi, timezone?: string | null): number => {
-  if (!oldEvent.start || !newEvent.start) {
-    return 0;
-  }
-
-  const zone = resolveEffectiveTimezone(timezone);
-  const oldStart = DateTime.fromJSDate(oldEvent.start).setZone(zone).startOf('day');
-  const newStart = DateTime.fromJSDate(newEvent.start).setZone(zone).startOf('day');
-  return Math.round(newStart.diff(oldStart, 'days').days);
-};
+const getDayDelta = (oldEvent: EventApi, newEvent: EventApi, timezone?: string | null): number =>
+  getEventDayDelta(oldEvent, newEvent, timezone);
 
 function buildRecurringSequenceReschedule(
   masterEvent: OFCEvent,
@@ -225,7 +227,7 @@ export class ViewEventInteractionHandler {
       ? (this.ctx.viewEnhancer.getCalendarConfig() as FullCalendarSettings)
       : PluginState.getSettings();
 
-    const displayZone = config.displayTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const displayZone = resolveEffectiveTimezone(config.displayTimezone);
     const effectiveEnd = allDay
       ? DateTime.fromJSDate(end).setZone(displayZone).minus({ days: 1 }).toJSDate()
       : end;

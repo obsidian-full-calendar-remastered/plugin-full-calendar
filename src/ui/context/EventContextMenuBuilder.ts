@@ -13,8 +13,10 @@ import {
 import { t } from '../../features/i18n/i18n';
 import { LinkedNoteIndex } from '../../providers/utils/LinkedNoteIndex';
 import { OFCEvent, isRecurringEvent } from '../../types';
-import { getEventInstanceDate } from '../../features/timezone/Timezone';
+import { getEventInstanceDate } from '../../core/time';
 import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
+import { extractMeetingUrl } from '../../utils/meetingUrl';
+import { openExternalUrl } from '../../utils/openExternalUrl';
 
 type ActionGroup = EventContextAction[];
 
@@ -83,24 +85,33 @@ export async function openEventContextMenu(
 
   const { event, calendarId, location } = eventDetails;
 
-  // Location URL action: available for all events regardless of provider or editability.
+  // Location URL & video conference actions: available for all events regardless of provider or editability.
   const hasPriorItems = { value: false };
   const locationUrl = normalizeEventLocation(event.location);
+  const urlActions: ActionGroup = [];
   if (locationUrl && isHttpLocationUrl(locationUrl)) {
-    addActionGroup(
-      menu,
-      [
-        {
-          id: 'location:open-url',
-          title: t('ui.view.contextMenu.openLocationUrl'),
-          icon: 'external-link',
-          run: async () => {
-            window.open(locationUrl, '_blank');
-          }
-        }
-      ],
-      hasPriorItems
-    );
+    urlActions.push({
+      id: 'location:open-url',
+      title: t('ui.view.contextMenu.openLocationUrl'),
+      icon: 'external-link',
+      run: async () => {
+        window.open(locationUrl, '_blank');
+      }
+    });
+  }
+  const meetingUrl = extractMeetingUrl(event);
+  if (meetingUrl) {
+    urlActions.push({
+      id: 'conference:join',
+      title: t('ui.view.contextMenu.joinMeeting'),
+      icon: 'video',
+      run: async () => {
+        openExternalUrl(meetingUrl);
+      }
+    });
+  }
+  if (urlActions.length > 0) {
+    addActionGroup(menu, urlActions, hasPriorItems);
   }
 
   const provider = PluginState.getProviderRegistry().getInstance(calendarId);
@@ -238,7 +249,7 @@ function getContextInstanceDate(context: ProviderEventContext): string | undefin
   return getEventInstanceDate(
     context.start,
     context.event.allDay,
-    context.event.timezone,
+    context.event.allDay ? undefined : context.event.timezone,
     context.startStr
   );
 }

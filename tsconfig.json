@@ -20,7 +20,10 @@
 			"ES2022"
 		],
 		"jsx": "react-jsx",
-		"rootDir": "."
+		"rootDir": ".",
+		"paths": {
+			"zod": ["./src/stubs/zod-lite.ts"]
+		}
 	},
 	"include": [
 		"**/*.d.ts",

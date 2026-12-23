@@ -5,7 +5,7 @@
 
 ## Managing Workspaces
 
-Access these settings in **Full Calendar Settings → Workspaces**.
+Access these settings in **Settings → Organization → Workspaces**.
 
 *   **Active Workspace**: Choose which workspace is currently active. Selecting `None` reverts to your global default settings.
 *   **Workspace List**: Add, rename, or delete workspace profiles.
@@ -25,6 +25,14 @@ Each workspace can store its own set of display and filtering rules:
 *   **Category Filtering**: 
     *   **Show Only**: Display only events matching the selected categories.
     *   **Hide**: Display all events *except* those matching the selected categories.
+*   <span id="title-filtering"></span>**Title Filtering**: Hide or show-only events matching title patterns (one per line) within this workspace, independent of Advanced Categorization (when active, matching events are also excluded from the Calendar Sidebar and Status Bar):
+
+    | Pattern Syntax | Matching Behavior | Example |
+    | :--- | :--- | :--- |
+    | Plain text | Exact case-insensitive title match | `Office` |
+    | Wildcard (`*`) | Case-insensitive glob match | `*Working Location*`, `OOO*` |
+    | Regex (`/body/flags`) | Regular expression (`g`/`y`/`d` flags stripped) | `/^Standup\b/i` |
+
 *   **Business Hours Override**: Define custom business hours specific to this planning context.
 *   **View Constraints**: Override global `slotMinTime`, `slotMaxTime`, and header formats.
 

@@ -49,6 +49,11 @@ export class TemplateEngine {
       ? 'All Day'
       : `${event.startTime ? formatTime(event.startTime) : ''} - ${event.endTime ? formatTime(event.endTime) : ''}`;
 
+    const attendeeNames = (event.attendees || [])
+      .map(a => a.name?.trim() || a.email?.trim() || '')
+      .filter(Boolean);
+    const attendeeEmails = (event.attendees || []).map(a => a.email?.trim() || '').filter(Boolean);
+
     const replacements: Record<string, string> = {
       title: event.title || '',
       description: event.description || '',
@@ -56,14 +61,16 @@ export class TemplateEngine {
       timeString: timeString,
       location: event.location || '',
       calendarName: calendarName,
-      url: event.url || ''
+      url: event.url || '',
+      attendees: attendeeNames.join(', '),
+      attendeesList: attendeeNames.map(n => `- ${n}`).join('\n'),
+      attendeesEmails: attendeeEmails.join(', ')
     };
 
-    let rendered = template;
-    for (const [key, value] of Object.entries(replacements)) {
-      const pattern = new RegExp(`\\{\\{\\s*${key}\\s*\\}\\}`, 'gi');
-      rendered = rendered.replace(pattern, value);
-    }
-    return rendered;
+    const lookup = new Map(Object.entries(replacements).map(([k, v]) => [k.toLowerCase(), v]));
+    return template.replace(/\{\{\s*([a-zA-Z]+)\s*\}\}/g, (match, key: string) => {
+      const replacement = lookup.get(key.toLowerCase());
+      return replacement !== undefined ? replacement : match;
+    });
   }
 }

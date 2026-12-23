@@ -2,13 +2,6 @@
  * @file LoadDebugProfiler.ts
  * @brief High-performance load debug profiler for Obsidian Full Calendar.
  *
- * @details
- * Captures detailed timing breakdown during plugin initialization, stage loading,
- * individual calendar provider sync operations, cache delta indexing, and event loop yields.
- *
- * Designed with a strict zero-overhead policy: when disabled (the default),
- * all method calls evaluate `if (!this.enabled) return;` immediately on entry.
- *
  * @license See LICENSE.md
  */
 
@@ -103,256 +96,67 @@ interface ContextFrame {
   parentPath: string;
 }
 
-class LoadDebugProfilerImpl {
-  private enabled = true;
-  private liveConsoleLog = false;
+const LAG_INTERVAL_MS = 10;
+const FREEZE_THRESHOLD_MS = 30;
+const round2 = (n: number): number => Number(n.toFixed(2));
+const diffMs = (from: number | null, to: number | null): number | null =>
+  from !== null && to !== null ? round2(to - from) : null;
 
-  private onloadStartTime: number | null = null;
-  private onloadEndTime: number | null = null;
-  private layoutReadyTime: number | null = null;
-  private populateStartTime: number | null = null;
-  private populateEndTime: number | null = null;
+function createLoadDebugProfiler() {
+  let enabled = true;
+  let onloadStartTime: number | null = null;
+  let onloadEndTime: number | null = null;
+  let layoutReadyTime: number | null = null;
+  let populateStartTime: number | null = null;
+  let populateEndTime: number | null = null;
 
-  private coldBootReport: LoadReport | null = null;
-  private coldBootFormattedReport: string | null = null;
-  private isColdBoot = true;
+  let coldBootReport: LoadReport | null = null;
+  let coldBootFormattedReport: string | null = null;
+  let isColdBoot = true;
+  let totalYieldDurationMs = 0;
 
-  private totalYieldDurationMs = 0;
-
-  private currentStages = new Map<
+  const currentStages = new Map<
     string,
     {
       startTime: number;
-      providers: Map<
-        string,
-        {
-          calendarName: string;
-          startTime: number;
-        }
-      >;
+      providers: Map<string, { calendarName: string; startTime: number }>;
       completedProviders: ProviderTimingRecord[];
     }
   >();
-
-  private currentPhases = new Map<string, number>();
-  private contextStack: ContextFrame[] = [];
-  private traceLogs: DebugLogEntry[] = [];
-
-  private completedStages: StageTimingRecord[] = [];
-  private completedPhases: PhaseTimingRecord[] = [];
-  private completedSubPhases: SubPhaseRecord[] = [];
-  private detectedFreezes: FreezeRecord[] = [];
-
-  private dailyNotesStats: DailyNotesStats = {
+  const currentPhases = new Map<string, number>();
+  let contextStack: ContextFrame[] = [];
+  let traceLogs: DebugLogEntry[] = [];
+  let completedStages: StageTimingRecord[] = [];
+  let completedPhases: PhaseTimingRecord[] = [];
+  let completedSubPhases: SubPhaseRecord[] = [];
+  let detectedFreezes: FreezeRecord[] = [];
+  let dailyNotesStats: DailyNotesStats = {
     totalScanned: 0,
     preFiltered: 0,
     cacheHits: 0,
     readFromDisk: 0
   };
 
-  private lastReport: LoadReport | null = null;
-  private lastFormattedReport: string | null = null;
+  let lastReport: LoadReport | null = null;
+  let lastFormattedReport: string | null = null;
+  let lagTimer: number | ReturnType<typeof window.setInterval> | null = null;
+  let lastLagCheckTime = 0;
 
-  // Real-time Main Thread Lag Monitor
-  private lagTimer: number | ReturnType<typeof window.setInterval> | null = null;
-  private lastLagCheckTime = 0;
-  private readonly LAG_INTERVAL_MS = 10;
-  private readonly FREEZE_THRESHOLD_MS = 30;
+  const getContextPath = (): string => contextStack.map(c => c.name).join(' > ');
+  const getContextStack = (): string[] => contextStack.map(c => c.name);
+  const getRelativeMs = (): number =>
+    round2(performance.now() - (populateStartTime ?? onloadStartTime ?? performance.now()));
 
-  public setEnabled(enabled: boolean): void {
-    const previous = this.enabled;
-    this.enabled = enabled;
-    if (enabled && !previous) {
-      this.startLagMonitor();
-    } else if (!enabled && previous) {
-      this.stopLagMonitor();
-    }
-  }
-
-  public setLiveConsoleLog(enabled: boolean): void {
-    this.liveConsoleLog = enabled;
-  }
-
-  public get isEnabled(): boolean {
-    return this.enabled;
-  }
-
-  private startLagMonitor(): void {
-    if (typeof window === 'undefined') return;
-    this.stopLagMonitor();
-    this.lastLagCheckTime = performance.now();
-    this.lagTimer = window.setInterval(() => {
-      if (!this.enabled) return;
-      const now = performance.now();
-      const elapsed = now - this.lastLagCheckTime;
-      const delay = elapsed - this.LAG_INTERVAL_MS;
-
-      if (delay >= this.FREEZE_THRESHOLD_MS) {
-        const contextPath = this.getContextPath() || 'Main Thread Event Loop';
-        this.recordFreeze(
-          `Lag Spike (${contextPath})`,
-          elapsed,
-          `Event-loop tick delayed by ${delay.toFixed(1)}ms`
-        );
-      }
-      this.lastLagCheckTime = now;
-    }, this.LAG_INTERVAL_MS);
-  }
-
-  private stopLagMonitor(): void {
-    if (this.lagTimer !== null) {
-      window.clearInterval(this.lagTimer);
-      this.lagTimer = null;
-    }
-  }
-
-  public clearState(): void {
-    this.onloadStartTime = null;
-    this.onloadEndTime = null;
-    this.layoutReadyTime = null;
-    this.populateStartTime = null;
-    this.populateEndTime = null;
-    this.totalYieldDurationMs = 0;
-    this.currentStages.clear();
-    this.currentPhases.clear();
-    this.contextStack = [];
-    this.traceLogs = [];
-    this.completedStages = [];
-    this.completedPhases = [];
-    this.completedSubPhases = [];
-    this.detectedFreezes = [];
-    this.dailyNotesStats = {
-      totalScanned: 0,
-      preFiltered: 0,
-      cacheHits: 0,
-      readFromDisk: 0
-    };
-    this.lastReport = null;
-    this.lastFormattedReport = null;
-    this.coldBootReport = null;
-    this.coldBootFormattedReport = null;
-    this.isColdBoot = true;
-  }
-
-  public resetPopulateState(): void {
-    this.populateStartTime = null;
-    this.populateEndTime = null;
-    this.totalYieldDurationMs = 0;
-    this.currentStages.clear();
-    this.currentPhases.clear();
-    this.contextStack = [];
-    if (!this.isColdBoot) {
-      this.traceLogs = [];
-    } else if (this.traceLogs.length > 2000) {
-      this.traceLogs.splice(0, this.traceLogs.length - 2000);
-    }
-    this.completedStages = [];
-    this.completedPhases = [];
-    this.completedSubPhases = [];
-    this.detectedFreezes = [];
-    this.dailyNotesStats = {
-      totalScanned: 0,
-      preFiltered: 0,
-      cacheHits: 0,
-      readFromDisk: 0
-    };
-  }
-
-  private getRelativeMs(): number {
-    const base = this.populateStartTime ?? this.onloadStartTime ?? performance.now();
-    return Number((performance.now() - base).toFixed(2));
-  }
-
-  public pushContext(name: string, details?: string): void {
-    if (!this.enabled) return;
-    const isProviderFrame = name.startsWith('Provider: ');
-    let parentFrames: ContextFrame[];
-    if (isProviderFrame) {
-      parentFrames = this.contextStack.filter(c => !c.name.startsWith('Provider: '));
-    } else {
-      let lastProviderIdx = -1;
-      for (let i = this.contextStack.length - 1; i >= 0; i--) {
-        if (this.contextStack[i].name.startsWith('Provider: ')) {
-          lastProviderIdx = i;
-          break;
-        }
-      }
-      parentFrames = this.contextStack.filter(
-        (c, idx) => !c.name.startsWith('Provider: ') || idx === lastProviderIdx
-      );
-    }
-    const parentPath = parentFrames.map(c => c.name).join(' > ');
-    this.contextStack.push({ name, details, startTime: performance.now(), parentPath });
-    const fullPath = parentPath ? `${parentPath} > ${name}` : name;
-    this.addLogEntry('subphase_start', fullPath, undefined, details);
-  }
-
-  public popContext(expectedName?: string): void {
-    if (!this.enabled || this.contextStack.length === 0) return;
-    let frame: ContextFrame | undefined;
-    if (expectedName !== undefined) {
-      let idx = -1;
-      for (let i = this.contextStack.length - 1; i >= 0; i--) {
-        if (this.contextStack[i].name === expectedName) {
-          idx = i;
-          break;
-        }
-      }
-      if (idx === -1) return;
-      frame = this.contextStack.splice(idx, 1)[0];
-    } else {
-      frame = this.contextStack.pop();
-    }
-    if (!frame) return;
-    const durationMs = Number((performance.now() - frame.startTime).toFixed(2));
-    const contextPath = frame.parentPath ? `${frame.parentPath} > ${frame.name}` : frame.name;
-    this.completedSubPhases.push({
-      subPhaseName: frame.name,
-      durationMs,
-      contextPath,
-      details: frame.details
-    });
-    this.addLogEntry('subphase_end', contextPath, durationMs, frame.details);
-  }
-
-  public getContextPath(): string {
-    return this.contextStack.map(c => c.name).join(' > ');
-  }
-
-  public getContextStack(): string[] {
-    return this.contextStack.map(c => c.name);
-  }
-
-  public withContext<T>(name: string, fn: () => T, details?: string): T {
-    if (!this.enabled) {
-      return fn();
-    }
-    this.pushContext(name, details);
-    try {
-      const result = fn();
-      if (result && typeof (result as unknown as Promise<unknown>).then === 'function') {
-        return (result as unknown as Promise<unknown>).finally(() => {
-          this.popContext(name);
-        }) as T;
-      }
-      this.popContext(name);
-      return result;
-    } catch (e) {
-      this.popContext(name);
-      throw e;
-    }
-  }
-
-  private addLogEntry(
+  const addLog = (
     type: DebugLogEntry['type'],
     contextPath: string,
     durationMs?: number,
     details?: string
-  ): void {
-    const relMs = this.getRelativeMs();
-    if (this.enabled) {
-      this.traceLogs.push({
-        timestampMs: relMs,
+  ): void => {
+    const timestampMs = getRelativeMs();
+    if (enabled) {
+      traceLogs.push({
+        timestampMs,
         wallTimestamp: Date.now(),
         type,
         contextPath,
@@ -360,256 +164,130 @@ class LoadDebugProfilerImpl {
         details
       });
     }
-  }
+  };
 
-  public recordFreeze(context: string, durationMs: number, details?: string): void {
-    const activePath = this.getContextPath();
+  const stopLagMonitor = (): void => {
+    if (lagTimer !== null) {
+      window.clearInterval(lagTimer);
+      lagTimer = null;
+    }
+  };
+
+  const recordFreeze = (context: string, durationMs: number, details?: string): void => {
+    if (!enabled) return;
+    const activePath = getContextPath();
     const fullContext = activePath ? `${context} [at ${activePath}]` : context;
-    const record: FreezeRecord = {
+    detectedFreezes.push({
       context: fullContext,
-      durationMs: Number(durationMs.toFixed(2)),
+      durationMs: round2(durationMs),
       timestamp: Date.now(),
-      relativeMs: this.getRelativeMs(),
-      contextStack: this.getContextStack(),
+      relativeMs: getRelativeMs(),
+      contextStack: getContextStack(),
       details
-    };
-
-    // if (durationMs >= 30) {
-    //   console.warn(
-    //     `[Full Calendar UI Freeze Warning] 🚨 "${fullContext}" blocked main thread for ${durationMs.toFixed(1)}ms.`,
-    //     details || ''
-    //   );
-    // }
-
-    if (!this.enabled) return;
-    this.detectedFreezes.push(record);
-    this.addLogEntry('freeze', fullContext, durationMs, details);
-  }
-
-  public recordDailyNotesStats(stats: Partial<DailyNotesStats>): void {
-    if (!this.enabled) return;
-    if (stats.totalScanned !== undefined) this.dailyNotesStats.totalScanned += stats.totalScanned;
-    if (stats.preFiltered !== undefined) this.dailyNotesStats.preFiltered += stats.preFiltered;
-    if (stats.cacheHits !== undefined) this.dailyNotesStats.cacheHits += stats.cacheHits;
-    if (stats.readFromDisk !== undefined) this.dailyNotesStats.readFromDisk += stats.readFromDisk;
-  }
-
-  public recordYield(durationMs: number): void {
-    if (!this.enabled) return;
-    this.totalYieldDurationMs += durationMs;
-  }
-
-  public markPluginOnloadStart(): void {
-    if (!this.enabled) return;
-    this.clearState();
-    this.onloadStartTime = performance.now();
-    this.startLagMonitor();
-    this.addLogEntry('info', 'Plugin onload() started');
-  }
-
-  public markPluginOnloadEnd(): void {
-    if (!this.enabled || this.onloadStartTime === null) return;
-    this.onloadEndTime = performance.now();
-    this.stopLagMonitor();
-    this.addLogEntry(
-      'info',
-      'Plugin onload() finished',
-      Number((this.onloadEndTime - this.onloadStartTime).toFixed(2))
-    );
-  }
-
-  public markLayoutReady(): void {
-    if (!this.enabled) return;
-    this.layoutReadyTime = performance.now();
-    this.addLogEntry('info', 'Obsidian Layout Ready');
-  }
-
-  public startPopulate(): void {
-    if (!this.enabled) return;
-    this.resetPopulateState();
-    this.populateStartTime = performance.now();
-    this.startLagMonitor();
-    this.addLogEntry('info', 'Event Cache Populate Started');
-  }
-
-  public startStage(stageName: string): void {
-    if (!this.enabled) return;
-    this.currentStages.set(stageName, {
-      startTime: performance.now(),
-      providers: new Map(),
-      completedProviders: []
     });
-    this.pushContext(stageName);
-    this.addLogEntry('stage_start', stageName);
-  }
+    addLog('freeze', fullContext, durationMs, details);
+  };
 
-  public startProvider(stageName: string, calendarId: string, calendarName: string): void {
-    if (!this.enabled) return;
-    const stage = this.currentStages.get(stageName);
-    if (!stage) return;
-    stage.providers.set(calendarId, {
-      calendarName,
-      startTime: performance.now()
-    });
-    this.pushContext(`Provider: ${calendarName} [${calendarId}]`);
-    this.addLogEntry('provider_start', `${stageName} > ${calendarName}`);
-  }
+  const startLagMonitor = (): void => {
+    if (typeof window === 'undefined') return;
+    stopLagMonitor();
+    lastLagCheckTime = performance.now();
+    lagTimer = window.setInterval(() => {
+      if (!enabled) return;
+      const now = performance.now();
+      const elapsed = now - lastLagCheckTime;
+      const delay = elapsed - LAG_INTERVAL_MS;
+      if (delay >= FREEZE_THRESHOLD_MS) {
+        recordFreeze(
+          `Lag Spike (${getContextPath() || 'Main Thread Event Loop'})`,
+          elapsed,
+          `Event-loop tick delayed by ${delay.toFixed(1)}ms`
+        );
+      }
+      lastLagCheckTime = now;
+    }, LAG_INTERVAL_MS);
+  };
 
-  public endProvider(
-    stageName: string,
-    calendarId: string,
-    eventCount: number = 0,
-    success: boolean = true,
-    error?: string
-  ): void {
-    if (!this.enabled) return;
-    const stage = this.currentStages.get(stageName);
-    if (!stage) return;
-    const provider = stage.providers.get(calendarId);
-    if (!provider) return;
+  const resetPopulateState = (): void => {
+    populateStartTime = null;
+    populateEndTime = null;
+    totalYieldDurationMs = 0;
+    currentStages.clear();
+    currentPhases.clear();
+    contextStack = [];
+    if (!isColdBoot) traceLogs = [];
+    else if (traceLogs.length > 2000) traceLogs.splice(0, traceLogs.length - 2000);
+    completedStages = [];
+    completedPhases = [];
+    completedSubPhases = [];
+    detectedFreezes = [];
+    dailyNotesStats = { totalScanned: 0, preFiltered: 0, cacheHits: 0, readFromDisk: 0 };
+  };
 
-    const durationMs = Number((performance.now() - provider.startTime).toFixed(2));
-    if (durationMs >= 50) {
-      this.recordFreeze(`Provider load: ${provider.calendarName} (${stageName})`, durationMs);
+  const clearState = (): void => {
+    onloadStartTime = null;
+    onloadEndTime = null;
+    layoutReadyTime = null;
+    isColdBoot = true;
+    traceLogs = [];
+    lastReport = null;
+    lastFormattedReport = null;
+    coldBootReport = null;
+    coldBootFormattedReport = null;
+    resetPopulateState();
+  };
+
+  const pushContext = (name: string, details?: string): void => {
+    if (!enabled) return;
+    let lastProviderIdx = -1;
+    if (!name.startsWith('Provider: ')) {
+      for (let i = contextStack.length - 1; i >= 0; i--) {
+        if (contextStack[i].name.startsWith('Provider: ')) {
+          lastProviderIdx = i;
+          break;
+        }
+      }
     }
-    stage.providers.delete(calendarId);
-    stage.completedProviders.push({
-      calendarId,
-      calendarName: provider.calendarName,
-      durationMs,
-      eventCount,
-      success,
-      error
-    });
-    this.addLogEntry(
-      'provider_end',
-      `${stageName} > ${provider.calendarName}`,
-      durationMs,
-      `events: ${eventCount}, success: ${success}`
-    );
-    this.popContext(`Provider: ${provider.calendarName} [${calendarId}]`);
-  }
+    const parentPath = contextStack
+      .filter((c, idx) => !c.name.startsWith('Provider: ') || idx === lastProviderIdx)
+      .map(c => c.name)
+      .join(' > ');
+    contextStack.push({ name, details, startTime: performance.now(), parentPath });
+    addLog('subphase_start', parentPath ? `${parentPath} > ${name}` : name, undefined, details);
+  };
 
-  public endStage(stageName: string): void {
-    if (!this.enabled) return;
-    const stage = this.currentStages.get(stageName);
-    if (!stage) return;
-
-    const durationMs = Number((performance.now() - stage.startTime).toFixed(2));
-    this.currentStages.delete(stageName);
-    this.completedStages.push({
-      stageName,
-      durationMs,
-      providers: [...stage.completedProviders]
-    });
-    this.addLogEntry('stage_end', stageName, durationMs);
-    this.popContext(stageName);
-  }
-
-  public startPhase(phaseName: string): void {
-    if (!this.enabled) return;
-    this.currentPhases.set(phaseName, performance.now());
-    this.pushContext(`Phase: ${phaseName}`);
-  }
-
-  public endPhase(phaseName: string): void {
-    if (!this.enabled) return;
-    const startTime = this.currentPhases.get(phaseName);
-    if (startTime === undefined) return;
-    const durationMs = Number((performance.now() - startTime).toFixed(2));
-    if (durationMs >= 50) {
-      this.recordFreeze(`Phase execution: ${phaseName}`, durationMs);
+  const popContext = (expectedName?: string): void => {
+    if (!enabled || contextStack.length === 0) return;
+    let frame: ContextFrame | undefined;
+    if (expectedName !== undefined) {
+      let idx = -1;
+      for (let i = contextStack.length - 1; i >= 0; i--) {
+        if (contextStack[i].name === expectedName) {
+          idx = i;
+          break;
+        }
+      }
+      if (idx === -1) return;
+      frame = contextStack.splice(idx, 1)[0];
+    } else {
+      frame = contextStack.pop();
     }
-    this.currentPhases.delete(phaseName);
-    this.completedPhases.push({ phaseName, durationMs });
-    this.popContext(`Phase: ${phaseName}`);
-  }
+    if (!frame) return;
+    const durationMs = round2(performance.now() - frame.startTime);
+    const contextPath = frame.parentPath ? `${frame.parentPath} > ${frame.name}` : frame.name;
+    completedSubPhases.push({
+      subPhaseName: frame.name,
+      durationMs,
+      contextPath,
+      details: frame.details
+    });
+    addLog('subphase_end', contextPath, durationMs, frame.details);
+  };
 
-  public endPopulate(): void {
-    if (!this.enabled) return;
-    this.populateEndTime = performance.now();
-    this.stopLagMonitor();
-    this.generateReport();
-  }
-
-  public generateReport(): LoadReport | null {
-    if (!this.enabled) return null;
-
-    const onloadDurationMs =
-      this.onloadStartTime !== null && this.onloadEndTime !== null
-        ? Number((this.onloadEndTime - this.onloadStartTime).toFixed(2))
-        : null;
-
-    const timeToLayoutReadyMs =
-      this.onloadStartTime !== null && this.layoutReadyTime !== null
-        ? Number((this.layoutReadyTime - this.onloadStartTime).toFixed(2))
-        : null;
-
-    const layoutReadyToPopulateMs =
-      this.layoutReadyTime !== null && this.populateStartTime !== null
-        ? Number((this.populateStartTime - this.layoutReadyTime).toFixed(2))
-        : null;
-
-    const totalPopulateDurationMs =
-      this.populateStartTime !== null && this.populateEndTime !== null
-        ? Number((this.populateEndTime - this.populateStartTime).toFixed(2))
-        : null;
-
-    const totalYieldDurationMs = Number(this.totalYieldDurationMs.toFixed(2));
-
-    const totalStagesDuration = this.completedStages.reduce((sum, s) => sum + s.durationMs, 0);
-    const totalPhasesDuration = this.completedPhases.reduce((sum, p) => sum + p.durationMs, 0);
-
-    const accountedSoFar = totalStagesDuration + totalPhasesDuration + totalYieldDurationMs;
-    const unaccountedDurationMs =
-      totalPopulateDurationMs !== null
-        ? Number(Math.max(0, totalPopulateDurationMs - accountedSoFar).toFixed(2))
-        : 0;
-
-    const freezeStats: FreezeStats = {
-      totalCount: this.detectedFreezes.length,
-      maxDurationMs: this.detectedFreezes.reduce((max, f) => Math.max(max, f.durationMs), 0),
-      totalFrozenTimeMs: Number(
-        this.detectedFreezes.reduce((sum, f) => sum + f.durationMs, 0).toFixed(2)
-      )
-    };
-
-    const isColdBootRun = this.isColdBoot && this.onloadStartTime !== null;
-    const report: LoadReport = {
-      isColdBoot: isColdBootRun,
-      onloadDurationMs,
-      timeToLayoutReadyMs,
-      layoutReadyToPopulateMs,
-      totalPopulateDurationMs,
-      stages: [...this.completedStages],
-      phases: [...this.completedPhases],
-      subPhases: [...this.completedSubPhases],
-      freezes: [...this.detectedFreezes],
-      freezeStats,
-      dailyNotesStats: { ...this.dailyNotesStats },
-      totalYieldDurationMs,
-      unaccountedDurationMs,
-      traceLogs: [...this.traceLogs],
-      timestamp: Date.now()
-    };
-
-    this.lastReport = report;
-    this.lastFormattedReport = this.formatReportToString(report);
-
-    if (isColdBootRun && !this.coldBootReport) {
-      this.coldBootReport = report;
-      this.coldBootFormattedReport = this.lastFormattedReport;
-      this.isColdBoot = false;
-    }
-
-    return report;
-  }
-
-  public formatReportToString(report: LoadReport): string {
-    const title = report.isColdBoot
-      ? '[FullCalendar Load Debug & UI Freeze Diagnostic Report (Cold Boot Startup)]'
-      : '[FullCalendar Load Debug & UI Freeze Diagnostic Report]';
-    const lines: string[] = [title];
+  const formatReportToString = (report: LoadReport): string => {
+    const lines: string[] = [
+      `[FullCalendar Load Debug & UI Freeze Diagnostic Report${report.isColdBoot ? ' (Cold Boot Startup)' : ''}]`
+    ];
     if (report.onloadDurationMs !== null) {
       lines.push(`Plugin onload(): ${report.onloadDurationMs} ms`);
     }
@@ -623,49 +301,49 @@ class LoadDebugProfilerImpl {
       lines.push(`Total cache population: ${report.totalPopulateDurationMs} ms`);
     }
 
-    lines.push('');
-    lines.push(`🚨 UI Freeze Diagnostic Summary (Main-Thread Stutters > 30ms):`);
-    lines.push(`  • Total UI Freezes Detected: ${report.freezeStats.totalCount}`);
-    lines.push(`  • Max Freeze Spike: ${report.freezeStats.maxDurationMs} ms`);
-    lines.push(`  • Total Main-Thread Blocked Time: ${report.freezeStats.totalFrozenTimeMs} ms`);
+    lines.push(
+      '',
+      '🚨 UI Freeze Diagnostic Summary (Main-Thread Stutters > 30ms):',
+      `  • Total UI Freezes Detected: ${report.freezeStats.totalCount}`,
+      `  • Max Freeze Spike: ${report.freezeStats.maxDurationMs} ms`,
+      `  • Total Main-Thread Blocked Time: ${report.freezeStats.totalFrozenTimeMs} ms`
+    );
 
     if (report.freezes.length > 0) {
-      lines.push('');
-      lines.push('Detailed Freeze Log (Exact Active Context at Spike):');
-      for (const freeze of report.freezes) {
-        const relStr = freeze.relativeMs !== undefined ? `+${freeze.relativeMs}ms` : '';
+      lines.push('', 'Detailed Freeze Log (Exact Active Context at Spike):');
+      for (const f of report.freezes) {
+        const rel = f.relativeMs !== undefined ? `+${f.relativeMs}ms` : '';
         lines.push(
-          `  ⚠️ [${relStr}] ${freeze.durationMs} ms -> ${freeze.context} ${
-            freeze.details ? `(${freeze.details})` : ''
-          }`
+          `  ⚠️ [${rel}] ${f.durationMs} ms -> ${f.context} ${f.details ? `(${f.details})` : ''}`
         );
       }
     }
 
     if (report.dailyNotesStats.totalScanned > 0) {
-      lines.push('');
-      lines.push('Daily Notes Optimization Metrics:');
-      lines.push(`  • Total daily notes scanned: ${report.dailyNotesStats.totalScanned}`);
-      lines.push(`  • Metadata pre-filtered (0ms skip): ${report.dailyNotesStats.preFiltered}`);
-      lines.push(`  • In-memory parse cache hits: ${report.dailyNotesStats.cacheHits}`);
-      lines.push(`  • Disk/Vault file reads: ${report.dailyNotesStats.readFromDisk}`);
+      const d = report.dailyNotesStats;
+      lines.push(
+        '',
+        'Daily Notes Optimization Metrics:',
+        `  • Total daily notes scanned: ${d.totalScanned}`,
+        `  • Metadata pre-filtered (0ms skip): ${d.preFiltered}`,
+        `  • In-memory parse cache hits: ${d.cacheHits}`,
+        `  • Disk/Vault file reads: ${d.readFromDisk}`
+      );
     }
 
-    lines.push('');
-    lines.push('Stage & Provider Breakdown:');
-    for (const stage of report.stages) {
-      lines.push(`  [${stage.stageName}] - ${stage.durationMs} ms`);
-      for (const provider of stage.providers) {
-        const statusStr = provider.success ? 'OK' : `FAILED (${provider.error || 'Unknown error'})`;
+    lines.push('', 'Stage & Provider Breakdown:');
+    for (const s of report.stages) {
+      lines.push(`  [${s.stageName}] - ${s.durationMs} ms`);
+      for (const p of s.providers) {
+        const st = p.success ? 'OK' : `FAILED (${p.error || 'Unknown error'})`;
         lines.push(
-          `    • ${provider.calendarName} (${provider.calendarId}): ${provider.durationMs} ms | ${provider.eventCount} events | ${statusStr}`
+          `    • ${p.calendarName} (${p.calendarId}): ${p.durationMs} ms | ${p.eventCount} events | ${st}`
         );
       }
     }
 
     if (report.subPhases.length > 0) {
-      lines.push('');
-      lines.push('Detailed Sub-Phase Timing Breakdown:');
+      lines.push('', 'Detailed Sub-Phase Timing Breakdown:');
       for (const sub of report.subPhases) {
         lines.push(
           `  • ${sub.contextPath}: ${sub.durationMs} ms ${sub.details ? `(${sub.details})` : ''}`
@@ -673,11 +351,8 @@ class LoadDebugProfilerImpl {
       }
     }
 
-    lines.push('');
-    lines.push('Overhead & Processing Breakdown:');
-    for (const phase of report.phases) {
-      lines.push(`  • ${phase.phaseName}: ${phase.durationMs} ms`);
-    }
+    lines.push('', 'Overhead & Processing Breakdown:');
+    for (const p of report.phases) lines.push(`  • ${p.phaseName}: ${p.durationMs} ms`);
     if (report.totalYieldDurationMs > 0) {
       lines.push(`  • Main thread event-loop yields: ${report.totalYieldDurationMs} ms`);
     }
@@ -686,13 +361,12 @@ class LoadDebugProfilerImpl {
     }
 
     if (report.traceLogs.length > 0) {
-      lines.push('');
-      lines.push('Chronological Timeline Trace Log:');
-      for (const log of report.traceLogs.slice(0, 50)) {
-        const dur = log.durationMs !== undefined ? ` (${log.durationMs} ms)` : '';
-        const det = log.details ? ` [${log.details}]` : '';
+      lines.push('', 'Chronological Timeline Trace Log:');
+      for (const l of report.traceLogs.slice(0, 50)) {
+        const dur = l.durationMs !== undefined ? ` (${l.durationMs} ms)` : '';
+        const det = l.details ? ` [${l.details}]` : '';
         lines.push(
-          `  [${log.timestampMs.toFixed(1)}ms] [${log.type.toUpperCase()}] ${log.contextPath}${dur}${det}`
+          `  [${l.timestampMs.toFixed(1)}ms] [${l.type.toUpperCase()}] ${l.contextPath}${dur}${det}`
         );
       }
       if (report.traceLogs.length > 50) {
@@ -707,28 +381,211 @@ class LoadDebugProfilerImpl {
         report.totalYieldDurationMs +
         report.unaccountedDurationMs
       ).toFixed(2);
-      lines.push('');
-      lines.push(`Sum of all components: ${sumAll} ms (100% accounted for)`);
+      lines.push('', `Sum of all components: ${sumAll} ms (100% accounted for)`);
     }
 
     return lines.join('\n');
-  }
+  };
 
-  public getLastReport(): LoadReport | null {
-    return this.lastReport;
-  }
+  const generateReport = (): LoadReport | null => {
+    if (!enabled) return null;
+    const totalPopulateDurationMs = diffMs(populateStartTime, populateEndTime);
+    const yieldMs = round2(totalYieldDurationMs);
+    const accounted =
+      completedStages.reduce((sum, s) => sum + s.durationMs, 0) +
+      completedPhases.reduce((sum, p) => sum + p.durationMs, 0) +
+      yieldMs;
+    const isColdBootRun = isColdBoot && onloadStartTime !== null;
+    const report: LoadReport = {
+      isColdBoot: isColdBootRun,
+      onloadDurationMs: diffMs(onloadStartTime, onloadEndTime),
+      timeToLayoutReadyMs: diffMs(onloadStartTime, layoutReadyTime),
+      layoutReadyToPopulateMs: diffMs(layoutReadyTime, populateStartTime),
+      totalPopulateDurationMs,
+      stages: [...completedStages],
+      phases: [...completedPhases],
+      subPhases: [...completedSubPhases],
+      freezes: [...detectedFreezes],
+      freezeStats: {
+        totalCount: detectedFreezes.length,
+        maxDurationMs: detectedFreezes.reduce((max, f) => Math.max(max, f.durationMs), 0),
+        totalFrozenTimeMs: round2(detectedFreezes.reduce((sum, f) => sum + f.durationMs, 0))
+      },
+      dailyNotesStats: { ...dailyNotesStats },
+      totalYieldDurationMs: yieldMs,
+      unaccountedDurationMs:
+        totalPopulateDurationMs !== null
+          ? round2(Math.max(0, totalPopulateDurationMs - accounted))
+          : 0,
+      traceLogs: [...traceLogs],
+      timestamp: Date.now()
+    };
 
-  public getFormattedReport(): string | null {
-    return this.lastFormattedReport;
-  }
+    lastReport = report;
+    lastFormattedReport = formatReportToString(report);
+    if (isColdBootRun && !coldBootReport) {
+      coldBootReport = report;
+      coldBootFormattedReport = lastFormattedReport;
+      isColdBoot = false;
+    }
+    return report;
+  };
 
-  public getColdBootReport(): LoadReport | null {
-    return this.coldBootReport;
-  }
-
-  public getColdBootFormattedReport(): string | null {
-    return this.coldBootFormattedReport;
-  }
+  return {
+    get isEnabled() {
+      return enabled;
+    },
+    setEnabled(next: boolean): void {
+      const prev = enabled;
+      enabled = next;
+      if (next && !prev) startLagMonitor();
+      else if (!next && prev) stopLagMonitor();
+    },
+    clearState,
+    resetPopulateState,
+    pushContext,
+    popContext,
+    getContextPath,
+    getContextStack,
+    withContext<T>(name: string, fn: () => T, details?: string): T {
+      if (!enabled) return fn();
+      pushContext(name, details);
+      try {
+        const res = fn();
+        if (res && typeof (res as unknown as Promise<unknown>).then === 'function') {
+          return (res as unknown as Promise<unknown>).finally(() => popContext(name)) as T;
+        }
+        popContext(name);
+        return res;
+      } catch (e) {
+        popContext(name);
+        throw e;
+      }
+    },
+    recordFreeze,
+    recordDailyNotesStats(stats: Partial<DailyNotesStats>): void {
+      if (!enabled) return;
+      if (stats.totalScanned !== undefined) dailyNotesStats.totalScanned += stats.totalScanned;
+      if (stats.preFiltered !== undefined) dailyNotesStats.preFiltered += stats.preFiltered;
+      if (stats.cacheHits !== undefined) dailyNotesStats.cacheHits += stats.cacheHits;
+      if (stats.readFromDisk !== undefined) dailyNotesStats.readFromDisk += stats.readFromDisk;
+    },
+    recordYield(ms: number): void {
+      if (enabled) totalYieldDurationMs += ms;
+    },
+    markPluginOnloadStart(): void {
+      if (!enabled) return;
+      clearState();
+      onloadStartTime = performance.now();
+      startLagMonitor();
+      addLog('info', 'Plugin onload() started');
+    },
+    markPluginOnloadEnd(): void {
+      if (!enabled || onloadStartTime === null) return;
+      onloadEndTime = performance.now();
+      stopLagMonitor();
+      addLog('info', 'Plugin onload() finished', round2(onloadEndTime - onloadStartTime));
+    },
+    markLayoutReady(): void {
+      if (!enabled) return;
+      layoutReadyTime = performance.now();
+      addLog('info', 'Obsidian Layout Ready');
+    },
+    startPopulate(): void {
+      if (!enabled) return;
+      resetPopulateState();
+      populateStartTime = performance.now();
+      startLagMonitor();
+      addLog('info', 'Event Cache Populate Started');
+    },
+    startStage(stageName: string): void {
+      if (!enabled) return;
+      currentStages.set(stageName, {
+        startTime: performance.now(),
+        providers: new Map(),
+        completedProviders: []
+      });
+      pushContext(stageName);
+      addLog('stage_start', stageName);
+    },
+    startProvider(stageName: string, calendarId: string, calendarName: string): void {
+      if (!enabled) return;
+      const stage = currentStages.get(stageName);
+      if (!stage) return;
+      stage.providers.set(calendarId, { calendarName, startTime: performance.now() });
+      pushContext(`Provider: ${calendarName} [${calendarId}]`);
+      addLog('provider_start', `${stageName} > ${calendarName}`);
+    },
+    endProvider(
+      stageName: string,
+      calendarId: string,
+      eventCount = 0,
+      success = true,
+      error?: string
+    ): void {
+      if (!enabled) return;
+      const stage = currentStages.get(stageName);
+      const provider = stage?.providers.get(calendarId);
+      if (!stage || !provider) return;
+      const durationMs = round2(performance.now() - provider.startTime);
+      if (durationMs >= 50) {
+        recordFreeze(`Provider load: ${provider.calendarName} (${stageName})`, durationMs);
+      }
+      stage.providers.delete(calendarId);
+      stage.completedProviders.push({
+        calendarId,
+        calendarName: provider.calendarName,
+        durationMs,
+        eventCount,
+        success,
+        error
+      });
+      addLog(
+        'provider_end',
+        `${stageName} > ${provider.calendarName}`,
+        durationMs,
+        `events: ${eventCount}, success: ${success}`
+      );
+      popContext(`Provider: ${provider.calendarName} [${calendarId}]`);
+    },
+    endStage(stageName: string): void {
+      if (!enabled) return;
+      const stage = currentStages.get(stageName);
+      if (!stage) return;
+      const durationMs = round2(performance.now() - stage.startTime);
+      currentStages.delete(stageName);
+      completedStages.push({ stageName, durationMs, providers: [...stage.completedProviders] });
+      addLog('stage_end', stageName, durationMs);
+      popContext(stageName);
+    },
+    startPhase(phaseName: string): void {
+      if (!enabled) return;
+      currentPhases.set(phaseName, performance.now());
+      pushContext(`Phase: ${phaseName}`);
+    },
+    endPhase(phaseName: string): void {
+      if (!enabled) return;
+      const startTime = currentPhases.get(phaseName);
+      if (startTime === undefined) return;
+      const durationMs = round2(performance.now() - startTime);
+      if (durationMs >= 50) recordFreeze(`Phase execution: ${phaseName}`, durationMs);
+      currentPhases.delete(phaseName);
+      completedPhases.push({ phaseName, durationMs });
+      popContext(`Phase: ${phaseName}`);
+    },
+    endPopulate(): void {
+      if (!enabled) return;
+      populateEndTime = performance.now();
+      stopLagMonitor();
+      generateReport();
+    },
+    generateReport,
+    formatReportToString,
+    getLastReport: () => lastReport,
+    getFormattedReport: () => lastFormattedReport,
+    getColdBootReport: () => coldBootReport,
+    getColdBootFormattedReport: () => coldBootFormattedReport
+  };
 }
 
-export const LoadDebugProfiler = new LoadDebugProfilerImpl();
+export const LoadDebugProfiler = createLoadDebugProfiler();

@@ -7,8 +7,7 @@
 import { PluginState } from '../../core/PluginState';
 import { t } from '../../features/i18n/i18n';
 import { App, debounce } from 'obsidian';
-import flatpickr from 'flatpickr';
-import { Instance as FlatpickrInstance } from 'flatpickr/dist/types/instance';
+import { DatePicker } from '../../ui/components/forms/DatePicker';
 import * as UI from './ui';
 import { AnalysisFilters } from '../data/DataManager';
 import { TimeRecord } from '../data/types';
@@ -94,7 +93,7 @@ type PersistedUIState = {
  * Manages the main UI controls and delegates popups and complex rendering.
  */
 export class UIService {
-  private flatpickrInstance: FlatpickrInstance | null = null;
+  private datePicker: DatePicker | null = null;
   private loadDateTimeoutId: number | null = null;
   private detailPopup: DetailPopup;
   private uiStateKey = 'ChronoAnalyzerUIState_v5';
@@ -151,7 +150,7 @@ export class UIService {
       window.clearTimeout(this.loadDateTimeoutId);
       this.loadDateTimeoutId = null;
     }
-    this.flatpickrInstance?.clear(false);
+    this.datePicker?.clear(false);
     // Clear inputs first
     this.requireElement<HTMLInputElement>('#hierarchyFilterInput').value = '';
     this.requireElement<HTMLInputElement>('#projectFilterInput').value = '';
@@ -162,8 +161,8 @@ export class UIService {
     for (const key in payload) {
       if (key === 'dateRangePicker') {
         const dates = payload[key as 'dateRangePicker'];
-        if (dates && this.flatpickrInstance) {
-          this.flatpickrInstance.setDate(dates, false);
+        if (dates && this.datePicker) {
+          this.datePicker.setDate(dates, false);
         }
       } else if (key === 'metric') {
         this.requireElement<HTMLSelectElement>('#metricSelect').value =
@@ -260,7 +259,7 @@ export class UIService {
       window.clearTimeout(this.loadDateTimeoutId);
       this.loadDateTimeoutId = null;
     }
-    this.flatpickrInstance?.destroy();
+    this.datePicker?.destroy();
     this.detailPopup.destroy();
   }
 
@@ -286,7 +285,7 @@ export class UIService {
         .querySelector<HTMLInputElement>('#projectFilterInput')
         ?.value.trim()
         .toLowerCase() || undefined;
-    const dates = this.flatpickrInstance?.selectedDates;
+    const dates = this.datePicker?.getSelectedDates();
     const filterStartDate = dates && dates.length === 2 ? this.toUtcDateBoundary(dates[0]) : null;
     const filterEndDate = dates && dates.length === 2 ? this.toUtcDateBoundary(dates[1]) : null;
     const pattern = this.rootEl.querySelector<HTMLInputElement>('#patternInput')?.value ?? '';
@@ -377,12 +376,12 @@ export class UIService {
     // Date Picker
     const datePickerEl = this.rootEl.querySelector<HTMLInputElement>('#dateRangePicker');
     if (datePickerEl) {
-      this.flatpickrInstance = flatpickr(datePickerEl, {
+      this.datePicker = new DatePicker(datePickerEl, {
         mode: 'range',
         dateFormat: 'Y-m-d',
         altInput: true,
         altFormat: 'M j, Y',
-        onChange: this.onFilterChange
+        onChange: () => this.onFilterChange()
       });
     }
 
@@ -443,13 +442,10 @@ export class UIService {
       activityPatternType: getElValue('activityPatternTypeSelect')
     };
 
-    if (this.flatpickrInstance && this.flatpickrInstance.selectedDates.length === 2) {
-      state.startDate = Utils.getISODate(
-        this.toUtcDateBoundary(this.flatpickrInstance.selectedDates[0])
-      );
-      state.endDate = Utils.getISODate(
-        this.toUtcDateBoundary(this.flatpickrInstance.selectedDates[1])
-      );
+    const selectedDates = this.datePicker?.getSelectedDates() ?? [];
+    if (selectedDates.length === 2) {
+      state.startDate = Utils.getISODate(this.toUtcDateBoundary(selectedDates[0]));
+      state.endDate = Utils.getISODate(this.toUtcDateBoundary(selectedDates[1]));
     } else {
       state.startDate = '';
       state.endDate = '';
@@ -501,14 +497,14 @@ export class UIService {
     setVal('projectFilterInput', state.projectFilter);
     const startDate = asString(state.startDate);
     const endDate = asString(state.endDate);
-    if (startDate && endDate && this.flatpickrInstance) {
+    if (startDate && endDate && this.datePicker) {
       const dateRange: [string, string] = [startDate, endDate];
       if (this.loadDateTimeoutId !== null) {
         window.clearTimeout(this.loadDateTimeoutId);
       }
       this.loadDateTimeoutId = window.setTimeout(() => {
         this.loadDateTimeoutId = null;
-        this.flatpickrInstance?.setDate(dateRange, false);
+        this.datePicker?.setDate(dateRange, false);
       }, 0);
     }
     setVal('levelSelect_pie', state.levelSelect_pie);
@@ -600,11 +596,11 @@ export class UIService {
       default:
         return;
     }
-    if (this.flatpickrInstance) this.flatpickrInstance.setDate([startDate, endDate], true);
+    if (this.datePicker) this.datePicker.setDate([startDate, endDate], true);
   }
 
   private clearDateFilters = () => {
-    if (this.flatpickrInstance) this.flatpickrInstance.clear(true, true);
+    if (this.datePicker) this.datePicker.clear(true, true);
   };
 
   public populateFilterDataSources(getHierarchies: () => string[], getProjects: () => string[]) {

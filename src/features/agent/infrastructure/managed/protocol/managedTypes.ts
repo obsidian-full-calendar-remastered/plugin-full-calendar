@@ -47,6 +47,9 @@ export interface ManagedPlanSpec {
   id: ManagedPlanTier;
   title: string;
   priceLabel: string;
+  grantCredits: number;
+  dailyCapCredits: number;
+  compactionContextTokens: number;
   grantWtc: number;
   grantMicrocredits: number;
   maxActivations: number;
@@ -59,17 +62,20 @@ export interface ManagedPlanSpec {
 export const MANAGED_PLAN_CATALOG: Record<ManagedPlanTier, ManagedPlanSpec> = {
   trial: {
     id: 'trial',
-    title: 'Free trial',
-    priceLabel: '$0',
-    grantWtc: 1_000_000,
-    grantMicrocredits: 10_000_000,
+    title: 'Free',
+    priceLabel: '$0 / month',
+    grantCredits: 2_000_000,
+    dailyCapCredits: 500_000,
+    compactionContextTokens: 16_000,
+    grantWtc: 2_000_000,
+    grantMicrocredits: 20_000_000,
     maxActivations: 1,
-    maxInputTokens: 16_000,
-    allowanceSummary: '1,000,000 credits (lifetime)',
-    estimatedRequestsLabel: 'Est. ~100–200 typical requests',
+    maxInputTokens: 64_000,
+    allowanceSummary: '2,000,000 credits / month',
+    estimatedRequestsLabel: 'Est. ~200–400 typical requests / month',
     details: [
-      'Up to 1M input, 10M cached, or 250K output tokens',
-      '1 active device · 16K token context',
+      '500,000 daily credit cap · resets every 30 days',
+      '1 active device · auto-compacts at 16K context',
       'No signup or credit card required'
     ]
   },
@@ -77,31 +83,37 @@ export const MANAGED_PLAN_CATALOG: Record<ManagedPlanTier, ManagedPlanSpec> = {
     id: 'pro',
     title: 'Pro',
     priceLabel: '$7 / month',
+    grantCredits: 10_000_000,
+    dailyCapCredits: 3_500_000,
+    compactionContextTokens: 32_000,
     grantWtc: 10_000_000,
     grantMicrocredits: 100_000_000,
     maxActivations: 3,
-    maxInputTokens: 32_000,
+    maxInputTokens: 96_000,
     allowanceSummary: '10,000,000 credits / month',
     estimatedRequestsLabel: 'Est. ~1,000–2,000 typical requests / month',
     details: [
-      'Up to 10M input, 100M cached, or 2.5M output tokens',
-      '3 active devices · 32K token context',
-      'Resets every billing cycle'
+      '3,500,000 daily credit cap · resets monthly',
+      '3 active devices · auto-compacts at 32K context',
+      'Instant license key emailed after checkout'
     ]
   },
   power: {
     id: 'power',
     title: 'Power',
     priceLabel: '$11 / month',
+    grantCredits: 24_000_000,
+    dailyCapCredits: 8_000_000,
+    compactionContextTokens: 64_000,
     grantWtc: 24_000_000,
     grantMicrocredits: 240_000_000,
     maxActivations: 5,
-    maxInputTokens: 32_000,
+    maxInputTokens: 160_000,
     allowanceSummary: '24,000,000 credits / month',
     estimatedRequestsLabel: 'Est. ~2,400–4,800 typical requests / month',
     details: [
-      'Up to 24M input, 240M cached, or 6M output tokens',
-      '5 active devices · 32K token context',
+      '8,000,000 daily credit cap · resets monthly',
+      '5 active devices · auto-compacts at 64K context',
       'High-volume allowance with prorated upgrades'
     ]
   }
@@ -113,6 +125,10 @@ export interface WireAccountUsage {
   status: ManagedEntitlementStatus;
   period_start: string;
   period_end: string;
+  total_credits?: number;
+  remaining_credits?: number;
+  daily_credits_used?: number;
+  daily_credits_limit?: number;
   total_microcredits: number;
   remaining_microcredits: number;
   uncached_input_tokens_used: number;
@@ -127,6 +143,10 @@ export interface AccountUsageSnapshot {
   status: ManagedEntitlementStatus;
   periodStart: string;
   periodEnd: string;
+  totalCredits: number;
+  remainingCredits: number;
+  dailyCreditsUsed?: number;
+  dailyCreditsLimit?: number;
   totalMicrocredits: number;
   remainingMicrocredits: number;
   uncachedInputTokensUsed: number;
@@ -137,12 +157,26 @@ export interface AccountUsageSnapshot {
 }
 
 export function mapWireUsageToSnapshot(wire: WireAccountUsage): AccountUsageSnapshot {
+  const totalCredits =
+    typeof wire.total_credits === 'number' && Number.isFinite(wire.total_credits)
+      ? Math.max(0, Math.floor(wire.total_credits))
+      : Math.floor(Math.max(0, wire.total_microcredits) / 10);
+  const remainingCredits =
+    typeof wire.remaining_credits === 'number' && Number.isFinite(wire.remaining_credits)
+      ? Math.max(0, Math.floor(wire.remaining_credits))
+      : Math.floor(Math.max(0, wire.remaining_microcredits) / 10);
   return {
     principalId: wire.principal_id,
     planTier: wire.plan_tier,
     status: wire.status,
     periodStart: wire.period_start,
     periodEnd: wire.period_end,
+    totalCredits,
+    remainingCredits,
+    dailyCreditsUsed:
+      typeof wire.daily_credits_used === 'number' ? wire.daily_credits_used : undefined,
+    dailyCreditsLimit:
+      typeof wire.daily_credits_limit === 'number' ? wire.daily_credits_limit : undefined,
     totalMicrocredits: wire.total_microcredits,
     remainingMicrocredits: wire.remaining_microcredits,
     uncachedInputTokensUsed: wire.uncached_input_tokens_used,
@@ -214,6 +248,9 @@ export interface ManagedSseUsageEvent {
   uncached_input_tokens: number;
   cached_input_tokens: number;
   output_tokens: number;
+  credits_reserved?: number;
+  credits_settled?: number;
+  credits_remaining?: number;
   microcredits_reserved: number;
   microcredits_settled: number;
   microcredits_remaining: number;

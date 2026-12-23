@@ -6,7 +6,13 @@
 
 import { DateTime } from 'luxon';
 import { PluginState } from '../../core/PluginState';
-import { QueryableEvent } from '../../core/EventFilterSortEngine';
+import {
+  expandEventOccurrences,
+  isExplicitFloatingTimezone,
+  parseWallTimeParts,
+  resolveEffectiveTimezone
+} from '../../core/time';
+import { OFCEvent } from '../../types';
 
 export interface AvailabilityOptions {
   startDate: string; // 'yyyy-MM-dd'
@@ -38,14 +44,24 @@ function parseTime(
   defaultHour: number,
   defaultMin: number
 ): [number, number] {
-  if (!timeStr || typeof timeStr !== 'string') return [defaultHour, defaultMin];
-  const parts = timeStr.split(':');
-  const hour = parseInt(parts[0], 10);
-  const min = parseInt(parts[1], 10);
-  return [
-    isNaN(hour) || hour < 0 || hour > 23 ? defaultHour : hour,
-    isNaN(min) || min < 0 || min > 59 ? defaultMin : min
-  ];
+  const parts = parseWallTimeParts(timeStr);
+  return parts ? [parts.hours, parts.minutes] : [defaultHour, defaultMin];
+}
+
+function extractRawOFCEvent(rawEvent: unknown): OFCEvent | null {
+  if (!rawEvent || typeof rawEvent !== 'object') {
+    return null;
+  }
+  if ('event' in rawEvent) {
+    const inner = (rawEvent as { event?: unknown }).event;
+    if (inner && typeof inner === 'object' && 'type' in inner) {
+      return inner as OFCEvent;
+    }
+  }
+  if ('type' in rawEvent) {
+    return rawEvent as OFCEvent;
+  }
+  return null;
 }
 
 export class AvailabilityService {
@@ -54,11 +70,7 @@ export class AvailabilityService {
    */
   static async computeAvailability(options: AvailabilityOptions): Promise<AvailabilityResult> {
     const settings = PluginState.getSettings();
-    let tz =
-      settings.displayTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
-    if (tz === 'system') {
-      tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
-    }
+    const tz = resolveEffectiveTimezone(settings?.displayTimezone);
 
     const startDt = DateTime.fromISO(options.startDate, { zone: tz }).startOf('day');
     const endDt = DateTime.fromISO(options.endDate, { zone: tz }).endOf('day');
@@ -89,10 +101,40 @@ export class AvailabilityService {
 
     const queryEvents = PluginState.getInternalAPI().getEvents(criteria);
 
-    // Filter out all-day events
-    const timedEvents = queryEvents.filter((evt: QueryableEvent) => {
-      return !evt.allDay && evt.startMillis !== undefined && evt.endMillis !== undefined;
-    });
+    // Build concrete timed busy intervals (expanding recurring & floating events via TimeEngine).
+    const busyIntervals: { startMillis: number; endMillis: number; title: string }[] = [];
+    for (const evt of queryEvents) {
+      if (evt.allDay) {
+        continue;
+      }
+      const ofcEvent = extractRawOFCEvent(evt.rawEvent);
+      if (
+        ofcEvent &&
+        !ofcEvent.allDay &&
+        (ofcEvent.type === 'recurring' ||
+          ofcEvent.type === 'rrule' ||
+          isExplicitFloatingTimezone(ofcEvent.timezone))
+      ) {
+        const occurrences = expandEventOccurrences(ofcEvent, startDt, endDt, {
+          displayTimezone: tz
+        });
+        for (const occ of occurrences) {
+          busyIntervals.push({
+            startMillis: occ.start.toMillis(),
+            endMillis: occ.end.toMillis(),
+            title: evt.title || ofcEvent.title || 'Busy'
+          });
+        }
+        continue;
+      }
+      if (evt.startMillis !== undefined && evt.endMillis !== undefined) {
+        busyIntervals.push({
+          startMillis: evt.startMillis,
+          endMillis: evt.endMillis,
+          title: evt.title || 'Busy'
+        });
+      }
+    }
 
     const slots: AvailabilitySlot[] = [];
 
@@ -123,14 +165,9 @@ export class AvailabilityService {
       // Find events overlapping this day's window
       const dailyBusyBlocks: { start: DateTime; end: DateTime; title: string }[] = [];
 
-      for (const evt of timedEvents) {
-        const startMillis = evt.startMillis;
-        const endMillis = evt.endMillis;
-        if (startMillis === undefined || endMillis === undefined) {
-          continue;
-        }
-        const evtStart = DateTime.fromMillis(startMillis, { zone: tz });
-        const evtEnd = DateTime.fromMillis(endMillis, { zone: tz });
+      for (const evt of busyIntervals) {
+        const evtStart = DateTime.fromMillis(evt.startMillis, { zone: tz });
+        const evtEnd = DateTime.fromMillis(evt.endMillis, { zone: tz });
 
         if (evtStart < dayEnd && evtEnd > dayStart) {
           // Overlaps the day window, clip it

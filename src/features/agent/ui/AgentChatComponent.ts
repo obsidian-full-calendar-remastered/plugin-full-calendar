@@ -21,7 +21,12 @@ import {
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
 import type { AgentAuditLogger } from '../core/AgentAuditLogger';
 import { generateRandomId } from '../domain/crypto/randomId';
-import type { AgentChartAttachment, AgentToolStepRecord, EventProposal } from '../types';
+import type {
+  AgentChartAttachment,
+  AgentToolStepRecord,
+  ChatCompactionNotice,
+  EventProposal
+} from '../types';
 import {
   extractFollowUpSuggestions,
   StreamingSuggestionsFilter
@@ -38,7 +43,7 @@ import { AgentStepTraceView } from './AgentStepTraceView';
 import { AgentLiveActivityBar } from './AgentLiveActivityBar';
 import { ProposalBulkActionBar } from './ProposalBulkActionBar';
 import { FollowUpChipsView } from './FollowUpChipsView';
-import { setCssProps } from './domUtils';
+import { setCssProps } from '../../../utils/domUtils';
 import { openAgentSidebarLeaf } from './openAgentSidebar';
 import {
   getPricingPlanUrl,
@@ -229,9 +234,6 @@ export class AgentChatComponent extends Component {
     const inputArea = this.wrapperEl.createDiv({ cls: 'ofc-agent-sidebar-input-area' });
     const inputWrapper = inputArea.createDiv({ cls: 'ofc-agent-input-wrapper' });
 
-    const robotIcon = inputWrapper.createSpan({ cls: 'ofc-agent-input-icon' });
-    setIcon(robotIcon, 'bot');
-
     this.inputEl = inputWrapper.createEl('textarea', {
       cls: 'ofc-agent-textarea',
       attr: {
@@ -418,13 +420,35 @@ export class AgentChatComponent extends Component {
       }
     }
 
+    let lastUserPromptText: string | undefined;
     for (let i = 0; i < messages.length; i++) {
       const msg = messages[i];
       if (msg.role === 'user') {
+        lastUserPromptText = (msg.content || '').trim() || lastUserPromptText;
         this.renderUserMessageBubble(msg.content || '');
       } else if (msg.role === 'assistant') {
+        if (msg.compactionNotice) {
+          this.renderCompactionNotice(msg.compactionNotice);
+        }
         if (msg.toolSteps && msg.toolSteps.length > 0) {
-          AgentStepTraceView.renderStatic(this.messagesContainer, msg.toolSteps);
+          AgentStepTraceView.renderStatic(
+            this.messagesContainer,
+            msg.toolSteps,
+            msg.error ? 'error' : 'done'
+          );
+        }
+
+        if (msg.error) {
+          const errEl = this.messagesContainer.createDiv({
+            cls: 'ofc-agent-msg ofc-agent-msg-error'
+          });
+          this.renderErrorCard(
+            errEl,
+            msg.error.message,
+            msg.error.code as AgentErrorCode | undefined,
+            lastUserPromptText
+          );
+          continue;
         }
 
         const parsed = msg.content ? extractFollowUpSuggestions(msg.content) : null;
@@ -720,8 +744,60 @@ export class AgentChatComponent extends Component {
     }
   }
 
+  private renderCompactionNotice(notice: ChatCompactionNotice): void {
+    const banner = this.messagesContainer.createDiv({ cls: 'ofc-agent-compaction-notice' });
+    const iconSpan = banner.createSpan({ cls: 'ofc-agent-compaction-icon' });
+    setIcon(iconSpan, 'minimize-2');
+    const textWrap = banner.createDiv({ cls: 'ofc-agent-compaction-text' });
+    const limitLabel = `${Math.round(notice.thresholdTokens / 1000)}K`;
+    if (notice.tier === 'trial') {
+      const msg = notice.lowBudgetTriggered
+        ? t('agent.managed.compaction.trialLowBudget', { limit: limitLabel })
+        : t('agent.managed.compaction.trialLimit', { limit: limitLabel });
+      textWrap.append(msg);
+      const link = textWrap.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: t('agent.managed.compaction.trialUpgradeLink'),
+        attr: {
+          href: getPricingPlanUrl('pro'),
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      link.addEventListener('click', e => {
+        e.preventDefault();
+        openExternalUrl(getPricingPlanUrl('pro'));
+      });
+      textWrap.append(t('agent.managed.compaction.trialUpgradeSuffix'));
+    } else if (notice.tier === 'pro') {
+      const msg = notice.lowBudgetTriggered
+        ? t('agent.managed.compaction.proLowBudget', { limit: limitLabel })
+        : t('agent.managed.compaction.proLimit', { limit: limitLabel });
+      textWrap.append(msg);
+      const link = textWrap.createEl('a', {
+        cls: 'ofc-agent-error-link',
+        text: t('agent.managed.compaction.proUpgradeLink'),
+        attr: {
+          href: getPricingPlanUrl('power'),
+          target: '_blank',
+          rel: 'noopener noreferrer'
+        }
+      });
+      link.addEventListener('click', e => {
+        e.preventDefault();
+        openExternalUrl(getPricingPlanUrl('power'));
+      });
+      textWrap.append(t('agent.managed.compaction.proUpgradeSuffix'));
+    } else {
+      textWrap.setText(t('agent.managed.compaction.generic', { limit: limitLabel }));
+    }
+  }
+
   private isQuotaOrEntitlementError(errorText: string, errorCode?: AgentErrorCode): boolean {
     if (errorCode !== undefined) {
+      if (errorCode === 'rate_limited') {
+        return /daily|credit|limit/i.test(errorText);
+      }
       return (
         errorCode === 'insufficient_credits' ||
         errorCode === 'entitlement_inactive' ||
@@ -733,6 +809,7 @@ export class AgentChatComponent extends Component {
     return (
       lower.includes('credit') ||
       lower.includes('quota') ||
+      lower.includes('daily') ||
       lower.includes('trial') ||
       lower.includes('license') ||
       lower.includes('entitlement') ||
@@ -826,7 +903,31 @@ export class AgentChatComponent extends Component {
     });
 
     const body = container.createDiv({ cls: 'ofc-agent-error-body' });
-    const message = (errorText || '').trim() || t('agent.error.unexpected');
+    const activeTier = this.options.getManagedPlanTier?.() ?? 'trial';
+    const rawMessage = (errorText || '').trim() || t('agent.error.unexpected');
+    const isDailyCapError =
+      /daily/i.test(rawMessage) && (errorCode === 'rate_limited' || /limit/i.test(rawMessage));
+    const isInsufficientCredits =
+      errorCode === 'insufficient_credits' || /insufficient.*credit/i.test(rawMessage);
+    let message = rawMessage;
+    if (this.options.isManagedMode?.() && (isDailyCapError || isInsufficientCredits)) {
+      const planLabel = activeTier === 'trial' ? 'Free' : activeTier === 'pro' ? 'Pro' : 'Power';
+      if (isDailyCapError) {
+        message =
+          activeTier === 'power'
+            ? `You reached your Power daily credit limit (8,000,000 credits/day). Your daily allowance resets at 00:00 UTC.`
+            : activeTier === 'pro'
+              ? `You reached your Pro daily credit limit. Your daily allowance resets at 00:00 UTC — upgrade to Power ($11/mo · 24M credits/mo) for higher limits.`
+              : `You reached your Free plan daily credit limit (500,000 credits/day). It resets at 00:00 UTC — upgrade to Pro ($7/mo · 10M credits/mo) for higher limits.`;
+      } else {
+        message =
+          activeTier === 'power'
+            ? `You have run out of ${planLabel} credits for this billing period. Credits reset on your next renewal date.`
+            : activeTier === 'pro'
+              ? `You have run out of Pro credits for this billing period. Upgrade to Power ($11/mo · 24M credits/mo) or wait for your monthly reset.`
+              : `You have run out of Free credits for this month (2,000,000 credits/mo). Upgrade to Pro ($7/mo · 10M credits/mo) or wait for your monthly reset.`;
+      }
+    }
     body.setText(message);
 
     const isEntitlementError = this.isQuotaOrEntitlementError(message, errorCode);
@@ -1205,6 +1306,10 @@ export class AgentChatComponent extends Component {
         return;
       case 'tool-end':
         this.handleLiveToolEnd(event.runId, event.step);
+        return;
+      case 'compaction-notice':
+        this.renderCompactionNotice(event.notice);
+        this.scrollToBottom();
         return;
       case 'proposal-staged':
         this.handleLiveProposal(event.runId, event.proposal);

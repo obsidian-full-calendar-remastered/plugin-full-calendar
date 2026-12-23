@@ -46,11 +46,17 @@ export class LazySettingsTab extends PluginSettingTab {
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    return [];
-  }
-
-  display(): void {
-    this.renderSettings();
+    return [
+      {
+        id: 'full-calendar-settings-root',
+        name: this.plugin.manifest.name,
+        searchable: false,
+        render: setting => {
+          setting.settingEl.hide();
+          this.renderSettings();
+        }
+      }
+    ];
   }
 
   renderSettings(): void {

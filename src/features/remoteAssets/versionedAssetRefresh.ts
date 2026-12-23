@@ -19,7 +19,7 @@ interface VersionedAssetRefreshTask {
   refresh: () => Promise<boolean>;
 }
 
-export async function runVersionedAssetRefreshTasks(
+async function runVersionedAssetRefreshTasks(
   tasks: VersionedAssetRefreshTask[]
 ): Promise<VersionedAssetRefreshResult[]> {
   const results: VersionedAssetRefreshResult[] = [];

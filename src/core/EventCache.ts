@@ -38,6 +38,7 @@ import { CacheMutationHandler, MutationContext } from './cache/CacheMutationHand
 import { CacheEntry, UpdateViewCallback, OFCEventSource, CachedEvent } from './cache/types';
 import type { MilestoneRecordOptions } from '../features/milestones/milestones';
 import { LoadDebugProfiler } from '../utils/LoadDebugProfiler';
+import { getActiveWorkspaceTitleFilter } from '../features/workspaces/titleFilter';
 
 // Re-export types for backward compatibility with external modules
 export type { CacheEntry, UpdateViewCallback, OFCEventSource, CachedEvent };
@@ -73,9 +74,15 @@ export default class EventCache {
   private activeCalendarMutations = new Map<string, number>();
   private calendarMutationEpoch = new Map<string, number>();
 
+  private lastActiveTitleFilterSignature: string;
+
   constructor(plugin: FullCalendarPlugin) {
     this._plugin = plugin;
-    this.enhancer = new EventEnhancer(PluginState.getSettings());
+    const initialSettings = PluginState.getSettings();
+    this.enhancer = new EventEnhancer(initialSettings);
+    this.lastActiveTitleFilterSignature = JSON.stringify(
+      getActiveWorkspaceTitleFilter(initialSettings) ?? null
+    );
     this.timeEngine = new TimeEngine(this);
 
     // Initialize Handlers
@@ -163,6 +170,7 @@ export default class EventCache {
   }
 
   public stopListening(): void {
+    this.subscriptionManager.clearLastTimeState();
     if (this.viewConfigListener && this.workspaceEmitter) {
       const emitter = this.workspaceEmitter as unknown as {
         off: (name: string, cb: () => void) => void;
@@ -183,6 +191,14 @@ export default class EventCache {
 
   public updateSettings(newSettings: FullCalendarSettings): void {
     this.enhancer.updateSettings(newSettings);
+    const nextSignature = JSON.stringify(getActiveWorkspaceTitleFilter(newSettings) ?? null);
+    if (nextSignature !== this.lastActiveTitleFilterSignature) {
+      this.lastActiveTitleFilterSignature = nextSignature;
+      if (this.initialized) {
+        void this.timeEngine.start();
+        this.resync();
+      }
+    }
   }
 
   // ====================================================================
@@ -204,6 +220,7 @@ export default class EventCache {
     this.calendarMutationEpoch.clear();
     registry.clearIdentifierMap?.();
     this.subscriptionManager.clearUpdateQueue();
+    this.subscriptionManager.clearLastTimeState();
     this.populatePromise = null;
 
     infos.forEach(info => {
@@ -431,10 +448,6 @@ export default class EventCache {
     return this._store.getEventById(s);
   }
 
-  getCalendarById(c: string): CalendarProvider<unknown> | undefined {
-    return this.calendars.get(c);
-  }
-
   // ====================================================================
   //                         PUBLIC API - EVENT MUTATIONS
   // ====================================================================
@@ -564,6 +577,10 @@ export default class EventCache {
     this.subscriptionManager.resync();
   }
 
+  public getLastTimeState(): TimeState | null {
+    return this.subscriptionManager.getLastTimeState();
+  }
+
   /**
    * Broadcast TimeEngine state to subscribers.
    */
@@ -681,28 +698,6 @@ export default class EventCache {
       .filter((stored): stored is StoredEvent => stored !== undefined);
   }
 
-  /**
-   * Centralized filtering and sorting of event occurrences.
-   */
-  public queryOccurrences(
-    criteria: EventFilterCriteria,
-    sorts?: EventSortCriteria[]
-  ): EnrichedOFCEvent[] {
-    const occurrences = this.getOccurrenceCache();
-    const allQueryable = occurrences.map(occ => {
-      const q = EventFilterSortEngine.fromEnrichedEvent(occ, calId => {
-        const source = PluginState.getProviderRegistry().getSource(calId);
-        return source?.name || '';
-      });
-      q.rawEvent = occ;
-      return q;
-    });
-    const queryResults = EventFilterSortEngine.query(allQueryable, criteria, sorts);
-    return queryResults
-      .map(q => q.rawEvent as EnrichedOFCEvent | undefined)
-      .filter((occ): occ is EnrichedOFCEvent => occ !== undefined);
-  }
-
   public getOccurrenceCache(): EnrichedOFCEvent[] {
     return this.timeEngine.getOccurrenceCache();
   }
@@ -721,9 +716,5 @@ export default class EventCache {
 
   set updateQueue(val) {
     this.subscriptionManager.updateQueue = val;
-  }
-
-  get _storeForTest() {
-    return this._store;
   }
 }

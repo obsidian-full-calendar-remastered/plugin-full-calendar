@@ -26,6 +26,7 @@ import { ensureVTimezones } from '../../features/timezone/vtimezone';
 import { parseTimezoneAwareString } from '../../features/timezone/Timezone';
 import { classifyTimezone, toLuxonZoneName } from '../../utils/timezoneUtils';
 import { normalizeRRuleUntil } from './recurrenceRule';
+import { extractPrimaryRRuleLine } from '../../core/time/ICalLineScanner';
 
 export const DEFAULT_ICAL_PRODID = '-//Obsidian Full Calendar Plugin//NONSGML v1.0//EN';
 
@@ -208,9 +209,11 @@ export function addICalRecurrenceRule(
   timezone?: string | null
 ): void {
   if (!rule || !rule.trim()) return;
+  const rruleLine = extractPrimaryRRuleLine(rule);
+  if (!rruleLine) return;
   const isFloatingTimed = !allDay && resolveICalZone(timezone).kind === 'floating';
   const normalized = normalizeRRuleUntil(
-    rule.trim(),
+    rruleLine.trim(),
     allDay,
     timezone ?? undefined,
     isFloatingTimed

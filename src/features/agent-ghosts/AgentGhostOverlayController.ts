@@ -139,6 +139,10 @@ export class AgentGhostOverlayController extends Component {
 
     this.scheduleExpirySync(proposals);
     this.syncGhostEventSource(cal);
+    this.applyProjectionAndPendingFocus(cal);
+  }
+
+  private applyProjectionAndPendingFocus(cal: Calendar | null): void {
     this.decorator.applyInPlaceDecorations(
       this.options.calendarContainerEl,
       this.currentProjection.inPlaceDecorations,
@@ -193,23 +197,7 @@ export class AgentGhostOverlayController extends Component {
     }
     const cal = this.options.calendarApi();
     this.recomputeProjection(cal, this.options.engine.getProposals());
-    this.decorator.applyInPlaceDecorations(
-      this.options.calendarContainerEl,
-      this.currentProjection.inPlaceDecorations,
-      this.hidden
-    );
-    this.hudBar.update({
-      pendingCount: this.currentProjection.pendingCount,
-      offScreenCount: this.currentProjection.offScreenCount,
-      hidden: this.hidden
-    });
-
-    if (cal) {
-      const pendingCalendarFocus = this.options.engine.consumePendingFocus?.('calendar');
-      if (pendingCalendarFocus) {
-        this.focusProposalOnCalendar(pendingCalendarFocus);
-      }
-    }
+    this.applyProjectionAndPendingFocus(cal);
   }
 
   public handleDatesSet(): void {
@@ -218,23 +206,7 @@ export class AgentGhostOverlayController extends Component {
     this.options.engine.notifyProposalHover(null, this.panelId);
     const cal = this.options.calendarApi();
     this.recomputeProjection(cal, this.options.engine.getProposals());
-    this.decorator.applyInPlaceDecorations(
-      this.options.calendarContainerEl,
-      this.currentProjection.inPlaceDecorations,
-      this.hidden
-    );
-    this.hudBar.update({
-      pendingCount: this.currentProjection.pendingCount,
-      offScreenCount: this.currentProjection.offScreenCount,
-      hidden: this.hidden
-    });
-
-    if (cal) {
-      const pendingCalendarFocus = this.options.engine.consumePendingFocus?.('calendar');
-      if (pendingCalendarFocus) {
-        this.focusProposalOnCalendar(pendingCalendarFocus);
-      }
-    }
+    this.applyProjectionAndPendingFocus(cal);
   }
 
   public handleEventClick(info: EventClickArg): boolean {

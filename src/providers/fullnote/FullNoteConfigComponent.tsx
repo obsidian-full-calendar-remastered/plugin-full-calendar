@@ -75,7 +75,7 @@ export const FullNoteConfigComponent: React.FC<FullNoteConfigComponentProps> = (
             }}
             rows={8}
             cols={50}
-            style={{ width: '100%' }}
+            className="u-w-full"
           />
         </div>
       </div>

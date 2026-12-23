@@ -15,6 +15,12 @@
 import { PluginState } from '../../../core/PluginState';
 import type { OFCEvent } from '../../../types';
 import { validateEvent } from '../../../types/schema';
+import { DateTime } from 'luxon';
+import {
+  expandEventOccurrences,
+  resolveEffectiveTimezone,
+  type ExpandedEventOccurrence
+} from '../../../core/time';
 import {
   extractCleanTitle,
   normalizeEventTitleFields,
@@ -36,6 +42,21 @@ import { generateRandomId } from '../domain/crypto/randomId';
 export const PROPOSAL_TTL_MS = 5 * 60 * 1000;
 const MUTATION_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_MUTATION_HISTORY = 500;
+const MAX_GET_EVENTS_RESULTS = 60;
+const EXPLICIT_OFFSET_RE = /T.*(?:[zZ]|[+-]\d{2}(?::?\d{2})?)$/;
+
+/**
+ * Parses an agent-supplied query bound (`YYYY-MM-DD`, `YYYY/MM/DD`, or ISO date-time) into the
+ * start of that calendar day in `zone`. Returns `null` for malformed or non-existent dates.
+ */
+function parseQueryDay(raw: string, zone: string): DateTime | null {
+  const trimmed = (raw || '').trim().replace(/^(\d{4})\/(\d{2})\/(\d{2})$/, '$1-$2-$3');
+  if (!trimmed) return null;
+  const dt = EXPLICIT_OFFSET_RE.test(trimmed)
+    ? DateTime.fromISO(trimmed, { setZone: true }).setZone(zone)
+    : DateTime.fromISO(trimmed, { zone });
+  return dt.isValid ? dt.startOf('day') : null;
+}
 
 export class AgentCalendarBridge {
   private pendingProposals: Map<string, EventProposal> = new Map();
@@ -256,71 +277,104 @@ export class AgentCalendarBridge {
     category?: string
   ): Record<string, unknown>[] {
     const cache = PluginState.getCache();
-    const allSources = cache.getAllEvents();
-    const results: Record<string, unknown>[] = [];
+    const settings = PluginState.getSettings();
+    const displayZone = resolveEffectiveTimezone();
 
-    const normStart = startDate.trim();
-    const normEnd = endDate.trim();
+    // Query window: whole display-timezone days, half-open [start 00:00, (end + 1 day) 00:00).
+    const windowStart = parseQueryDay(startDate, displayZone);
+    const lastDay = parseQueryDay(endDate, displayZone);
+    if (!windowStart || !lastDay || lastDay < windowStart) {
+      return [];
+    }
+    const windowEnd = lastDay.plus({ days: 1 });
+
     const normCategory = category?.toLowerCase().trim();
+    const enableCat = settings.enableAdvancedCategorization;
+    const calNameById = new Map(
+      (settings.calendarSources || []).map(s => [s.id, s.name || 'Unnamed'] as const)
+    );
+    const rows: { sortKey: string; title: string; row: Record<string, unknown> }[] = [];
 
-    for (const source of allSources) {
+    for (const source of cache.getAllEvents()) {
       if (calendarId && source.id !== calendarId) {
         continue;
       }
+      const calName = calNameById.get(source.id) || 'Unnamed';
+
       for (const event of source.events) {
         const details = cache.store.getEventDetails(event.id);
         const eventData = details ? details.event : event.event;
-        const evDate =
-          eventData.type === 'single'
-            ? eventData.date
-            : eventData.type === 'rrule'
-              ? eventData.startDate
-              : '';
 
-        // Basic date range filter
-        if (evDate) {
-          if (evDate < normStart || evDate > normEnd) {
-            continue;
-          }
+        if (normCategory && (eventData.category || '').toLowerCase().trim() !== normCategory) {
+          continue;
         }
 
-        // Category filter
-        if (normCategory) {
-          const evCat = (eventData.category || '').toLowerCase().trim();
-          if (evCat !== normCategory) {
-            continue;
-          }
+        // Recurrence, exceptions, series bounds, DST and timezone projection are owned by the
+        // `core/time` SSOT kernel — the same expander used by TimeEngine, EventDetails,
+        // AvailabilityService and ChronoAnalyser. This bridge only projects the results.
+        let occurrences: ExpandedEventOccurrence[];
+        try {
+          occurrences = expandEventOccurrences(eventData, windowStart, windowEnd, {
+            displayTimezone: displayZone,
+            maxCount: MAX_GET_EVENTS_RESULTS,
+            halfOpen: true
+          });
+        } catch (err) {
+          console.warn(`Full Calendar Agent: failed to expand "${eventData.title}":`, err);
+          continue;
+        }
+        if (occurrences.length === 0) {
+          continue;
         }
 
-        const enableCat = PluginState.getSettings().enableAdvancedCategorization;
-        const calSources = PluginState.getSettings().calendarSources;
-        const calName = calSources.find(s => s.id === source.id)?.name || 'Unnamed';
+        const title = enableCat
+          ? extractCleanTitle(eventData.title, eventData.category, eventData.subCategory)
+          : eventData.title;
+        const sourceEndTime = eventData.allDay ? undefined : eventData.endTime;
 
-        results.push({
-          id: event.id,
-          calendarId: source.id,
-          calendarName: calName,
-          title: enableCat
-            ? extractCleanTitle(eventData.title, eventData.category, eventData.subCategory)
-            : eventData.title,
-          category: eventData.category,
-          subCategory: eventData.subCategory,
-          type: eventData.type,
-          date: evDate,
-          allDay: eventData.allDay,
-          startTime: eventData.allDay ? undefined : eventData.startTime,
-          endTime: eventData.allDay ? undefined : eventData.endTime,
-          description: eventData.description,
-          location: eventData.location
-        });
+        for (const occ of occurrences) {
+          const start = occ.allDay ? occ.start : occ.start.setZone(displayZone);
+          const end = occ.allDay ? occ.end : occ.end.setZone(displayZone);
+          const date = start.toISODate() as string;
+          const occEndDate = end.toISODate() as string;
+          const startTime = occ.allDay ? undefined : start.toFormat('HH:mm');
+          // Untimed-end events get a synthetic 1h duration from the kernel; don't surface it.
+          const hasRealEnd = occ.allDay || Boolean(sourceEndTime) || occEndDate !== date;
 
-        if (results.length >= 60) {
-          break; // Safety limit
+          rows.push({
+            sortKey: `${date}|${occ.allDay ? 0 : 1}|${startTime ?? '00:00'}`,
+            title,
+            row: {
+              id: event.id,
+              calendarId: source.id,
+              calendarName: calName,
+              title,
+              category: eventData.category,
+              subCategory: eventData.subCategory,
+              type: eventData.type,
+              date,
+              ...(hasRealEnd && occEndDate !== date ? { endDate: occEndDate } : {}),
+              allDay: eventData.allDay,
+              startTime,
+              endTime: occ.allDay
+                ? undefined
+                : sourceEndTime
+                  ? end.toFormat('HH:mm')
+                  : sourceEndTime,
+              description: eventData.description,
+              location: eventData.location
+            }
+          });
         }
       }
     }
 
-    return results;
+    rows.sort(
+      (a, b) =>
+        (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0) ||
+        a.title.localeCompare(b.title)
+    );
+    return rows.slice(0, MAX_GET_EVENTS_RESULTS).map(r => r.row);
   }
 
   public getEventById(eventId: string): Record<string, unknown> | null {
@@ -555,6 +609,11 @@ export class AgentCalendarBridge {
       }
     }
 
+    if (updates.date !== undefined && updated.type !== 'single') {
+      throw new Error(
+        'Cannot reschedule a single occurrence date of a recurring event via propose_update_event; updating a recurring event modifies the entire series.'
+      );
+    }
     if (updates.date !== undefined && updated.type === 'single') {
       const normDate = this.normalizeIsoDate(updates.date);
       changedFields['date'] = {
@@ -588,7 +647,7 @@ export class AgentCalendarBridge {
       status: 'PENDING',
       createdAt: Date.now(),
       sourceSnapshotHash: sha256HexSync(canonicalJson(original)),
-      recurrenceScope: original.type === 'rrule' ? 'entire_series' : 'single',
+      recurrenceScope: original.type === 'single' ? 'single' : 'entire_series',
       calendarId: calId,
       calendarName: calName,
       eventId,
@@ -638,7 +697,7 @@ export class AgentCalendarBridge {
       status: 'PENDING',
       createdAt: Date.now(),
       sourceSnapshotHash: sha256HexSync(canonicalJson(event)),
-      recurrenceScope: event.type === 'rrule' ? 'entire_series' : 'single',
+      recurrenceScope: event.type === 'single' ? 'single' : 'entire_series',
       calendarId: calId,
       calendarName: calName,
       eventId,

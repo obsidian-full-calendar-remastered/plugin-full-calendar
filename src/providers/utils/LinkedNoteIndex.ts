@@ -168,108 +168,72 @@ export class LinkedNoteIndex {
    * Adheres to SRP & DRY so individual calendar providers and UI callers do not
    * need to duplicate recurrence/fallback heuristics.
    */
-  public resolveLinkedFile(event: OFCEvent, instanceDate?: string): TFile | null {
+  private resolveLinkedFileCore(
+    event: OFCEvent,
+    instanceDate?: string
+  ): {
+    uid: string;
+    isRecurring: boolean;
+    effectiveRecurrenceId?: string;
+    parentUid?: string;
+  } | null {
     this.syncWithSettings(false);
     const uid = (event.uid || event.id || '').trim();
-    if (!uid) {
-      return null;
-    }
-
+    if (!uid) return null;
     const isRecurring = isRecurringEvent(event);
     const effectiveRecurrenceId = this.isNameStrategy()
       ? undefined
       : instanceDate || event.recurrenceId;
+    const parentUid =
+      event.recurringEventId && event.recurringEventId.trim() && event.recurringEventId !== uid
+        ? event.recurringEventId.trim()
+        : undefined;
+    return { uid, isRecurring, effectiveRecurrenceId, parentUid };
+  }
 
-    // 1. If an explicit recurrence ID or instance date is present, check instance-specific key
+  public resolveLinkedFile(event: OFCEvent, instanceDate?: string): TFile | null {
+    const ctx = this.resolveLinkedFileCore(event, instanceDate);
+    if (!ctx) return null;
+    const { uid, isRecurring, effectiveRecurrenceId, parentUid } = ctx;
     if (effectiveRecurrenceId) {
-      const instanceFile = this.getFileForEvent(uid, effectiveRecurrenceId);
-      if (instanceFile) {
-        return instanceFile;
-      }
+      const f = this.getFileForEvent(uid, effectiveRecurrenceId);
+      if (f) return f;
     }
-
-    // 2. Direct lookup for UID (master series note or standard single event)
-    const directFile = this.getFileForEvent(uid);
-    if (directFile) {
-      return directFile;
-    }
-
-    // 3. For recurrence exceptions with a parent series (e.g. Google Calendar recurringEventId)
-    if (event.recurringEventId && event.recurringEventId.trim() && event.recurringEventId !== uid) {
-      const parentUid = event.recurringEventId.trim();
+    const direct = this.getFileForEvent(uid);
+    if (direct) return direct;
+    if (parentUid) {
       if (effectiveRecurrenceId) {
-        const parentInstanceFile = this.getFileForEvent(parentUid, effectiveRecurrenceId);
-        if (parentInstanceFile) {
-          return parentInstanceFile;
-        }
+        const pf = this.getFileForEvent(parentUid, effectiveRecurrenceId);
+        if (pf) return pf;
       }
-      const parentMasterFile = this.getFileForEvent(parentUid);
-      if (parentMasterFile) {
-        return parentMasterFile;
-      }
+      const pm = this.getFileForEvent(parentUid);
+      if (pm) return pm;
     }
-
-    // 4. For non-recurring single events, fallback to any file indexed under this UID (self-heals legacy notes)
-    if (!isRecurring) {
-      return this.getAnyFileForEvent(uid);
-    }
-
-    return null;
+    return !isRecurring ? this.getAnyFileForEvent(uid) : null;
   }
 
   public async resolveLinkedFileAfterHydration(
     event: OFCEvent,
     instanceDate?: string
   ): Promise<TFile | null> {
-    this.syncWithSettings(false);
-    const uid = (event.uid || event.id || '').trim();
-    if (!uid) {
-      return null;
-    }
-
-    const isRecurring = isRecurringEvent(event);
-    const effectiveRecurrenceId = this.isNameStrategy()
-      ? undefined
-      : instanceDate || event.recurrenceId;
-
-    // 1. If an explicit recurrence ID or instance date is present, check instance-specific key
+    const ctx = this.resolveLinkedFileCore(event, instanceDate);
+    if (!ctx) return null;
+    const { uid, isRecurring, effectiveRecurrenceId, parentUid } = ctx;
     if (effectiveRecurrenceId) {
-      const instanceFile = await this.getFileForEventAfterHydration(uid, effectiveRecurrenceId);
-      if (instanceFile) {
-        return instanceFile;
-      }
+      const f = await this.getFileForEventAfterHydration(uid, effectiveRecurrenceId);
+      if (f) return f;
     }
-
-    // 2. Direct lookup for UID (master series note or standard single event)
-    const directFile = await this.getFileForEventAfterHydration(uid, undefined);
-    if (directFile) {
-      return directFile;
-    }
-
-    // 3. For recurrence exceptions with a parent series (e.g. Google Calendar recurringEventId)
-    if (event.recurringEventId && event.recurringEventId.trim() && event.recurringEventId !== uid) {
-      const parentUid = event.recurringEventId.trim();
+    const direct = await this.getFileForEventAfterHydration(uid, undefined);
+    if (direct) return direct;
+    if (parentUid) {
       if (effectiveRecurrenceId) {
-        const parentInstanceFile = await this.getFileForEventAfterHydration(
-          parentUid,
-          effectiveRecurrenceId
-        );
-        if (parentInstanceFile) {
-          return parentInstanceFile;
-        }
+        const pf = await this.getFileForEventAfterHydration(parentUid, effectiveRecurrenceId);
+        if (pf) return pf;
       }
-      const parentMasterFile = await this.getFileForEventAfterHydration(parentUid);
-      if (parentMasterFile) {
-        return parentMasterFile;
-      }
+      const pm = await this.getFileForEventAfterHydration(parentUid);
+      if (pm) return pm;
     }
-
-    // 4. For non-recurring single events, fallback to any file indexed under this UID (self-heals legacy notes)
-    if (!isRecurring) {
-      return this.getAnyFileForEvent(uid);
-    }
-
-    return null;
+    return !isRecurring ? this.getAnyFileForEvent(uid) : null;
   }
 
   public async getFileForEventAfterHydration(

@@ -88,6 +88,49 @@ describe('esbuild bundle & lazy provider loading', () => {
     expect(stdout.trim()).toBe('OK');
   }, 30000);
 
+  it('pruneLuxonSource handles regex braces, stubs until(), and falls back safely on unrecognized layouts', () => {
+    const luxonPath = path.resolve(process.cwd(), 'node_modules/luxon/build/es6/luxon.mjs');
+    const script = `
+      import fs from 'fs';
+      import esbuild from 'esbuild';
+      import { pruneLuxonSource, replaceBracedBlock } from './esbuild.config.mjs';
+
+      const regexSample = 'function demo() { const r = /a{1,3}/; return \`x:\${(() => ({ k: 1 }))()}\`; } const keep = 42;';
+      const replaced = replaceBracedBlock(regexSample, /function demo\\(\\)\\s*\\{/, 'function demo() { return 0; }');
+      if (!replaced.matched || replaced.code !== 'function demo() { return 0; } const keep = 42;') {
+        throw new Error('replaceBracedBlock failed on regex/template sample: ' + JSON.stringify(replaced));
+      }
+
+      const raw = fs.readFileSync(${JSON.stringify(luxonPath)}, 'utf8');
+      const pruned = pruneLuxonSource(raw);
+      if (pruned === raw) {
+        throw new Error('Expected pruneLuxonSource to prune luxon.mjs');
+      }
+      if (pruneLuxonSource('export class DateTime {}') !== 'export class DateTime {}') {
+        throw new Error('Expected unrecognized layout to fall back to raw source');
+      }
+
+      const built = esbuild.transformSync(pruned, { loader: 'js', format: 'cjs' });
+      const mod = { exports: {} };
+      new Function('exports', 'module', built.code)(mod.exports, mod);
+      const { DateTime } = mod.exports;
+      const now = DateTime.now();
+      if (now.until(now.plus({ days: 1 })) !== null) {
+        throw new Error('Expected pruned DateTime.prototype.until() to return null');
+      }
+      console.log('OK');
+      process.exit(0);
+    `;
+
+    const stdout = execFileSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      timeout: 25000
+    });
+    expect(stdout.trim()).toBe('OK');
+  }, 30000);
+
   it('loads all lazy chunks and initializes all 13 provider types in the production bundle without ReferenceError', () => {
     const script = `
       import path from 'path';

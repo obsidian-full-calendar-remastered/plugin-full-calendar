@@ -39,7 +39,8 @@ import type { AgentStorage } from './AgentStorage';
 import type { AgentAuditLogger } from './AgentAuditLogger';
 import type { AgentCalendarBridge } from '../tools/AgentCalendarBridge';
 import type { SpecLoader } from './SpecLoader';
-import { buildContextWindowMessages } from './contextWindowBuilder';
+import { type ContextBudgetTier, buildContextWindowWithMeta } from './contextWindowBuilder';
+import type { ChatCompactionNotice } from '../types';
 import { generateRandomId } from '../domain/crypto/randomId';
 import { extractFollowUpSuggestions } from '../domain/suggestionsParser';
 import { isNormalizedAgentError, type AgentErrorCode } from '../domain/AgentError';
@@ -90,6 +91,7 @@ export type AgentEngineEvent =
     }
   | { type: 'tool-start'; runId: string; info: { id: string; name: string; label: string } }
   | { type: 'tool-end'; runId: string; step: AgentToolStepRecord }
+  | { type: 'compaction-notice'; runId: string; notice: ChatCompactionNotice }
   | { type: 'proposal-staged'; runId: string; proposal: EventProposal }
   | {
       type: 'proposal-updated';
@@ -331,6 +333,8 @@ export class AgentEngine {
   private activeRunId: string | null = null;
   private activeRunController: AbortController | null = null;
   private activeRunSnapshot: AgentActiveRunSnapshot | null = null;
+  private contextBudgetResolver:
+    (() => { tier: ContextBudgetTier; lowBudgetRemaining: boolean }) | null = null;
 
   constructor(
     client: IAgentClient,
@@ -344,6 +348,28 @@ export class AgentEngine {
     this.logger = logger;
     this.bridge = bridge;
     this.specLoader = specLoader;
+  }
+
+  public setContextBudgetResolver(
+    resolver: () => { tier: ContextBudgetTier; lowBudgetRemaining: boolean }
+  ): void {
+    this.contextBudgetResolver = resolver;
+  }
+
+  private async persistActiveSession(trimmedInput: string): Promise<void> {
+    if (this.currentSession) {
+      this.currentSession.messages = this.messages;
+      if (
+        trimmedInput &&
+        (this.currentSession.title.startsWith('Session ') ||
+          this.currentSession.title === 'Default session')
+      ) {
+        this.currentSession.title = trimmedInput.slice(0, 32).trim();
+      }
+      await this.storage.saveSession(this.currentSession);
+    } else {
+      await this.storage.saveHistory(this.messages);
+    }
   }
 
   private async getChronoBridge(): Promise<AgentChronoBridge> {
@@ -1019,6 +1045,9 @@ export class AgentEngine {
       this.activeRunId === runId &&
       this.currentSession === activeSessionAtStart;
 
+    const sessionToolSteps: AgentToolStepRecord[] = [];
+    let pendingCompactionNotice: ChatCompactionNotice | undefined;
+
     try {
       // 1. Append user message (deduplicate if retrying the exact trailing user prompt)
       const userMsg: ChatMessage = {
@@ -1027,8 +1056,37 @@ export class AgentEngine {
         timestamp: Date.now()
       };
       const lastMsg = this.messages[this.messages.length - 1];
+      let failedTurnStartIdx = -1;
+      if (lastMsg?.role === 'assistant' && Boolean(lastMsg.error) && !lastMsg.content) {
+        let k = this.messages.length - 2;
+        while (
+          k >= 0 &&
+          (this.messages[k].role === 'tool' ||
+            (this.messages[k].role === 'assistant' &&
+              Boolean(this.messages[k].tool_calls?.length) &&
+              !this.messages[k].content))
+        ) {
+          k--;
+        }
+        if (
+          k >= 0 &&
+          this.messages[k].role === 'user' &&
+          this.messages[k].content === trimmedInput
+        ) {
+          failedTurnStartIdx = k;
+        }
+      }
+
       if (lastMsg?.role === 'user' && lastMsg.content === trimmedInput) {
         this.messages[this.messages.length - 1] = userMsg;
+      } else if (failedTurnStartIdx >= 0) {
+        // Clicking Retry on the exact same failed prompt replaces the entire failed attempt
+        // (including any partial tool_calls/tool outputs) while keeping errors for other prompts.
+        this.messages.splice(
+          failedTurnStartIdx,
+          this.messages.length - failedTurnStartIdx,
+          userMsg
+        );
       } else {
         this.messages.push(userMsg);
       }
@@ -1041,8 +1099,8 @@ export class AgentEngine {
       let firstProposalTurn: number | null = null;
       let hasUnrenderedCharts = false;
       let chartSummaryTurnUsed = false;
-      const sessionToolSteps: AgentToolStepRecord[] = [];
       const sessionCharts: AgentChartAttachment[] = [];
+      let emittedCompactionForRun = false;
 
       while (
         turns < MAX_TURNS ||
@@ -1074,10 +1132,36 @@ export class AgentEngine {
           return;
         }
 
-        const windowedMessages = buildContextWindowMessages(this.messages, this.bridge);
+        const budget = this.contextBudgetResolver?.();
+        const windowResult = buildContextWindowWithMeta(this.messages, this.bridge, {
+          tier: budget?.tier,
+          lowBudgetRemaining: budget?.lowBudgetRemaining
+        });
+        if (windowResult.didCompact && !emittedCompactionForRun && budget?.tier) {
+          let lastNotice: ChatMessage['compactionNotice'] | undefined;
+          for (let i = this.messages.length - 1; i >= 0; i--) {
+            if (this.messages[i].compactionNotice) {
+              lastNotice = this.messages[i].compactionNotice;
+              break;
+            }
+          }
+          const shouldEmitNotice =
+            !lastNotice ||
+            lastNotice.tier !== budget.tier ||
+            (!lastNotice.lowBudgetTriggered && windowResult.lowBudgetTriggered);
+          emittedCompactionForRun = true;
+          if (shouldEmitNotice) {
+            pendingCompactionNotice = {
+              tier: budget.tier,
+              thresholdTokens: windowResult.thresholdTokens,
+              lowBudgetTriggered: windowResult.lowBudgetTriggered
+            };
+            this.emit({ type: 'compaction-notice', runId, notice: pendingCompactionNotice });
+          }
+        }
         const fullMessages: ChatMessage[] = [
           { role: 'system', content: systemPrompt },
-          ...windowedMessages
+          ...windowResult.messages
         ];
 
         // 3. Call LLM with a fresh per-turn idempotency key
@@ -1209,6 +1293,9 @@ export class AgentEngine {
           ...(!hasToolCalls && sessionToolSteps.length > 0
             ? { toolSteps: [...sessionToolSteps] }
             : {}),
+          ...(!hasToolCalls && pendingCompactionNotice
+            ? { compactionNotice: pendingCompactionNotice }
+            : {}),
           ...(attachedCharts ? { charts: attachedCharts } : {})
         };
         this.messages.push(assistantMsg);
@@ -1290,18 +1377,7 @@ export class AgentEngine {
       }
 
       // Persist conversation history to active session
-      if (this.currentSession) {
-        this.currentSession.messages = this.messages;
-        if (
-          this.currentSession.title.startsWith('Session ') ||
-          this.currentSession.title === 'Default session'
-        ) {
-          this.currentSession.title = trimmedInput.slice(0, 32).trim();
-        }
-        await this.storage.saveSession(this.currentSession);
-      } else {
-        await this.storage.saveHistory(this.messages);
-      }
+      await this.persistActiveSession(trimmedInput);
       if (!isRunActive()) {
         outcome = 'cancelled';
         return;
@@ -1324,7 +1400,21 @@ export class AgentEngine {
       const code = isNormalizedAgentError(err) ? err.code : undefined;
       runError = msg;
       runErrorCode = code;
-      this.logger.error('Agent Engine failed', err as Error);
+      if (!(err as { _fcrAuditLogged?: boolean } | null | undefined)?._fcrAuditLogged) {
+        this.logger.error('Agent Engine failed', err as Error);
+      }
+
+      // Persist failed turn + partial tool steps so errors survive restarts & session switches
+      this.messages.push({
+        role: 'assistant',
+        content: null,
+        timestamp: Date.now(),
+        ...(sessionToolSteps.length > 0 ? { toolSteps: [...sessionToolSteps] } : {}),
+        ...(pendingCompactionNotice ? { compactionNotice: pendingCompactionNotice } : {}),
+        error: { message: msg, ...(code ? { code } : {}) }
+      });
+      await this.persistActiveSession(trimmedInput);
+
       callbacks?.onError?.(msg, code);
       throw err;
     } finally {

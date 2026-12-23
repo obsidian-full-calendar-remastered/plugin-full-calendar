@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon';
 import { parseFlexibleTime } from '../../utils/eventTimeUtils';
+import { parseInlineDtstartLine, splitICalRecurrenceLines } from '../../core/time/ICalLineScanner';
 import { OFCEvent, EventLocation } from '../../types';
 import { RecurringInstanceState } from '../Provider';
 import { t } from '../../features/i18n/i18n';
@@ -139,43 +140,27 @@ export function parseTaskRecurrence(
     return null;
   }
 
-  const normalized = task.recurrence.replace(/\r\n/g, '\n').trim();
-  if (!normalized) {
+  const lines = splitICalRecurrenceLines(task.recurrence);
+  if (lines.length === 0) {
     return null;
   }
 
-  const lines = normalized
-    .split('\n')
-    .map(line => line.trim())
-    .filter(Boolean);
+  const dtstartLine = lines.find(line => /^DTSTART[;:]/i.test(line));
+  const rruleLine = lines.find(line => /^RRULE:/i.test(line));
 
-  const dtstartLine = lines.find(line => line.startsWith('DTSTART'));
-  const rruleLineFromLines = lines.find(line => line.startsWith('RRULE:'));
-
-  if (rruleLineFromLines) {
+  if (rruleLine) {
     return {
-      rrule: rruleLineFromLines,
+      rrule: rruleLine,
       dtstart: dtstartLine
     };
   }
 
-  if (normalized.startsWith('DTSTART:') && normalized.includes(';FREQ=')) {
-    const firstSemicolon = normalized.indexOf(';');
-    if (firstSemicolon > 0) {
-      const dtstart = normalized.slice(0, firstSemicolon);
-      const rulePart = normalized.slice(firstSemicolon + 1).trim();
-      if (rulePart.includes('FREQ=')) {
-        const rrule = rulePart.startsWith('RRULE:') ? rulePart : `RRULE:${rulePart}`;
-        return { rrule, dtstart };
-      }
-    }
-  }
-
-  const rulePart = normalized.startsWith('RRULE:') ? normalized : `RRULE:${normalized}`;
-  if (!rulePart.includes('FREQ=')) {
+  const bareRule = lines.find(line => /FREQ=/i.test(line));
+  if (!bareRule) {
     return null;
   }
 
+  const rulePart = /^RRULE:/i.test(bareRule) ? bareRule : `RRULE:${bareRule}`;
   return {
     rrule: rulePart,
     dtstart: dtstartLine
@@ -188,27 +173,11 @@ export function extractDateAndTimeFromDtstart(
   if (!dtstartLine) {
     return null;
   }
-
-  const valuePart = dtstartLine.split(':')[1];
-  if (!valuePart) {
+  const parsed = parseInlineDtstartLine(dtstartLine);
+  if (!parsed) {
     return null;
   }
-
-  const normalized = valuePart.replace(/Z$/, '');
-  if (!/^\d{8}(T\d{6})?$/.test(normalized)) {
-    return null;
-  }
-
-  const dateRaw = normalized.slice(0, 8);
-  const date = `${dateRaw.slice(0, 4)}-${dateRaw.slice(4, 6)}-${dateRaw.slice(6, 8)}`;
-
-  if (normalized.length === 8) {
-    return { date, time: null };
-  }
-
-  const timeRaw = normalized.slice(9, 15);
-  const time = `${timeRaw.slice(0, 2)}:${timeRaw.slice(2, 4)}`;
-  return { date, time };
+  return { date: parsed.date, time: parsed.time };
 }
 
 export function getTaskRecurringParentId(task: TaskNotesTask): string | undefined {

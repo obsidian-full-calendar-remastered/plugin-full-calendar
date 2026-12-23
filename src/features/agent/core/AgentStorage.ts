@@ -49,6 +49,8 @@ export class AgentStorage {
   private baseDir: string;
   private initialized = false;
   private cachedSessions: SessionsData | null = null;
+  private sessionsWriteQueue: Promise<void> = Promise.resolve();
+  private auditWriteQueue: Promise<void> = Promise.resolve();
 
   constructor(plugin: FullCalendarPlugin) {
     this.plugin = plugin;
@@ -212,22 +214,27 @@ export class AgentStorage {
     }
   }
 
-  public async saveAllSessions(data: SessionsData): Promise<void> {
-    await this.ensureDir();
+  public saveAllSessions(data: SessionsData): Promise<void> {
     this.cachedSessions = data;
-    try {
-      const sessionsPath = this.getFilePath(SESSIONS_FILE);
-      await this.app.vault.adapter.write(sessionsPath, JSON.stringify(data, null, 2));
+    const serializedSessions = JSON.stringify(data, null, 2);
+    const active = data.sessions.find(s => s.id === data.activeSessionId);
+    const serializedHistory = active ? JSON.stringify(active.messages, null, 2) : null;
 
-      // Also mirror the active session messages to history.json for backward compatibility
-      const active = data.sessions.find(s => s.id === data.activeSessionId);
-      if (active) {
-        const historyPath = this.getFilePath(HISTORY_FILE);
-        await this.app.vault.adapter.write(historyPath, JSON.stringify(active.messages, null, 2));
+    const task = this.sessionsWriteQueue.then(async () => {
+      try {
+        await this.ensureDir();
+        const sessionsPath = this.getFilePath(SESSIONS_FILE);
+        await this.app.vault.adapter.write(sessionsPath, serializedSessions);
+        if (serializedHistory !== null) {
+          const historyPath = this.getFilePath(HISTORY_FILE);
+          await this.app.vault.adapter.write(historyPath, serializedHistory);
+        }
+      } catch (err) {
+        console.error('AgentStorage: Failed to save sessions:', err);
       }
-    } catch (err) {
-      console.error('AgentStorage: Failed to save sessions:', err);
-    }
+    });
+    this.sessionsWriteQueue = task.catch(() => undefined);
+    return task;
   }
 
   public async getActiveSession(): Promise<AgentSession> {
@@ -321,29 +328,33 @@ export class AgentStorage {
   // AUDIT LOGGING (JSONL)
   // ==========================================================================
 
-  public async appendAuditEntry(entry: AuditEntry): Promise<void> {
-    await this.ensureDir();
-    try {
-      const path = this.getFilePath(AUDIT_FILE);
-      const line = `${JSON.stringify(entry)}\n`;
-      const exists = await this.app.vault.adapter.exists(path);
-      if (!exists) {
-        await this.app.vault.adapter.write(path, line);
-      } else {
-        const current = await this.app.vault.adapter.read(path);
-        const lines = current.split('\n').filter(Boolean);
-        // Prune old lines if exceeding maximum capacity
-        if (lines.length >= MAX_AUDIT_LINES) {
-          const trimmed = lines.slice(lines.length - (MAX_AUDIT_LINES - 50));
-          trimmed.push(JSON.stringify(entry));
-          await this.app.vault.adapter.write(path, `${trimmed.join('\n')}\n`);
+  public appendAuditEntry(entry: AuditEntry): Promise<void> {
+    const task = this.auditWriteQueue.then(async () => {
+      await this.ensureDir();
+      try {
+        const path = this.getFilePath(AUDIT_FILE);
+        const line = `${JSON.stringify(entry)}\n`;
+        const exists = await this.app.vault.adapter.exists(path);
+        if (!exists) {
+          await this.app.vault.adapter.write(path, line);
         } else {
-          await this.app.vault.adapter.write(path, `${current}${line}`);
+          const current = await this.app.vault.adapter.read(path);
+          const lines = current.split('\n').filter(Boolean);
+          // Prune old lines if exceeding maximum capacity
+          if (lines.length >= MAX_AUDIT_LINES) {
+            const trimmed = lines.slice(lines.length - (MAX_AUDIT_LINES - 50));
+            trimmed.push(JSON.stringify(entry));
+            await this.app.vault.adapter.write(path, `${trimmed.join('\n')}\n`);
+          } else {
+            await this.app.vault.adapter.write(path, `${current}${line}`);
+          }
         }
+      } catch (err) {
+        console.warn('AgentStorage: Failed to append audit log:', err);
       }
-    } catch (err) {
-      console.warn('AgentStorage: Failed to append audit log:', err);
-    }
+    });
+    this.auditWriteQueue = task.catch(() => undefined);
+    return task;
   }
 
   public async readAuditEntries(limit = 100): Promise<AuditEntry[]> {
@@ -369,16 +380,20 @@ export class AgentStorage {
     }
   }
 
-  public async clearAuditLogs(): Promise<void> {
-    await this.ensureDir();
-    try {
-      const path = this.getFilePath(AUDIT_FILE);
-      if (await this.app.vault.adapter.exists(path)) {
-        await this.app.vault.adapter.remove(path);
+  public clearAuditLogs(): Promise<void> {
+    const task = this.auditWriteQueue.then(async () => {
+      try {
+        await this.ensureDir();
+        const path = this.getFilePath(AUDIT_FILE);
+        if (await this.app.vault.adapter.exists(path)) {
+          await this.app.vault.adapter.remove(path);
+        }
+      } catch (err) {
+        console.error('AgentStorage: Failed to clear audit logs:', err);
       }
-    } catch (err) {
-      console.error('AgentStorage: Failed to clear audit logs:', err);
-    }
+    });
+    this.auditWriteQueue = task.catch(() => undefined);
+    return task;
   }
 
   public async exportAuditLogs(): Promise<string> {

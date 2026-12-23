@@ -35,13 +35,6 @@ const USERINFO_URL = 'https://openidconnect.googleapis.com/v1/userinfo';
 // Type alias for a Google source from Zod schema
 type GoogleCalendarInfo = Extract<CalendarInfo, { type: 'google' }>;
 
-// Type for legacy auth object found on a source
-type LegacyAuth = {
-  refreshToken: string | null;
-  accessToken: string | null;
-  expiryDate: number | null;
-};
-
 export class GoogleAuthManager {
   private plugin: FullCalendarPlugin;
 
@@ -50,22 +43,15 @@ export class GoogleAuthManager {
   }
 
   /**
-   * Refreshes an access token using a refresh token for a specific account or legacy source.
-   * This method MUTATES the provided account/auth object and SAVES settings.
+   * Refreshes an access token using a refresh token for a specific account.
+   * This method MUTATES the provided account object and SAVES settings.
    */
-  private async refreshAccessToken(
-    authObj: GoogleAccount | LegacyAuth,
-    isLegacy: boolean // This parameter is now effectively unused but safe to keep
-  ): Promise<string | null> {
+  private async refreshAccessToken(account: GoogleAccount): Promise<string | null> {
     const settings = PluginState.getSettings();
-    const accountId = 'id' in authObj ? authObj.id : null;
-    const refreshToken = accountId
-      ? CredentialStore.getGoogleRefreshToken(accountId)
-      : authObj.refreshToken;
+    const accountId = account.id;
+    const refreshToken = CredentialStore.getGoogleRefreshToken(accountId);
     if (!refreshToken) {
-      const email = 'email' in authObj ? authObj.email : 'unknown';
-      const id = accountId || 'unknown';
-      console.error(`No refresh token available. Account: ${email} (ID: ${id})`);
+      console.error(`No refresh token available. Account: ${account.email} (ID: ${accountId})`);
       return null;
     }
 
@@ -98,9 +84,7 @@ export class GoogleAuthManager {
       requestHeaders = getProxyRequestHeaders(this.plugin?.manifest?.version);
     }
 
-    const accountKey = accountId || 'legacy';
-
-    return coalesceInFlightRefresh('google', accountKey, async () => {
+    return coalesceInFlightRefresh('google', accountId, async () => {
       try {
         const response = await requestUrl({
           method: 'POST',
@@ -126,25 +110,17 @@ export class GoogleAuthManager {
               response.text
             );
             if (!settings.useCustomGoogleClient) {
-              recordRefreshFailure('google', accountKey);
+              recordRefreshFailure('google', accountId);
             }
             return null;
           }
 
-          recordRefreshSuccess('google', accountKey);
-          // Mutate the object that was passed in / save tokens
-          if (accountId) {
-            CredentialStore.setGoogleAccessToken(accountId, data.access_token);
-            if (data.refresh_token) {
-              CredentialStore.setGoogleRefreshToken(accountId, data.refresh_token);
-            }
-          } else {
-            authObj.accessToken = data.access_token;
-            if (data.refresh_token) {
-              authObj.refreshToken = data.refresh_token;
-            }
+          recordRefreshSuccess('google', accountId);
+          CredentialStore.setGoogleAccessToken(accountId, data.access_token);
+          if (data.refresh_token) {
+            CredentialStore.setGoogleRefreshToken(accountId, data.refresh_token);
           }
-          authObj.expiryDate = Date.now() + data.expires_in * 1000;
+          account.expiryDate = Date.now() + data.expires_in * 1000;
 
           // Save settings to persist the new token expiry
           await PluginState.saveSettings();
@@ -161,18 +137,20 @@ export class GoogleAuthManager {
         // failures, captive portals, or temporary Google service disruptions.
         const isPermanentRevocation = isOAuthPermanentRevocation(response);
 
-        if (isPermanentRevocation && !isLegacy && accountId) {
-          recordRefreshSuccess('google', accountKey);
-          const account = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
-          if (account) {
+        if (isPermanentRevocation) {
+          recordRefreshSuccess('google', accountId);
+          const storedAccount = PluginState.getSettings().googleAccounts.find(
+            a => a.id === accountId
+          );
+          if (storedAccount) {
             CredentialStore.setGoogleAccessToken(accountId, null);
             CredentialStore.setGoogleRefreshToken(accountId, null);
-            account.expiryDate = null;
+            storedAccount.expiryDate = null;
             await PluginState.saveSettings();
             showNotice(t('google.auth.expired'));
           }
-        } else if (!isPermanentRevocation && !settings.useCustomGoogleClient) {
-          recordRefreshFailure('google', accountKey);
+        } else if (!settings.useCustomGoogleClient) {
+          recordRefreshFailure('google', accountId);
         }
 
         return null;
@@ -214,7 +192,7 @@ export class GoogleAuthManager {
     if (accessToken && account.expiryDate && Date.now() < account.expiryDate - 60000) {
       return accessToken;
     }
-    return this.refreshAccessToken(account, false);
+    return this.refreshAccessToken(account);
 
     // Legacy fallback removed.
   }

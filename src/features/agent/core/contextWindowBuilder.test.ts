@@ -222,4 +222,38 @@ describe('contextWindowBuilder', () => {
     const lastScrape = out.find(m => m.tool_call_id === 'call_scrape_2');
     expect(lastScrape!.content).toBe('Latest schedule '.repeat(60));
   });
+
+  it('drops failed historical turns so consecutive user roles are never sent and caps oversized single tool output', () => {
+    const t0 = Date.UTC(2026, 11, 22, 10, 0, 0);
+    const messages: ChatMessage[] = [
+      { role: 'user', content: 'First failed prompt', timestamp: t0 },
+      { role: 'assistant', content: null, error: { message: 'boom', code: 'server_error' } },
+      { role: 'user', content: 'Second prompt after failure', timestamp: t0 + 10_000 },
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          {
+            id: 'call_huge_ge',
+            type: 'function',
+            function: { name: 'get_events', arguments: '{}' }
+          }
+        ]
+      },
+      {
+        role: 'tool',
+        tool_call_id: 'call_huge_ge',
+        name: 'get_events',
+        content: 'X'.repeat(8_000)
+      }
+    ];
+
+    const out = buildContextWindowMessages(messages, makeBridge(), { maxTotalChars: 2_000 });
+    expect(out.filter(m => m.role === 'user')).toHaveLength(1);
+    expect(out[0].content).toContain('Second prompt after failure');
+    const hugeTool = out.find(m => m.tool_call_id === 'call_huge_ge');
+    expect(hugeTool).toBeDefined();
+    expect((hugeTool!.content ?? '').length).toBeLessThan(2_200);
+    expect(hugeTool!.content).toContain('[Compacted get_events output');
+  });
 });

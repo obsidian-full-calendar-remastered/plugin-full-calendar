@@ -238,152 +238,109 @@ export function migrateAndSanitizeSettings(settings: unknown): {
       agentApiKey: () => `fcr-agent-api-key`
     };
 
+    const secretSlots: {
+      key: string;
+      get: () => string | null | undefined;
+      set: (val: string | null) => void;
+      cleared: string | null;
+    }[] = [
+      ...(newSettings.googleAccounts || []).flatMap(acc => [
+        {
+          key: getSecretKey.googleRefreshToken(acc.id),
+          get: () => acc.refreshToken,
+          set: (v: string | null) => {
+            acc.refreshToken = v;
+          },
+          cleared: null
+        },
+        {
+          key: getSecretKey.googleAccessToken(acc.id),
+          get: () => acc.accessToken,
+          set: (v: string | null) => {
+            acc.accessToken = v;
+          },
+          cleared: null
+        }
+      ]),
+      ...(newSettings.microsoftAccounts || []).flatMap(acc => [
+        {
+          key: getSecretKey.microsoftRefreshToken(acc.id),
+          get: () => acc.refreshToken,
+          set: (v: string | null) => {
+            acc.refreshToken = v;
+          },
+          cleared: null
+        },
+        {
+          key: getSecretKey.microsoftAccessToken(acc.id),
+          get: () => acc.accessToken,
+          set: (v: string | null) => {
+            acc.accessToken = v;
+          },
+          cleared: null
+        }
+      ]),
+      {
+        key: getSecretKey.googleClientSecret(),
+        get: () => newSettings.googleClientSecret,
+        set: (v: string | null) => {
+          newSettings.googleClientSecret = v ?? '';
+        },
+        cleared: ''
+      },
+      ...(newSettings.calendarSources || [])
+        .filter(
+          (s): s is Extract<typeof s, { type: 'caldav' | 'caldavtasks' }> =>
+            s.type === 'caldav' || s.type === 'caldavtasks'
+        )
+        .map(source => ({
+          key: getSecretKey.caldavPassword(source.id),
+          get: () => source.password,
+          set: (v: string | null) => {
+            source.password = v ?? '';
+          },
+          cleared: ''
+        })),
+      {
+        key: getSecretKey.githubToken(),
+        get: () => newSettings.githubToken,
+        set: (v: string | null) => {
+          newSettings.githubToken = v;
+        },
+        cleared: null
+      },
+      {
+        key: getSecretKey.agentApiKey(),
+        get: () => newSettings.agent?.apiKey,
+        set: (v: string | null) => {
+          if (!newSettings.agent) {
+            newSettings.agent = { ...DEFAULT_SETTINGS.agent };
+          }
+          newSettings.agent.apiKey = v ?? '';
+        },
+        cleared: ''
+      }
+    ];
+
     if (!newSettings.useLegacyPlaintextCredentials) {
       // --- Case A: Secure mode (migrate settings -> keychain) ---
-
-      // Google Accounts
-      if (newSettings.googleAccounts) {
-        newSettings.googleAccounts.forEach(acc => {
-          if (acc.refreshToken) {
-            secretStorage.setSecret(getSecretKey.googleRefreshToken(acc.id), acc.refreshToken);
-            acc.refreshToken = null;
-            needsSave = true;
-          }
-          if (acc.accessToken) {
-            secretStorage.setSecret(getSecretKey.googleAccessToken(acc.id), acc.accessToken);
-            acc.accessToken = null;
-            needsSave = true;
-          }
-        });
-      }
-
-      // Microsoft Accounts
-      if (newSettings.microsoftAccounts) {
-        newSettings.microsoftAccounts.forEach(acc => {
-          if (acc.refreshToken) {
-            secretStorage.setSecret(getSecretKey.microsoftRefreshToken(acc.id), acc.refreshToken);
-            acc.refreshToken = null;
-            needsSave = true;
-          }
-          if (acc.accessToken) {
-            secretStorage.setSecret(getSecretKey.microsoftAccessToken(acc.id), acc.accessToken);
-            acc.accessToken = null;
-            needsSave = true;
-          }
-        });
-      }
-
-      // Custom Google Client Secret
-      if (newSettings.googleClientSecret) {
-        secretStorage.setSecret(getSecretKey.googleClientSecret(), newSettings.googleClientSecret);
-        newSettings.googleClientSecret = '';
-        needsSave = true;
-      }
-
-      // CalDAV Passwords
-      if (newSettings.calendarSources) {
-        newSettings.calendarSources.forEach(source => {
-          if (source.type === 'caldav' || source.type === 'caldavtasks') {
-            if (source.password) {
-              secretStorage.setSecret(getSecretKey.caldavPassword(source.id), source.password);
-              source.password = '';
-              needsSave = true;
-            }
-          }
-        });
-      }
-
-      // GitHub Token
-      if (newSettings.githubToken) {
-        secretStorage.setSecret(getSecretKey.githubToken(), newSettings.githubToken);
-        newSettings.githubToken = null;
-        needsSave = true;
-      }
-
-      // Agent API Key
-      if (newSettings.agent?.apiKey) {
-        secretStorage.setSecret(getSecretKey.agentApiKey(), newSettings.agent.apiKey);
-        newSettings.agent.apiKey = '';
-        needsSave = true;
+      for (const slot of secretSlots) {
+        const val = slot.get();
+        if (val) {
+          secretStorage.setSecret(slot.key, val);
+          slot.set(slot.cleared);
+          needsSave = true;
+        }
       }
     } else {
       // --- Case B: Legacy mode (migrate keychain -> settings) ---
-
-      // Google Accounts
-      if (newSettings.googleAccounts) {
-        newSettings.googleAccounts.forEach(acc => {
-          const storedRef = secretStorage.getSecret(getSecretKey.googleRefreshToken(acc.id));
-          if (storedRef && storedRef !== '') {
-            acc.refreshToken = storedRef;
-            secretStorage.setSecret(getSecretKey.googleRefreshToken(acc.id), '');
-            needsSave = true;
-          }
-          const storedAcc = secretStorage.getSecret(getSecretKey.googleAccessToken(acc.id));
-          if (storedAcc && storedAcc !== '') {
-            acc.accessToken = storedAcc;
-            secretStorage.setSecret(getSecretKey.googleAccessToken(acc.id), '');
-            needsSave = true;
-          }
-        });
-      }
-
-      // Microsoft Accounts
-      if (newSettings.microsoftAccounts) {
-        newSettings.microsoftAccounts.forEach(acc => {
-          const storedRef = secretStorage.getSecret(getSecretKey.microsoftRefreshToken(acc.id));
-          if (storedRef && storedRef !== '') {
-            acc.refreshToken = storedRef;
-            secretStorage.setSecret(getSecretKey.microsoftRefreshToken(acc.id), '');
-            needsSave = true;
-          }
-          const storedAcc = secretStorage.getSecret(getSecretKey.microsoftAccessToken(acc.id));
-          if (storedAcc && storedAcc !== '') {
-            acc.accessToken = storedAcc;
-            secretStorage.setSecret(getSecretKey.microsoftAccessToken(acc.id), '');
-            needsSave = true;
-          }
-        });
-      }
-
-      // Custom Google Client Secret
-      const storedClientSecret = secretStorage.getSecret(getSecretKey.googleClientSecret());
-      if (storedClientSecret && storedClientSecret !== '') {
-        newSettings.googleClientSecret = storedClientSecret;
-        secretStorage.setSecret(getSecretKey.googleClientSecret(), '');
-        needsSave = true;
-      }
-
-      // CalDAV Passwords
-      if (newSettings.calendarSources) {
-        newSettings.calendarSources.forEach(source => {
-          if (source.type === 'caldav' || source.type === 'caldavtasks') {
-            const storedPwd = secretStorage.getSecret(getSecretKey.caldavPassword(source.id));
-            if (storedPwd && storedPwd !== '') {
-              source.password = storedPwd;
-              secretStorage.setSecret(getSecretKey.caldavPassword(source.id), '');
-              needsSave = true;
-            }
-          }
-        });
-      }
-
-      // GitHub Token
-      const storedGithubToken = secretStorage.getSecret(getSecretKey.githubToken());
-      if (storedGithubToken && storedGithubToken !== '') {
-        newSettings.githubToken = storedGithubToken;
-        secretStorage.setSecret(getSecretKey.githubToken(), '');
-        needsSave = true;
-      }
-
-      // Agent API Key
-      const storedAgentApiKey = secretStorage.getSecret(getSecretKey.agentApiKey());
-      if (storedAgentApiKey && storedAgentApiKey !== '') {
-        if (!newSettings.agent) {
-          newSettings.agent = { ...DEFAULT_SETTINGS.agent };
+      for (const slot of secretSlots) {
+        const stored = secretStorage.getSecret(slot.key);
+        if (stored && stored !== '') {
+          slot.set(stored);
+          secretStorage.setSecret(slot.key, '');
+          needsSave = true;
         }
-        newSettings.agent.apiKey = storedAgentApiKey;
-        secretStorage.setSecret(getSecretKey.agentApiKey(), '');
-        needsSave = true;
       }
     }
   }

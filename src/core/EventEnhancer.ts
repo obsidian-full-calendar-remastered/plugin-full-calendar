@@ -13,7 +13,9 @@
 
 import { OFCEvent } from '../types';
 import { FullCalendarSettings } from '../types/settings';
-import { constructTitle, parseTitle } from '../features/category/categoryParser';
+import { constructTitle, getCategoryLookup, parseTitle } from '../features/category/categoryParser';
+import { canonicalizeEventTiming } from './time/RecurrenceCanonicalizer';
+import { isExplicitFloatingTimezone, resolveSourceZone } from './time/TimezoneResolver';
 
 export class EventEnhancer {
   private settings: FullCalendarSettings;
@@ -31,20 +33,19 @@ export class EventEnhancer {
   }
 
   /**
-   * The "read path" transformation.
-   * Takes a raw event from a provider, parses its title for categories,
-   * and converts its timezone to the user's display timezone.
+   * The "read path" transformation (strictly in-memory; never writes to disk).
+   * Parses categories from the title if enabled, and runs `TimeEngine.canonicalizeEventTiming`
+   * to strip stale `allDay` timezones and hoist inline `DTSTART`/`EXDATE` lines in-memory.
    *
-   * @param rawEvent The event object from a provider with an un-parsed title and source timezone.
-   * @returns An enhanced OFCEvent ready for the cache and UI.
+   * @param rawEvent The raw event object from a provider.
+   * @returns An enhanced, canonical OFCEvent ready for the cache and UI.
    */
   public enhance(rawEvent: OFCEvent): OFCEvent {
-    // 1. First, parse categories from the title if the feature is enabled.
+    // 1. Parse categories from the title if the feature is enabled.
     let categorizedEvent = rawEvent;
     if (this.settings.enableAdvancedCategorization) {
-      // Create a set of defined category names for validation
-      const definedCategories = new Set(this.settings.categorySettings.map(cat => cat.name));
-      const { category, subCategory, title } = parseTitle(rawEvent.title, definedCategories);
+      const { names } = getCategoryLookup(this.settings.categorySettings);
+      const { category, subCategory, title } = parseTitle(rawEvent.title, names);
       const resolvedSubCategory = subCategory || rawEvent.subCategory;
       const subPrefix = resolvedSubCategory ? `${resolvedSubCategory} - ` : '';
       categorizedEvent = {
@@ -55,34 +56,33 @@ export class EventEnhancer {
       };
     }
 
-    // Timezone conversion is no longer necessary here. We pass the event with its original coordinates.
-    return categorizedEvent;
+    // 2. Canonicalize timing fields strictly in-memory via TimeEngine pure kernel.
+    return canonicalizeEventTiming(categorizedEvent);
   }
 
   /**
    * The "write path" transformation.
-   * Takes a structured event from the cache/UI, converts it back to its source timezone,
-   * and constructs a flat title string for storage.
+   * Canonicalizes timing via `TimeEngine`, sets/clears `timezone` according to event type,
+   * and reconstructs the flat title string for storage.
    *
-   * @param structuredEvent An event from the cache, in the display timezone.
+   * @param structuredEvent An event from the cache/UI being explicitly saved by the user.
    * @returns A new event object ready to be written to a provider.
    */
   public prepareForStorage(structuredEvent: OFCEvent): OFCEvent {
-    // Determine the target timezone for storage. If the event has one, use it.
-    // Otherwise, it's a floating event that should be stored in the system's local time.
-    const targetZone =
-      structuredEvent.timezone ||
-      this.settings.displayTimezone ||
-      Intl.DateTimeFormat().resolvedOptions().timeZone;
-
-    const eventForStorage = { ...structuredEvent };
+    const canonical = canonicalizeEventTiming(structuredEvent);
+    const eventForStorage = { ...canonical };
 
     // Explicitly set/remove the timezone property to ensure
-    // it is correctly serialized into the note file.
+    // it is correctly serialized into storage.
     if (!eventForStorage.allDay) {
-      // For any timed event, ensure the timezone property is set to its target zone.
-      // This "upgrades" legacy floating events to have an explicit timezone upon saving.
-      eventForStorage.timezone = targetZone;
+      if (isExplicitFloatingTimezone(eventForStorage.timezone)) {
+        eventForStorage.timezone = 'floating';
+      } else {
+        eventForStorage.timezone = resolveSourceZone(
+          eventForStorage.timezone,
+          this.settings.displayTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone
+        );
+      }
     } else {
       // All-day events MUST NOT have a timezone property.
       delete eventForStorage.timezone;

@@ -9,12 +9,13 @@
  * @license See LICENSE.md
  */
 
-import { NLPCommandModal } from './NLPCommandModal';
 import { t } from '../i18n/i18n';
 import type FullCalendarPlugin from '../../main';
 
 export function openNLPCommandModal(plugin: FullCalendarPlugin): void {
-  new NLPCommandModal(plugin.app, plugin.manifest.id).open();
+  void import('./NLPCommandModal').then(({ NLPCommandModal }) => {
+    new NLPCommandModal(plugin.app, plugin.manifest.id).open();
+  });
 }
 
 export function registerNLPCommand(plugin: FullCalendarPlugin): void {

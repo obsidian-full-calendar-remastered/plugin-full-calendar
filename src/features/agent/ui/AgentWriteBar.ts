@@ -76,8 +76,4 @@ export class AgentWriteBar {
   public focus(): void {
     this.chatComponent.focus();
   }
-
-  public async openAgentSidebar(): Promise<void> {
-    await this.chatComponent.openFullPanel();
-  }
 }

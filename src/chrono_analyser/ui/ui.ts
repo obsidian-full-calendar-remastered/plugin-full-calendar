@@ -1,7 +1,7 @@
 import { showNotice } from '../../utils/showNotice';
 // src/chrono_analyser/modules/ui.ts
 
-import { App, Modal, Setting, TFolder, SuggestModal } from 'obsidian';
+import { App, Modal, Setting } from 'obsidian';
 import { t } from '../../features/i18n/i18n';
 import { createDescWithDocs, DocsLink } from '../../ui/settings/docsLinks';
 
@@ -718,31 +718,5 @@ export class InsightConfigModal extends Modal {
 
   onClose() {
     this.contentEl.empty();
-  }
-}
-
-// FOLDER SUGGEST MODAL
-export class FolderSuggestModal extends SuggestModal<TFolder> {
-  constructor(
-    app: App,
-    private onChoose: (folder: TFolder) => void
-  ) {
-    super(app);
-    this.setPlaceholder(t('chrono.ui.folderSelectPlaceholder'));
-  }
-  getSuggestions(query: string): TFolder[] {
-    const queryLower = query.toLowerCase();
-    return this.app.vault
-      .getAllLoadedFiles()
-      .filter(
-        (file): file is TFolder =>
-          file instanceof TFolder && file.path.toLowerCase().includes(queryLower)
-      );
-  }
-  renderSuggestion(folder: TFolder, el: HTMLElement) {
-    el.createDiv({ text: folder.path });
-  }
-  onChooseSuggestion(folder: TFolder, _evt: MouseEvent | KeyboardEvent) {
-    this.onChoose(folder);
   }
 }

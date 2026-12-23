@@ -13,6 +13,7 @@ import { OFCEvent } from '../../types';
 import { isTask } from '../../types/tasks';
 import { t } from '../i18n/i18n';
 import { showNotice } from '../../utils/showNotice';
+import { formatCalendarSourceLabel } from '../../ui/settings/settingUiHelpers';
 
 export class IcsExportModal extends Modal {
   private fileNameVal: string = `full-calendar-export-${DateTime.now().toFormat('yyyyMMdd-HHmmss')}.ics`;
@@ -86,42 +87,17 @@ export class IcsExportModal extends Modal {
       sources.forEach((source: CalendarInfo) => {
         this.selectedCalendars.add(source.id); // Select by default
 
-        let displayName: string;
-        switch (source.type) {
-          case 'local':
-            displayName = `${t('modals.workspace.calendarTypes.local') || 'Local:'} ${source.name}`;
-            break;
-          case 'dailynote':
-            displayName = `${t('modals.workspace.calendarTypes.dailyNotes') || 'Daily Notes:'} ${source.name}`;
-            break;
-          case 'journals':
-            displayName = source.name;
-            break;
-          case 'ical':
-            displayName = `${t('modals.workspace.calendarTypes.ics') || 'ICS:'} ${source.name}`;
-            break;
-          case 'caldav':
-            displayName = `${t('modals.workspace.calendarTypes.caldav') || 'CalDAV:'} ${source.name}`;
-            break;
-          case 'google':
-            displayName = `${t('modals.workspace.calendarTypes.google') || 'Google:'} ${source.name}`;
-            break;
-          case 'outlook':
-            displayName = `${t('modals.workspace.calendarTypes.outlook') || 'Outlook:'} ${source.name}`;
-            break;
-          default:
-            displayName = `${source.type}: ${source.name || source.id}`;
-        }
-
-        new Setting(calendarSection).setName(displayName).addToggle(toggle => {
-          toggle.setValue(true).onChange(val => {
-            if (val) {
-              this.selectedCalendars.add(source.id);
-            } else {
-              this.selectedCalendars.delete(source.id);
-            }
+        new Setting(calendarSection)
+          .setName(formatCalendarSourceLabel(source))
+          .addToggle(toggle => {
+            toggle.setValue(true).onChange(val => {
+              if (val) {
+                this.selectedCalendars.add(source.id);
+              } else {
+                this.selectedCalendars.delete(source.id);
+              }
+            });
           });
-        });
       });
     }
 

@@ -6,6 +6,7 @@ import { API_SCOPES, FULL_ACCESS_SCOPE } from '../../../api/apiScopes';
 import { t } from '../../../features/i18n/i18n';
 import { createDescWithDocs, createDocsLinksFragment } from '../docsLinks';
 import { SettingsModal } from '../../modals/SettingsModal';
+import { CopyTextModal } from '../../modals/CopyTextModal';
 import { appendStatusBadge, attachSearchKeywords, type StatusTone } from '../settingUiHelpers';
 
 type TokenEntry = [string, ApiTokenRecord];
@@ -208,57 +209,6 @@ class GeneratePatModal extends Modal {
   }
 }
 
-class ShowTokenModal extends Modal {
-  private token: string;
-  private name: string;
-
-  constructor(app: App, name: string, token: string) {
-    super(app);
-    this.name = name;
-    this.token = token;
-  }
-
-  onOpen() {
-    const { contentEl, titleEl } = this;
-    titleEl.setText(t('api.settings.patSuccessTitle'));
-
-    contentEl.createEl('p', {
-      text: t('api.settings.patSuccessDesc', { name: this.name }),
-      cls: 'mod-warning'
-    });
-
-    const tokenContainer = contentEl.createDiv({ cls: 'ofc-generated-token-container' });
-
-    const tokenInput = tokenContainer.createEl('input', {
-      cls: 'ofc-token-display-input'
-    });
-    tokenInput.value = this.token;
-    tokenInput.setAttribute('readonly', 'true');
-
-    const copyBtn = tokenContainer.createEl('button', { text: t('api.settings.patSuccessCopy') });
-    copyBtn.onclick = () => {
-      void (async () => {
-        await navigator.clipboard.writeText(this.token);
-        copyBtn.setText(t('api.settings.patSuccessCopied'));
-        window.setTimeout(() => copyBtn.setText(t('api.settings.patSuccessCopy')), 2000);
-      })();
-    };
-
-    const closeBtn = contentEl.createEl('button', {
-      text: t('api.settings.patSuccessClose'),
-      cls: 'mod-cta'
-    });
-    closeBtn.onclick = () => this.close();
-  }
-
-  onClose() {
-    this.contentEl.empty();
-  }
-}
-
-/**
- * Renders the internal API Access settings controls (used inside the common SettingsModal).
- */
 export function renderApiAccessSettingsContent(
   containerEl: HTMLElement,
   plugin: FullCalendarPlugin,
@@ -358,8 +308,15 @@ export function renderApiAccessSettingsContent(
             await PluginState.saveSettings();
             onChange();
 
-            const showModal = new ShowTokenModal(plugin.app, name, token);
-            showModal.open();
+            new CopyTextModal(plugin.app, {
+              titleText: t('api.settings.patSuccessTitle'),
+              descriptionText: t('api.settings.patSuccessDesc', { name }),
+              valueToCopy: token,
+              autoCloseOnCopy: false,
+              copyButtonLabel: t('api.settings.patSuccessCopy'),
+              copiedButtonLabel: t('api.settings.patSuccessCopied'),
+              closeButtonLabel: t('api.settings.patSuccessClose')
+            }).open();
           })();
         });
         modal.open();

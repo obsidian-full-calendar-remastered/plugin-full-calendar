@@ -374,7 +374,8 @@ export function openAgentSettingsModal(
     plugin.app,
     {
       title: t('agent.settings.title'),
-      docsLinks: AGENT_DOCS_LINKS
+      docsLinks: AGENT_DOCS_LINKS,
+      className: 'ofc-agent-settings-modal'
     },
     contentEl => {
       renderAgentSettingsContent(contentEl, plugin, storage, logger, bridge);

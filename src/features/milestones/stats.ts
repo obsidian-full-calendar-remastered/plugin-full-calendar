@@ -182,10 +182,6 @@ export function getWorkspacesCount(): number {
   return PluginState.getSettings().workspaces?.length ?? 0;
 }
 
-export function getCalendarSourcesCount(): number {
-  return PluginState.getSettings().calendarSources?.length ?? 0;
-}
-
 export function getDistinctSourceTypesCount(): number {
   const sources = PluginState.getSettings().calendarSources ?? [];
   const distinctTypes = new Set(sources.map(s => s.type));

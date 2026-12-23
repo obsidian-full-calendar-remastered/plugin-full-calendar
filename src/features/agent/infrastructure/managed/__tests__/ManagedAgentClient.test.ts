@@ -88,6 +88,8 @@ describe('ManagedAgentClient & StreamingTransport', () => {
       status: 'active',
       periodStart: '2026-11-01T00:00:00Z',
       periodEnd: '2026-12-01T00:00:00Z',
+      totalCredits: 10_000_000,
+      remainingCredits: 10_000_000,
       totalMicrocredits: 100_000_000,
       remainingMicrocredits: 100_000_000,
       uncachedInputTokensUsed: 0,

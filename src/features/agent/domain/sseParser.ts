@@ -188,6 +188,26 @@ export class SseChunkParser {
     if (typeof delta.content === 'string' && delta.content.length > 0) {
       this.content += delta.content;
       this.callbacks?.onChunk?.(delta.content);
+    } else if (Array.isArray(delta.content)) {
+      for (const part of delta.content as Record<string, unknown>[]) {
+        if (!part || typeof part !== 'object') continue;
+        if (part.type === 'text' && typeof part.text === 'string' && part.text.length > 0) {
+          this.content += part.text;
+          this.callbacks?.onChunk?.(part.text);
+        } else if (part.type === 'thinking' && Array.isArray(part.thinking)) {
+          for (const inner of part.thinking as Record<string, unknown>[]) {
+            if (
+              inner &&
+              typeof inner === 'object' &&
+              inner.type === 'text' &&
+              typeof inner.text === 'string' &&
+              inner.text.length > 0
+            ) {
+              this.callbacks?.onReasoningDelta?.(inner.text);
+            }
+          }
+        }
+      }
     }
 
     if (Array.isArray(delta.tool_calls) && delta.tool_calls.length > 0) {
@@ -251,5 +271,44 @@ export class SseChunkParser {
           arguments: tc.arguments
         }
       }));
+  }
+}
+
+export async function readSseStream(
+  body: ReadableStream<Uint8Array>,
+  parser: SseChunkParser,
+  signal?: AbortSignal,
+  onCancelled: () => Error = () => new Error('Agent request was cancelled by user.')
+): Promise<ParsedSseResult> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder('utf-8');
+
+  try {
+    while (true) {
+      if (signal?.aborted) {
+        throw onCancelled();
+      }
+
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      if (value && value.byteLength > 0) {
+        parser.feed(decoder.decode(value, { stream: true }));
+      }
+    }
+
+    const tail = decoder.decode();
+    if (tail) {
+      parser.feed(tail);
+    }
+    parser.flush();
+    return parser.getResult();
+  } catch (err) {
+    await reader.cancel().catch(() => undefined);
+    if (signal?.aborted) {
+      throw onCancelled();
+    }
+    throw err;
   }
 }

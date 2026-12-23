@@ -85,13 +85,7 @@ export const TasksConfigComponent: React.FC<TasksConfigComponentProps> = ({
           <button type="submit" className="mod-cta" disabled={isSubmitting || !name.trim()}>
             {isSubmitting ? t('settings.calendars.tasks.adding') : t('ui.buttons.addCalendar')}
           </button>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isSubmitting}
-            style={{}}
-            className="u-ml-10px"
-          >
+          <button type="button" onClick={onClose} disabled={isSubmitting} className="u-ml-10px">
             {t('settings.calendars.tasks.cancel')}
           </button>
         </div>

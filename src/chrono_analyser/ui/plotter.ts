@@ -13,11 +13,9 @@ import {
   ActivityPatternData,
   PLOTLY_BASE_LAYOUT,
   PLOTLY_LIGHT_THEME,
-  PLOTLY_DARK_THEME,
-  ProcessingError
+  PLOTLY_DARK_THEME
 } from '../data/types';
 import * as Utils from '../data/utils';
-import { DataManager } from '../data/DataManager';
 import { PluginState } from '../../core/PluginState';
 
 export interface PlotterRenderOptions {
@@ -101,10 +99,6 @@ function safeCreateEl(element: HTMLElement, tag: string, options?: CreateOptions
   return newEl;
 }
 
-function safeCreateDiv(element: HTMLElement, options?: CreateOptions): HTMLDivElement {
-  return safeCreateEl(element, 'div', options) as HTMLDivElement;
-}
-
 function setupPlotlyEvents(
   element: HTMLElement,
   eventType: string,
@@ -181,7 +175,6 @@ function manageChartResizeObserver(element: HTMLElement) {
 export function destroyChart(rootEl: HTMLElement): void {
   const candidates = [
     rootEl.querySelector<HTMLElement>('.js-plotly-plot'),
-    rootEl.querySelector<HTMLElement>('.sunburst-chart-div'),
     rootEl.querySelector<HTMLElement>('#mainChart')
   ];
   for (const el of candidates) {
@@ -244,52 +237,28 @@ function getThemedLayout(
   const isDarkMode = ownerDocument.body.classList.contains('theme-dark');
   const theme = isDarkMode ? PLOTLY_DARK_THEME : PLOTLY_LIGHT_THEME;
   const { textColor, borderColor } = resolveThemeColors(ownerDocument);
+  const buildAxis = (axis: 'xaxis' | 'yaxis') => ({
+    ...theme[axis],
+    gridcolor: borderColor,
+    linecolor: borderColor,
+    ...chartLayout[axis]
+  });
   return {
     ...PLOTLY_BASE_LAYOUT,
     ...theme,
+    ...chartLayout,
     font: {
       ...PLOTLY_BASE_LAYOUT.font,
       ...theme.font,
       color: textColor
     },
-    xaxis: {
-      ...theme.xaxis,
-      gridcolor: borderColor,
-      linecolor: borderColor,
-      ...chartLayout.xaxis
-    },
-    yaxis: {
-      ...theme.yaxis,
-      gridcolor: borderColor,
-      linecolor: borderColor,
-      ...chartLayout.yaxis
-    },
+    xaxis: buildAxis('xaxis'),
+    yaxis: buildAxis('yaxis'),
     legend: {
       ...theme.legend,
       bordercolor: borderColor,
       ...chartLayout.legend
-    },
-    ...chartLayout,
-    ...(chartLayout.xaxis
-      ? {
-          xaxis: {
-            ...theme.xaxis,
-            gridcolor: borderColor,
-            linecolor: borderColor,
-            ...chartLayout.xaxis
-          }
-        }
-      : {}),
-    ...(chartLayout.yaxis
-      ? {
-          yaxis: {
-            ...theme.yaxis,
-            gridcolor: borderColor,
-            linecolor: borderColor,
-            ...chartLayout.yaxis
-          }
-        }
-      : {})
+    }
   };
 }
 
@@ -401,17 +370,7 @@ export function renderSunburstChartDisplay(
   if (isNewChartType) {
     destroyChart(rootEl);
     safeEmpty(mainContainerEl);
-    const wrapper = safeCreateDiv(mainContainerEl, { cls: 'sunburst-wrapper' });
-    safeCreateDiv(wrapper, { cls: 'sunburst-chart-div' });
-    safeCreateDiv(wrapper, {
-      cls: 'custom-legend',
-      attr: { id: 'customLegend' } // Keep ID for now, style with class
-    });
   }
-
-  const chartEl = mainContainerEl.querySelector<HTMLElement>('.sunburst-chart-div');
-  const legendEl = mainContainerEl.querySelector<HTMLElement>('.custom-legend');
-  if (!chartEl || !legendEl) return;
 
   const isCompact = options?.variant === 'compact';
   const data: Plotly.Data[] = [
@@ -437,12 +396,9 @@ export function renderSunburstChartDisplay(
     showlegend: false
   };
 
-  plotChart(chartEl, data, layout, useReact, options);
-  if (legendEl) {
-    safeEmpty(legendEl);
-  }
+  plotChart(mainContainerEl, data, layout, useReact, options);
 
-  setupPlotlyEvents(chartEl, 'plotly_sunburstclick', (eventData: unknown) => {
+  setupPlotlyEvents(mainContainerEl, 'plotly_sunburstclick', (eventData: unknown) => {
     const points = (eventData as PlotlyEvent)?.points;
     const point = points?.[0];
     if (!point || point.id === undefined || point.label === undefined) return;
@@ -488,16 +444,8 @@ export function renderTimeSeriesChart(
     keyof TimeRecord | undefined;
   if (!granularity || !chartType || !stackingLevel) return;
 
-  const tsData =
-    options?.timeSeriesData ??
-    new DataManager().prepareTimeSeriesData(filteredRecords, {
-      granularity,
-      chartType,
-      stackingLevel,
-      metric
-    });
-
-  if (tsData.periods.length === 0) {
+  const tsData = options?.timeSeriesData;
+  if (!tsData || tsData.periods.length === 0) {
     renderChartMessage(rootEl, 'No data points to plot for Time-Series.');
     return;
   }
@@ -581,12 +529,8 @@ export function renderActivityPatternChart(
         ? 'Hour of Day'
         : 'Activity Heatmap');
 
-  const actData =
-    options?.activityData ??
-    new DataManager().prepareActivityPatternData(filteredRecords, {
-      patternType,
-      metric
-    });
+  const actData = options?.activityData;
+  if (!actData) return;
 
   const isCompact = options?.variant === 'compact';
   let data: Partial<Plotly.PlotData>[] = [];
@@ -741,52 +685,4 @@ export function renderActivityPatternChart(
       showDetailPopup(categoryNameForPopup, recordsForPopup, { metric, value: clickedValue });
     }
   });
-}
-
-export function renderErrorLog(
-  rootEl: HTMLElement,
-  processingErrors: ProcessingError[],
-  _recordsCount: number
-) {
-  const errorLogContainer = rootEl.querySelector<HTMLElement>('#errorLogContainer');
-  const errorLogSummary = rootEl.querySelector<HTMLElement>('#errorLogSummary');
-  const errorLogEntries = rootEl.querySelector<HTMLElement>('#errorLogEntries');
-  if (!errorLogContainer || !errorLogSummary || !errorLogEntries) return;
-
-  // Clear entries safely
-  safeEmpty(errorLogEntries);
-
-  if (processingErrors.length === 0) {
-    errorLogSummary.textContent = t('chrono.analyser.charts.noProcessingIssues');
-    errorLogContainer.addClass('is-hidden');
-    errorLogContainer.removeClass('is-visible');
-    return;
-  }
-
-  errorLogSummary.textContent = t('chrono.analyser.charts.foundIssues', {
-    count: processingErrors.length
-  });
-
-  processingErrors.forEach(err => {
-    const details = safeCreateEl(errorLogEntries, 'details', {
-      cls: 'log-entry'
-    }) as HTMLDetailsElement;
-    const summary = safeCreateEl(details, 'summary');
-    const content = safeCreateDiv(details, { cls: 'log-entry-content' });
-
-    summary.textContent = `⚠️ ${err.file || t('chrono.analyser.charts.unknownFile')}`;
-
-    safeCreateEl(content, 'strong', { text: t('chrono.analyser.charts.pathLabel') });
-    content.appendChild(content.ownerDocument.createTextNode(err.path || t('global.notAvailable')));
-    safeCreateEl(content, 'br');
-
-    safeCreateEl(content, 'strong', { text: t('chrono.analyser.charts.reasonLabel') });
-    content.appendChild(
-      content.ownerDocument.createTextNode(
-        err.reason || t('chrono.analyser.charts.noReasonProvided')
-      )
-    );
-  });
-  errorLogContainer.removeClass('is-hidden');
-  errorLogContainer.addClass('is-visible');
 }

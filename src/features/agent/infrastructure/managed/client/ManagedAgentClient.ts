@@ -22,6 +22,8 @@ import { isNormalizedAgentError, NormalizedAgentError } from '../../../domain/Ag
 import { generateRandomId } from '../../../domain/crypto/randomId';
 import { sanitizeChatMessages } from '../../../domain/httpUtils';
 import type { ManagedUsageMetadata, TokenUsage } from '../../../domain/Usage';
+import { resolveCreditsFromWire } from '../../../domain/Usage';
+import type { AgentAuditLogger } from '../../../core/AgentAuditLogger';
 import type { IAccessTokenProvider } from '../identity/LicenseManager';
 import type { IRequestSigner } from './RequestSigner';
 import { type IStreamingTransport, StreamingTransport } from './StreamingTransport';
@@ -33,6 +35,7 @@ export interface ManagedAgentClientDeps {
   signer: IRequestSigner;
   tokenProvider: IAccessTokenProvider;
   usageCache: UsageSnapshotCache;
+  logger?: AgentAuditLogger;
   transport?: IStreamingTransport;
   fetchFn?: FetchLike;
 }
@@ -108,14 +111,42 @@ export class ManagedAgentClient implements IAgentClient {
         });
       });
     } catch (err) {
-      if (isNormalizedAgentError(err)) {
-        throw err;
+      const durationMs = Date.now() - startTime;
+      const normalized = isNormalizedAgentError(err)
+        ? err
+        : new NormalizedAgentError({
+            code: 'unknown',
+            message: err instanceof Error ? err.message : String(err),
+            cause: err
+          });
+      if (normalized.code === 'cancelled') {
+        this.deps.logger?.log('INFO', 'Managed LLM request cancelled', {
+          endpoint: `${this.deps.getBaseUrl()}${path}`,
+          durationMs,
+          details: {
+            code: normalized.code,
+            status: normalized.status,
+            requestId: normalized.requestId
+          }
+        });
+      } else {
+        this.deps.logger?.log('ERROR', 'Managed LLM request failed', {
+          endpoint: `${this.deps.getBaseUrl()}${path}`,
+          durationMs,
+          error: normalized.message,
+          details: {
+            code: normalized.code,
+            status: normalized.status,
+            requestId: normalized.requestId
+          }
+        });
       }
-      throw new NormalizedAgentError({
-        code: 'unknown',
-        message: err instanceof Error ? err.message : String(err),
-        cause: err
-      });
+      try {
+        Object.defineProperty(normalized, '_fcrAuditLogged', { value: true });
+      } catch {
+        // Ignore if object is non-extensible
+      }
+      throw normalized;
     }
 
     let tokenUsage: TokenUsage | undefined;
@@ -131,6 +162,9 @@ export class ManagedAgentClient implements IAgentClient {
         total: totalInput + ue.output_tokens
       };
       managedUsage = {
+        creditsReserved: resolveCreditsFromWire(ue.credits_reserved, ue.microcredits_reserved),
+        creditsSettled: resolveCreditsFromWire(ue.credits_settled, ue.microcredits_settled),
+        creditsRemaining: resolveCreditsFromWire(ue.credits_remaining, ue.microcredits_remaining),
         microcreditsReserved: ue.microcredits_reserved,
         microcreditsSettled: ue.microcredits_settled,
         microcreditsRemaining: ue.microcredits_remaining,
@@ -145,10 +179,23 @@ export class ManagedAgentClient implements IAgentClient {
       });
     }
 
+    const durationMs = Date.now() - startTime;
+    this.deps.logger?.log('INFO', 'Managed LLM completion', {
+      endpoint: `${this.deps.getBaseUrl()}${path}`,
+      durationMs,
+      tokenUsage,
+      details: {
+        requestId: managedUsage?.requestId,
+        creditsSettled: managedUsage?.creditsSettled,
+        creditsRemaining: managedUsage?.creditsRemaining,
+        finishReason: streamed.finishReason
+      }
+    });
+
     return {
       content: streamed.content,
       toolCalls: streamed.toolCalls,
-      durationMs: Date.now() - startTime,
+      durationMs,
       finishReason: streamed.finishReason,
       requestId: managedUsage?.requestId,
       idempotencyKey,

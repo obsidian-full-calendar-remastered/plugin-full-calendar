@@ -88,14 +88,6 @@ export class DataManager {
     }
   }
 
-  /**
-   * Must be called after all records are added.
-   * (Currently empty, but kept for future optimizations like sorting indexes).
-   */
-  public finalize(): void {
-    // No-op for now.
-  }
-
   public removeRecord(recordId: string): void {
     // <-- CHANGE parameter name for clarity
     // --- CHANGE 'filePath' to 'recordId' ---

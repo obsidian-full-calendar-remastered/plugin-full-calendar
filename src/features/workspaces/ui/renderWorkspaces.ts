@@ -11,7 +11,7 @@ import { WorkspaceSettings, createDefaultWorkspace } from '../../../types/settin
 import { WorkspaceModal } from './WorkspaceModal';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
-import { createSettingsCard } from '../../../ui/settings/settingUiHelpers';
+import { attachSearchKeywords, createSettingsCard } from '../../../ui/settings/settingUiHelpers';
 
 export function renderWorkspaceSettings(
   containerEl: HTMLElement,
@@ -27,7 +27,7 @@ export function renderWorkspaceSettings(
   });
 
   // Add workspace button
-  new Setting(card.itemsEl)
+  const addWorkspaceSetting = new Setting(card.itemsEl)
     .setName(t('settings.workspaces.addNew.label'))
     .setDesc(
       createDescWithDocs(t('settings.workspaces.addNew.description'), [
@@ -50,6 +50,18 @@ export function renderWorkspaceSettings(
           }).open();
         });
     });
+
+  attachSearchKeywords(addWorkspaceSetting, [
+    'title filter',
+    'title filters',
+    'hide events',
+    'working location',
+    'office',
+    'regex',
+    'wildcard',
+    'category filter',
+    'visible calendars'
+  ]);
 
   // Workspace list
   if (PluginState.getSettings().workspaces.length > 0) {
@@ -148,6 +160,12 @@ function getWorkspaceDescription(workspace: WorkspaceSettings): string {
     parts.push(
       `${mode} ${workspace.categoryFilter.categories.length} categor${workspace.categoryFilter.categories.length === 1 ? 'y' : 'ies'}`
     );
+  }
+
+  if (workspace.titleFilter?.patterns.length) {
+    const mode = workspace.titleFilter.mode === 'show-only' ? 'Shows' : 'Hides';
+    const count = workspace.titleFilter.patterns.length;
+    parts.push(`${mode} ${count} title pattern${count === 1 ? '' : 's'}`);
   }
 
   return parts.length > 0 ? parts.join(' • ') : 'Default settings';

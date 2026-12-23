@@ -26,7 +26,7 @@ import type {
 } from '../domain/contracts/IAgentClient';
 import { AGENT_ABORT_ERROR_MESSAGE, raceWithAbort } from '../domain/abortUtils';
 import { parseRetryAfterHeaderMs, sanitizeChatMessages } from '../domain/httpUtils';
-import { type ParsedSseResult, SseChunkParser } from '../domain/sseParser';
+import { type ParsedSseResult, SseChunkParser, readSseStream } from '../domain/sseParser';
 
 export type {
   StreamCallbacks,
@@ -263,40 +263,12 @@ export class AgentClient implements IAgentClient {
     );
   }
 
-  private async readSseStream(
+  private readSseStream(
     body: ReadableStream<Uint8Array>,
     callbacks?: StreamCallbacks,
     signal?: AbortSignal
   ): Promise<ParsedSseResult> {
-    const reader = body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    const parser = new SseChunkParser({ callbacks });
-
-    try {
-      while (true) {
-        if (signal?.aborted) {
-          throw new Error('Agent request was cancelled by user.');
-        }
-
-        const { done, value } = await reader.read();
-        if (done) {
-          break;
-        }
-        if (value && value.byteLength > 0) {
-          parser.feed(decoder.decode(value, { stream: true }));
-        }
-      }
-
-      const tail = decoder.decode();
-      if (tail) {
-        parser.feed(tail);
-      }
-      parser.flush();
-      return parser.getResult();
-    } catch (err) {
-      await reader.cancel().catch(() => undefined);
-      throw err;
-    }
+    return readSseStream(body, new SseChunkParser({ callbacks }), signal);
   }
 
   private parseBufferedSse(text: string, callbacks?: StreamCallbacks): ParsedSseResult {

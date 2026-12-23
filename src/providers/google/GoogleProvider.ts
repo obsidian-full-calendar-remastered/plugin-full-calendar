@@ -10,6 +10,7 @@ import {
   carryOverGoogleRecurrenceLines,
   hasGoogleSeriesTimingChanged,
   formatGoogleDateTime,
+  isValidHexColor,
   GoogleEventLike
 } from './parser/parser_gcal';
 import { makeAuthenticatedRequest, GoogleApiError } from './auth/request';
@@ -19,8 +20,14 @@ import {
 } from './parser/googleExtendedProperties';
 
 import { CalendarProvider, CalendarProviderCapabilities, SyncKeyProvider } from '../Provider';
-import { EventHandle, FCReactComponent, ProviderConfigContext } from '../typesProvider';
+import {
+  EventHandle,
+  FCReactComponent,
+  ProviderConfigContext,
+  ProviderSettingsRowProps
+} from '../typesProvider';
 import { GoogleProviderConfig } from './typesGCal';
+import { t } from '../../features/i18n/i18n';
 
 import { GoogleConfigComponent } from './ui/GoogleConfigComponent';
 import * as React from 'react';
@@ -32,20 +39,35 @@ import { createLinkedNoteForProvider } from '../../features/linked-notes/linkedN
 import { toSeriesLocalDate } from '../../utils/eventTimeUtils';
 
 // Settings row component for Google Provider
-const GoogleNameSetting: React.FC<{ source: Partial<import('../../types').CalendarInfo> }> = ({
-  source
-}) => {
-  const calendarId = (source as unknown as { calendarId?: string })?.calendarId || '';
+const GoogleNameSetting: React.FC<ProviderSettingsRowProps> = ({ source, onSourceChange }) => {
+  const gSource = source as Partial<GoogleProviderConfig>;
+  const calendarId = gSource?.calendarId || '';
+  const useEventColors = Boolean(gSource?.useEventColors);
 
   return React.createElement(
     'div',
-    { className: 'setting-item-control' },
+    { className: 'setting-item-control ofc-gcal-setting-row' },
     React.createElement('input', {
       disabled: true,
       type: 'text',
       value: calendarId,
       className: 'ofc-setting-input'
-    })
+    }),
+    onSourceChange &&
+      React.createElement(
+        'label',
+        {
+          className: 'ofc-gcal-color-toggle',
+          title: t('google.settings.useEventColors.tooltip')
+        },
+        React.createElement('input', {
+          type: 'checkbox',
+          checked: useEventColors,
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) =>
+            onSourceChange({ useEventColors: e.target.checked })
+        }),
+        React.createElement('span', {}, t('google.settings.useEventColors.label'))
+      )
   );
 };
 
@@ -98,6 +120,7 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
   private plugin: FullCalendarPlugin;
   private source: GoogleProviderConfig;
   private authManager: GoogleAuthManager;
+  private cachedLabelColors: Map<string, string> = new Map();
   public readonly linkedNoteIndex: LinkedNoteIndex;
 
   // Instance properties remain
@@ -120,6 +143,10 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
 
   teardown(): void {
     this.linkedNoteIndex.destroy();
+  }
+
+  onCacheReset(): void {
+    this.cachedLabelColors.clear();
   }
 
   getCapabilities(): CalendarProviderCapabilities {
@@ -264,10 +291,38 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       }
     }
 
+    const useEventColors = Boolean(this.source.useEventColors);
+    let labelColors = new Map(this.cachedLabelColors);
+    const hasUncachedLabel =
+      useEventColors &&
+      allItems.some(item => Boolean(item.eventLabelId && !labelColors.has(item.eventLabelId)));
+    if (hasUncachedLabel) {
+      try {
+        const calData = await makeAuthenticatedRequest<{
+          labelProperties?: {
+            eventLabels?: { id?: string; backgroundColor?: string }[];
+          };
+        }>(
+          token,
+          `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(this.source.calendarId)}`
+        );
+        const fetchedColors = new Map<string, string>();
+        for (const label of calData?.labelProperties?.eventLabels ?? []) {
+          if (label.id && isValidHexColor(label.backgroundColor)) {
+            fetchedColors.set(label.id, label.backgroundColor.trim());
+          }
+        }
+        this.cachedLabelColors = fetchedColors;
+        labelColors = fetchedColors;
+      } catch {
+        // Custom labels are optional; keep previously cached labelColors on transient error
+      }
+    }
+
     // Remove convertEvent logic; just validate and return events
     const tuples: ([OFCEvent, EventLocation | null] | null)[] = allItems.map(
       (gEvent: GoogleEventLike) => {
-        const rawEvent = fromGoogleEvent(gEvent);
+        const rawEvent = fromGoogleEvent(gEvent, { useEventColors, labelColors });
         if (!rawEvent) return null;
 
         if (
@@ -312,7 +367,10 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     const body = toGoogleEvent(event);
     const createdGEvent = await makeAuthenticatedRequest<GoogleEventLike>(token, url, 'POST', body);
 
-    const rawEvent = fromGoogleEvent(createdGEvent);
+    const rawEvent = fromGoogleEvent(createdGEvent, {
+      useEventColors: Boolean(this.source.useEventColors),
+      labelColors: this.cachedLabelColors
+    });
     if (!rawEvent) throw new Error('Could not parse event from Google API after creation.');
 
     return [rawEvent, null];
@@ -602,9 +660,21 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
       body
     );
 
-    const rawEvent = fromGoogleEvent(updatedGEvent);
+    const rawEvent = fromGoogleEvent(updatedGEvent, {
+      useEventColors: Boolean(this.source.useEventColors),
+      labelColors: this.cachedLabelColors
+    });
     if (!rawEvent) {
       throw new Error('Could not parse Google API response after creating instance override.');
+    }
+    if (
+      Boolean(this.source.useEventColors) &&
+      !rawEvent.eventColor &&
+      !updatedGEvent.colorId &&
+      !updatedGEvent.eventLabelId &&
+      masterEvent.eventColor
+    ) {
+      rawEvent.eventColor = masterEvent.eventColor;
     }
     return [rawEvent, null];
   }
@@ -613,16 +683,8 @@ export class GoogleProvider implements CalendarProvider<GoogleProviderConfig>, S
     return createGoogleConfigWrapper(this.plugin);
   }
 
-  getSettingsRowComponent(): FCReactComponent<{
-    source: Partial<import('../../types').CalendarInfo>;
-  }> {
+  getSettingsRowComponent(): FCReactComponent<ProviderSettingsRowProps> {
     return GoogleNameSetting;
-  }
-
-  revalidate(): Promise<void> {
-    // This method's existence signals to the adapter that this is a remote-style provider.
-    // The actual fetching is always done in getEvents.
-    return Promise.resolve();
   }
 
   async createLinkedNote(

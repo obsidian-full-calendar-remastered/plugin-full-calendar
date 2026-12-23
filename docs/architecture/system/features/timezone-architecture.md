@@ -11,14 +11,29 @@
 | DisplayTZ | User setting | Calendar rendering and user-facing edits. |
 | SystemTZ | Host environment | Runtime baseline and fallback behavior only. |
 
-`EventEnhancer` applies read-path normalization (`enhance`) and write-path reversal (`prepareForStorage`) so core state stays canonical while providers receive source-appropriate payloads.
+`TimeEngine` (`src/core/TimeEngine.ts`) backed by pure stateless modules in `src/core/time/` is the **Single Source of Truth (SSOT)** for all timezone, DST, wall-clock, recurrence canonicalization/expansion, and FullCalendar coordinate-projection logic:
+
+| Module | Responsibility |
+|---|---|
+| `src/core/time/TimezoneResolver.ts` | `WINDOWS_TO_IANA`, `classifyTimezone`, `toLuxonZoneName`, `isExplicitFloatingTimezone`, `resolveSourceZone`, `resolveEffectiveTimezonePure`. |
+| `src/core/time/WallClockCodec.ts` | `parseWallTimeParts`, `parseFlexibleTime`, UTC `CivilDate` helpers (`addCivilDays`, `diffCivilDays`), `toSeriesLocalDate`, `recurrenceIdToMasterDate`, `computeRecurringEventDuration`. |
+| `src/core/time/ICalLineScanner.ts` | Pure RFC 5545 line unfolding, single/multi-colon `TZID` quoting & `%3A` encoding/decoding, semicolon-joined `DTSTART;...;RRULE:...` splitting, multi-value `EXDATE` expansion. |
+| `src/core/time/RecurrenceCanonicalizer.ts` | Single `recurring -> RRULE` translator (`buildRecurringRuleString`), global `normalizeRRuleUntil`, series DTSTART anchor policy (`resolveSeriesAnchorDate`: open-ended `recurring` series anchor at January 1 of the current year for grid, kernel, and Agent alike), and pure in-memory `canonicalizeEventTiming`. |
+| `src/core/time/RecurrenceExpander.ts` | Pure `FloatingWallClock` `prepareWallClockRRule`, unified `expandEventOccurrences` (closed or `halfOpen` window overlap), and `getUpcomingOccurrences`. Consumed by `TimeEngine`, `EventDetails`, `AvailabilityService`, ChronoAnalyser, and the Calendar Agent's `getEvents()`. |
+| `src/core/time/FullCalendarTimeBridge.ts` | FullCalendar `parse` + `expand` patches (`_ofcIsDateOnly` pure UTC path), `applyEventTimingToInput`, `invertEndpointsToFrontmatter`, `extractTimingFromEventApi`, `getEventInstanceDate`, `getEventDayDelta`. |
+
+`EventEnhancer.enhance()` runs `TimeEngine.canonicalizeEventTiming` **strictly in-memory on read** (never modifying notes on disk during load/sync). `EventEnhancer.prepareForStorage()` persists cleaned timing fields only when the user explicitly creates or edits an event. `interop.ts` is a thin presentation adapter with zero `rrule` imports and zero timezone math.
+
+Thin backward-compatible re-export shims remain at `src/utils/timezoneUtils.ts`, `src/utils/eventTimeUtils.ts`, `src/providers/utils/recurrenceRule.ts`, and `src/features/timezone/Timezone.ts`.
 
 ## RRULE patch architecture
 
-The codebase includes a non-trivial recurrence patch path to compensate for timezone detection weaknesses in upstream FullCalendar RRULE handling.
+The `FullCalendarTimeBridge.patchRRuleTimezoneExpansion` patch wraps both `recurringTypes[0].parse` and `.expand` using a `WeakMap` keyed by plugin instance:
 
 !!! warning "Patch intent"
-    The patch avoids system-timezone leakage and preserves source-zone recurrence semantics by reconstructing recurrence expansion with UTC-safe operations.
+    The patch avoids system-timezone leakage, splits multi-value `EXDATE` lines before `parseMarker`, returns pure UTC midnight markers for all-day series (`_ofcIsDateOnly: true`, fixing midnight-DST spring-forward shifts such as `America/Havana` `2026-03-08`), and preserves source-zone recurrence semantics for timed series.
+
+For [fixed offsets](../../../user/events/timezones.md) and multi-colon `TZID`s, `encodeRRuleTzid` escapes **all** colons as `%3A` strictly in FullCalendar's internal `DTSTART` and `EXDATE` strings. `decodeRRuleTzid` restores them before resolving the source zone. The escape never goes into ICS exports. For all-day series, `applyEventTimingToInput` emits bare `DTSTART:YYYYMMDD` / `EXDATE:YYYYMMDD` with no `;TZID=` and ignores any stale `timezone` in frontmatter.
 
 For root cause details, fix strategy, and regression coverage, see the dedicated devlog: [RRULE Timezone Date-Shift Fix](../../dev-logs/devlog_rrule_timezone_patch.md).
 

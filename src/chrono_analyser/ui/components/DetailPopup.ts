@@ -77,15 +77,16 @@ class ChronoDetailModal extends Modal {
     app: App,
     private categoryName: string,
     private recordsList: TimeRecord[],
-    private context: Record<string, unknown> & { value?: number | null }
+    private context: Record<string, unknown> & { value?: number | null },
+    private onModalClosed?: () => void
   ) {
     super(app);
   }
 
   onOpen(): void {
+    this.modalEl.addClass('ofc-settings-modal-wide');
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.addClass('chrono-analyser-view');
     contentEl.addClass('ofc-chrono-detail-modal');
     this.setTitle(t('chrono.analyser.detail.titleFor', { category: this.categoryName }));
 
@@ -109,60 +110,21 @@ class ChronoDetailModal extends Modal {
 
   onClose(): void {
     this.contentEl.empty();
+    this.onModalClosed?.();
   }
 }
 
 /**
- * Manages the detail popup modal, including its visibility and content.
+ * Manages the detail popup modal, delegating to Obsidian's native ChronoDetailModal.
  */
 export class DetailPopup {
-  private popupEl: HTMLElement;
-  private overlayEl: HTMLElement;
-  private titleEl: HTMLElement;
-  private statsEl: HTMLElement;
-  private tableBodyEl: HTMLTableSectionElement;
-  private closeBtn: HTMLElement;
-  private popupBodyEl: HTMLElement;
+  private static activeStaticModal: ChronoDetailModal | null = null;
+  private activeModal: ChronoDetailModal | null = null;
 
   constructor(
     private app: App,
-    private rootEl: HTMLElement
-  ) {
-    const popupEl = this.rootEl.querySelector<HTMLElement>('#detailPopup');
-    const overlayEl = this.rootEl.querySelector<HTMLElement>('#detailOverlay');
-    const titleEl = this.rootEl.querySelector<HTMLElement>('#popupTitle');
-    const statsEl = this.rootEl.querySelector<HTMLElement>('#popupSummaryStats');
-    const tableBodyEl = this.rootEl.querySelector<HTMLTableSectionElement>('#popupTableBody');
-    const closeBtn = this.rootEl.querySelector<HTMLElement>('#popupCloseBtn');
-    const popupBodyEl = this.rootEl.querySelector<HTMLElement>('.popup-body');
-
-    if (
-      !popupEl ||
-      !overlayEl ||
-      !titleEl ||
-      !statsEl ||
-      !tableBodyEl ||
-      !closeBtn ||
-      !popupBodyEl
-    ) {
-      throw new Error('Chrono Analyzer detail popup DOM is missing required elements.');
-    }
-
-    this.popupEl = popupEl;
-    this.overlayEl = overlayEl;
-    this.titleEl = titleEl;
-    this.statsEl = statsEl;
-    this.tableBodyEl = tableBodyEl;
-    this.closeBtn = closeBtn;
-    this.popupBodyEl = popupBodyEl;
-
-    this.setupEventListeners();
-  }
-
-  private setupEventListeners(): void {
-    this.closeBtn.addEventListener('click', this.hide);
-    this.overlayEl.addEventListener('click', this.hide);
-  }
+    _rootEl?: HTMLElement
+  ) {}
 
   public static showInModal(
     app: App,
@@ -170,37 +132,42 @@ export class DetailPopup {
     recordsList: TimeRecord[],
     context: Record<string, unknown> & { value?: number | null } = {}
   ): void {
-    new ChronoDetailModal(app, categoryName, recordsList, context).open();
+    if (DetailPopup.activeStaticModal) {
+      DetailPopup.activeStaticModal.close();
+      DetailPopup.activeStaticModal = null;
+    }
+    const modal = new ChronoDetailModal(app, categoryName, recordsList, context, () => {
+      if (DetailPopup.activeStaticModal === modal) {
+        DetailPopup.activeStaticModal = null;
+      }
+    });
+    DetailPopup.activeStaticModal = modal;
+    modal.open();
   }
 
   public show = (
     categoryName: string,
     recordsList: TimeRecord[],
     context: Record<string, unknown> & { value?: number | null } = {}
-  ) => {
-    if (!this.popupEl || !this.overlayEl || !this.tableBodyEl) return;
-
-    this.popupBodyEl.scrollTop = 0;
-    this.titleEl.textContent = t('chrono.analyser.detail.titleFor', { category: categoryName });
-
-    renderDetailStatsAndRows(this.statsEl, this.tableBodyEl, recordsList, context);
-
-    this.overlayEl.classList.add('visible');
-    this.popupEl.classList.add('visible');
-    const body = this.app.workspace.containerEl.ownerDocument.body;
-    body.classList.add('no-scroll');
+  ): void => {
+    this.hide();
+    const modal = new ChronoDetailModal(this.app, categoryName, recordsList, context, () => {
+      if (this.activeModal === modal) {
+        this.activeModal = null;
+      }
+    });
+    this.activeModal = modal;
+    modal.open();
   };
 
-  public hide = () => {
-    this.overlayEl.classList.remove('visible');
-    this.popupEl.classList.remove('visible');
-    const body = this.app.workspace.containerEl?.ownerDocument?.body;
-    body?.classList.remove('no-scroll');
+  public hide = (): void => {
+    if (this.activeModal) {
+      this.activeModal.close();
+      this.activeModal = null;
+    }
   };
 
-  public destroy = () => {
-    this.closeBtn.removeEventListener('click', this.hide);
-    this.overlayEl.removeEventListener('click', this.hide);
+  public destroy = (): void => {
     this.hide();
   };
 }

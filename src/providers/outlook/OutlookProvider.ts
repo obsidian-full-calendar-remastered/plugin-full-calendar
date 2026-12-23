@@ -406,8 +406,4 @@ export class OutlookProvider implements CalendarProvider<OutlookProviderConfig>,
   }> {
     return OutlookNameSetting;
   }
-
-  revalidate(): Promise<void> {
-    return Promise.resolve();
-  }
 }

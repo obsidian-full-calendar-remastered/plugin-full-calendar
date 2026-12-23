@@ -79,6 +79,14 @@ export class AgentHudModule implements ISidebarModule {
         text: t('ui.sidebar.agentInitializing')
       });
 
+      const plugin = this.context?.plugin;
+      if (plugin && typeof plugin.ensureManagersInitialized === 'function') {
+        void plugin.ensureManagersInitialized().then(() => {
+          if (!this.isDestroyed && !this.writeBar && this.context?.plugin?.agentManager) {
+            this.renderContent();
+          }
+        });
+      }
       this.scheduleRetry(0);
     }
   }

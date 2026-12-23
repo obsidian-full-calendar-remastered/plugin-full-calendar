@@ -74,7 +74,8 @@ const calendarOptionsSchema = z.discriminatedUnion('type', [
     id: z.string(),
     name: z.string(),
     calendarId: z.string(), // Google's own ID for the calendar
-    googleAccountId: z.string().optional()
+    googleAccountId: z.string().optional(),
+    useEventColors: z.boolean().optional()
   }),
   z.object({
     type: z.literal('googletasks'),

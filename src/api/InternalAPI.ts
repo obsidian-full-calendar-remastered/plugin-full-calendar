@@ -13,7 +13,6 @@ import { getEventSources as helperGetEventSources } from '../features/codeblock/
 import type { Calendar } from '@fullcalendar/core';
 import type { CalendarView } from '../ui/view';
 import { EventLocation, OFCEvent } from '../types';
-import { launchCreateModal } from '../ui/modals/event_modal';
 
 export type ApiEventDetails = {
   event: OFCEvent;
@@ -101,7 +100,9 @@ export class InternalAPI {
   }
 
   public openCreateModal(initialData?: Partial<OFCEvent>): void {
-    launchCreateModal(PluginState.getPlugin(), initialData || {});
+    void import('../ui/modals/event_modal').then(({ launchCreateModal }) => {
+      launchCreateModal(PluginState.getPlugin(), initialData || {});
+    });
   }
 
   public getAllEvents() {

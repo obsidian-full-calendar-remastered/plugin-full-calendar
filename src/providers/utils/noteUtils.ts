@@ -4,6 +4,7 @@ import { CachedMetadata, TFile, normalizePath } from 'obsidian';
 import { OFCEvent } from '../../types';
 import { ObsidianInterface } from '../../ObsidianAdapter';
 import { constructTitle } from '../../features/category/categoryParser';
+import { extractPrimaryRRuleLine } from '../../core/time/ICalLineScanner';
 
 export interface TitleSettingsLike {
   enableAdvancedCategorization?: boolean;
@@ -112,7 +113,10 @@ export const basenameFromEvent = (event: OFCEvent, settings: TitleSettingsLike):
       let ruleLabel = 'Recurring';
       if (event.rrule && event.rrule.trim()) {
         try {
-          const sanitizedRule = sanitizeTitleForFilename(rrulestr(event.rrule).toText());
+          const ruleText = extractPrimaryRRuleLine(event.rrule);
+          const sanitizedRule = ruleText
+            ? sanitizeTitleForFilename(rrulestr(ruleText).toText())
+            : '';
           if (sanitizedRule) {
             ruleLabel = sanitizedRule;
           }

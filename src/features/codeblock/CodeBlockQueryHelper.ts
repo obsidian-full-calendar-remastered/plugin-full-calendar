@@ -7,9 +7,10 @@ import { ViewEnhancer } from '../../core/ViewEnhancer';
 import { EventFilterCriteria, EventSortCriteria } from '../../core/EventFilterSortEngine';
 import type { ViewConfig } from './CodeBlockProcessor';
 import type { InternalAPI } from '../../api/FullCalendarAPI';
-import type { FullCalendarSettings } from '../../types/settings';
+import type { FullCalendarSettings, TitleFilterSettings } from '../../types/settings';
 import { toEventInput } from '../../core/interop';
 import type { CachedEvent } from '../../core/EventCache';
+import { getCalendarColors } from '../../ui/calendar/utils';
 import {
   applyRelativeOffset,
   getNowInTimezone,
@@ -39,9 +40,29 @@ export function getEventSources(
 ): { sources: EventSourceInput[]; initialDate?: string } {
   const enhancer = options?.enhancer ?? new ViewEnhancer(PluginState.getSettings());
   const allCachedSources = PluginState.getCache().getAllEvents();
-  const { sources, config: calendarConfig } = enhancer.getEnhancedData(allCachedSources, {
-    suppressUnavailableNotice: options?.suppressUnavailableNotice ?? true
-  });
+  const hasSingleProjectionApis =
+    typeof enhancer.getFilteredSources === 'function' &&
+    typeof enhancer.getCalendarConfig === 'function';
+  let sources: EventSourceInput[];
+  let calendarConfig: Partial<FullCalendarSettings>;
+  if (hasSingleProjectionApis) {
+    const rawFiltered = enhancer.getFilteredSources(allCachedSources, {
+      suppressUnavailableNotice: options?.suppressUnavailableNotice ?? true
+    });
+    calendarConfig = enhancer.getCalendarConfig();
+    sources = rawFiltered.map(({ id, editable, color }) => ({
+      id,
+      events: [],
+      editable,
+      ...getCalendarColors(color)
+    }));
+  } else {
+    const enhanced = enhancer.getEnhancedData(allCachedSources, {
+      suppressUnavailableNotice: options?.suppressUnavailableNotice ?? true
+    });
+    sources = enhanced.sources;
+    calendarConfig = enhanced.config;
+  }
   const settings: FullCalendarSettings = {
     ...PluginState.getSettings(),
     ...calendarConfig
@@ -113,6 +134,18 @@ export function getEventSources(
   }
 
   // Build central criteria
+  const inheritedTitleFilter =
+    config.inheritFilters !== false ? enhancer.getActiveWorkspace?.()?.titleFilter : undefined;
+  const rawTitleFilter = config.titleFilter;
+  const structuredTitleFilter: TitleFilterSettings | undefined =
+    rawTitleFilter && typeof rawTitleFilter === 'object' && Array.isArray(rawTitleFilter.patterns)
+      ? {
+          mode: rawTitleFilter.mode === 'show-only' ? 'show-only' : 'hide',
+          patterns: rawTitleFilter.patterns.filter((p): p is string => typeof p === 'string')
+        }
+      : undefined;
+  const effectiveTitleFilter = structuredTitleFilter ?? inheritedTitleFilter;
+
   const criteria: EventFilterCriteria = {
     calendarIds: config.calendars && config.calendars.length > 0 ? resolvedCalendarIds : undefined,
     categories: config.categories,
@@ -120,6 +153,7 @@ export function getEventSources(
     isCompleted: config.completed,
     isTask: config.isTask,
     excludeAllDayTasks: config.excludeAllDayTasks,
+    ...(effectiveTitleFilter && { titleFilter: effectiveTitleFilter }),
     ...(config.pathFilter && { filePathSubstring: config.pathFilter }),
     ...(config.tagFilter && { tags: [config.tagFilter] }),
     ...((startMillis !== undefined || endMillis !== undefined) && {
@@ -141,10 +175,10 @@ export function getEventSources(
 
   let queried = internalAPI.getEvents(criteria, sorts);
 
-  // Apply custom titleFilter substring check if defined
-  const titleFilter = config.titleFilter;
-  if (titleFilter) {
-    queried = queried.filter(q => q.title.toLowerCase().includes(titleFilter.toLowerCase()));
+  // Apply custom string titleFilter substring check if defined
+  if (typeof rawTitleFilter === 'string' && rawTitleFilter.length > 0) {
+    const lowerFilter = rawTitleFilter.toLowerCase();
+    queried = queried.filter(q => q.title.toLowerCase().includes(lowerFilter));
   }
 
   const { resolvedView } = resolveEmbeddedViewAndSpans(

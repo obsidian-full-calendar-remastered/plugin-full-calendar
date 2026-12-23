@@ -32,9 +32,6 @@ If an account's authorization expires or credentials become unavailable:
 
 ---
 
-
----
-
 ## Advanced: Custom Google Cloud Credentials (Optional)
 
 If you prefer to maintain your own OAuth Client ID and Secret for privacy or development reasons, you can enable **Custom Credentials** in the [API and Security Settings](../settings/api.md).
@@ -65,7 +62,9 @@ If you prefer to maintain your own OAuth Client ID and Secret for privacy or dev
 
 - **Two-Way Sync**: Changes made in Obsidian (create, edit, delete) are instantly reflected in Google Calendar.
 - **Google Tasks Coexistence**: Connecting [Google Tasks](gtasks.md) under the same Google account is fully safe. Each provider requests only its own OAuth permissions, and the plugin automatically preserves both providers' access — connecting Tasks never removes your Calendar authorization, and vice versa.
-- **Video Conferencing**: Automatically extracts meeting links (e.g., Google Meet, Zoom) from `conferenceData` and injects them into the event's location or description (rendered as clickable hyperlinks in the [Event Details modal](../events/manage.md#video-conference--linkification-support)). See the [Video Conference & Linkification Guide](../events/manage.md#video-conference--linkification-support).
+- **Video Conferencing**: Automatically extracts meeting links (e.g., Google Meet, Zoom, Webex) from `conferenceData` and `hangoutLink`, injecting them into the event's location or description (with one-click **Open location in browser** / **Join video call** actions in the context menu, event modal, and status bar). See the [Video Conference & Linkification Guide](../events/manage.md#video-conference--linkification-support).
+- **Per-Event Colors & Labels (Opt-In)**: Enable the **Event colors** toggle on any Google Calendar source row in **Settings → Calendars** to render individual event `colorId` (1–11) and custom Google Calendar label colors (`eventLabelId`). When enabled, per-event colors take precedence over [Advanced Categories](../events/categories.md) and calendar source colors; events without a per-event color fall back normally.
+- **Event Attendees (Read-Only)**: Syncs event attendees (`name`, `email`, `responseStatus`) for display in the Event Details and Edit Event modals, and exposes `{{attendees}}`, `{{attendeesList}}`, and `{{attendeesEmails}}` in [Note Templates](../features/templates.md). Calendar writes omit `attendees` to avoid sending unintended invite emails.
 - **Display Mode Persistence**: Custom display modes (`background`, `inverse-background`, `list-item`, `block`) are persisted to Google Calendar using private extended properties (`extendedProperties.private['ofc-display']`), preventing sync operations from reverting background styling back to standard foreground events.
 - **Non-Destructive Sync via HTTP PATCH**: Calendar updates issue HTTP `PATCH` requests rather than replacing entire resources via `PUT`. This safeguards attendee lists, Google Meet conference details, event colors (`colorId`), and third-party calendar metadata from accidental deletion.
 - **Non-Destructive Reminder Synchronization**: Omitting reminders preserves Google Calendar's default calendar notifications. When reminders are configured, both popup and email alarms are captured and synchronized, while untouched reminders pass through intact without collapsing multiple reminders into a single value.

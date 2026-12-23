@@ -16,6 +16,7 @@ import * as React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarInfo, OFCEvent } from '../../types';
 import { AutocompleteInput } from '../components/forms/AutocompleteInput';
+import { ReminderInput, ReminderSuggestion } from '../components/forms/ReminderInput';
 import { parseSubcategoryTitle } from '../../features/category/categoryParser';
 import { t } from '../../features/i18n/i18n';
 import { setIcon } from 'obsidian';
@@ -37,6 +38,10 @@ import {
   toHtmlTimeInputValue
 } from '../../utils/eventTimeUtils';
 import { normalizeRRuleUntil } from '../../providers/utils/recurrenceRule';
+import { isHttpLocationUrl, normalizeEventLocation } from '../../utils/eventLocation';
+import { extractMeetingUrl } from '../../utils/meetingUrl';
+import { openExternalUrl } from '../../utils/openExternalUrl';
+import { EventAttendeesList } from './EventAttendeesList';
 
 const Icon = ({ name }: { name: string }) => {
   const ref = React.useRef<HTMLDivElement>(null);
@@ -388,6 +393,19 @@ export const EditEvent = ({
     (provider as { taskCompletionStyle: string }).taskCompletionStyle === 'boolean'
   );
   const supportsProviderNotifications = Boolean(providerCapabilities?.supportsAlarms);
+  const reminderSuggestions: ReminderSuggestion[] = [
+    { value: 0, label: t('modals.editEvent.fields.notification.presets.0m') },
+    { value: 5, label: t('modals.editEvent.fields.notification.presets.5m') },
+    { value: 10, label: t('modals.editEvent.fields.notification.presets.10m') },
+    { value: 15, label: t('modals.editEvent.fields.notification.presets.15m') },
+    { value: 30, label: t('modals.editEvent.fields.notification.presets.30m') },
+    { value: 60, label: t('modals.editEvent.fields.notification.presets.1h') },
+    { value: 120, label: t('modals.editEvent.fields.notification.presets.2h') },
+    { value: 360, label: t('modals.editEvent.fields.notification.presets.6h') },
+    { value: 720, label: t('modals.editEvent.fields.notification.presets.12h') },
+    { value: 1440, label: t('modals.editEvent.fields.notification.presets.24h') },
+    { value: 10080, label: t('modals.editEvent.fields.notification.presets.1w') }
+  ];
   const recurringTooltip = isDailyNoteCalendar
     ? t('modals.editEvent.tooltips.dailyNoteRecurring')
     : isGoogleTasksCalendar
@@ -541,6 +559,11 @@ export const EditEvent = ({
     if (!effectiveAllDay && !startTime.trim()) {
       showNotice(t('modals.editEvent.errors.startTimeRequired'));
       startTimeRef.current?.focus();
+      return;
+    }
+
+    if (notifyValue !== '' && (Number(notifyValue) < 0 || Number(notifyValue) > 1440)) {
+      showNotice(t('modals.editEvent.fields.notification.maxMinutesError', { max: 1440 }));
       return;
     }
 
@@ -756,6 +779,12 @@ export const EditEvent = ({
       ...(mode === 'edit' && effectiveIsTask && initialEvent?.icalTask !== undefined
         ? { icalTask: initialEvent.icalTask }
         : {}),
+      ...(mode === 'edit' && isSameCalendarEdit && initialEvent?.eventColor !== undefined
+        ? { eventColor: initialEvent.eventColor }
+        : {}),
+      ...(mode === 'edit' && isSameCalendarEdit && initialEvent?.attendees !== undefined
+        ? { attendees: initialEvent.attendees }
+        : {}),
 
       notify: notifyValue !== '' ? { value: Number(notifyValue) } : undefined,
       alarms: computeSubmittedAlarms(
@@ -839,9 +868,49 @@ export const EditEvent = ({
                 placeholder={t('modals.editEvent.fields.location.placeholder') || 'Add location...'}
                 onChange={e => setLocation(e.target.value)}
               />
+              {(() => {
+                const normalizedLoc = normalizeEventLocation(location);
+                if (!normalizedLoc || !isHttpLocationUrl(normalizedLoc)) {
+                  return null;
+                }
+                return (
+                  <button
+                    type="button"
+                    className="clickable-icon ofc-location-open-btn"
+                    title={t('modals.editEvent.buttons.openLocationUrl')}
+                    aria-label={t('modals.editEvent.buttons.openLocationUrl')}
+                    onClick={() => openExternalUrl(normalizedLoc)}
+                  >
+                    <Icon name="external-link" />
+                  </button>
+                );
+              })()}
             </div>
           </div>
         </div>
+
+        {(() => {
+          const meetingUrl = extractMeetingUrl({
+            location,
+            description,
+            url: initialEvent?.url
+          });
+          if (!meetingUrl) {
+            return null;
+          }
+          return (
+            <div className="ofc-join-meeting-row">
+              <button
+                type="button"
+                className="ofc-join-meeting-btn"
+                onClick={() => openExternalUrl(meetingUrl)}
+              >
+                <Icon name="video" />
+                <span>{t('modals.editEvent.buttons.joinMeeting')}</span>
+              </button>
+            </div>
+          );
+        })()}
 
         <div className="premium-field-full">
           <div className="ofc-premium-input-wrap ofc-premium-textarea-wrap">
@@ -856,6 +925,10 @@ export const EditEvent = ({
             />
           </div>
         </div>
+
+        {mode === 'edit' && isSameCalendarEdit && (
+          <EventAttendeesList attendees={initialEvent?.attendees} />
+        )}
 
         <div className="setting-item">
           <div className="setting-item-info">
@@ -1033,66 +1106,63 @@ export const EditEvent = ({
         )}
 
         {enableReminders && (
-          <div className="setting-item">
+          <div
+            className={`setting-item ofc-notify-setting-item ${supportsProviderNotifications ? 'has-dual-reminders' : ''}`}
+          >
             <div className="setting-item-info">
               <div className="setting-item-name">
                 {t('modals.editEvent.fields.notification.label')}
               </div>
             </div>
             <div className="setting-item-control ofc-notify-group">
-              <label className="ofc-notify-field">
-                <span>Obsidian reminder</span>
-                <input
-                  type="number"
-                  min="0"
-                  max="1440"
-                  placeholder="Minutes before start"
-                  value={notifyValue}
-                  onChange={e => setNotifyValue(e.target.value)}
-                  title="Minutes before the event starts"
-                />
-              </label>
-              {supportsProviderNotifications && (
-                <label className="ofc-notify-field">
-                  <span>Calendar provider reminder</span>
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Minutes before start"
-                    value={providerNotifyValue}
-                    onChange={e => {
-                      setProviderNotifyValue(e.target.value);
-                      setProviderNotifyTouched(true);
-                    }}
-                    title="Minutes before the event starts"
+              {(() => {
+                const commonProps = {
+                  suggestions: reminderSuggestions,
+                  placeholder: t('modals.editEvent.fields.notification.placeholder'),
+                  unitLabel: t('modals.editEvent.fields.notification.unitMinutes'),
+                  clearAriaLabel: t('modals.editEvent.fields.notification.clear')
+                };
+                const obsidianInput = (
+                  <ReminderInput
+                    {...commonProps}
+                    value={notifyValue}
+                    onChange={setNotifyValue}
+                    max={1440}
+                    maxExceededMessage={t('modals.editEvent.fields.notification.maxMinutesError', {
+                      max: 1440
+                    })}
+                    ariaLabel={t('modals.editEvent.fields.notification.obsidianLabel')}
+                    title={t('modals.editEvent.fields.notification.obsidianTooltip')}
                   />
-                </label>
-              )}
-              <select
-                onChange={e => {
-                  const val = e.target.value;
-                  if (val) {
-                    setNotifyValue(val);
-                    if (supportsProviderNotifications) {
-                      setProviderNotifyValue(val);
-                      setProviderNotifyTouched(true);
-                    }
-                  }
-                }}
-                value="" // Always reset to allow re-selection
-                title="Reminder time preset"
-              >
-                <option value="" disabled>
-                  Preset
-                </option>
-                <option value="30">{t('modals.editEvent.fields.notification.presets.30m')}</option>
-                <option value="60">{t('modals.editEvent.fields.notification.presets.1h')}</option>
-                <option value="360">{t('modals.editEvent.fields.notification.presets.6h')}</option>
-                <option value="720">{t('modals.editEvent.fields.notification.presets.12h')}</option>
-                <option value="1440">
-                  {t('modals.editEvent.fields.notification.presets.24h')}
-                </option>
-              </select>
+                );
+                return supportsProviderNotifications ? (
+                  <>
+                    <div className="ofc-notify-field">
+                      <span className="ofc-notify-field-label">
+                        {t('modals.editEvent.fields.notification.obsidianLabel')}
+                      </span>
+                      {obsidianInput}
+                    </div>
+                    <div className="ofc-notify-field">
+                      <span className="ofc-notify-field-label">
+                        {t('modals.editEvent.fields.notification.providerLabel')}
+                      </span>
+                      <ReminderInput
+                        {...commonProps}
+                        value={providerNotifyValue}
+                        onChange={val => {
+                          setProviderNotifyValue(val);
+                          setProviderNotifyTouched(true);
+                        }}
+                        ariaLabel={t('modals.editEvent.fields.notification.providerLabel')}
+                        title={t('modals.editEvent.fields.notification.providerTooltip')}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  obsidianInput
+                );
+              })()}
             </div>
           </div>
         )}

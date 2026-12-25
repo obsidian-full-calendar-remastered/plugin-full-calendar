@@ -310,6 +310,9 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   };
 
   const target = window as unknown as Record<string, unknown>;
+  if (typeof target.activeDocument === 'undefined') {
+    target.activeDocument = document;
+  }
   if (typeof target.createEl !== 'function') {
     target.createEl = globalCreateEl;
   }

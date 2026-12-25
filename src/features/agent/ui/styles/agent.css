@@ -1048,8 +1048,8 @@
 
 .ofc-managed-info-tip {
   cursor: pointer;
-  text-decoration: underline dotted;
-  text-underline-offset: 2px;
+  border-bottom: 1px dotted currentColor;
+  padding-bottom: 1px;
   color: var(--text-accent);
 }
 

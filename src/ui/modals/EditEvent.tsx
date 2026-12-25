@@ -1008,7 +1008,7 @@ export const EditEvent = ({
 
   useEffect(() => {
     if (!kbdEnabled) return;
-    const doc = modalWrapRef.current?.ownerDocument ?? document;
+    const doc = modalWrapRef.current?.ownerDocument ?? activeDocument;
     const win = doc.defaultView ?? window;
     const onKeyDown = (e: KeyboardEvent) => shortcutsRef.current?.(e);
     const onKeyUp = (e: KeyboardEvent) => {
@@ -1039,7 +1039,8 @@ export const EditEvent = ({
       e.preventDefault();
       e.stopPropagation();
       e.nativeEvent.stopImmediatePropagation?.();
-      if (e.target instanceof HTMLElement) {
+      const win = modalWrapRef.current?.ownerDocument?.defaultView ?? window;
+      if (e.target instanceof win.HTMLElement) {
         e.target.blur();
       }
       modalWrapRef.current?.focus();

@@ -49,6 +49,11 @@ const KBD_SUFFIX_ATTR = 'data-ofc-kbd-suffix';
 const ARIA_SHORTCUTS_ATTR = 'aria-keyshortcuts';
 const HINTS_ON_CLASS = 'ofc-kbd-hints-on';
 const PEEK_CLASS = 'ofc-kbd-peek';
+const ELEMENT_NODE = 1;
+
+function isElementNode(node: Node | null | undefined): node is Element {
+  return Boolean(node && node.nodeType === ELEMENT_NODE);
+}
 
 const MENU_PASSTHROUGH_KEYS = new Set([
   'Escape',
@@ -118,10 +123,10 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
         if (this.isPaintingHints) return;
         const shouldRepaint = records.some(r => {
           if (r.type === 'attributes') {
-            return r.target instanceof Element && this.paintedElements.has(r.target);
+            return isElementNode(r.target) && this.paintedElements.has(r.target);
           }
           if (
-            r.target instanceof Element &&
+            isElementNode(r.target) &&
             r.target.closest('.ofc-agent-messages, .fc-event, .tasks-backlog-list')
           ) {
             return false;
@@ -430,7 +435,7 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
       }
       const active = doc.activeElement;
       if (
-        active instanceof HTMLElement &&
+        active instanceof win.HTMLElement &&
         this.host.rootEl.contains(active) &&
         active !== this.host.rootEl &&
         !active.classList.contains('ofc-calendar-fc-root') &&
@@ -522,12 +527,11 @@ export class KeyboardController extends Component implements KeyboardSettingsLis
       this.clearSequence();
     }, SEQUENCE_TIMEOUT_MS);
 
-    const chip = this.host.rootEl.ownerDocument.createElement('div');
-    chip.className = 'ofc-kbd-pending';
-    chip.setAttribute('role', 'status');
-    chip.setAttribute('aria-live', 'polite');
-    chip.textContent = `${formatBinding(prefix, this.isMac)}…`;
-    this.host.rootEl.appendChild(chip);
+    const chip = this.host.rootEl.createDiv({
+      cls: 'ofc-kbd-pending',
+      attr: { role: 'status', 'aria-live': 'polite' },
+      text: `${formatBinding(prefix, this.isMac)}…`
+    });
     this.pendingChipEl = chip;
   }
 

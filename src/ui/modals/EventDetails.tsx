@@ -76,7 +76,7 @@ export const EventDetails: React.FC<EventDetailsProps> = ({
 
   React.useEffect(() => {
     if (!kbdEnabled) return;
-    const doc = wrapRef.current?.ownerDocument ?? document;
+    const doc = wrapRef.current?.ownerDocument ?? activeDocument;
     const win = doc.defaultView ?? window;
 
     const onKeyDown = (evt: KeyboardEvent) => {

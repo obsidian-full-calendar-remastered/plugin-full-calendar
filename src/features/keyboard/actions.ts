@@ -74,7 +74,7 @@ export interface KeyAction {
   readonly hintTarget?: string | ((root: HTMLElement) => Element | null);
   readonly repeatable?: boolean;
   /** Global actions can be run from the command palette even when no calendar view is focused. */
-  readonly global?: boolean;
+  readonly availableGlobally?: boolean;
   /** Skip registering an Obsidian command when an equivalent command already exists in main.ts. */
   readonly skipCommand?: boolean;
   /** Toolbar dropdown menu source(s) toggled by this action. */
@@ -84,7 +84,7 @@ export interface KeyAction {
   run(ctx: KeyActionContext): boolean | void | Promise<unknown>;
 }
 
-function getOwnerWindow(el: HTMLElement): Window {
+function getOwnerWindow(el: HTMLElement) {
   return el.ownerDocument?.defaultView ?? window;
 }
 
@@ -251,15 +251,15 @@ function getSectionHeaderTarget(index: number): (root: HTMLElement) => Element |
 function toggleCockpitSection(host: KeyboardHost, index: number): boolean {
   if (!host.isCockpitAvailable()) return false;
   host.setCockpitCollapsed(false);
+  const win = getOwnerWindow(host.rootEl);
   const tryClick = (): boolean => {
     const header = getSectionHeaderTarget(index)(host.rootEl);
-    if (!(header instanceof HTMLElement)) return false;
+    if (!(header instanceof win.HTMLElement)) return false;
     header.click();
     return true;
   };
   if (tryClick()) return true;
   // Cockpit modules mount lazily when expanded; wait a frame and retry.
-  const win = getOwnerWindow(host.rootEl);
   win.requestAnimationFrame(() => {
     if (!host.rootEl.isConnected) return;
     tryClick();
@@ -632,7 +632,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'events',
     labelKey: 'keyboard.actions.event.new',
     defaultKeys: ['c', 'n'],
-    global: true,
+    availableGlobally: true,
     skipCommand: true,
     run: () => {
       PluginState.getInternalAPI().openCreateModal();
@@ -644,7 +644,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'events',
     labelKey: 'keyboard.actions.event.quickAdd',
     defaultKeys: ['q'],
-    global: true,
+    availableGlobally: true,
     skipCommand: true,
     run: ctx => {
       void import('../nlp/registerNLPCommand').then(({ openNLPCommandModal }) => {
@@ -840,7 +840,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'help',
     labelKey: 'keyboard.actions.help.shortcuts',
     defaultKeys: ['?'],
-    global: true,
+    availableGlobally: true,
     run: ctx => {
       void openKeyboardShortcutsModal(ctx.host.app);
       return true;
@@ -851,7 +851,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     group: 'help',
     labelKey: 'keyboard.actions.help.toggleHints',
     defaultKeys: ['Shift+H'],
-    global: true,
+    availableGlobally: true,
     run: () => {
       const current = getKeyboardSettings().showHints;
       void updateKeyboardSettings(kbd => {

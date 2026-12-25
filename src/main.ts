@@ -545,7 +545,7 @@ export default class FullCalendarPlugin extends Plugin {
         id: `full-calendar-kbd-${action.id.replace(/\./g, '-').toLowerCase()}`,
         name: t(action.labelKey),
         checkCallback: checking => {
-          if (action.global) {
+          if (action.availableGlobally) {
             if (!checking) {
               const globalHost = {
                 app: this.app,

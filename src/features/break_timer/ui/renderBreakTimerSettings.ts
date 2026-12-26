@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
@@ -36,8 +37,7 @@ export function renderBreakTimerSettings(
           })
         : t('settings.common.off'),
     onToggle: async val => {
-      PluginState.getSettings().breakTimer.enabled = val;
-      await PluginState.saveSettings();
+      await PluginState.patchSettings([SettingsOps.set(['breakTimer', 'enabled'], val)]);
     },
     searchKeywords: ['break', 'timer', 'wellness', 'idle', 'overlay', 'cat'],
     renderChildren: (drawerEl, refreshSummary) => {
@@ -57,9 +57,11 @@ export function renderBreakTimerSettings(
           text.onChange(val => {
             const parsed = parseInt(val, 10);
             if (!isNaN(parsed) && parsed > 0) {
-              PluginState.getSettings().breakTimer.intervalMins = parsed;
+              void PluginState.patchSettings(
+                [SettingsOps.set(['breakTimer', 'intervalMins'], parsed)],
+                { immediate: false }
+              );
               refreshSummary();
-              void PluginState.saveSettings(false);
             }
           });
         });
@@ -80,8 +82,10 @@ export function renderBreakTimerSettings(
           text.onChange(val => {
             const parsed = parseInt(val, 10);
             if (!isNaN(parsed) && parsed >= 0) {
-              PluginState.getSettings().breakTimer.idleThresholdMins = parsed;
-              void PluginState.saveSettings(false);
+              void PluginState.patchSettings(
+                [SettingsOps.set(['breakTimer', 'idleThresholdMins'], parsed)],
+                { immediate: false }
+              );
             }
           });
         });
@@ -102,9 +106,11 @@ export function renderBreakTimerSettings(
           text.onChange(val => {
             const parsed = parseInt(val, 10);
             if (!isNaN(parsed) && parsed > 0) {
-              PluginState.getSettings().breakTimer.breakDurationSecs = parsed;
+              void PluginState.patchSettings(
+                [SettingsOps.set(['breakTimer', 'breakDurationSecs'], parsed)],
+                { immediate: false }
+              );
               refreshSummary();
-              void PluginState.saveSettings(false);
             }
           });
         });

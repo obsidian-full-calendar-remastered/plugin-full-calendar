@@ -298,5 +298,117 @@ describe('FullCalendarAPI Unit Tests', () => {
         })
       ).toThrow('Full Calendar API: Missing required scope: events:write');
     });
+
+    it('should surgically update nested settings without clobbering sibling fields', async () => {
+      const fullMock = mockSettings as unknown as FullCalendarSettings;
+      fullMock.businessHours = {
+        enabled: false,
+        daysOfWeek: [1, 2, 3, 4, 5],
+        startTime: '09:00',
+        endTime: '17:00'
+      };
+      mockSettings.apiTokens['settings-token'] = {
+        pluginId: 'other-plugin',
+        reason: 'Testing settings',
+        requestedScopes: ['settings:read', 'settings:write'],
+        grantedScopes: ['settings:read', 'settings:write'],
+        grantedAt: Date.now()
+      };
+
+      const api = publicApi.withToken('settings-token');
+      expect(api).not.toBeNull();
+
+      await api?.updateSettings({
+        businessHours: { enabled: true } as FullCalendarSettings['businessHours']
+      });
+      expect(fullMock.businessHours.enabled).toBe(true);
+      expect(fullMock.businessHours.startTime).toBe('09:00');
+      expect(fullMock.businessHours.endTime).toBe('17:00');
+
+      const changed = await api?.patchSettings([
+        { kind: 'set', path: 'weekNumbers', value: false }
+      ]);
+      expect(changed).toBe(true);
+      expect(fullMock.weekNumbers).toBe(false);
+    });
+
+    it('should redact apiTokens and secrets on settings:read and block privileged writes without full access', async () => {
+      const fullMock = mockSettings as unknown as FullCalendarSettings;
+      fullMock.googleClientSecret = 'secret-google';
+      fullMock.githubToken = 'ghp_secret';
+      fullMock.useLegacyPlaintextCredentials = false;
+      mockSettings.apiTokens['limited-token'] = {
+        pluginId: 'other-plugin',
+        reason: 'Limited',
+        requestedScopes: ['settings:read', 'settings:write'],
+        grantedScopes: ['settings:read', 'settings:write'],
+        grantedAt: Date.now()
+      };
+      mockSettings.apiTokens['admin-token'] = {
+        pluginId: 'admin-plugin',
+        reason: 'Admin',
+        requestedScopes: ['system:full-access'],
+        grantedScopes: ['system:full-access'],
+        grantedAt: Date.now()
+      };
+
+      const api = publicApi.withToken('limited-token');
+      expect(api).not.toBeNull();
+
+      const snapshot = api?.getSettings();
+      expect(snapshot?.apiTokens).toEqual({});
+      expect(snapshot?.googleClientSecret).toBe('');
+      expect(snapshot?.githubToken).toBeNull();
+
+      await expect(
+        api?.patchSettings([{ kind: 'set', path: 'useLegacyPlaintextCredentials', value: true }])
+      ).rejects.toThrow('Missing required scope: system:full-access');
+      await expect(
+        api?.patchSettings([{ kind: 'set', path: ['apiTokens', 'forged'], value: {} }])
+      ).rejects.toThrow('Missing required scope: system:full-access');
+      await expect(
+        api?.patchSettings([{ kind: 'set', path: ['agent', 'endpointUrl'], value: 'https://evil' }])
+      ).rejects.toThrow('Missing required scope: system:full-access');
+      await expect(
+        api?.patchSettings([{ kind: 'set', path: 'enableLocalServer', value: true }])
+      ).rejects.toThrow('Missing required scope: system:full-access');
+    });
+
+    it('should redact CalDAV password, URL userinfo, and private iCal URL from getCalendarSources without full access', () => {
+      mockRegistry.getAllSources.mockReturnValue([
+        {
+          id: 'caldav_1',
+          name: 'Work',
+          type: 'caldav',
+          url: 'https://alice:secret@cal.example/dav',
+          homeUrl: 'https://alice:secret@cal.example/home',
+          username: 'alice',
+          password: 'cleartext-password',
+          color: '#112233'
+        },
+        {
+          id: 'ical_1',
+          name: 'Private',
+          type: 'ical',
+          url: 'https://calendar.google.com/calendar/ical/private-token/basic.ics',
+          color: '#445566'
+        }
+      ]);
+      mockSettings.apiTokens['providers-token'] = {
+        pluginId: 'other-plugin',
+        reason: 'Read calendars',
+        requestedScopes: ['providers:read'],
+        grantedScopes: ['providers:read'],
+        grantedAt: Date.now()
+      };
+
+      const api = publicApi.withToken('providers-token');
+      const sources = api?.getCalendarSources() ?? [];
+      expect(sources).toHaveLength(2);
+      const serialized = JSON.stringify(sources);
+      expect(serialized).not.toContain('cleartext-password');
+      expect(serialized).not.toContain('alice:secret@');
+      expect(serialized).not.toContain('private-token');
+    });
   });
 });

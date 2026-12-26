@@ -1,5 +1,6 @@
 import { Setting } from 'obsidian';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { t } from '../../i18n/i18n';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { attachSearchKeywords } from '../../../ui/settings/settingUiHelpers';
@@ -26,8 +27,9 @@ export function renderCredentialsSettings(containerEl: HTMLElement, onChange: ()
       toggle
         .setValue(PluginState.getSettings().useLegacyPlaintextCredentials)
         .onChange(async value => {
-          PluginState.getSettings().useLegacyPlaintextCredentials = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set('useLegacyPlaintextCredentials', value)
+          ]);
           onChange();
         });
     });

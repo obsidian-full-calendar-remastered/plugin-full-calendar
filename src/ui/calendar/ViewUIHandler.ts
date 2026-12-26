@@ -1,6 +1,7 @@
 import { showNotice } from '../../utils/showNotice';
 import { Menu } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { t } from '../../features/i18n/i18n';
 import { trackMenu } from '../../features/keyboard/menuTracker';
 import { ViewContext } from './ViewContext';
@@ -66,8 +67,7 @@ export class ViewUIHandler {
     if (PluginState.getSettings().activeWorkspace === workspaceId) {
       return;
     }
-    PluginState.getSettings().activeWorkspace = workspaceId;
-    await PluginState.saveSettings();
+    await PluginState.patchSettings([SettingsOps.set('activeWorkspace', workspaceId)]);
 
     if (!this.ctx.fullCalendarView) {
       void this.ctx.refreshView();

@@ -1,5 +1,6 @@
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import FullCalendarPlugin from '../../main';
 import { requestUrl } from 'obsidian';
 import { t } from '../i18n/i18n';
@@ -228,8 +229,10 @@ export async function syncActivityWatch(
 
     if (settings.syncStrategy !== 'custom') {
       if (!isActivityWatchSyncAllowed(PluginState.getSettings().activityWatch, options)) return;
-      settings.lastSyncTime = endTime.getTime();
-      await PluginState.saveSettings();
+      await PluginState.patchSettings(
+        [SettingsOps.set(['activityWatch', 'lastSyncTime'], endTime.getTime())],
+        { persist: 'silent', source: 'background' }
+      );
     }
 
     if (!options?.suppressNotices) {

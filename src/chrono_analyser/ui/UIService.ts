@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../core/PluginState';
+import { deepClone } from '../../core/SettingsPersistence';
 import { t } from '../../features/i18n/i18n';
 import { App, debounce } from 'obsidian';
 import { DatePicker } from '../../ui/components/forms/DatePicker';
@@ -133,8 +134,9 @@ export class UIService {
     return Promise.resolve();
   }
 
-  private loadInsightsConfig() {
-    this.insightsConfig = PluginState.getSettings().chrono_analyser_config || null;
+  public loadInsightsConfig() {
+    const raw = PluginState.getSettings().chrono_analyser_config;
+    this.insightsConfig = raw ? deepClone(raw) : null;
   }
 
   private requireElement<T extends Element>(selector: string): T {

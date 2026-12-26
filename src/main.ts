@@ -14,13 +14,14 @@ import { showNotice } from './utils/showNotice';
  */
 
 import { PluginState } from './core/PluginState';
-import { SettingsPersistence, deepClone } from './core/SettingsPersistence';
+import { SettingsPersistence } from './core/SettingsPersistence';
+import { SettingsStore } from './core/settings';
+import { notifyKeyboardSettingsChanged } from './features/keyboard/keyboardSettings';
 import type { NotificationManager } from './features/notifications/NotificationManager';
 import type { FcrReminderManager } from './features/fcr_reminder/FcrReminderManager';
 import type { StatusBarManager } from './features/statusbar/StatusBarManager';
 import { LazySettingsTab } from './ui/settings/LazySettingsTab';
 import type { BreakTimerManager } from './features/break_timer/BreakTimerManager';
-import { migrateAndSanitizeSettings } from './ui/settings/utilsSettings';
 import { PLUGIN_SLUG } from './types';
 import type { AgentManager } from './features/agent';
 import { DEPRECATED_PROVIDERS } from './ui/settings/deprecations';
@@ -38,7 +39,7 @@ import { cancelIdle, runWhenIdle, yieldToMainThread } from './utils/async';
 import { resetOAuthProxyNoticeState } from './providers/utils/oauthProxyNotice';
 
 import { AppWithSettings } from './types/obsidian-ext';
-import { FullCalendarSettings, DEFAULT_SETTINGS } from './types/settings';
+import { FullCalendarSettings } from './types/settings';
 import { ProviderRegistry } from './providers/ProviderRegistry';
 import { PublicAPI, InternalAPI } from './api/FullCalendarAPI';
 import { openNLPCommandModal, registerNLPCommand } from './features/nlp/registerNLPCommand';
@@ -89,9 +90,10 @@ export default class FullCalendarPlugin extends Plugin {
     return this.#notificationManager;
   }
 
-  // Keep a snapshot of the last saved settings to detect changes reliable
-  #loadedSettings: string = '';
+  // Single Source of Truth for settings state and surgical persistence
+  #settingsStore!: SettingsStore;
   #localServer: import('./api/LocalServer').LocalServer | null = null;
+  #localServerQueue: Promise<void> = Promise.resolve();
   #settingsPersistence!: SettingsPersistence;
 
   loadData(): Promise<unknown> {
@@ -120,10 +122,6 @@ export default class FullCalendarPlugin extends Plugin {
     this.#isMobile = (this.app as App & { isMobile: boolean }).isMobile;
 
     PluginState.setPlugin(this);
-    PluginState.setSettings(deepClone(DEFAULT_SETTINGS));
-    PluginState.setCache(new EventCache(this));
-    PluginState.setProviderRegistry(new ProviderRegistry(this));
-    PluginState.setInternalAPI(new InternalAPI());
     this.#settingsPersistence = new SettingsPersistence({
       dataJsonPath: normalizePath(
         `${this.app.vault.configDir}/plugins/${this.manifest.id}/data.json`
@@ -147,9 +145,66 @@ export default class FullCalendarPlugin extends Plugin {
         );
       }
     });
-    PluginState.setSaveSettings(() => this.#saveSettings());
-    PluginState.setPersistData(() => this.#persistData());
-    PluginState.setLoadSettings(() => this.#loadSettings());
+    this.#settingsStore = new SettingsStore(this.#settingsPersistence, {
+      onStateCommitted: state => {
+        PluginState.setSettings(state);
+      },
+      onBroadcastUpdate: async (state, impact) => {
+        if (this.#isPluginUnloaded) return;
+        this.app.workspace.trigger('full-calendar:settings-updated', state);
+        if (impact.sourcesStructuralChanged) {
+          this.app.workspace.trigger('full-calendar:sources-changed');
+        } else if (impact.viewConfigChanged) {
+          this.app.workspace.trigger('full-calendar:view-config-changed');
+        }
+        if (impact.activityWatchTimerChanged) {
+          this.#setupActivityWatchAutoSync();
+        }
+        if (impact.localServerChanged) {
+          await this.#setupLocalServer();
+        }
+      },
+      onAgentMutationCommitted: (diffs, auditContext) => {
+        // Chatbot-only audit log hook (manual UI and background edits are intentionally excluded)
+        const truncateValue = (value: unknown): unknown => {
+          if (typeof value === 'string' && value.length > 2000) {
+            return `${value.slice(0, 2000)}…[truncated:${value.length}]`;
+          }
+          return value;
+        };
+        const boundedDiffs = diffs.map(diff => ({
+          ...diff,
+          before: truncateValue(diff.before),
+          after: truncateValue(diff.after)
+        }));
+        const payload = { diffs: boundedDiffs, ...(auditContext ?? {}) };
+        if (this.#agentManager) {
+          this.#agentManager.logger.info('Agent settings patch committed', payload);
+        } else if (!this.#isPluginUnloaded) {
+          void this.#ensureManagersInitialized()
+            .then(() => {
+              this.#agentManager?.logger.info('Agent settings patch committed', payload);
+            })
+            .catch(() => {});
+        }
+      }
+    });
+    PluginState.setSettingsStore(this.#settingsStore);
+    this.#settingsStore.subscribe((_state, diffs) => {
+      if (diffs.some(d => d.segments[0] === 'keyboard')) {
+        notifyKeyboardSettingsChanged();
+      }
+    });
+    PluginState.setCache(new EventCache(this));
+    PluginState.setProviderRegistry(new ProviderRegistry(this));
+    PluginState.setInternalAPI(new InternalAPI());
+    PluginState.setSaveSettings(() =>
+      this.#settingsStore.flushPending({ immediate: true, silent: false })
+    );
+    PluginState.setPersistData(() =>
+      this.#settingsStore.flushPending({ immediate: true, silent: true })
+    );
+    PluginState.setLoadSettings(() => this.onExternalSettingsChange());
     PluginState.setNonBlockingProcess((files, processor, description) =>
       this.#nonBlockingProcess(files, processor, description)
     );
@@ -191,12 +246,11 @@ export default class FullCalendarPlugin extends Plugin {
     );
     PluginState.setIsMobile(() => this.#isMobile);
 
-    this.api = new PublicAPI(this);
-
     // Register all built-in providers in one call
     PluginState.getProviderRegistry().registerBuiltInProviders();
 
     await this.#loadSettings(); // This now handles setting and syncing
+    this.api = new PublicAPI(this);
     await this.#setupLocalServer();
 
     await PluginState.getProviderRegistry().initializeInstances();
@@ -616,7 +670,8 @@ export default class FullCalendarPlugin extends Plugin {
             if (this.#isPluginUnloaded) return;
             watchJournalRenames(this, {
               get: () => PluginState.getSettings(),
-              save: () => PluginState.saveSettings()
+              save: () => PluginState.saveSettings(),
+              patch: ops => PluginState.patchSettings(ops, { source: 'background' })
             });
           }
         );
@@ -714,9 +769,14 @@ export default class FullCalendarPlugin extends Plugin {
       this.#lazyPopulateTimer = null;
     }
     this.#clearActivityWatchAutoSync();
-    if (this.#localServer) {
-      void this.#localServer.stop();
-    }
+    this.#localServerQueue = this.#localServerQueue
+      .then(async () => {
+        if (this.#localServer) {
+          await this.#localServer.stop();
+          this.#localServer = null;
+        }
+      })
+      .catch(() => {});
     if (this.#notificationManager) {
       this.#notificationManager.unload();
     }
@@ -735,40 +795,26 @@ export default class FullCalendarPlugin extends Plugin {
     PluginState.getProviderRegistry().stopListening();
     PluginState.getCache().stopListening();
     resetOAuthProxyNoticeState();
+    if (this.#settingsStore) {
+      void this.#settingsStore.flushOnUnload();
+    }
     PluginState.clear();
     // NOTE: Per Obsidian plugin guidelines, do NOT detach leaves of custom views here.
     // Obsidian will handle stale views; detaching in onunload is considered an anti-pattern.
   }
 
   /**
-   * Loads plugin settings from disk, merging them with default values.
+   * Loads plugin settings from disk via the SSOT `SettingsStore`.
    */
   async #loadSettings() {
-    const loadResult = await this.#settingsPersistence.load();
-    if (loadResult.status === 'corrupt') {
-      const fallbackSettings = deepClone(DEFAULT_SETTINGS);
-      PluginState.setSettings(fallbackSettings);
-      this.#loadedSettings = JSON.stringify(PluginState.getSettings());
-      PluginState.getCache().enhancer.updateSettings(PluginState.getSettings());
+    const { status, migratedSettings, needsSave } = await this.#settingsStore.load();
+    PluginState.getCache().enhancer.updateSettings(PluginState.getSettings());
+    if (status === 'corrupt') {
       return;
     }
 
-    const loadedData: FullCalendarSettings = {
-      ...deepClone(DEFAULT_SETTINGS),
-      ...(loadResult.data ?? {})
-    };
-
-    // All migration and sanitization logic is now encapsulated in this utility function.
-    const { settings: migratedSettings, needsSave } = migrateAndSanitizeSettings(loadedData);
-
-    PluginState.setSettings(migratedSettings);
-    this.#loadedSettings = JSON.stringify(PluginState.getSettings());
-    PluginState.getCache().enhancer.updateSettings(PluginState.getSettings());
-
-    // Save back to disk if any migration or sanitization occurred.
     if (needsSave) {
       showNotice(t('notices.settingsUpdated'));
-      await this.#settingsPersistence.save(PluginState.getSettings());
     }
 
     // Check if we need to show the changelog
@@ -804,83 +850,14 @@ export default class FullCalendarPlugin extends Plugin {
   }
 
   /**
-   * Saves the current plugin settings to disk.
-   * After saving, it triggers a reset and repopulation of the event cache
-   * to ensure all calendars are using the new settings.
+   * Obsidian lifecycle hook invoked when `data.json` is modified externally
+   * (e.g. Obsidian Sync, Git pull, or manual file edit).
    */
-  async #saveSettings() {
-    if (!this.#settingsPersistence.isLoaded || this.#settingsPersistence.isSaveBlocked) {
-      await this.#settingsPersistence.save(PluginState.getSettings());
+  async onExternalSettingsChange(): Promise<void> {
+    if (this.#isPluginUnloaded || !this.#settingsStore) {
       return;
     }
-
-    // Deep copy of settings BEFORE any modifications.
-    const oldSettings = JSON.parse(
-      JSON.stringify(PluginState.getSettings())
-    ) as FullCalendarSettings;
-
-    // Create a mutable copy to work with.
-    const newSettings = { ...PluginState.getSettings() };
-
-    // Run the migration and sanitization pipeline to ensure credentials are migrated
-    // and IDs are present before saving to disk.
-    const { settings: migratedSettings } = migrateAndSanitizeSettings(newSettings);
-
-    // Now, assign the fully-corrected settings object in one go.
-    PluginState.setSettings(migratedSettings);
-
-    const wrote = await this.#settingsPersistence.save(PluginState.getSettings());
-    if (!wrote) {
-      return;
-    }
-
-    // Publish general settings update event for all subscribers
-    this.app.workspace.trigger('full-calendar:settings-updated', PluginState.getSettings());
-
-    // Compare old and new settings to determine which specific events to publish.
-    const newSettingsString = JSON.stringify(PluginState.getSettings());
-
-    // Parse both to objects to compare specific fields without worrying about property order
-    const oldSettingsObj: FullCalendarSettings = this.#loadedSettings
-      ? (JSON.parse(this.#loadedSettings) as FullCalendarSettings)
-      : oldSettings;
-    const newSettingsObj = PluginState.getSettings();
-
-    const newSourcesString = JSON.stringify(newSettingsObj.calendarSources);
-    const oldSourcesString = JSON.stringify(oldSettingsObj.calendarSources);
-
-    if (newSourcesString !== oldSourcesString) {
-      this.app.workspace.trigger('full-calendar:sources-changed');
-    }
-
-    const viewSettingsChanged =
-      oldSettingsObj.firstDay !== newSettingsObj.firstDay ||
-      oldSettingsObj.timeFormat24h !== newSettingsObj.timeFormat24h ||
-      JSON.stringify(oldSettingsObj.initialView) !== JSON.stringify(newSettingsObj.initialView) ||
-      oldSettingsObj.activeWorkspace !== newSettingsObj.activeWorkspace ||
-      JSON.stringify(oldSettingsObj.workspaces) !== JSON.stringify(newSettingsObj.workspaces) ||
-      JSON.stringify(oldSettingsObj.businessHours) !==
-        JSON.stringify(newSettingsObj.businessHours) ||
-      oldSettingsObj.enableAdvancedCategorization !== newSettingsObj.enableAdvancedCategorization ||
-      oldSettingsObj.displayTimezone !== newSettingsObj.displayTimezone ||
-      JSON.stringify(oldSettingsObj.categorySettings) !==
-        JSON.stringify(newSettingsObj.categorySettings);
-
-    if (viewSettingsChanged && newSourcesString === oldSourcesString) {
-      this.app.workspace.trigger('full-calendar:view-config-changed');
-    }
-
-    // Update the snapshot
-    this.#loadedSettings = newSettingsString;
-    this.#setupActivityWatchAutoSync();
-    await this.#setupLocalServer();
-  }
-
-  async #persistData() {
-    const wrote = await this.#settingsPersistence.save(PluginState.getSettings());
-    if (wrote) {
-      this.#loadedSettings = JSON.stringify(PluginState.getSettings());
-    }
+    await this.#settingsStore.reloadFromExternal();
   }
 
   #clearActivityWatchAutoSync(): void {
@@ -975,27 +952,49 @@ export default class FullCalendarPlugin extends Plugin {
     });
   }
 
-  async #setupLocalServer(): Promise<void> {
-    if (PluginState.isMobile()) {
-      return;
-    }
-    const settings = PluginState.getSettings();
-    if (this.#localServer) {
-      if (!settings.enableLocalServer || this.#localServer.port !== settings.localServerPort) {
-        await this.#localServer.stop();
-        this.#localServer = null;
+  #setupLocalServer(): Promise<void> {
+    const run = async (): Promise<void> => {
+      if (this.#isPluginUnloaded || PluginState.isMobile()) {
+        return;
       }
-    }
-    if (settings.enableLocalServer && !this.#localServer) {
-      const { LocalServer } = await import('./api/LocalServer');
-      this.#localServer = new LocalServer(this.api, settings.localServerPort);
-      try {
-        await this.#localServer.start();
-      } catch (err: unknown) {
-        const errorObj = err as Error;
-        showNotice(t('notices.restServerFailedStart', { error: errorObj.message || String(err) }));
-        this.#localServer = null;
+      const settings = PluginState.getSettings();
+      if (this.#localServer) {
+        if (!settings.enableLocalServer || this.#localServer.port !== settings.localServerPort) {
+          await this.#localServer.stop();
+          this.#localServer = null;
+        }
       }
-    }
+      if (this.#isPluginUnloaded) {
+        return;
+      }
+      if (settings.enableLocalServer && !this.#localServer) {
+        const { LocalServer } = await import('./api/LocalServer');
+        if (this.#isPluginUnloaded) {
+          return;
+        }
+        const server = new LocalServer(this.api, settings.localServerPort);
+        this.#localServer = server;
+        try {
+          await server.start();
+          if (this.#isPluginUnloaded) {
+            await server.stop();
+            if (this.#localServer === server) {
+              this.#localServer = null;
+            }
+          }
+        } catch (err: unknown) {
+          const errorObj = err as Error;
+          showNotice(
+            t('notices.restServerFailedStart', { error: errorObj.message || String(err) })
+          );
+          if (this.#localServer === server) {
+            this.#localServer = null;
+          }
+        }
+      }
+    };
+    const next = this.#localServerQueue.then(run, run);
+    this.#localServerQueue = next.catch(() => {});
+    return next;
   }
 }

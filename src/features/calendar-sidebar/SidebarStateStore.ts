@@ -1,4 +1,5 @@
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { SidebarSettings, DEFAULT_SETTINGS } from '../../types/settings';
 
 export class SidebarStateStore {
@@ -29,7 +30,7 @@ export class SidebarStateStore {
         ) {
           return [...DEFAULT_SETTINGS.sidebarConfig.moduleOrder];
         }
-        return order;
+        return [...order];
       })()
     };
   }
@@ -38,23 +39,28 @@ export class SidebarStateStore {
     const clamped = Math.max(200, Math.min(520, Math.round(width)));
     const current = this.getSettings();
     if (current.width !== clamped) {
-      current.width = clamped;
-      this.persist(current);
+      void PluginState.patchSettings([SettingsOps.set(['sidebarConfig', 'width'], clamped)], {
+        immediate: false,
+        persist: 'silent'
+      });
     }
   }
 
   public setCollapsed(collapsed: boolean): void {
     const current = this.getSettings();
     if (current.isCollapsed !== collapsed) {
-      current.isCollapsed = collapsed;
-      this.persist(current);
+      void PluginState.patchSettings(
+        [SettingsOps.set(['sidebarConfig', 'isCollapsed'], collapsed)],
+        { immediate: false, persist: 'silent' }
+      );
     }
   }
 
   public setModuleCollapsed(moduleId: string, collapsed: boolean): void {
-    const current = this.getSettings();
-    current.collapsedModules[moduleId] = collapsed;
-    this.persist(current);
+    void PluginState.patchSettings(
+      [SettingsOps.set(['sidebarConfig', 'collapsedModules', moduleId], collapsed)],
+      { immediate: false, persist: 'silent' }
+    );
   }
 
   public isModuleCollapsed(moduleId: string, fallback = false): boolean {
@@ -66,15 +72,10 @@ export class SidebarStateStore {
   }
 
   public setModuleOrder(order: string[]): void {
-    const current = this.getSettings();
-    current.moduleOrder = [...order];
-    this.persist(current);
-  }
-
-  private persist(newConfig: SidebarSettings): void {
-    const fullSettings = PluginState.getSettings();
-    fullSettings.sidebarConfig = newConfig;
-    void PluginState.saveSettings(false);
+    void PluginState.patchSettings(
+      [SettingsOps.set(['sidebarConfig', 'moduleOrder'], [...order])],
+      { immediate: false, persist: 'silent' }
+    );
   }
 
   public destroy(): void {

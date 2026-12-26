@@ -2,6 +2,7 @@ import { showNotice } from '../../../utils/showNotice';
 import { requestUrl } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { CalendarInfo } from '../../../types';
 import { MicrosoftAccount } from '../../../types/settings';
 import { t } from '../../../features/i18n/i18n';
@@ -81,11 +82,14 @@ export class OutlookAuthManager {
 
           recordRefreshSuccess('outlook', account.id);
           CredentialStore.setMicrosoftAccessToken(account.id, data.access_token);
-          account.expiryDate = Date.now() + data.expires_in * 1000;
+          const nextExpiry = Date.now() + data.expires_in * 1000;
           if (data.refresh_token) {
             CredentialStore.setMicrosoftRefreshToken(account.id, data.refresh_token);
           }
-          await PluginState.saveSettings();
+          await PluginState.patchSettings(
+            [SettingsOps.patchById('microsoftAccounts', account.id, { expiryDate: nextExpiry })],
+            { persist: 'silent', source: 'background' }
+          );
           return data.access_token;
         }
 
@@ -96,11 +100,18 @@ export class OutlookAuthManager {
         const isPermanentRevocation = isOAuthPermanentRevocation(response);
         if (isPermanentRevocation) {
           recordRefreshSuccess('outlook', account.id);
-          CredentialStore.setMicrosoftAccessToken(account.id, null);
-          CredentialStore.setMicrosoftRefreshToken(account.id, null);
-          account.expiryDate = null;
-          await PluginState.saveSettings();
-          showNotice(t('outlook.auth.expired'));
+          const storedAccount = PluginState.getSettings().microsoftAccounts.find(
+            a => a.id === account.id
+          );
+          if (storedAccount) {
+            CredentialStore.setMicrosoftAccessToken(account.id, null);
+            CredentialStore.setMicrosoftRefreshToken(account.id, null);
+            await PluginState.patchSettings(
+              [SettingsOps.patchById('microsoftAccounts', account.id, { expiryDate: null })],
+              { persist: 'silent', source: 'background' }
+            );
+            showNotice(t('outlook.auth.expired'));
+          }
         } else if (!isCustom) {
           recordRefreshFailure('outlook', account.id);
         }
@@ -112,17 +123,10 @@ export class OutlookAuthManager {
     });
   }
 
-  public async getTokenForSource(source: OutlookCalendarInfo): Promise<string | null> {
-    if (!source.microsoftAccountId) {
-      showNotice(t('outlook.auth.authFailed'));
-      return null;
-    }
-
-    const account = PluginState.getSettings().microsoftAccounts.find(
-      a => a.id === source.microsoftAccountId
-    );
+  public async getTokenForAccount(accountId: string): Promise<string | null> {
+    const account = PluginState.getSettings().microsoftAccounts.find(a => a.id === accountId);
     if (!account) {
-      console.error('Could not find Outlook account with ID:', source.microsoftAccountId);
+      console.error('Could not find Outlook account with ID:', accountId);
       return null;
     }
 
@@ -132,6 +136,14 @@ export class OutlookAuthManager {
     }
 
     return this.refreshAccessToken(account);
+  }
+
+  public async getTokenForSource(source: OutlookCalendarInfo): Promise<string | null> {
+    if (!source.microsoftAccountId) {
+      showNotice(t('outlook.auth.authFailed'));
+      return null;
+    }
+    return this.getTokenForAccount(source.microsoftAccountId);
   }
 
   private async getUserIdentity(
@@ -188,45 +200,45 @@ export class OutlookAuthManager {
       }
     }
 
+    const existingAccount = (PluginState.getSettings().microsoftAccounts || []).find(
+      a => a.id === `ms_${identity.id}`
+    );
+    const useSecureMode =
+      !PluginState.getSettings().useLegacyPlaintextCredentials &&
+      CredentialStore.isSecretStorageSupported();
+
     const newAccount: MicrosoftAccount = {
-      id: `ms_${identity.id}`,
+      id: existingAccount?.id ?? `ms_${identity.id}`,
       email: identity.email,
-      refreshToken: null,
-      accessToken: null,
+      refreshToken: useSecureMode ? null : auth.refreshToken,
+      accessToken: useSecureMode ? null : auth.accessToken,
       expiryDate: auth.expiryDate
     };
 
-    const existing = PluginState.getSettings().microsoftAccounts || [];
-    const idx = existing.findIndex(a => a.id === newAccount.id);
-    if (idx >= 0) {
-      existing[idx] = newAccount;
-    } else {
-      existing.push(newAccount);
+    if (useSecureMode) {
+      // Store tokens in OS Keychain BEFORE broadcasting the new account
+      CredentialStore.setMicrosoftRefreshToken(newAccount.id, auth.refreshToken);
+      CredentialStore.setMicrosoftAccessToken(newAccount.id, auth.accessToken);
     }
 
-    PluginState.getSettings().microsoftAccounts = existing;
-
-    // Save tokens securely
-    CredentialStore.setMicrosoftRefreshToken(newAccount.id, auth.refreshToken);
-    CredentialStore.setMicrosoftAccessToken(newAccount.id, auth.accessToken);
+    await PluginState.patchSettings([SettingsOps.upsertById('microsoftAccounts', newAccount)]);
     recordRefreshSuccess('outlook', newAccount.id);
 
-    await PluginState.saveSettings();
-
     this.plugin.app.workspace.trigger('full-calendar:outlook-account-added');
-    return newAccount;
+    return (
+      PluginState.getSettings().microsoftAccounts.find(a => a.id === newAccount.id) ?? newAccount
+    );
   }
 
   public async removeAccount(accountId: string): Promise<void> {
     clearRefreshFailureTracker('outlook', accountId);
-    PluginState.getSettings().microsoftAccounts = (
-      PluginState.getSettings().microsoftAccounts || []
-    ).filter(a => a.id !== accountId);
-
-    PluginState.getSettings().calendarSources = PluginState.getSettings().calendarSources.filter(
-      source => !(source.type === 'outlook' && source.microsoftAccountId === accountId)
-    );
-
-    await PluginState.saveSettings();
+    CredentialStore.clearMicrosoftAccountCredentials(accountId);
+    const matchingSourceIds = (PluginState.getSettings().calendarSources || [])
+      .filter(source => source.type === 'outlook' && source.microsoftAccountId === accountId)
+      .map(source => source.id);
+    await PluginState.patchSettings([
+      SettingsOps.removeById('microsoftAccounts', accountId),
+      ...matchingSourceIds.map(id => SettingsOps.removeById('calendarSources', id))
+    ]);
   }
 }

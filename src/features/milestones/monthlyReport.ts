@@ -1,6 +1,7 @@
 import { App, MarkdownView, TFile, normalizePath, requestUrl, Platform } from 'obsidian';
 import { t } from '../i18n/i18n';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import {
   getMonthlyActivitySummary,
   getLifetimeMilestoneStats,
@@ -340,16 +341,22 @@ export async function runMonthlyReportScheduler(
     return;
   }
 
-  // Mark today as checked
-  settings.lastMonthlyMilestonesCheckDate = todayStr;
-  await PluginState.saveSettings();
-
-  // Randomized trigger (days 1-4: 50% chance, day 5: 100% chance)
+  // Mark today as checked (and optionally record generated month atomically)
   const shouldTrigger = dayOfMonth === 5 || Math.random() < 0.5;
   if (shouldTrigger) {
-    settings.lastMonthlyMilestonesGeneratedMonth = prevMonthStr;
-    await PluginState.saveSettings();
+    await PluginState.patchSettings(
+      [
+        SettingsOps.set('lastMonthlyMilestonesCheckDate', todayStr),
+        SettingsOps.set('lastMonthlyMilestonesGeneratedMonth', prevMonthStr)
+      ],
+      { persist: 'silent', source: 'background' }
+    );
     await generateAndOpenMonthlyReport(app, plugin, prevMonthStr);
+  } else {
+    await PluginState.patchSettings([SettingsOps.set('lastMonthlyMilestonesCheckDate', todayStr)], {
+      persist: 'silent',
+      source: 'background'
+    });
   }
 }
 

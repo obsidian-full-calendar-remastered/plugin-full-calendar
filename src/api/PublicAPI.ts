@@ -1,4 +1,6 @@
 import { PluginState } from '../core/PluginState';
+import { deepClone } from '../core/SettingsPersistence';
+import { SettingsOps, normalizeSettingsPath, type SettingsOperation } from '../core/settings';
 import { ApiScope, ApiTokenRecord, FullCalendarSettings } from '../types/settings';
 import { OFCEvent } from '../types';
 import {
@@ -14,20 +16,133 @@ import FullCalendarPlugin from '../main';
 
 type ApiTokenStore = Record<string, ApiTokenRecord>;
 
-function getApiTokenStore(settings: FullCalendarSettings): ApiTokenStore {
-  if (!settings.apiTokens) {
-    settings.apiTokens = {};
+/** Thrown when an API token lacks the scope required for an operation. */
+export class ApiScopeError extends Error {
+  constructor(required: ApiScope) {
+    super(`Full Calendar API: Missing required scope: ${required}`);
+    this.name = 'ApiScopeError';
   }
-  return settings.apiTokens;
+}
+
+const PRIVILEGED_SETTINGS_TOP_KEYS = new Set<string>([
+  'apiTokens',
+  'authorizedTokens',
+  'useLegacyPlaintextCredentials',
+  'enableLocalServer',
+  'localServerPort',
+  'agent',
+  'googleAccounts',
+  'useCustomGoogleClient',
+  'googleClientId',
+  'googleClientSecret',
+  'microsoftAccounts',
+  'useCustomMicrosoftClient',
+  'microsoftClientId',
+  'microsoftProxyBaseUrl',
+  'githubToken',
+  'activityWatch',
+  'fcrReminderCompanion'
+]);
+
+const PRIVILEGED_CALENDAR_SOURCE_FIELDS = new Set<string>([
+  'url',
+  'homeUrl',
+  'username',
+  'password',
+  'googleAccountId',
+  'microsoftAccountId',
+  'type',
+  'id'
+]);
+
+const LAST_USED_THROTTLE_MS = 60_000;
+
+const URL_USERINFO_RE = /(https?:\/\/)([^/\s:@]+(?::[^/\s@]*)?)@/gi;
+
+function scrubUrlUserinfo(url: string): string {
+  return url.replace(URL_USERINFO_RE, '$1');
+}
+
+function redactCalendarSourceForExternalRead(source: CalendarInfo): CalendarInfo {
+  if (source.type === 'caldav' || source.type === 'caldavtasks') {
+    return {
+      ...source,
+      password: '',
+      ...(typeof source.url === 'string' ? { url: scrubUrlUserinfo(source.url) } : {}),
+      ...(typeof source.homeUrl === 'string' ? { homeUrl: scrubUrlUserinfo(source.homeUrl) } : {})
+    };
+  }
+  if (source.type === 'ical') {
+    return {
+      ...source,
+      url: '[REDACTED]'
+    };
+  }
+  return source;
+}
+
+function readApiTokenStore(settings: FullCalendarSettings): ApiTokenStore {
+  return settings.apiTokens ?? {};
 }
 
 function cloneSettings(settings: FullCalendarSettings): FullCalendarSettings {
-  return JSON.parse(JSON.stringify(settings)) as FullCalendarSettings;
+  return deepClone(settings);
+}
+
+function redactSettingsForExternalRead(cloned: FullCalendarSettings): FullCalendarSettings {
+  cloned.apiTokens = {};
+  cloned.authorizedTokens = {};
+  cloned.googleClientSecret = '';
+  cloned.githubToken = null;
+  if (cloned.agent) {
+    cloned.agent = { ...cloned.agent, apiKey: '' };
+  }
+  if (Array.isArray(cloned.googleAccounts)) {
+    cloned.googleAccounts = cloned.googleAccounts.map(acc => ({
+      ...acc,
+      refreshToken: null,
+      accessToken: null
+    }));
+  }
+  if (Array.isArray(cloned.microsoftAccounts)) {
+    cloned.microsoftAccounts = cloned.microsoftAccounts.map(acc => ({
+      ...acc,
+      refreshToken: null,
+      accessToken: null
+    }));
+  }
+  if (Array.isArray(cloned.calendarSources)) {
+    cloned.calendarSources = cloned.calendarSources.map(redactCalendarSourceForExternalRead);
+  }
+  return cloned;
 }
 
 function assertScope(grantedScopes: ApiScope[], required: ApiScope) {
   if (!hasApiScope(grantedScopes, required)) {
-    throw new Error(`Full Calendar API: Missing required scope: ${required}`);
+    throw new ApiScopeError(required);
+  }
+}
+
+function assertPrivilegedSettingsWriteAllowed(
+  grantedScopes: ApiScope[],
+  ops: readonly SettingsOperation[]
+): void {
+  for (const op of ops) {
+    const [topKey] = normalizeSettingsPath(op.path);
+    if (PRIVILEGED_SETTINGS_TOP_KEYS.has(topKey)) {
+      assertScope(grantedScopes, FULL_ACCESS_SCOPE);
+      continue;
+    }
+    if (topKey === 'calendarSources') {
+      if (op.kind === 'collection-patch') {
+        const touchedFields = [...Object.keys(op.patch), ...(op.unsetKeys ?? [])];
+        if (touchedFields.some(f => PRIVILEGED_CALENDAR_SOURCE_FIELDS.has(f))) {
+          assertScope(grantedScopes, FULL_ACCESS_SCOPE);
+        }
+      } else {
+        assertScope(grantedScopes, FULL_ACCESS_SCOPE);
+      }
+    }
   }
 }
 
@@ -115,7 +230,10 @@ function createAuthorizedApi(tokenRecord: ApiTokenRecord): AuthorizedAPI {
     },
     getCalendarSources: () => {
       assertScope(grantedScopes, 'providers:read');
-      return registry.getAllSources();
+      const sources = registry.getAllSources();
+      return hasApiScope(grantedScopes, FULL_ACCESS_SCOPE)
+        ? sources
+        : sources.map(redactCalendarSourceForExternalRead);
     },
     getProviderCapabilities: (calendarId: string) => {
       assertScope(grantedScopes, 'providers:read');
@@ -131,25 +249,51 @@ function createAuthorizedApi(tokenRecord: ApiTokenRecord): AuthorizedAPI {
     },
     getSettings: () => {
       assertScope(grantedScopes, 'settings:read');
-      return cloneSettings(PluginState.getSettings());
+      const cloned = cloneSettings(PluginState.getSettings());
+      return hasApiScope(grantedScopes, FULL_ACCESS_SCOPE)
+        ? cloned
+        : redactSettingsForExternalRead(cloned);
     },
     updateSettings: async (
       partial: Partial<FullCalendarSettings>,
       options?: { save?: boolean }
     ) => {
       assertScope(grantedScopes, 'settings:write');
-      const nextSettings = { ...PluginState.getSettings(), ...partial };
-      PluginState.setSettings(nextSettings);
-      if (options?.save !== false) {
-        await PluginState.saveSettings();
+      if (options?.save === false) {
+        assertScope(grantedScopes, FULL_ACCESS_SCOPE);
       }
+      const ops = SettingsOps.fromPartialSettings(PluginState.getSettings(), partial);
+      assertPrivilegedSettingsWriteAllowed(grantedScopes, ops);
+      if (ops.length === 0) {
+        return;
+      }
+      await PluginState.patchSettings(ops, {
+        immediate: true,
+        persist: options?.save === false ? 'none' : 'normal',
+        source: 'api'
+      });
+    },
+    patchSettings: async (
+      operations: readonly SettingsOperation[],
+      options?: { save?: boolean; immediate?: boolean }
+    ) => {
+      assertScope(grantedScopes, 'settings:write');
+      if (options?.save === false) {
+        assertScope(grantedScopes, FULL_ACCESS_SCOPE);
+      }
+      assertPrivilegedSettingsWriteAllowed(grantedScopes, operations);
+      return PluginState.patchSettings(operations, {
+        immediate: options?.immediate ?? true,
+        persist: options?.save === false ? 'none' : 'normal',
+        source: 'api'
+      });
     },
     saveSettings: async () => {
       assertScope(grantedScopes, 'settings:write');
       await PluginState.saveSettings();
     },
     loadSettings: async () => {
-      assertScope(grantedScopes, 'settings:read');
+      assertScope(grantedScopes, 'settings:write');
       await PluginState.loadSettings();
     },
     getInternalState: () => {
@@ -208,6 +352,10 @@ export interface AuthorizedAPI {
     partial: Partial<FullCalendarSettings>,
     options?: { save?: boolean }
   ): Promise<void>;
+  patchSettings(
+    operations: readonly SettingsOperation[],
+    options?: { save?: boolean; immediate?: boolean }
+  ): Promise<boolean>;
   saveSettings(): Promise<void>;
   loadSettings(): Promise<void>;
   getInternalState(): {
@@ -257,10 +405,7 @@ export class PublicAPI {
           }
 
           const token = crypto.randomUUID();
-          const settings = PluginState.getSettings();
-          const tokenStore = getApiTokenStore(settings);
-
-          tokenStore[token] = {
+          const record: ApiTokenRecord = {
             pluginId,
             reason,
             requestedScopes: normalizedScopes,
@@ -268,7 +413,11 @@ export class PublicAPI {
             grantedAt: Date.now()
           };
 
-          PluginState.saveSettings()
+          PluginState.patchSettings([SettingsOps.set(['apiTokens', token], record)], {
+            immediate: true,
+            persist: 'normal',
+            source: 'ui'
+          })
             .then(() => resolve(token))
             .catch(err => {
               console.error('Failed to save settings:', err);
@@ -288,14 +437,27 @@ export class PublicAPI {
       return null;
     }
     const settings = PluginState.getSettings();
-    const tokenStore = getApiTokenStore(settings);
+    const tokenStore = readApiTokenStore(settings);
 
     if (Object.prototype.hasOwnProperty.call(tokenStore, token)) {
       const tokenRecord = tokenStore[token];
       if (tokenRecord && typeof tokenRecord === 'object') {
-        tokenRecord.lastUsedAt = Date.now();
-        void PluginState.saveSettings();
-        return createAuthorizedApi(tokenRecord);
+        const now = Date.now();
+        const shouldRecordUsage =
+          PluginState.getSettingsStore() !== null &&
+          Array.isArray(tokenRecord.grantedScopes) &&
+          (!tokenRecord.lastUsedAt || now - tokenRecord.lastUsedAt >= LAST_USED_THROTTLE_MS);
+        if (shouldRecordUsage) {
+          void PluginState.patchSettings(
+            [SettingsOps.set(['apiTokens', token, 'lastUsedAt'], now)],
+            { immediate: false, persist: 'silent', source: 'api' }
+          ).catch(err => {
+            console.error('Full Calendar API: Failed to update token lastUsedAt:', err);
+          });
+        }
+        return createAuthorizedApi(
+          shouldRecordUsage ? { ...tokenRecord, lastUsedAt: now } : tokenRecord
+        );
       }
     }
 
@@ -310,8 +472,15 @@ export class PublicAPI {
           grantedScopes: [FULL_ACCESS_SCOPE],
           grantedAt: legacyToken.grantedAt
         };
-        tokenStore[token] = migratedRecord;
-        void PluginState.saveSettings();
+        void PluginState.patchSettings(
+          [
+            SettingsOps.set(['apiTokens', token], migratedRecord),
+            SettingsOps.unset(['authorizedTokens', token])
+          ],
+          { immediate: false, persist: 'silent', source: 'migration' }
+        ).catch(err => {
+          console.error('Full Calendar API: Failed to migrate legacy token:', err);
+        });
         return createAuthorizedApi(migratedRecord);
       }
     }

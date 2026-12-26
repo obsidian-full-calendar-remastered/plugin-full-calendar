@@ -7,6 +7,7 @@
 
 import { Platform } from 'obsidian';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps, areSettingValuesEqual, type SettingsOperation } from '../../core/settings';
 import { DEFAULT_SETTINGS, FullCalendarSettings, KeyboardSettings } from '../../types/settings';
 
 /** Minimum viewport width (px) considered a desktop/laptop screen for keyboard shortcuts. */
@@ -141,10 +142,42 @@ export async function updateKeyboardSettings(
   mutator: (keyboard: KeyboardSettings) => void
 ): Promise<KeyboardSettings> {
   const settings = PluginState.getSettings();
-  const next = getKeyboardSettings(settings);
+  const baseline = getKeyboardSettings(settings);
+  const next: KeyboardSettings = {
+    enabled: baseline.enabled,
+    showHints: baseline.showHints,
+    overrides: Object.fromEntries(Object.entries(baseline.overrides).map(([k, v]) => [k, [...v]]))
+  };
   mutator(next);
-  settings.keyboard = next;
-  notifyKeyboardSettingsChanged();
-  await PluginState.persistData();
+
+  const ops: SettingsOperation[] = [];
+  if (baseline.enabled !== next.enabled) {
+    ops.push(SettingsOps.set(['keyboard', 'enabled'], next.enabled));
+  }
+  if (baseline.showHints !== next.showHints) {
+    ops.push(SettingsOps.set(['keyboard', 'showHints'], next.showHints));
+  }
+  const allActionIds = new Set([
+    ...Object.keys(baseline.overrides),
+    ...Object.keys(next.overrides)
+  ]);
+  for (const actionId of allActionIds) {
+    const before = baseline.overrides[actionId];
+    const after = next.overrides[actionId];
+    if (areSettingValuesEqual(before, after)) continue;
+    // Tuple path preserves literal dots inside action IDs (e.g. 'nav.today')
+    if (after === undefined) {
+      ops.push(SettingsOps.unset(['keyboard', 'overrides', actionId]));
+    } else {
+      ops.push(SettingsOps.set(['keyboard', 'overrides', actionId], after));
+    }
+  }
+
+  if (ops.length > 0) {
+    await PluginState.patchSettings(ops, { persist: 'silent', source: 'ui' });
+    if (!PluginState.getSettingsStore()) {
+      notifyKeyboardSettingsChanged();
+    }
+  }
   return next;
 }

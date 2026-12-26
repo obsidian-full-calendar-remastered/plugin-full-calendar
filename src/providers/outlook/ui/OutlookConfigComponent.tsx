@@ -38,29 +38,23 @@ export const OutlookConfigComponent: React.FC<OutlookConfigComponentProps> = ({
 
   const fetchAvailableItems = useCallback(
     async (account: MicrosoftAccount): Promise<OAuthSelectableItem[]> => {
+      let effectiveAccount = account;
       if (!account.accessToken || !account.expiryDate || Date.now() >= account.expiryDate - 60000) {
-        const token = await authManager.getTokenForSource({
-          type: 'outlook',
-          id: `temp_${account.id}`,
-          name: account.email,
-          calendarId: 'primary',
-          microsoftAccountId: account.id,
-          color: ''
-        });
+        const token = await authManager.getTokenForAccount(account.id);
 
         if (!token) {
           throw new OutlookApiError(`Failed to refresh token for ${account.email}.`);
         }
-        account.accessToken = token;
+        effectiveAccount = { ...account, accessToken: token };
       }
 
       const { fetchOutlookCalendarList } = await import('../auth/api');
-      const allCalendars = await fetchOutlookCalendarList(account);
+      const allCalendars = await fetchOutlookCalendarList(effectiveAccount);
       const existingIds = new Set(
         PluginState.getSettings()
           .calendarSources.filter(
             (s): s is Extract<typeof s, { type: 'outlook'; calendarId: string }> =>
-              s.type === 'outlook'
+              s.type === 'outlook' && s.microsoftAccountId === account.id
           )
           .map(s => s.calendarId)
       );

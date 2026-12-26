@@ -1,4 +1,6 @@
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps, type SettingsOperation } from '../../core/settings';
+import type { FullCalendarSettings } from '../../types/settings';
 
 interface ObsidianSecretStorage {
   getSecret(key: string): string;
@@ -15,18 +17,27 @@ declare const app: ObsidianApp;
  * Deterministic keys for storing secrets in Obsidian's SecretStorage.
  * Obsidian's SecretStorage requires lowercase alphanumeric IDs with optional dashes.
  */
-const sanitizeKeyPart = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, '-');
+export function sanitizeSecretKeyPart(id: string): string {
+  return id.toLowerCase().replace(/[^a-z0-9]/g, '-');
+}
 
-const getSecretKey = {
-  googleRefreshToken: (id: string) => `fcr-gcal-ref-${sanitizeKeyPart(id)}`,
-  googleAccessToken: (id: string) => `fcr-gcal-acc-${sanitizeKeyPart(id)}`,
+export const SECRET_STORAGE_KEYS = {
+  googleRefreshToken: (id: string) => `fcr-gcal-ref-${sanitizeSecretKeyPart(id)}`,
+  googleAccessToken: (id: string) => `fcr-gcal-acc-${sanitizeSecretKeyPart(id)}`,
   googleClientSecret: () => `fcr-gcal-custom-secret`,
-  microsoftRefreshToken: (id: string) => `fcr-ms-ref-${sanitizeKeyPart(id)}`,
-  microsoftAccessToken: (id: string) => `fcr-ms-acc-${sanitizeKeyPart(id)}`,
-  caldavPassword: (id: string) => `fcr-caldav-pwd-${sanitizeKeyPart(id)}`,
+  microsoftRefreshToken: (id: string) => `fcr-ms-ref-${sanitizeSecretKeyPart(id)}`,
+  microsoftAccessToken: (id: string) => `fcr-ms-acc-${sanitizeSecretKeyPart(id)}`,
+  caldavPassword: (id: string) => `fcr-caldav-pwd-${sanitizeSecretKeyPart(id)}`,
   githubToken: () => `fcr-github-token`,
   agentApiKey: () => `fcr-agent-api-key`
 };
+
+const getSecretKey = SECRET_STORAGE_KEYS;
+
+export interface SecretWriteIntent {
+  readonly key: string;
+  readonly value: string;
+}
 
 interface LegacySlot<T = string | null> {
   read: () => T | undefined;
@@ -46,6 +57,205 @@ const findCalDAVSource = (id: string) => {
 export class CredentialStore {
   static isSecretStorageSupported(): boolean {
     return typeof app !== 'undefined' && !!app.secretStorage;
+  }
+
+  /**
+   * Executes declarative secret writes produced by pure invariants strictly after
+   * settings state commit succeeds.
+   */
+  static applySecretWrites(writes: readonly SecretWriteIntent[]): void {
+    if (!writes.length || !this.isSecretStorageSupported()) {
+      return;
+    }
+    for (const write of writes) {
+      app.secretStorage?.setSecret(write.key, write.value);
+    }
+  }
+
+  /**
+   * Splits declarative secret write intents into pre-persist writes (non-empty values that
+   * must succeed in OS Keychain before scrubbing in-memory/disk state) and post-persist clears
+   * (empty values that must run only after disk persistence succeeds).
+   */
+  static splitSecretWriteIntents(writes: readonly SecretWriteIntent[]): {
+    prePersistWrites: SecretWriteIntent[];
+    postPersistClears: SecretWriteIntent[];
+  } {
+    const prePersistWrites: SecretWriteIntent[] = [];
+    const postPersistClears: SecretWriteIntent[] = [];
+    for (const write of writes) {
+      if (write.value === '') {
+        postPersistClears.push(write);
+      } else {
+        prePersistWrites.push(write);
+      }
+    }
+    return { prePersistWrites, postPersistClears };
+  }
+
+  /**
+   * Plans secure-mode scrubbing ONLY for secret-bearing top-level slices touched by a patch.
+   * Pure: returns declarative `ops` and `secretWrites` without mutating `secretStorage`.
+   */
+  static planSecretScrubForTouchedKeys(
+    state: FullCalendarSettings,
+    touchedTopKeys: ReadonlySet<string>
+  ): {
+    ops: SettingsOperation[];
+    secretWrites: SecretWriteIntent[];
+  } {
+    const ops: SettingsOperation[] = [];
+    const secretWrites: SecretWriteIntent[] = [];
+    if (!this.isSecretStorageSupported() || state.useLegacyPlaintextCredentials) {
+      return { ops, secretWrites };
+    }
+
+    const scrub = (
+      secretKey: string,
+      currentVal: string | null | undefined,
+      cleared: string | null,
+      buildOp: (nextVal: string | null) => SettingsOperation
+    ): void => {
+      if (currentVal) {
+        secretWrites.push({ key: secretKey, value: currentVal });
+        ops.push(buildOp(cleared));
+      }
+    };
+
+    if (touchedTopKeys.has('googleAccounts')) {
+      for (const acc of state.googleAccounts || []) {
+        if (!acc?.id) continue;
+        scrub(getSecretKey.googleRefreshToken(acc.id), acc.refreshToken, null, val =>
+          SettingsOps.patchById('googleAccounts', acc.id, { refreshToken: val })
+        );
+        scrub(getSecretKey.googleAccessToken(acc.id), acc.accessToken, null, val =>
+          SettingsOps.patchById('googleAccounts', acc.id, { accessToken: val })
+        );
+      }
+    }
+
+    if (touchedTopKeys.has('microsoftAccounts')) {
+      for (const acc of state.microsoftAccounts || []) {
+        if (!acc?.id) continue;
+        scrub(getSecretKey.microsoftRefreshToken(acc.id), acc.refreshToken, null, val =>
+          SettingsOps.patchById('microsoftAccounts', acc.id, { refreshToken: val })
+        );
+        scrub(getSecretKey.microsoftAccessToken(acc.id), acc.accessToken, null, val =>
+          SettingsOps.patchById('microsoftAccounts', acc.id, { accessToken: val })
+        );
+      }
+    }
+
+    if (touchedTopKeys.has('googleClientSecret')) {
+      scrub(getSecretKey.googleClientSecret(), state.googleClientSecret, '', val =>
+        SettingsOps.set('googleClientSecret', val ?? '')
+      );
+    }
+
+    if (touchedTopKeys.has('calendarSources')) {
+      for (const source of state.calendarSources || []) {
+        if (!source?.id) continue;
+        if (source.type === 'caldav' || source.type === 'caldavtasks') {
+          scrub(getSecretKey.caldavPassword(source.id), source.password, '', val =>
+            SettingsOps.patchById('calendarSources', source.id, { password: val ?? '' })
+          );
+        }
+      }
+    }
+
+    if (touchedTopKeys.has('githubToken')) {
+      scrub(getSecretKey.githubToken(), state.githubToken, null, val =>
+        SettingsOps.set('githubToken', val)
+      );
+    }
+
+    if (touchedTopKeys.has('agent')) {
+      scrub(getSecretKey.agentApiKey(), state.agent?.apiKey, '', val =>
+        SettingsOps.set(['agent', 'apiKey'], val ?? '')
+      );
+    }
+
+    return { ops, secretWrites };
+  }
+
+  /**
+   * Pure planner for bi-directional credential migration when `useLegacyPlaintextCredentials`
+   * toggles. Returns declarative `ops` and `secretWrites` without mutating `secretStorage`.
+   */
+  static planCredentialModeMigration(state: FullCalendarSettings): {
+    ops: SettingsOperation[];
+    secretWrites: SecretWriteIntent[];
+  } {
+    const ops: SettingsOperation[] = [];
+    const secretWrites: SecretWriteIntent[] = [];
+    if (!this.isSecretStorageSupported() || typeof app === 'undefined' || !app.secretStorage) {
+      return { ops, secretWrites };
+    }
+    const secretStorage = app.secretStorage;
+    const toSecure = !state.useLegacyPlaintextCredentials;
+
+    const planSlot = (
+      secretKey: string,
+      currentVal: string | null | undefined,
+      cleared: string | null,
+      buildOp: (nextVal: string | null) => SettingsOperation
+    ): void => {
+      if (toSecure) {
+        if (currentVal) {
+          secretWrites.push({ key: secretKey, value: currentVal });
+          ops.push(buildOp(cleared));
+        }
+      } else {
+        const stored = secretStorage.getSecret(secretKey);
+        if (stored && stored !== '') {
+          ops.push(buildOp(stored));
+          secretWrites.push({ key: secretKey, value: '' });
+        }
+      }
+    };
+
+    for (const acc of state.googleAccounts || []) {
+      if (!acc.id) continue;
+      planSlot(getSecretKey.googleRefreshToken(acc.id), acc.refreshToken, null, val =>
+        SettingsOps.patchById('googleAccounts', acc.id, { refreshToken: val })
+      );
+      planSlot(getSecretKey.googleAccessToken(acc.id), acc.accessToken, null, val =>
+        SettingsOps.patchById('googleAccounts', acc.id, { accessToken: val })
+      );
+    }
+
+    for (const acc of state.microsoftAccounts || []) {
+      if (!acc.id) continue;
+      planSlot(getSecretKey.microsoftRefreshToken(acc.id), acc.refreshToken, null, val =>
+        SettingsOps.patchById('microsoftAccounts', acc.id, { refreshToken: val })
+      );
+      planSlot(getSecretKey.microsoftAccessToken(acc.id), acc.accessToken, null, val =>
+        SettingsOps.patchById('microsoftAccounts', acc.id, { accessToken: val })
+      );
+    }
+
+    planSlot(getSecretKey.googleClientSecret(), state.googleClientSecret, '', val =>
+      SettingsOps.set('googleClientSecret', val ?? '')
+    );
+
+    for (const source of state.calendarSources || []) {
+      if (!source.id) continue;
+      if (source.type === 'caldav' || source.type === 'caldavtasks') {
+        planSlot(getSecretKey.caldavPassword(source.id), source.password, '', val =>
+          SettingsOps.patchById('calendarSources', source.id, { password: val ?? '' })
+        );
+      }
+    }
+
+    planSlot(getSecretKey.githubToken(), state.githubToken, null, val =>
+      SettingsOps.set('githubToken', val)
+    );
+
+    planSlot(getSecretKey.agentApiKey(), state.agent?.apiKey, '', val =>
+      SettingsOps.set(['agent', 'apiKey'], val ?? '')
+    );
+
+    return { ops, secretWrites };
   }
 
   private static useLegacy(): boolean {
@@ -98,8 +308,11 @@ export class CredentialStore {
     return this.getSlot(getSecretKey.googleRefreshToken(accountId), {
       read: () => findGoogleAccount(accountId)?.refreshToken ?? null,
       write: v => {
-        const acc = findGoogleAccount(accountId);
-        if (acc) acc.refreshToken = v;
+        if (findGoogleAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('googleAccounts', accountId, { refreshToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -109,8 +322,11 @@ export class CredentialStore {
     this.setSlot(getSecretKey.googleRefreshToken(accountId), token, {
       read: () => findGoogleAccount(accountId)?.refreshToken ?? null,
       write: v => {
-        const acc = findGoogleAccount(accountId);
-        if (acc) acc.refreshToken = v;
+        if (findGoogleAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('googleAccounts', accountId, { refreshToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -124,8 +340,11 @@ export class CredentialStore {
     return this.getSlot(getSecretKey.googleAccessToken(accountId), {
       read: () => findGoogleAccount(accountId)?.accessToken ?? null,
       write: v => {
-        const acc = findGoogleAccount(accountId);
-        if (acc) acc.accessToken = v;
+        if (findGoogleAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('googleAccounts', accountId, { accessToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -135,11 +354,21 @@ export class CredentialStore {
     this.setSlot(getSecretKey.googleAccessToken(accountId), token, {
       read: () => findGoogleAccount(accountId)?.accessToken ?? null,
       write: v => {
-        const acc = findGoogleAccount(accountId);
-        if (acc) acc.accessToken = v;
+        if (findGoogleAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('googleAccounts', accountId, { accessToken: v })
+          );
+        }
       },
       cleared: null
     });
+  }
+
+  static clearGoogleAccountCredentials(accountId: string): void {
+    if (this.isSecretStorageSupported()) {
+      app.secretStorage?.setSecret(getSecretKey.googleRefreshToken(accountId), '');
+      app.secretStorage?.setSecret(getSecretKey.googleAccessToken(accountId), '');
+    }
   }
 
   static getGoogleClientSecret(): string {
@@ -147,7 +376,7 @@ export class CredentialStore {
       this.getSlot(getSecretKey.googleClientSecret(), {
         read: () => PluginState.getSettings().googleClientSecret || '',
         write: v => {
-          PluginState.getSettings().googleClientSecret = v ?? '';
+          PluginState.stageSettingsOp(SettingsOps.set('googleClientSecret', v ?? ''));
         },
         cleared: ''
       }) || ''
@@ -158,7 +387,7 @@ export class CredentialStore {
     this.setSlot(getSecretKey.googleClientSecret(), secret, {
       read: () => PluginState.getSettings().googleClientSecret || '',
       write: v => {
-        PluginState.getSettings().googleClientSecret = v ?? '';
+        PluginState.stageSettingsOp(SettingsOps.set('googleClientSecret', v ?? ''));
       },
       cleared: ''
     });
@@ -168,8 +397,11 @@ export class CredentialStore {
     return this.getSlot(getSecretKey.microsoftRefreshToken(accountId), {
       read: () => findMicrosoftAccount(accountId)?.refreshToken ?? null,
       write: v => {
-        const acc = findMicrosoftAccount(accountId);
-        if (acc) acc.refreshToken = v;
+        if (findMicrosoftAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('microsoftAccounts', accountId, { refreshToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -179,8 +411,11 @@ export class CredentialStore {
     this.setSlot(getSecretKey.microsoftRefreshToken(accountId), token, {
       read: () => findMicrosoftAccount(accountId)?.refreshToken ?? null,
       write: v => {
-        const acc = findMicrosoftAccount(accountId);
-        if (acc) acc.refreshToken = v;
+        if (findMicrosoftAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('microsoftAccounts', accountId, { refreshToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -194,8 +429,11 @@ export class CredentialStore {
     return this.getSlot(getSecretKey.microsoftAccessToken(accountId), {
       read: () => findMicrosoftAccount(accountId)?.accessToken ?? null,
       write: v => {
-        const acc = findMicrosoftAccount(accountId);
-        if (acc) acc.accessToken = v;
+        if (findMicrosoftAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('microsoftAccounts', accountId, { accessToken: v })
+          );
+        }
       },
       cleared: null
     });
@@ -205,19 +443,32 @@ export class CredentialStore {
     this.setSlot(getSecretKey.microsoftAccessToken(accountId), token, {
       read: () => findMicrosoftAccount(accountId)?.accessToken ?? null,
       write: v => {
-        const acc = findMicrosoftAccount(accountId);
-        if (acc) acc.accessToken = v;
+        if (findMicrosoftAccount(accountId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('microsoftAccounts', accountId, { accessToken: v })
+          );
+        }
       },
       cleared: null
     });
+  }
+
+  static clearMicrosoftAccountCredentials(accountId: string): void {
+    if (this.isSecretStorageSupported()) {
+      app.secretStorage?.setSecret(getSecretKey.microsoftRefreshToken(accountId), '');
+      app.secretStorage?.setSecret(getSecretKey.microsoftAccessToken(accountId), '');
+    }
   }
 
   static getCalDAVPassword(sourceId: string): string | null {
     return this.getSlot(getSecretKey.caldavPassword(sourceId), {
       read: () => findCalDAVSource(sourceId)?.password ?? null,
       write: v => {
-        const s = findCalDAVSource(sourceId);
-        if (s) s.password = v ?? '';
+        if (findCalDAVSource(sourceId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('calendarSources', sourceId, { password: v ?? '' })
+          );
+        }
       },
       cleared: ''
     });
@@ -227,18 +478,27 @@ export class CredentialStore {
     this.setSlot(getSecretKey.caldavPassword(sourceId), password, {
       read: () => findCalDAVSource(sourceId)?.password ?? null,
       write: v => {
-        const s = findCalDAVSource(sourceId);
-        if (s) s.password = v ?? '';
+        if (findCalDAVSource(sourceId)) {
+          PluginState.stageSettingsOp(
+            SettingsOps.patchById('calendarSources', sourceId, { password: v ?? '' })
+          );
+        }
       },
       cleared: ''
     });
+  }
+
+  static clearCalDAVPassword(sourceId: string): void {
+    if (this.isSecretStorageSupported()) {
+      app.secretStorage?.setSecret(getSecretKey.caldavPassword(sourceId), '');
+    }
   }
 
   static getGitHubToken(): string | null {
     return this.getSlot(getSecretKey.githubToken(), {
       read: () => PluginState.getSettings().githubToken ?? null,
       write: v => {
-        PluginState.getSettings().githubToken = v;
+        PluginState.stageSettingsOp(SettingsOps.set('githubToken', v));
       },
       cleared: null
     });
@@ -248,7 +508,7 @@ export class CredentialStore {
     this.setSlot(getSecretKey.githubToken(), token, {
       read: () => PluginState.getSettings().githubToken ?? null,
       write: v => {
-        PluginState.getSettings().githubToken = v;
+        PluginState.stageSettingsOp(SettingsOps.set('githubToken', v));
       },
       cleared: null
     });
@@ -265,8 +525,7 @@ export class CredentialStore {
         {
           read: () => PluginState.getSettings().agent?.apiKey ?? null,
           write: v => {
-            const agent = PluginState.getSettings().agent;
-            if (agent) agent.apiKey = v ?? '';
+            PluginState.stageSettingsOp(SettingsOps.set(['agent', 'apiKey'], v ?? ''));
           },
           cleared: ''
         },
@@ -279,8 +538,7 @@ export class CredentialStore {
     this.setSlot(getSecretKey.agentApiKey(), apiKey, {
       read: () => PluginState.getSettings().agent?.apiKey ?? null,
       write: v => {
-        const agent = PluginState.getSettings().agent;
-        if (agent) agent.apiKey = v ?? '';
+        PluginState.stageSettingsOp(SettingsOps.set(['agent', 'apiKey'], v ?? ''));
       },
       cleared: ''
     });

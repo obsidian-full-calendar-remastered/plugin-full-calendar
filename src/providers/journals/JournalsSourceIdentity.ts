@@ -1,6 +1,7 @@
 import type { Plugin } from 'obsidian';
 import type { CalendarInfo } from '../../types/calendar_settings';
 import type { DateLinkNoteSource } from '../../types/settings';
+import { SettingsOps, type SettingsOperation } from '../../core/settings';
 import { resolveJournalsBridge } from './JournalsBridge';
 
 /** Every persisted setting that names a journal. */
@@ -16,6 +17,7 @@ export interface JournalReferences {
  *
  * Idempotent, so several listeners may report the same rename.
  *
+ * Legacy in-place helper; prefer `buildJournalRenameSettingsOps` with surgical `patch` instead.
  * @returns Whether anything changed and settings need saving.
  */
 export const migrateJournalRename = (
@@ -39,19 +41,62 @@ export const migrateJournalRename = (
 };
 
 /**
+ * Builds surgical settings operations to migrate all persisted journal references
+ * when a journal is renamed. Idempotent across multiple listeners.
+ */
+export const buildJournalRenameSettingsOps = (
+  settings: JournalReferences,
+  from: string,
+  to: string
+): SettingsOperation[] => {
+  const ops: SettingsOperation[] = [];
+  for (const source of settings.calendarSources) {
+    if (source.type !== 'journals' || source.journalId !== from) continue;
+    const patch: { journalId: string; name?: string } = { journalId: to };
+    if (source.name === `Journals: ${from}`) {
+      patch.name = `Journals: ${to}`;
+    }
+    ops.push(SettingsOps.patchById('calendarSources', source.id, patch));
+  }
+  const dateLinks = settings.dateLinkNoteSource;
+  if (dateLinks.kind === 'journal' && dateLinks.journalId === from) {
+    ops.push(SettingsOps.set('dateLinkNoteSource', { kind: 'journal', journalId: to }));
+  }
+  return ops;
+};
+
+/**
  * Keep journal references current for the whole plugin, including the "Date links open" journal
  * when no Journals calendar exists (Journals calendars also listen through their provider).
  */
 export function watchJournalRenames(
   plugin: Plugin,
-  settings: { get(): JournalReferences; save(): Promise<void> }
+  settings: {
+    get(): JournalReferences;
+    save(): Promise<void>;
+    patch?: (ops: SettingsOperation[]) => Promise<boolean>;
+  }
 ): void {
   const resolution = resolveJournalsBridge(plugin.app);
   if (resolution.state !== 'available') return;
   plugin.register(
     resolution.bridge.subscribe({
       journalRenamed: ({ from, to }) => {
-        if (migrateJournalRename(settings.get(), from, to)) {
+        if (settings.patch) {
+          const ops = buildJournalRenameSettingsOps(settings.get(), from, to);
+          if (ops.length > 0) {
+            void settings.patch(ops);
+          }
+          return;
+        }
+        const current = settings.get();
+        if (Object.isFrozen(current)) {
+          console.warn(
+            '[JournalsSourceIdentity] Cannot mutate frozen settings without surgical patch callback.'
+          );
+          return;
+        }
+        if (migrateJournalRename(current, from, to)) {
           void settings.save();
         }
       }

@@ -1,7 +1,28 @@
 import type { EventFilterCriteria } from '../core/EventFilterSortEngine';
+import { SettingsValidationError } from '../core/settings';
 import type { OFCEvent } from '../types';
 import type { FullCalendarSettings } from '../types/settings';
 import { PublicAPI } from './FullCalendarAPI';
+import { ApiScopeError } from './PublicAPI';
+
+const MAX_REQUEST_BODY_BYTES = 1_048_576;
+
+class BadRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BadRequestError';
+  }
+}
+
+function sanitizeExternalSettingsOptions(raw: unknown): {
+  immediate?: boolean;
+} {
+  const opts =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    ...(typeof opts.immediate === 'boolean' ? { immediate: opts.immediate } : {})
+  };
+}
 
 declare const require: (id: string) => unknown;
 
@@ -22,9 +43,10 @@ interface RequestShape {
   url?: string;
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  on(event: 'data', cb: (chunk: string) => void): this;
+  on(event: 'data', cb: (chunk: Uint8Array | string) => void): this;
   on(event: 'end', cb: () => void): this;
   on(event: 'error', cb: (err: Error) => void): this;
+  destroy?: () => void;
 }
 
 interface ResponseShape {
@@ -52,8 +74,19 @@ interface UrlModuleShape {
   parse(urlStr: string, parseQueryString: boolean): UrlShape;
 }
 
+interface BufferConstructorShape {
+  from(input: string, encoding: string): Uint8Array;
+  byteLength(input: string, encoding: string): number;
+  concat(list: Uint8Array[], totalLength?: number): { toString(encoding: string): string };
+}
+
+interface BufferModuleShape {
+  Buffer: BufferConstructorShape;
+}
+
 const httpModule = reqFn('http') as HttpModuleShape | null;
 const urlModule = reqFn('url') as UrlModuleShape;
+const bufferModule = reqFn('buffer') as BufferModuleShape;
 
 /**
  * A local REST HTTP server running inside the Obsidian environment.
@@ -121,7 +154,7 @@ export class LocalServer {
    */
   private async handleRequest(req: RequestShape, res: ResponseShape): Promise<void> {
     res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS, PATCH');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
     if (req.method === 'OPTIONS') {
@@ -236,7 +269,12 @@ export class LocalServer {
       // 3. Match /api/v1/events/:id - Get, Update, or Delete specific event
       const eventIdMatch = pathname.match(/^\/api\/v1\/events\/([^/]+)$/);
       if (eventIdMatch) {
-        const eventId = decodeURIComponent(eventIdMatch[1]);
+        let eventId: string;
+        try {
+          eventId = decodeURIComponent(eventIdMatch[1]);
+        } catch {
+          throw new BadRequestError('Invalid URL-encoded event ID.');
+        }
 
         if (req.method === 'GET') {
           const details = authorizedApi.getEventDetails(eventId);
@@ -326,7 +364,7 @@ export class LocalServer {
         return;
       }
 
-      // 9. GET & PUT /api/v1/settings - Read and write plugin settings
+      // 9. GET, PUT & PATCH /api/v1/settings - Read and surgically update plugin settings
       if (pathname === '/api/v1/settings') {
         if (req.method === 'GET') {
           const settings = authorizedApi.getSettings();
@@ -337,16 +375,52 @@ export class LocalServer {
         if (req.method === 'PUT') {
           const body = await this.readRequestBody(req);
           const settingsObj = body.settings as Partial<FullCalendarSettings>;
-          const options = body.options as { save?: boolean } | undefined;
-          if (!settingsObj) {
+          if (!settingsObj || typeof settingsObj !== 'object' || Array.isArray(settingsObj)) {
             this.sendJson(res, 400, {
               error: 'Bad Request',
               message: 'Field settings is required.'
             });
             return;
           }
-          await authorizedApi.updateSettings(settingsObj, options);
+          await authorizedApi.updateSettings(settingsObj);
           this.sendJson(res, 200, { success: true });
+          return;
+        }
+
+        if (req.method === 'PATCH') {
+          const body = await this.readRequestBody(req);
+          const options = sanitizeExternalSettingsOptions(body.options);
+          if (Array.isArray(body.operations)) {
+            const ops = body.operations;
+            const invalid = ops.some(
+              op =>
+                !op ||
+                typeof op !== 'object' ||
+                typeof (op as { kind?: unknown }).kind !== 'string' ||
+                (op as { path?: unknown }).path === undefined
+            );
+            if (invalid) {
+              this.sendJson(res, 400, {
+                error: 'Bad Request',
+                message: 'Each operation must be an object with kind and path.'
+              });
+              return;
+            }
+            const changed = await authorizedApi.patchSettings(ops, options);
+            this.sendJson(res, 200, { success: true, changed });
+            return;
+          }
+
+          if (body.settings && typeof body.settings === 'object' && !Array.isArray(body.settings)) {
+            await authorizedApi.updateSettings(body.settings);
+            this.sendJson(res, 200, { success: true });
+            return;
+          }
+
+          this.sendJson(res, 400, {
+            error: 'Bad Request',
+            message: 'Field operations (array) or settings (object) is required.'
+          });
           return;
         }
       }
@@ -357,10 +431,18 @@ export class LocalServer {
         message: `No handler found for ${req.method} ${pathname}`
       });
     } catch (err: unknown) {
-      const errorObj = err as Error;
+      if (err instanceof ApiScopeError) {
+        this.sendJson(res, 403, { error: 'Forbidden', message: err.message });
+        return;
+      }
+      if (err instanceof BadRequestError || err instanceof SettingsValidationError) {
+        this.sendJson(res, 400, { error: 'Bad Request', message: err.message });
+        return;
+      }
+      console.error('[LocalServer] Unhandled request error:', err);
       this.sendJson(res, 500, {
         error: 'Internal Server Error',
-        message: errorObj.message || String(err)
+        message: 'An unexpected internal error occurred.'
       });
     }
   }
@@ -378,19 +460,46 @@ export class LocalServer {
    */
   private readRequestBody(req: RequestShape): Promise<Record<string, unknown>> {
     return new Promise<Record<string, unknown>>((resolve, reject) => {
-      let body = '';
-      req.on('data', (chunk: string) => {
-        body += chunk;
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      let rejected = false;
+      const Buf = bufferModule.Buffer;
+
+      req.on('data', (chunk: Uint8Array | string) => {
+        if (rejected) return;
+        const bytes = typeof chunk === 'string' ? Buf.from(chunk, 'utf8') : chunk;
+        totalBytes += bytes.byteLength;
+        if (totalBytes > MAX_REQUEST_BODY_BYTES) {
+          rejected = true;
+          req.destroy?.();
+          reject(new BadRequestError('Request body too large.'));
+          return;
+        }
+        chunks.push(bytes);
       });
       req.on('end', () => {
+        if (rejected) return;
+        if (totalBytes === 0) {
+          resolve({});
+          return;
+        }
+        const body = Buf.concat(chunks, totalBytes).toString('utf8');
         try {
-          resolve(body ? (JSON.parse(body) as Record<string, unknown>) : {});
+          const parsed: unknown = JSON.parse(body);
+          if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+            reject(new BadRequestError('Invalid JSON object body.'));
+            return;
+          }
+          resolve(parsed as Record<string, unknown>);
         } catch {
-          reject(new Error('Invalid JSON body'));
+          reject(new BadRequestError('Invalid JSON body'));
         }
       });
       req.on('error', (err: Error) => {
-        reject(err);
+        if (!rejected) {
+          rejected = true;
+          reject(err);
+        }
       });
     });
   }

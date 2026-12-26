@@ -15,23 +15,22 @@ import { CalendarInfo, generateCalendarId } from '../../types/calendar_settings'
 import { t } from '../../features/i18n/i18n';
 import { deepClone } from '../../core/SettingsPersistence';
 import {
-  normalizeAllDaySlotBoolean,
-  normalizeAllDaySlotMode,
-  reconcileAllDaySlotLayers
-} from '../calendar/CalendarViewConfigResolver';
-import { isResourceTimelineView } from '../calendar/views/ViewRegistry';
+  ARRAY_TOP_KEYS,
+  computeTimelineViewFallbacks,
+  reconcileWorkspaceAllDayFields,
+  resolveDefaultCalendarSourceName,
+  shouldUpgradeLegacyJournalsName
+} from '../../core/settings/SettingsDomainRules';
+import {
+  ATOMIC_OBJECT_TOP_KEYS,
+  applySettingsOperations
+} from '../../core/settings/SettingsOperations';
+import {
+  CredentialStore,
+  type SecretWriteIntent
+} from '../../features/credentials/CredentialStore';
+import { reconcileAllDaySlotLayers } from '../calendar/CalendarViewConfigResolver';
 import { sanitizePersistedGlobalSlotOptions } from '../calendar/calendarSlotConfig';
-
-interface ObsidianSecretStorage {
-  getSecret(key: string): string;
-  setSecret(key: string, value: string): void;
-}
-
-interface ObsidianApp {
-  secretStorage?: ObsidianSecretStorage;
-}
-
-declare const app: ObsidianApp;
 
 /**
  * Performs all necessary migrations and sanitizations on a loaded settings object.
@@ -56,12 +55,55 @@ type LegacySettings = Partial<FullCalendarSettings> & {
  * Primitives fall back to defaults, nested configuration objects are safely merged,
  * and arrays are initialized safely.
  */
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const proto: unknown = Object.getPrototypeOf(value);
+  return proto === null || proto === Object.prototype;
+}
+
+function deepMergeDefaults(
+  defaultObj: Record<string, unknown>,
+  rawObj: Record<string, unknown>,
+  depth = 0
+): Record<string, unknown> {
+  const merged = deepClone(defaultObj);
+  for (const [key, rawVal] of Object.entries(rawObj)) {
+    if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+      continue;
+    }
+    const defVal = merged[key];
+    if (rawVal === undefined) {
+      merged[key] = undefined;
+    } else if (
+      isPlainObject(defVal) &&
+      isPlainObject(rawVal) &&
+      !(depth === 0 && ATOMIC_OBJECT_TOP_KEYS.has(key))
+    ) {
+      merged[key] = deepMergeDefaults(defVal, rawVal, depth + 1);
+    } else {
+      merged[key] = deepClone(rawVal);
+    }
+  }
+  return merged;
+}
+
+/**
+ * Merges raw settings with DEFAULT_SETTINGS adhering to DRY and Open/Closed principles.
+ * Primitives fall back to defaults, nested configuration objects are deeply merged,
+ * and arrays are validated safely without mutating `raw`.
+ */
 function mergeWithDefaults(
   defaults: FullCalendarSettings,
   raw: LegacySettings
-): FullCalendarSettings & { calendarSources: (CalendarInfo | GoogleSourceWithAuth)[] } & {
-  googleAuth?: LegacyGoogleAuth;
+): {
+  settings: FullCalendarSettings & { calendarSources: (CalendarInfo | GoogleSourceWithAuth)[] } & {
+    googleAuth?: LegacyGoogleAuth;
+  };
+  repaired: boolean;
 } {
+  let repaired = false;
   const result: Record<string, unknown> = deepClone(defaults) as unknown as Record<string, unknown>;
   const rawRecord = raw as Record<string, unknown>;
 
@@ -69,17 +111,17 @@ function mergeWithDefaults(
     const rawVal = rawRecord[key];
     if (rawVal === undefined || rawVal === null) {
       result[key] = deepClone(defaultVal);
-    } else if (
-      typeof defaultVal === 'object' &&
-      defaultVal !== null &&
-      !Array.isArray(defaultVal)
-    ) {
-      result[key] = {
-        ...(deepClone(defaultVal) as Record<string, unknown>),
-        ...(typeof rawVal === 'object' && rawVal !== null && !Array.isArray(rawVal) ? rawVal : {})
-      };
+    } else if (isPlainObject(defaultVal)) {
+      if (isPlainObject(rawVal)) {
+        result[key] = ATOMIC_OBJECT_TOP_KEYS.has(key)
+          ? deepClone(rawVal)
+          : deepMergeDefaults(defaultVal, rawVal, 1);
+      } else {
+        result[key] = deepClone(defaultVal);
+        repaired = true;
+      }
     } else {
-      result[key] = rawVal;
+      result[key] = deepClone(rawVal);
     }
   }
 
@@ -99,19 +141,25 @@ function mergeWithDefaults(
     result.snapDuration = sanitizedSlotOptions.snapDuration;
   }
 
-  // Ensure safe arrays
-  result.calendarSources = raw.calendarSources || [];
-  result.googleAccounts = raw.googleAccounts || [];
-  result.microsoftAccounts = raw.microsoftAccounts || [];
-  result.workspaces = raw.workspaces || [];
-  result.categorySettings = raw.categorySettings || [];
+  // Validate all array top-level keys without mutating raw input
+  for (const arrKey of ARRAY_TOP_KEYS) {
+    const rawArr = rawRecord[arrKey];
+    if (rawArr === undefined || rawArr === null) {
+      result[arrKey] = [];
+    } else if (!Array.isArray(rawArr)) {
+      result[arrKey] = [];
+      repaired = true;
+    }
+  }
 
   // Milestone sub-maps safety
-  if (raw.milestones) {
+  if (isPlainObject(raw.milestones)) {
     result.milestones = {
-      counters: raw.milestones.counters || {},
-      unlockedAt: raw.milestones.unlockedAt || {},
-      shown: raw.milestones.shown || {}
+      counters: isPlainObject(raw.milestones.counters) ? deepClone(raw.milestones.counters) : {},
+      unlockedAt: isPlainObject(raw.milestones.unlockedAt)
+        ? deepClone(raw.milestones.unlockedAt)
+        : {},
+      shown: isPlainObject(raw.milestones.shown) ? deepClone(raw.milestones.shown) : {}
     };
   } else {
     result.milestones = { counters: {}, unlockedAt: {}, shown: {} };
@@ -120,25 +168,39 @@ function mergeWithDefaults(
   // Legacy task backlog fallback
   if (raw.caldavTaskInboxLastCalendarId && !raw.taskBacklogLastProviderId) {
     result.taskBacklogLastProviderId = raw.caldavTaskInboxLastCalendarId;
+    repaired = true;
   }
 
   if (raw.googleAuth) {
-    (result as { googleAuth?: LegacyGoogleAuth }).googleAuth = raw.googleAuth;
+    (result as { googleAuth?: LegacyGoogleAuth }).googleAuth = deepClone(raw.googleAuth);
   }
 
-  return result as unknown as FullCalendarSettings & {
-    calendarSources: (CalendarInfo | GoogleSourceWithAuth)[];
-  } & { googleAuth?: LegacyGoogleAuth };
+  return {
+    settings: result as unknown as FullCalendarSettings & {
+      calendarSources: (CalendarInfo | GoogleSourceWithAuth)[];
+    } & { googleAuth?: LegacyGoogleAuth },
+    repaired
+  };
 }
 
 // Accept unknown to force validation of shape when accessing.
-export function migrateAndSanitizeSettings(settings: unknown): {
+export function migrateAndSanitizeSettings(
+  settings: unknown,
+  options?: { deferSideEffects?: boolean }
+): {
   settings: FullCalendarSettings;
   needsSave: boolean;
+  secretWrites: SecretWriteIntent[];
+  notices: string[];
 } {
   let needsSave = false;
-  const raw = (settings as LegacySettings) || {};
-  let newSettings = mergeWithDefaults(DEFAULT_SETTINGS, raw);
+  const notices: string[] = [];
+  const raw = (isPlainObject(settings) ? settings : {}) as LegacySettings;
+  const merged = mergeWithDefaults(DEFAULT_SETTINGS, raw);
+  let newSettings = merged.settings;
+  if (merged.repaired) {
+    needsSave = true;
+  }
 
   // Migrate legacy `allDaySlot` boolean before DEFAULT_SETTINGS.allDaySlotMode masks it.
   const rawRecord = (settings && typeof settings === 'object' ? settings : {}) as Record<
@@ -174,42 +236,23 @@ export function migrateAndSanitizeSettings(settings: unknown): {
   if (Array.isArray(newSettings.workspaces)) {
     let wsAllDayModified = false;
     const nextWorkspaces = newSettings.workspaces.map(w => {
-      if (w.allDaySlot === undefined && w.allDaySlotMode === undefined) {
+      const reconciled = reconcileWorkspaceAllDayFields(w);
+      if (!reconciled.changed) {
         return w;
       }
-      const wsMode = normalizeAllDaySlotMode(w.allDaySlotMode);
-      const wsBool = normalizeAllDaySlotBoolean(w.allDaySlot);
-      let nextSlot: boolean | undefined;
-      let nextMode: typeof w.allDaySlotMode;
-      if (wsBool === false || wsMode === 'hidden') {
-        nextSlot = false;
-        nextMode = 'hidden';
-      } else if (wsMode === 'full' || wsMode === 'capped') {
-        nextSlot = true;
-        nextMode = wsMode;
-      } else if (wsBool === true) {
-        nextSlot = true;
-        nextMode = undefined;
+      wsAllDayModified = true;
+      const cloned = { ...w };
+      if (reconciled.allDaySlot === undefined) {
+        delete cloned.allDaySlot;
       } else {
-        nextSlot = undefined;
-        nextMode = undefined;
+        cloned.allDaySlot = reconciled.allDaySlot;
       }
-      if (w.allDaySlot !== nextSlot || w.allDaySlotMode !== nextMode) {
-        wsAllDayModified = true;
-        const cloned = { ...w };
-        if (nextSlot === undefined) {
-          delete cloned.allDaySlot;
-        } else {
-          cloned.allDaySlot = nextSlot;
-        }
-        if (nextMode === undefined) {
-          delete cloned.allDaySlotMode;
-        } else {
-          cloned.allDaySlotMode = nextMode;
-        }
-        return cloned;
+      if (reconciled.allDaySlotMode === undefined) {
+        delete cloned.allDaySlotMode;
+      } else {
+        cloned.allDaySlotMode = reconciled.allDaySlotMode;
       }
-      return w;
+      return cloned;
     });
     if (wsAllDayModified) {
       newSettings.workspaces = nextWorkspaces;
@@ -245,34 +288,13 @@ export function migrateAndSanitizeSettings(settings: unknown): {
   newSettings.calendarSources.forEach(source => {
     if (!('name' in source) || !source.name) {
       needsSave = true;
-      switch (source.type) {
-        case 'local':
-          source.name = source.directory;
-          break;
-        case 'dailynote':
-          source.name = 'Daily Note';
-          break;
-        case 'journals':
-          source.name = 'Journals';
-          break;
-        case 'ical':
-          source.name = source.url;
-          break;
-        default:
-          source.name = 'Unnamed Calendar';
-          break;
-      }
+      source.name = resolveDefaultCalendarSourceName(source);
     }
 
     // Early Journals sources used the generic provider label as their instance name.
     // Preserve user-defined names, but make those legacy defaults distinguishable.
-    if (
-      source.type === 'journals' &&
-      source.name === 'Journals' &&
-      typeof source.journalId === 'string' &&
-      source.journalId.length > 0
-    ) {
-      source.name = `Journals: ${source.journalId}`;
+    if (shouldUpgradeLegacyJournalsName(source)) {
+      source.name = resolveDefaultCalendarSourceName(source);
       needsSave = true;
     }
   });
@@ -327,6 +349,9 @@ export function migrateAndSanitizeSettings(settings: unknown): {
     }
   });
   // global googleAuth removed implicitly by not copying it forward
+  if (Object.prototype.hasOwnProperty.call(rawRecord, 'googleAuth')) {
+    needsSave = true;
+  }
   // === END FINAL MIGRATION ===
 
   // MIGRATION 2: Ensure all calendar sources have a stable ID.
@@ -336,136 +361,91 @@ export function migrateAndSanitizeSettings(settings: unknown): {
   }
   newSettings.calendarSources = sources;
 
-  // MIGRATION 3: Bi-directional keychain migration if secretStorage is supported
-  if (typeof app !== 'undefined' && app.secretStorage) {
-    const secretStorage = app.secretStorage;
-    const getSecretKey = {
-      googleRefreshToken: (id: string) =>
-        `fcr-gcal-ref-${id.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-      googleAccessToken: (id: string) =>
-        `fcr-gcal-acc-${id.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-      googleClientSecret: () => `fcr-gcal-custom-secret`,
-      microsoftRefreshToken: (id: string) =>
-        `fcr-ms-ref-${id.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-      microsoftAccessToken: (id: string) =>
-        `fcr-ms-acc-${id.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-      caldavPassword: (id: string) =>
-        `fcr-caldav-pwd-${id.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-      githubToken: () => `fcr-github-token`,
-      agentApiKey: () => `fcr-agent-api-key`
-    };
-
-    const secretSlots: {
-      key: string;
-      get: () => string | null | undefined;
-      set: (val: string | null) => void;
-      cleared: string | null;
-    }[] = [
-      ...(newSettings.googleAccounts || []).flatMap(acc => [
-        {
-          key: getSecretKey.googleRefreshToken(acc.id),
-          get: () => acc.refreshToken,
-          set: (v: string | null) => {
-            acc.refreshToken = v;
-          },
-          cleared: null
-        },
-        {
-          key: getSecretKey.googleAccessToken(acc.id),
-          get: () => acc.accessToken,
-          set: (v: string | null) => {
-            acc.accessToken = v;
-          },
-          cleared: null
-        }
-      ]),
-      ...(newSettings.microsoftAccounts || []).flatMap(acc => [
-        {
-          key: getSecretKey.microsoftRefreshToken(acc.id),
-          get: () => acc.refreshToken,
-          set: (v: string | null) => {
-            acc.refreshToken = v;
-          },
-          cleared: null
-        },
-        {
-          key: getSecretKey.microsoftAccessToken(acc.id),
-          get: () => acc.accessToken,
-          set: (v: string | null) => {
-            acc.accessToken = v;
-          },
-          cleared: null
-        }
-      ]),
-      {
-        key: getSecretKey.googleClientSecret(),
-        get: () => newSettings.googleClientSecret,
-        set: (v: string | null) => {
-          newSettings.googleClientSecret = v ?? '';
-        },
-        cleared: ''
-      },
-      ...(newSettings.calendarSources || [])
-        .filter(
-          (s): s is Extract<typeof s, { type: 'caldav' | 'caldavtasks' }> =>
-            s.type === 'caldav' || s.type === 'caldavtasks'
-        )
-        .map(source => ({
-          key: getSecretKey.caldavPassword(source.id),
-          get: () => source.password,
-          set: (v: string | null) => {
-            source.password = v ?? '';
-          },
-          cleared: ''
-        })),
-      {
-        key: getSecretKey.githubToken(),
-        get: () => newSettings.githubToken,
-        set: (v: string | null) => {
-          newSettings.githubToken = v;
-        },
-        cleared: null
-      },
-      {
-        key: getSecretKey.agentApiKey(),
-        get: () => newSettings.agent?.apiKey,
-        set: (v: string | null) => {
-          if (!newSettings.agent) {
-            newSettings.agent = { ...DEFAULT_SETTINGS.agent };
+  // Clean up orphaned calendar / workspace references on startup load
+  const activeSourceIds = new Set(newSettings.calendarSources.map(s => s.id));
+  if (newSettings.defaultCalendarId && !activeSourceIds.has(newSettings.defaultCalendarId)) {
+    newSettings.defaultCalendarId = null;
+    needsSave = true;
+  }
+  if (
+    newSettings.activeWorkspace &&
+    !newSettings.workspaces.some(w => w.id === newSettings.activeWorkspace)
+  ) {
+    newSettings.activeWorkspace = null;
+    needsSave = true;
+  }
+  if (Array.isArray(newSettings.workspaces) && newSettings.workspaces.length > 0) {
+    newSettings.workspaces = newSettings.workspaces.map(ws => {
+      let wsChanged = false;
+      const cloned = { ...ws };
+      if (cloned.defaultCalendarId && !activeSourceIds.has(cloned.defaultCalendarId)) {
+        delete cloned.defaultCalendarId;
+        wsChanged = true;
+      }
+      if (Array.isArray(cloned.visibleCalendars) && cloned.visibleCalendars.length > 0) {
+        const filtered = cloned.visibleCalendars.filter(id => activeSourceIds.has(id));
+        if (filtered.length !== cloned.visibleCalendars.length) {
+          if (filtered.length === 0) {
+            delete cloned.visibleCalendars;
+          } else {
+            cloned.visibleCalendars = filtered;
           }
-          newSettings.agent.apiKey = v ?? '';
-        },
-        cleared: ''
+          wsChanged = true;
+        }
       }
-    ];
+      if (wsChanged) {
+        needsSave = true;
+      }
+      return wsChanged ? cloned : ws;
+    });
+  }
+  if (
+    newSettings.activityWatch?.targetCalendarId &&
+    !activeSourceIds.has(newSettings.activityWatch.targetCalendarId)
+  ) {
+    newSettings.activityWatch = { ...newSettings.activityWatch, targetCalendarId: '' };
+    needsSave = true;
+  }
+  if (
+    newSettings.taskBacklogLastProviderId &&
+    !activeSourceIds.has(newSettings.taskBacklogLastProviderId)
+  ) {
+    newSettings.taskBacklogLastProviderId = '';
+    needsSave = true;
+  }
+  if (
+    newSettings.caldavTaskInboxLastCalendarId &&
+    !activeSourceIds.has(newSettings.caldavTaskInboxLastCalendarId)
+  ) {
+    newSettings.caldavTaskInboxLastCalendarId = '';
+    needsSave = true;
+  }
 
-    if (!newSettings.useLegacyPlaintextCredentials) {
-      // --- Case A: Secure mode (migrate settings -> keychain) ---
-      for (const slot of secretSlots) {
-        const val = slot.get();
-        if (val) {
-          secretStorage.setSecret(slot.key, val);
-          slot.set(slot.cleared);
-          needsSave = true;
-        }
-      }
-    } else {
-      // --- Case B: Legacy mode (migrate keychain -> settings) ---
-      for (const slot of secretSlots) {
-        const stored = secretStorage.getSecret(slot.key);
-        if (stored && stored !== '') {
-          slot.set(stored);
-          secretStorage.setSecret(slot.key, '');
-          needsSave = true;
-        }
-      }
-    }
+  // MIGRATION 3: Bi-directional keychain migration via shared CredentialStore planner
+  const migration = CredentialStore.planCredentialModeMigration(newSettings);
+  const secretWrites: SecretWriteIntent[] = [...migration.secretWrites];
+  if (migration.ops.length > 0) {
+    const migResult = applySettingsOperations(newSettings, migration.ops);
+    newSettings = migResult.state;
+    needsSave = true;
   }
 
   // SANITIZATION 1: Correct initial view if timeline is disabled.
-  newSettings = sanitizeInitialView(newSettings);
+  const sanitizedView = sanitizeInitialViewPure(newSettings);
+  newSettings = sanitizedView.settings;
+  if (sanitizedView.changed) {
+    needsSave = true;
+    notices.push(...sanitizedView.notices);
+  }
 
-  return { settings: newSettings, needsSave };
+  if (!options?.deferSideEffects) {
+    CredentialStore.applySecretWrites(secretWrites);
+    for (const notice of notices) {
+      showNotice(notice, 5000);
+    }
+  }
+
+  return { settings: newSettings, needsSave, secretWrites, notices };
 }
 
 /**
@@ -493,61 +473,52 @@ export function ensureCalendarIds(sources: unknown[]): {
   return { updated, sources: updatedSources as CalendarInfo[] };
 }
 
+function sanitizeInitialViewPure(settings: FullCalendarSettings): {
+  settings: FullCalendarSettings;
+  changed: boolean;
+  notices: string[];
+} {
+  const fallback = computeTimelineViewFallbacks(settings);
+  if (!fallback.changed) {
+    return { settings, changed: false, notices: [] };
+  }
+
+  const nextInitialView =
+    fallback.nextDesktop || fallback.nextMobile
+      ? {
+          ...settings.initialView,
+          ...(fallback.nextDesktop ? { desktop: fallback.nextDesktop } : {}),
+          ...(fallback.nextMobile ? { mobile: fallback.nextMobile } : {})
+        }
+      : settings.initialView;
+
+  let nextWorkspaces = settings.workspaces;
+  if (fallback.workspacePatches.length > 0 && Array.isArray(settings.workspaces)) {
+    const patchMap = new Map(fallback.workspacePatches.map(p => [p.id, p.defaultView]));
+    nextWorkspaces = settings.workspaces.map(w => {
+      const patch = patchMap.get(w.id);
+      return patch ? { ...w, defaultView: patch } : w;
+    });
+  }
+
+  return {
+    settings: {
+      ...settings,
+      initialView: nextInitialView,
+      workspaces: nextWorkspaces
+    },
+    changed: true,
+    notices: [t('settings.utils.timelineDisabled')]
+  };
+}
+
 /**
  * Sanitize initial view if timeline is disabled. Pure and UI-free aside from a Notice.
  */
 export function sanitizeInitialView(settings: FullCalendarSettings): FullCalendarSettings {
-  if (settings.enableAdvancedCategorization) {
-    return settings;
+  const result = sanitizeInitialViewPure(settings);
+  for (const notice of result.notices) {
+    showNotice(notice, 5000);
   }
-
-  let modified = false;
-  let nextInitialView = settings.initialView;
-
-  if (isResourceTimelineView(settings.initialView.desktop)) {
-    nextInitialView = { ...nextInitialView, desktop: 'timeGridWeek' };
-    modified = true;
-  }
-  if (isResourceTimelineView(settings.initialView.mobile)) {
-    nextInitialView = { ...nextInitialView, mobile: 'timeGrid3Days' };
-    modified = true;
-  }
-
-  let nextWorkspaces = settings.workspaces;
-  if (Array.isArray(settings.workspaces)) {
-    let workspaceModified = false;
-    const sanitizedWorkspaces = settings.workspaces.map(w => {
-      if (w.enableAdvancedCategorization === true) {
-        return w;
-      }
-      const deskInvalid = isResourceTimelineView(w.defaultView?.desktop);
-      const mobInvalid = isResourceTimelineView(w.defaultView?.mobile);
-      if (!deskInvalid && !mobInvalid) {
-        return w;
-      }
-      workspaceModified = true;
-      return {
-        ...w,
-        defaultView: {
-          ...w.defaultView,
-          ...(deskInvalid && { desktop: 'timeGridWeek' }),
-          ...(mobInvalid && { mobile: 'timeGrid3Days' })
-        }
-      };
-    });
-    if (workspaceModified) {
-      nextWorkspaces = sanitizedWorkspaces;
-      modified = true;
-    }
-  }
-
-  if (modified) {
-    showNotice(t('settings.utils.timelineDisabled'), 5000);
-    return {
-      ...settings,
-      initialView: nextInitialView,
-      workspaces: nextWorkspaces
-    };
-  }
-  return settings;
+  return result.settings;
 }

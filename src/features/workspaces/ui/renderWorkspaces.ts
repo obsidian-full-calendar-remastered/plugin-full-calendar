@@ -4,7 +4,14 @@
  * @license See LICENSE.md
  */
 
+import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
+import {
+  SettingsOps,
+  SettingsValidationError,
+  areSettingValuesEqual
+} from '../../../core/settings';
+import { deepClone } from '../../../core/SettingsPersistence';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { WorkspaceSettings, createDefaultWorkspace } from '../../../types/settings';
@@ -44,8 +51,14 @@ export function renderWorkspaceSettings(
         .onClick(() => {
           const newWorkspace = createDefaultWorkspace(t('settings.workspaces.defaultName'));
           new WorkspaceModal(plugin, newWorkspace, true, workspace => {
-            PluginState.getSettings().workspaces.push(workspace);
-            void PluginState.saveSettings();
+            void PluginState.patchSettings([SettingsOps.upsertById('workspaces', workspace)]).catch(
+              err => {
+                showNotice(
+                  err instanceof SettingsValidationError ? err.message : String(err),
+                  5000
+                );
+              }
+            );
             rerender();
           }).open();
         });
@@ -67,7 +80,7 @@ export function renderWorkspaceSettings(
   if (PluginState.getSettings().workspaces.length > 0) {
     const workspaceList = card.itemsEl.createDiv({ cls: 'ofc-workspace-list' });
 
-    PluginState.getSettings().workspaces.forEach((workspace, index) => {
+    PluginState.getSettings().workspaces.forEach(workspace => {
       const workspaceItem = workspaceList.createDiv({ cls: 'ofc-workspace-item' });
 
       new Setting(workspaceItem)
@@ -78,9 +91,28 @@ export function renderWorkspaceSettings(
             .setButtonText(t('settings.workspaces.buttons.edit'))
             .setIcon('pencil')
             .onClick(() => {
-              new WorkspaceModal(plugin, workspace, false, updatedWorkspace => {
-                PluginState.getSettings().workspaces[index] = updatedWorkspace;
-                void PluginState.saveSettings();
+              const liveWs =
+                PluginState.getSettings().workspaces.find(w => w.id === workspace.id) ?? workspace;
+              const baseline = deepClone(liveWs);
+              new WorkspaceModal(plugin, deepClone(liveWs), false, async updatedWorkspace => {
+                const baseRec = baseline as unknown as Record<string, unknown>;
+                const nextRec = updatedWorkspace as unknown as Record<string, unknown>;
+                const allKeys = new Set([...Object.keys(baseRec), ...Object.keys(nextRec)]);
+                const patch: Record<string, unknown> = {};
+                const unsetKeys: (keyof WorkspaceSettings)[] = [];
+                for (const key of allKeys) {
+                  if (areSettingValuesEqual(baseRec[key], nextRec[key])) continue;
+                  if (nextRec[key] === undefined) {
+                    unsetKeys.push(key as keyof WorkspaceSettings);
+                  } else {
+                    patch[key] = nextRec[key];
+                  }
+                }
+                if (Object.keys(patch).length > 0 || unsetKeys.length > 0) {
+                  await PluginState.patchSettings([
+                    SettingsOps.patchById('workspaces', baseline.id, patch, unsetKeys)
+                  ]);
+                }
                 rerender();
               }).open();
             });
@@ -90,18 +122,21 @@ export function renderWorkspaceSettings(
             .setButtonText(t('settings.workspaces.buttons.duplicate'))
             .setIcon('copy')
             .onClick(() => {
-              const duplicatedWorkspace = createDefaultWorkspace(
-                t('settings.workspaces.copyName', { name: workspace.name })
+              const liveWs =
+                PluginState.getSettings().workspaces.find(w => w.id === workspace.id) ?? workspace;
+              const generated = createDefaultWorkspace(
+                t('settings.workspaces.copyName', { name: liveWs.name })
               );
-              Object.assign(duplicatedWorkspace, {
-                ...workspace,
-                id: duplicatedWorkspace.id,
-                name: duplicatedWorkspace.name
-              });
+              const duplicatedWorkspace: WorkspaceSettings = {
+                ...deepClone(liveWs),
+                id: generated.id,
+                name: generated.name
+              };
 
-              new WorkspaceModal(plugin, duplicatedWorkspace, true, newWorkspace => {
-                PluginState.getSettings().workspaces.push(newWorkspace);
-                void PluginState.saveSettings();
+              new WorkspaceModal(plugin, duplicatedWorkspace, true, async newWorkspace => {
+                await PluginState.patchSettings([
+                  SettingsOps.upsertById('workspaces', newWorkspace)
+                ]);
                 rerender();
               }).open();
             });
@@ -117,8 +152,7 @@ export function renderWorkspaceSettings(
             .setIcon(isActive ? 'check' : 'play')
             .setDisabled(isActive)
             .onClick(async () => {
-              PluginState.getSettings().activeWorkspace = workspace.id;
-              await PluginState.saveSettings();
+              await PluginState.patchSettings([SettingsOps.set('activeWorkspace', workspace.id)]);
               rerender();
             });
         })
@@ -128,12 +162,7 @@ export function renderWorkspaceSettings(
             .setIcon('trash-2')
             .setClass('mod-warning')
             .onClick(async () => {
-              if (PluginState.getSettings().activeWorkspace === workspace.id) {
-                PluginState.getSettings().activeWorkspace = null;
-              }
-
-              PluginState.getSettings().workspaces.splice(index, 1);
-              await PluginState.saveSettings();
+              await PluginState.patchSettings([SettingsOps.removeById('workspaces', workspace.id)]);
               rerender();
             });
         });

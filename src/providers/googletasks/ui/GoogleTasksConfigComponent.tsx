@@ -38,28 +38,35 @@ export const GoogleTasksConfigComponent: React.FC<GoogleTasksConfigComponentProp
 
   const fetchAvailableItems = useCallback(
     async (account: GoogleAccount): Promise<OAuthSelectableItem[]> => {
-      if (!account.accessToken || !account.expiryDate || Date.now() >= account.expiryDate - 60000) {
-        const token = await authManager.getTokenForSource({
-          type: 'google',
-          id: `temp_${account.id}`,
-          name: account.email,
-          calendarId: 'primary',
-          googleAccountId: account.id,
-          color: ''
+      if (
+        account.grantedScopes &&
+        !account.grantedScopes.includes('https://www.googleapis.com/auth/tasks')
+      ) {
+        await startGoogleLogin(plugin, 'tasks', {
+          isReconnect: true,
+          ...(account.email && account.email.includes('@') ? { email: account.email } : {})
         });
+        throw new GoogleApiError(
+          `Account ${account.email} needs Google Tasks permission. Please complete authorization and try again.`
+        );
+      }
+
+      let effectiveAccount = account;
+      if (!account.accessToken || !account.expiryDate || Date.now() >= account.expiryDate - 60000) {
+        const token = await authManager.getTokenForAccount(account.id);
         if (!token) {
           throw new GoogleApiError(t('google.errors.tokenRefreshFailed', { email: account.email }));
         }
-        account.accessToken = token;
+        effectiveAccount = { ...account, accessToken: token };
       }
 
       const { fetchGoogleTaskList } = await import('../../google/auth/api');
-      const allLists = await fetchGoogleTaskList(plugin, account);
+      const allLists = await fetchGoogleTaskList(plugin, effectiveAccount);
       const existingListIds = new Set(
         PluginState.getSettings()
           .calendarSources.filter(
             (s): s is Extract<typeof s, { type: 'googletasks'; listId: string }> =>
-              s.type === 'googletasks'
+              s.type === 'googletasks' && s.googleAccountId === account.id
           )
           .map(s => s.listId)
       );
@@ -103,7 +110,7 @@ export const GoogleTasksConfigComponent: React.FC<GoogleTasksConfigComponentProp
       onReconnectAccount={account => {
         void startGoogleLogin(plugin, 'tasks', {
           isReconnect: true,
-          email: account.email
+          ...(account.email && account.email.includes('@') ? { email: account.email } : {})
         });
       }}
       fetchAvailableItems={fetchAvailableItems}

@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import { changelogData } from './changelogData';
 import './changelog.css';
@@ -51,9 +52,11 @@ export function checkAndShowWhatsNew(plugin: FullCalendarPlugin): void {
         return;
       }
 
-      // Update the persisted version
-      PluginState.getSettings().currentVersion = releaseVersion;
-      await PluginState.saveSettings();
+      // Update the persisted version silently without triggering calendar re-renders
+      await PluginState.patchSettings([SettingsOps.set('currentVersion', releaseVersion)], {
+        persist: 'silent',
+        source: 'background'
+      });
     }
   });
 }

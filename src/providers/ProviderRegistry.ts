@@ -1,5 +1,6 @@
 import { showNotice } from '../utils/showNotice';
 import { PluginState } from '../core/PluginState';
+import { deepClone } from '../core/SettingsPersistence';
 import { TFile } from 'obsidian';
 import {
   CalendarProvider,
@@ -193,7 +194,30 @@ export class ProviderRegistry {
 
   public updateSources(newSources: CalendarInfo[]): void {
     this.sources = [...newSources];
-    // Instances will be re-initialized from main.ts
+    // Sync cosmetic name/color updates onto active provider instances without tearing them down
+    for (const nextSource of newSources) {
+      const instance = this.instances.get(nextSource.id);
+      if (!instance) continue;
+      const instRecord = instance as unknown as {
+        config?: CalendarInfo;
+        source?: CalendarInfo;
+        updateSource?: (next: CalendarInfo) => void;
+      };
+      if (typeof instRecord.updateSource === 'function') {
+        instRecord.updateSource(nextSource);
+        continue;
+      }
+      if (instRecord.config && typeof instRecord.config === 'object') {
+        if (instRecord.config.id === nextSource.id && instRecord.config.type === nextSource.type) {
+          instRecord.config = nextSource;
+        }
+      }
+      if (instRecord.source && typeof instRecord.source === 'object') {
+        if (instRecord.source.id === nextSource.id && instRecord.source.type === nextSource.type) {
+          instRecord.source = nextSource;
+        }
+      }
+    }
   }
 
   public getSource(id: string): CalendarInfo | undefined {
@@ -201,7 +225,11 @@ export class ProviderRegistry {
   }
 
   public getAllSources(): CalendarInfo[] {
-    return [...this.sources];
+    return deepClone(this.sources);
+  }
+
+  public getSourcesReadonly(): readonly CalendarInfo[] {
+    return this.sources;
   }
 
   public getConfig(id: string): Record<string, unknown> | undefined {
@@ -321,8 +349,8 @@ export class ProviderRegistry {
       }
     }
 
-    // Keep internal sources list synchronized with current settings sources
-    this.sources = [...sources];
+    // Re-read live SSOT so cosmetic name/color edits committed during async import are never clobbered
+    this.updateSources(PluginState.getSettings().calendarSources);
 
     // Trigger workspace event to notify settings and other subscribers that instances are fully initialized
     this.plugin.app.workspace.trigger('full-calendar:instances-initialized');

@@ -8,6 +8,7 @@
 
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import {
   classifyTimezone,
   getEventInstanceDate,
@@ -47,13 +48,21 @@ export async function manageTimezone(_plugin: FullCalendarPlugin): Promise<void>
   const settings = PluginState.getSettings();
 
   if (!settings.lastSystemTimezone || settings.displayTimezone === null) {
-    settings.lastSystemTimezone = systemTimezone;
-    settings.displayTimezone = systemTimezone;
-    await PluginState.saveSettings();
+    await PluginState.patchSettings(
+      [
+        SettingsOps.set('lastSystemTimezone', systemTimezone),
+        SettingsOps.set('displayTimezone', systemTimezone)
+      ],
+      { persist: 'silent', source: 'background' }
+    );
   } else if (settings.lastSystemTimezone !== systemTimezone) {
-    settings.displayTimezone = systemTimezone;
-    settings.lastSystemTimezone = systemTimezone;
-    await PluginState.saveSettings();
+    await PluginState.patchSettings(
+      [
+        SettingsOps.set('displayTimezone', systemTimezone),
+        SettingsOps.set('lastSystemTimezone', systemTimezone)
+      ],
+      { source: 'background' }
+    );
 
     showNotice(t('notices.timezoneChanged', { timezone: systemTimezone }), 10000);
   }

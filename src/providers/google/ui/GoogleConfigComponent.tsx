@@ -44,30 +44,24 @@ export const GoogleConfigComponent: React.FC<GoogleConfigComponentProps> = ({
 
   const fetchAvailableItems = useCallback(
     async (account: GoogleAccount): Promise<OAuthSelectableItem[]> => {
+      let effectiveAccount = account;
       if (!account.accessToken || !account.expiryDate || Date.now() >= account.expiryDate - 60000) {
-        const token = await authManager.getTokenForSource({
-          type: 'google',
-          id: `temp_${account.id}`,
-          name: account.email,
-          calendarId: 'primary',
-          googleAccountId: account.id,
-          color: ''
-        });
+        const token = await authManager.getTokenForAccount(account.id);
         if (!token) {
           throw new GoogleApiError(
             `Failed to refresh token for ${account.email}. Please try connecting the account again.`
           );
         }
-        account.accessToken = token;
+        effectiveAccount = { ...account, accessToken: token };
       }
 
       const { fetchGoogleCalendarList } = await import('../auth/api');
-      const allCalendars = await fetchGoogleCalendarList(plugin, account);
+      const allCalendars = await fetchGoogleCalendarList(plugin, effectiveAccount);
       const existingGoogleIds = new Set(
         PluginState.getSettings()
           .calendarSources.filter(
             (s): s is Extract<typeof s, { type: 'google'; calendarId: string }> =>
-              s.type === 'google'
+              s.type === 'google' && s.googleAccountId === account.id
           )
           .map(s => s.calendarId)
       );
@@ -115,7 +109,7 @@ export const GoogleConfigComponent: React.FC<GoogleConfigComponentProps> = ({
       onReconnectAccount={account => {
         void startGoogleLogin(plugin, 'calendar', {
           isReconnect: true,
-          email: account.email
+          ...(account.email && account.email.includes('@') ? { email: account.email } : {})
         });
       }}
       fetchAvailableItems={fetchAvailableItems}

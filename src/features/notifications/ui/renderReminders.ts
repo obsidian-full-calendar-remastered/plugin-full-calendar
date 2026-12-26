@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
@@ -39,8 +40,7 @@ export function renderRemindersSettings(
           })
         : t('settings.common.off'),
     onToggle: async val => {
-      PluginState.getSettings().enableDefaultReminder = val;
-      await PluginState.saveSettings();
+      await PluginState.patchSettings([SettingsOps.set('enableDefaultReminder', val)]);
     },
     searchKeywords: ['reminders', 'notifications', 'alarms', 'minutes'],
     renderChildren: (drawerEl, refreshSummary) => {
@@ -60,9 +60,10 @@ export function renderRemindersSettings(
           text.onChange(val => {
             const parsed = parseInt(val, 10);
             if (!isNaN(parsed) && parsed >= 0) {
-              PluginState.getSettings().defaultReminderMinutes = parsed;
+              void PluginState.patchSettings([SettingsOps.set('defaultReminderMinutes', parsed)], {
+                immediate: false
+              });
               refreshSummary();
-              void PluginState.saveSettings(false);
             }
           });
         });

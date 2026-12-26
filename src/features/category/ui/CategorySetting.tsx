@@ -10,6 +10,7 @@
  */
 
 import { useState } from 'react';
+import { showNotice } from '../../../utils/showNotice';
 import { AutocompleteInput } from '../../../ui/components/forms/AutocompleteInput';
 import { getNextColor } from '../../../ui/components/colors';
 
@@ -18,10 +19,20 @@ export interface CategorySetting {
   color: string;
 }
 
+interface CategorySettingRow extends CategorySetting {
+  uid: string;
+  initialName?: string;
+}
+
+let nextCategoryRowUid = 0;
+function makeCategoryRowUid(): string {
+  return `cat_row_${++nextCategoryRowUid}`;
+}
+
 interface CategorySettingsProps {
   settings: CategorySetting[];
   suggestions: string[]; // <-- ADD suggestions PROP
-  onSave: (newSettings: CategorySetting[]) => Promise<void>;
+  onSave: (newSettings: CategorySetting[], renames?: ReadonlyMap<string, string>) => Promise<void>;
 }
 
 export const CategorySettingsManager = ({
@@ -29,19 +40,46 @@ export const CategorySettingsManager = ({
   suggestions,
   onSave
 }: CategorySettingsProps) => {
-  const [localSettings, setLocalSettings] = useState<CategorySetting[]>(() =>
-    settings.map(s => ({ ...s }))
+  const [localSettings, setLocalSettings] = useState<CategorySettingRow[]>(() =>
+    settings.map(s => ({ ...s, uid: makeCategoryRowUid(), initialName: s.name }))
   );
   const [newCategoryName, setNewCategoryName] = useState('');
   const [dirty, setDirty] = useState(false);
 
   const handleSave = async () => {
-    await onSave(localSettings);
+    const trimmed: CategorySetting[] = [];
+    const seen = new Set<string>();
+    const renames = new Map<string, string>();
+    for (const row of localSettings) {
+      const name = row.name.trim();
+      if (!name) {
+        showNotice('Category names cannot be empty.');
+        return;
+      }
+      if (seen.has(name)) {
+        showNotice(`Duplicate category name "${name}". Each category must have a unique name.`);
+        return;
+      }
+      seen.add(name);
+      if (row.initialName && row.initialName !== name) {
+        renames.set(row.initialName, name);
+      }
+      trimmed.push({ name, color: row.color });
+    }
+    await onSave(trimmed, renames);
+    setLocalSettings(prev =>
+      prev.map((row, idx) => ({
+        ...row,
+        name: trimmed[idx].name,
+        initialName: trimmed[idx].name
+      }))
+    );
     setDirty(false);
   };
 
   const addCategory = () => {
-    if (newCategoryName.trim() === '' || localSettings.find(s => s.name === newCategoryName)) {
+    const trimmedName = newCategoryName.trim();
+    if (trimmedName === '' || localSettings.some(s => s.name.trim() === trimmedName)) {
       return;
     }
 
@@ -49,8 +87,9 @@ export const CategorySettingsManager = ({
     const currentColors = localSettings.map(s => s.color);
     const newColor = getNextColor(currentColors);
 
-    const newCategory: CategorySetting = {
-      name: newCategoryName,
+    const newCategory: CategorySettingRow = {
+      uid: makeCategoryRowUid(),
+      name: trimmedName,
       color: newColor
     };
 
@@ -83,7 +122,7 @@ export const CategorySettingsManager = ({
   return (
     <div className="u-w-full">
       {localSettings.map((setting, index) => (
-        <div className="setting-item" key={index}>
+        <div className="setting-item" key={setting.uid}>
           <div className="setting-item-control u-flex-1">
             <input
               type="text"
@@ -101,7 +140,9 @@ export const CategorySettingsManager = ({
             />
           </div>
           <div className="setting-item-control">
-            <button onClick={() => deleteCategory(index)}>Delete</button>
+            <button type="button" onClick={() => deleteCategory(index)}>
+              Delete
+            </button>
           </div>
         </div>
       ))}
@@ -118,7 +159,7 @@ export const CategorySettingsManager = ({
           />
         </div>
         <div className="setting-item-control">
-          <button onClick={addCategory} className="mod-cta">
+          <button type="button" onClick={addCategory} className="mod-cta">
             Add
           </button>
         </div>
@@ -127,7 +168,7 @@ export const CategorySettingsManager = ({
       {dirty && (
         <div className="setting-item">
           <div className="setting-item-control">
-            <button onClick={() => void handleSave()} className="mod-cta">
+            <button type="button" onClick={() => void handleSave()} className="mod-cta">
               Save Category Settings
             </button>
           </div>

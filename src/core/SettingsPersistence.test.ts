@@ -203,4 +203,59 @@ describe('SettingsPersistence', () => {
     expect(secondOk).toBe(true);
     expect(adapter.savedPayloads).toEqual([{ step: 2 }]);
   });
+
+  it('hydrates missing default baselines on sparse disk objects for relative list ops', async () => {
+    const adapter = createMockAdapter({
+      loadRawData: jest.fn(async () => ({ firstDay: 1 }))
+    });
+    const persistence = new SettingsPersistence(adapter);
+    await persistence.load();
+
+    const ok = await persistence.patch(
+      [{ kind: 'list-remove', path: ['businessHours', 'daysOfWeek'], value: 5 }],
+      undefined,
+      {
+        businessHours: {
+          enabled: false,
+          daysOfWeek: [1, 2, 3, 4, 5],
+          startTime: '09:00',
+          endTime: '17:00'
+        }
+      }
+    );
+    expect(ok).toBe(true);
+    expect(adapter.savedPayloads).toEqual([
+      {
+        firstDay: 1,
+        businessHours: {
+          enabled: false,
+          daysOfWeek: [1, 2, 3, 4],
+          startTime: '09:00',
+          endTime: '17:00'
+        }
+      }
+    ]);
+  });
+
+  it('awaits in-flight saves before load() reads data.json', async () => {
+    let diskState: Record<string, unknown> = { firstDay: 0 };
+    const adapter = createMockAdapter({
+      loadRawData: jest.fn(async () => ({ ...diskState })),
+      saveRawData: jest.fn(async (data: unknown) => {
+        await new Promise(resolve => window.setTimeout(resolve, 25));
+        diskState = data as Record<string, unknown>;
+      })
+    });
+    const persistence = new SettingsPersistence(adapter);
+    await persistence.load();
+
+    const savePromise = persistence.save({ firstDay: 1 });
+    const reloaded = await persistence.load();
+    await savePromise;
+
+    expect(reloaded.status).toBe('loaded');
+    if (reloaded.status === 'loaded') {
+      expect(reloaded.data.firstDay).toBe(1);
+    }
+  });
 });

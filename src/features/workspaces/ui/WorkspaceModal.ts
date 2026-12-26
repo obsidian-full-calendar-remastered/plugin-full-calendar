@@ -4,8 +4,15 @@
  * @license See LICENSE.md
  */
 
+import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
 import { deepClone } from '../../../core/SettingsPersistence';
+import {
+  SettingsValidationError,
+  validateBusinessHoursBounds,
+  validateSlotTimeBounds,
+  validateVisibleWeekdays
+} from '../../../core/settings';
 import { Modal, Setting, DropdownComponent, TextComponent, ToggleComponent } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { WorkspaceSettings, generateWorkspaceId } from '../../../types/settings';
@@ -51,7 +58,7 @@ export class WorkspaceModal extends Modal {
   plugin: FullCalendarPlugin;
   workspace: WorkspaceSettings;
   isNew: boolean;
-  onSave: (workspace: WorkspaceSettings) => void;
+  onSave: (workspace: WorkspaceSettings) => void | Promise<void>;
 
   // Form state
   private nameInput!: TextComponent;
@@ -63,16 +70,18 @@ export class WorkspaceModal extends Modal {
   private businessHoursContainer!: HTMLElement;
   private timelineExpandedToggle!: ToggleComponent;
   private finalizeViewSpansBeforeSave: () => void = () => {};
+  private hadInitialCategoryFilter: boolean;
 
   constructor(
     plugin: FullCalendarPlugin,
     workspace: WorkspaceSettings,
     isNew: boolean,
-    onSave: (workspace: WorkspaceSettings) => void
+    onSave: (workspace: WorkspaceSettings) => void | Promise<void>
   ) {
     super(plugin.app);
     this.plugin = plugin;
     this.workspace = deepClone(workspace); // Deep copy to avoid mutating original nested objects on cancel
+    this.hadInitialCategoryFilter = Boolean(workspace.categoryFilter);
     this.isNew = isNew;
     this.onSave = onSave;
   }
@@ -766,9 +775,7 @@ export class WorkspaceModal extends Modal {
       field: 'slotMinTime' | 'slotMaxTime',
       labelKey: string,
       descKey: string,
-      placeholderKey: string,
-      pattern: RegExp,
-      isInvalidVsPeer: (trimmed: string) => string | null
+      placeholderKey: string
     ) => {
       new Setting(section)
         .setName(t(labelKey))
@@ -779,17 +786,7 @@ export class WorkspaceModal extends Modal {
             .setValue(this.workspace[field] || '')
             .onChange(value => {
               const trimmed = value.trim();
-              if (!trimmed) {
-                this.workspace[field] = undefined;
-                return;
-              }
-              if (!pattern.test(trimmed)) return;
-              const errMsg = isInvalidVsPeer(trimmed);
-              if (errMsg) {
-                console.warn(errMsg);
-                return;
-              }
-              this.workspace[field] = trimmed;
+              this.workspace[field] = trimmed || undefined;
             });
         });
     };
@@ -798,28 +795,14 @@ export class WorkspaceModal extends Modal {
       'slotMinTime',
       'modals.workspace.fields.slotMinTime.label',
       'modals.workspace.fields.slotMinTime.description',
-      'modals.workspace.fields.slotMinTime.placeholder',
-      /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/,
-      trimmed => {
-        const currentMax = this.workspace.slotMaxTime;
-        return currentMax && trimmed >= currentMax
-          ? `[FCR] Workspace slotMinTime (${trimmed}) must be earlier than slotMaxTime (${currentMax}). Value not saved.`
-          : null;
-      }
+      'modals.workspace.fields.slotMinTime.placeholder'
     );
 
     addSlotBoundSetting(
       'slotMaxTime',
       'modals.workspace.fields.slotMaxTime.label',
       'modals.workspace.fields.slotMaxTime.description',
-      'modals.workspace.fields.slotMaxTime.placeholder',
-      /^([01]?[0-9]|2[0-4]):[0-5][0-9]$/,
-      trimmed => {
-        const currentMin = this.workspace.slotMinTime;
-        return currentMin && trimmed <= currentMin
-          ? `[FCR] Workspace slotMaxTime (${trimmed}) must be later than slotMinTime (${currentMin}). Value not saved.`
-          : null;
-      }
+      'modals.workspace.fields.slotMaxTime.placeholder'
     );
 
     // All-day row display mode (week/day time-grid views)
@@ -1112,8 +1095,8 @@ export class WorkspaceModal extends Modal {
         .addText(text => {
           text.setValue(this.workspace.businessHours?.startTime || '09:00');
           text.onChange(value => {
-            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value) && this.workspace.businessHours) {
-              this.workspace.businessHours.startTime = value;
+            if (this.workspace.businessHours) {
+              this.workspace.businessHours.startTime = value.trim();
             }
           });
         })
@@ -1126,8 +1109,8 @@ export class WorkspaceModal extends Modal {
         .addText(text => {
           text.setValue(this.workspace.businessHours?.endTime || '17:00');
           text.onChange(value => {
-            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value) && this.workspace.businessHours) {
-              this.workspace.businessHours.endTime = value;
+            if (this.workspace.businessHours) {
+              this.workspace.businessHours.endTime = value.trim();
             }
           });
         })
@@ -1158,17 +1141,45 @@ export class WorkspaceModal extends Modal {
         button.addEventListener('click', () => {
           if (this.validateWorkspace()) {
             this.finalizeViewSpansBeforeSave();
-            // Normalization to runtime IDs is no longer needed.
+            // Prune ghost category/calendar references that no longer exist
+            const liveSettings = PluginState.getSettings();
+            if (this.workspace.visibleCalendars && this.workspace.visibleCalendars.length > 0) {
+              const validSourceIds = new Set(liveSettings.calendarSources.map(s => s.id));
+              const filteredCals = this.workspace.visibleCalendars.filter(id =>
+                validSourceIds.has(id)
+              );
+              this.workspace.visibleCalendars = filteredCals.length > 0 ? filteredCals : undefined;
+            }
             if (this.workspace.categoryFilter) {
-              const deduped = Array.from(new Set(this.workspace.categoryFilter.categories || []));
-              this.workspace.categoryFilter.categories = deduped;
+              const validCategories = new Set(liveSettings.categorySettings.map(c => c.name));
+              const deduped = Array.from(
+                new Set(
+                  (this.workspace.categoryFilter.categories || []).filter(
+                    name => validCategories.size === 0 || validCategories.has(name)
+                  )
+                )
+              );
+              if (deduped.length === 0 && !this.hadInitialCategoryFilter) {
+                this.workspace.categoryFilter = undefined;
+              } else {
+                this.workspace.categoryFilter.categories = deduped;
+              }
             }
             if (this.workspace.titleFilter && this.workspace.titleFilter.patterns.length === 0) {
               this.workspace.titleFilter = undefined;
             }
 
-            this.onSave(this.workspace);
-            this.close();
+            void (async () => {
+              try {
+                await this.onSave(this.workspace);
+                this.close();
+              } catch (err) {
+                showNotice(
+                  err instanceof SettingsValidationError ? err.message : String(err),
+                  5000
+                );
+              }
+            })();
           }
         });
       }
@@ -1179,6 +1190,37 @@ export class WorkspaceModal extends Modal {
     if (!this.workspace.name || this.workspace.name.trim() === '') {
       // Focus the name input if it's empty
       this.nameInput.inputEl.focus();
+      return false;
+    }
+
+    try {
+      const { normalizedMin, normalizedMax } = validateSlotTimeBounds(
+        this.workspace.slotMinTime,
+        this.workspace.slotMaxTime,
+        `Workspace "${this.workspace.name}"`
+      );
+      if (normalizedMin !== undefined) {
+        this.workspace.slotMinTime = normalizedMin;
+      }
+      if (normalizedMax !== undefined) {
+        this.workspace.slotMaxTime = normalizedMax;
+      }
+      if (this.workspace.businessHours) {
+        const { normalizedStart, normalizedEnd } = validateBusinessHoursBounds(
+          this.workspace.businessHours.startTime,
+          this.workspace.businessHours.endTime,
+          `Workspace "${this.workspace.name}" businessHours`
+        );
+        this.workspace.businessHours.startTime = normalizedStart;
+        this.workspace.businessHours.endTime = normalizedEnd;
+      }
+      validateVisibleWeekdays(
+        this.workspace.weekends,
+        this.workspace.hiddenDays,
+        `Workspace "${this.workspace.name}"`
+      );
+    } catch (err) {
+      showNotice(err instanceof SettingsValidationError ? err.message : String(err), 5000);
       return false;
     }
 

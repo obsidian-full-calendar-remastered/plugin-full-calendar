@@ -15,6 +15,8 @@
 
 import * as React from 'react';
 import { PluginState } from '../../../../core/PluginState';
+import { SettingsOps, resolveDefaultCalendarSourceName } from '../../../../core/settings';
+import { CredentialStore } from '../../../../features/credentials/CredentialStore';
 import { CalendarInfo } from '../../../../types/calendar_settings';
 import FullCalendarPlugin from '../../../../main';
 import { t } from '../../../../features/i18n/i18n';
@@ -75,7 +77,6 @@ const CalendarSettingRow = ({
 
 interface CalendarSettingsProps {
   sources: CalendarInfo[];
-  submit: (payload: CalendarInfo[]) => void;
   plugin: FullCalendarPlugin;
 }
 
@@ -93,24 +94,43 @@ export class CalendarSettings
   extends React.Component<CalendarSettingsProps, CalendarSettingState>
   implements CalendarSettingsRef
 {
-  private debounceTimer: number | null = null;
-  private static readonly DEBOUNCE_MS = 500;
-
   constructor(props: CalendarSettingsProps) {
     super(props);
     this.state = { sources: [...props.sources] };
   }
 
   private instancesListener = (): void => {
-    this.setState({ sources: [...PluginState.getProviderRegistry().getAllSources()] });
+    const live = PluginState.getSettings().calendarSources;
+    if (Array.isArray(live)) {
+      this.setState({ sources: [...live] });
+    }
+  };
+
+  private settingsUpdatedListener = (): void => {
+    const live = PluginState.getSettings().calendarSources;
+    if (Array.isArray(live)) {
+      this.setState(prev => {
+        const emptyDraftNames = new Map<string, string>();
+        for (const s of prev.sources) {
+          if (s.id && (!s.name || !s.name.trim())) {
+            emptyDraftNames.set(s.id, s.name ?? '');
+          }
+        }
+        return {
+          sources: live.map(s =>
+            emptyDraftNames.has(s.id) ? { ...s, name: emptyDraftNames.get(s.id) ?? '' } : s
+          )
+        };
+      });
+    }
   };
 
   componentDidMount() {
-    (
-      this.props.plugin.app.workspace as unknown as {
-        on: (name: string, cb: () => void) => void;
-      }
-    ).on('full-calendar:instances-initialized', this.instancesListener);
+    const ws = this.props.plugin?.app?.workspace as unknown as {
+      on?: (name: string, cb: () => void) => void;
+    };
+    ws?.on?.('full-calendar:instances-initialized', this.instancesListener);
+    ws?.on?.('full-calendar:settings-updated', this.settingsUpdatedListener);
   }
 
   componentDidUpdate(prevProps: CalendarSettingsProps) {
@@ -120,47 +140,28 @@ export class CalendarSettings
   }
 
   componentWillUnmount() {
-    (
-      this.props.plugin.app.workspace as unknown as {
-        off: (name: string, cb: () => void) => void;
-      }
-    ).off('full-calendar:instances-initialized', this.instancesListener);
+    const ws = this.props.plugin?.app?.workspace as unknown as {
+      off?: (name: string, cb: () => void) => void;
+    };
+    ws?.off?.('full-calendar:instances-initialized', this.instancesListener);
+    ws?.off?.('full-calendar:settings-updated', this.settingsUpdatedListener);
 
-    // Flush any pending debounced save before unmount to prevent data loss
-    if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-      this.props.submit(this.state.sources);
+    // Flush any empty-name drafts back to fallback name before flushing debounced edits on unmount
+    const emptyFixes = this.state.sources
+      .filter(s => s.id && (!s.name || !s.name.trim()))
+      .map(s =>
+        SettingsOps.patchById('calendarSources', s.id, {
+          name: resolveDefaultCalendarSourceName(s)
+        })
+      );
+    if (emptyFixes.length > 0) {
+      void PluginState.patchSettings(emptyFixes, { immediate: false }).catch(err =>
+        console.error('[CalendarSettings] Failed to normalize empty calendar names:', err)
+      );
     }
-  }
 
-  /**
-   * Immediately persists the given sources to settings.
-   * Used for structural changes (add/delete) where consistency
-   * with PluginState is critical before the next ID generation.
-   */
-  private saveImmediate(sources: CalendarInfo[]) {
-    if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
-      this.debounceTimer = null;
-    }
-    this.props.submit(sources);
-  }
-
-  /**
-   * Schedules a debounced save for cosmetic changes (name, color).
-   * Coalesces rapid edits into a single persist call.
-   */
-  private saveDebounced(sources: CalendarInfo[]) {
-    if (this.debounceTimer !== null) {
-      window.clearTimeout(this.debounceTimer);
-    }
-    this.debounceTimer = window.setTimeout(() => {
-      this.debounceTimer = null;
-      // Re-read current state at flush time to capture any
-      // additional edits that occurred during the debounce window
-      this.props.submit(sources);
-    }, CalendarSettings.DEBOUNCE_MS);
+    // Flush any debounced SettingsStore edits on unmount
+    void PluginState.flushDebouncedSave();
   }
 
   addSource = (source: CalendarInfo) => {
@@ -172,7 +173,12 @@ export class CalendarSettings
     const toAdd = sources.filter(s => !existingIds.has(s.id));
     if (toAdd.length === 0) return;
     const newSources = [...this.state.sources, ...toAdd];
-    this.setState({ sources: newSources }, () => this.saveImmediate(newSources));
+    this.setState({ sources: newSources }, () => {
+      void PluginState.patchSettings(
+        toAdd.map(source => SettingsOps.upsertById('calendarSources', source)),
+        { immediate: true }
+      ).catch(err => console.error('[CalendarSettings] Failed to add sources:', err));
+    });
   };
 
   getUsedDirectories = () => {
@@ -182,15 +188,72 @@ export class CalendarSettings
   };
 
   updateSourceName = (index: number, name: string) => {
+    const target = this.state.sources[index];
+    if (!target) return;
     const newSources = [...this.state.sources];
-    newSources[index] = { ...newSources[index], name };
-    this.setState({ sources: newSources }, () => this.saveDebounced(newSources));
+    newSources[index] = { ...target, name };
+    // SettingsStore commits synchronously in memory and debounces disk I/O + broadcast by 500ms,
+    // so live settings never lag behind active typing.
+    this.setState({ sources: newSources });
+    if (!name.trim()) {
+      // Keep empty draft local while typing so invariants do not hijack the active input
+      return;
+    }
+    void PluginState.patchSettings(
+      [SettingsOps.patchById('calendarSources', target.id, { name })],
+      {
+        immediate: false
+      }
+    ).catch(err => console.error('[CalendarSettings] Failed to update source name:', err));
+  };
+
+  updateSourceColor = (index: number, color: string) => {
+    const target = this.state.sources[index];
+    if (!target) return;
+    const newSources = [
+      ...this.state.sources.slice(0, index),
+      { ...target, color },
+      ...this.state.sources.slice(index + 1)
+    ];
+    this.setState({ sources: newSources });
+    void PluginState.patchSettings(
+      [SettingsOps.patchById('calendarSources', target.id, { color })],
+      { immediate: false }
+    ).catch(err => console.error('[CalendarSettings] Failed to update source color:', err));
   };
 
   updateSourceConfig = (index: number, changes: Partial<CalendarInfo>) => {
+    const target = this.state.sources[index];
+    if (!target) return;
     const newSources = [...this.state.sources];
-    newSources[index] = { ...newSources[index], ...changes } as CalendarInfo;
-    this.setState({ sources: newSources }, () => this.saveImmediate(newSources));
+    newSources[index] = { ...target, ...changes } as CalendarInfo;
+    const isHeadingOnly =
+      Object.keys(changes).length === 1 && Object.prototype.hasOwnProperty.call(changes, 'heading');
+    this.setState({ sources: newSources }, () => {
+      void PluginState.patchSettings(
+        [SettingsOps.patchById('calendarSources', target.id, changes)],
+        {
+          immediate: !isHeadingOnly
+        }
+      ).catch(err => console.error('[CalendarSettings] Failed to update source config:', err));
+    });
+  };
+
+  removeSource = (index: number) => {
+    const target = this.state.sources[index];
+    if (!target) return;
+    if (target.type === 'caldav' || target.type === 'caldavtasks') {
+      CredentialStore.clearCalDAVPassword(target.id);
+    }
+    const newSources = [
+      ...this.state.sources.slice(0, index),
+      ...this.state.sources.slice(index + 1)
+    ];
+    this.setState({ sources: newSources }, () => {
+      void PluginState.patchSettings([SettingsOps.removeById('calendarSources', target.id)], {
+        immediate: true
+      }).catch(err => console.error('[CalendarSettings] Failed to remove source:', err));
+    });
   };
 
   render() {
@@ -205,21 +268,8 @@ export class CalendarSettings
               this.updateSourceConfig(idx, changes)
             }
             onNameChange={(name: string) => this.updateSourceName(idx, name)}
-            onColorChange={(color: string) => {
-              const newSources = [
-                ...this.state.sources.slice(0, idx),
-                { ...this.state.sources[idx], color },
-                ...this.state.sources.slice(idx + 1)
-              ];
-              this.setState({ sources: newSources }, () => this.saveDebounced(newSources));
-            }}
-            deleteCalendar={() => {
-              const newSources = [
-                ...this.state.sources.slice(0, idx),
-                ...this.state.sources.slice(idx + 1)
-              ];
-              this.setState({ sources: newSources }, () => this.saveImmediate(newSources));
-            }}
+            onColorChange={(color: string) => this.updateSourceColor(idx, color)}
+            deleteCalendar={() => this.removeSource(idx)}
           />
         ))}
       </div>

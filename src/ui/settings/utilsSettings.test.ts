@@ -512,4 +512,41 @@ describe('utilsSettings - migrateAndSanitizeSettings', () => {
       expect('snapDuration' in incompatibleJson).toBe(false);
     });
   });
+
+  describe('Round-2 hardening invariants', () => {
+    it('deeply merges 2nd-level nested default objects without losing sibling keys', () => {
+      const { settings } = migrateAndSanitizeSettings({
+        sidebarConfig: {
+          collapsedModules: { 'up-next': true }
+        }
+      });
+      expect(settings.sidebarConfig.collapsedModules).toEqual({
+        'mini-month': false,
+        'up-next': true,
+        'task-backlog': false,
+        agent: false
+      });
+    });
+
+    it('repairs corrupted non-array collections safely with needsSave=true', () => {
+      const { settings, needsSave } = migrateAndSanitizeSettings({
+        calendarSources: { broken: true },
+        workspaces: 'invalid'
+      });
+      expect(Array.isArray(settings.calendarSources)).toBe(true);
+      expect(settings.calendarSources).toEqual([]);
+      expect(Array.isArray(settings.workspaces)).toBe(true);
+      expect(settings.workspaces).toEqual([]);
+      expect(needsSave).toBe(true);
+    });
+
+    it('marks needsSave=true when sanitizeInitialView rewrites a disabled timeline view', () => {
+      const { settings, needsSave } = migrateAndSanitizeSettings({
+        enableAdvancedCategorization: false,
+        initialView: { desktop: 'resourceTimelineWeek', mobile: 'timeGrid3Days' }
+      });
+      expect(settings.initialView.desktop).toBe('timeGridWeek');
+      expect(needsSave).toBe(true);
+    });
+  });
 });

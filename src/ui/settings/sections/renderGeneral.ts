@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
@@ -68,8 +69,9 @@ function renderDateLinkNoteSourceSetting(
       }
       dropdown.setValue(toNoteSourceOption(saved));
       dropdown.onChange(async value => {
-        PluginState.getSettings().dateLinkNoteSource = fromNoteSourceOption(value);
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set('dateLinkNoteSource', fromNoteSourceOption(value))
+        ]);
       });
 
       void loadJournalsCatalog(plugin.app)
@@ -160,8 +162,7 @@ export function renderGeneralSettings(
       });
       dropdown.setValue(PluginState.getSettings().initialView.desktop);
       dropdown.onChange(async initialView => {
-        PluginState.getSettings().initialView.desktop = initialView;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set(['initialView', 'desktop'], initialView)]);
       });
     });
 
@@ -185,8 +186,7 @@ export function renderGeneralSettings(
       });
       dropdown.setValue(PluginState.getSettings().initialView.mobile);
       dropdown.onChange(async initialView => {
-        PluginState.getSettings().initialView.mobile = initialView;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set(['initialView', 'mobile'], initialView)]);
       });
     });
 
@@ -204,8 +204,7 @@ export function renderGeneralSettings(
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().clickToCreateEventFromMonthView);
       toggle.onChange(async val => {
-        PluginState.getSettings().clickToCreateEventFromMonthView = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('clickToCreateEventFromMonthView', val)]);
       });
     });
 
@@ -226,9 +225,11 @@ export function renderGeneralSettings(
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().openDailyNoteOnDateClick);
       toggle.onChange(async val => {
-        PluginState.getSettings().openDailyNoteOnDateClick = val;
+        const pending = PluginState.patchSettings([
+          SettingsOps.set('openDailyNoteOnDateClick', val)
+        ]);
         syncDateLinkSettings();
-        await PluginState.saveSettings();
+        await pending;
       });
     });
 
@@ -245,8 +246,7 @@ export function renderGeneralSettings(
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().confirmBeforeCreatingDailyNote);
       toggle.onChange(async val => {
-        PluginState.getSettings().confirmBeforeCreatingDailyNote = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('confirmBeforeCreatingDailyNote', val)]);
       });
     });
   const noteSourceSetting = renderDateLinkNoteSourceSetting(coreCard.itemsEl, plugin);
@@ -276,8 +276,7 @@ export function renderGeneralSettings(
       });
       dropdown.setValue(PluginState.getSettings().firstDay.toString());
       dropdown.onChange(async codeAsString => {
-        PluginState.getSettings().firstDay = Number(codeAsString);
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('firstDay', Number(codeAsString))]);
       });
     });
 
@@ -291,8 +290,7 @@ export function renderGeneralSettings(
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().timeFormat24h);
       toggle.onChange(async val => {
-        PluginState.getSettings().timeFormat24h = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('timeFormat24h', val)]);
       });
     });
 
@@ -341,8 +339,7 @@ export function renderGeneralSettings(
 
       dropdown.setValue(PluginState.getSettings().timeGridDayHeaderFormat || 'auto');
       dropdown.onChange(async value => {
-        PluginState.getSettings().timeGridDayHeaderFormat = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('timeGridDayHeaderFormat', value)]);
       });
     });
 
@@ -362,9 +359,12 @@ export function renderGeneralSettings(
       dropdown.addOption('en-GB', t('settings.general.englishDateFormat.options.enGb'));
       dropdown.setValue(PluginState.getSettings().englishDateFormat || 'auto');
       dropdown.onChange(async value => {
-        PluginState.getSettings().englishDateFormat =
-          value === 'en-US' || value === 'en-GB' ? value : 'auto';
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(
+            'englishDateFormat',
+            value === 'en-US' || value === 'en-GB' ? value : 'auto'
+          )
+        ]);
       });
     });
   attachSearchKeywords(englishDateFormatSetting, [
@@ -395,8 +395,7 @@ export function renderGeneralSettings(
           Intl.DateTimeFormat().resolvedOptions().timeZone
       );
       dropdown.onChange(async newTimezone => {
-        PluginState.getSettings().displayTimezone = newTimezone;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('displayTimezone', newTimezone)]);
       });
     });
 }

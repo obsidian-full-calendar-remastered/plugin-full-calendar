@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
@@ -57,8 +58,9 @@ export function renderFcrReminderSettingsContent(
     .addToggle(toggle => {
       toggle.setValue(companionSettings.enabled);
       toggle.onChange(async val => {
-        PluginState.getSettings().fcrReminderCompanion.enabled = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(['fcrReminderCompanion', 'enabled'], val)
+        ]);
         rerender();
       });
     });
@@ -72,10 +74,21 @@ export function renderFcrReminderSettingsContent(
       .addText(text => {
         text.inputEl.type = 'text';
         text.setPlaceholder(t('settings.fcrReminder.apiUrl.placeholder'));
-        text.setValue(companionSettings.apiUrl || t('settings.fcrReminder.apiUrl.placeholder'));
+        text.setValue(companionSettings.apiUrl ?? '');
         text.onChange(val => {
-          PluginState.getSettings().fcrReminderCompanion.apiUrl = val.trim();
-          void PluginState.saveSettings(false);
+          void PluginState.patchSettings(
+            [SettingsOps.set(['fcrReminderCompanion', 'apiUrl'], val.trim())],
+            { immediate: false }
+          ).catch(err => console.error('[FcrReminder] Failed to update API URL:', err));
+        });
+        text.inputEl.addEventListener('blur', () => {
+          void (async () => {
+            await PluginState.flushDebouncedSave();
+            const isOnline = await manager.checkDaemonStatus();
+            if (bannerEl.isConnected) {
+              bannerEl.classList.toggle('is-visible', !isOnline);
+            }
+          })();
         });
       });
 
@@ -131,8 +144,9 @@ export function renderFcrReminderSettings(
     .addToggle(toggle => {
       toggle.setValue(companionSettings.enabled);
       toggle.onChange(async val => {
-        PluginState.getSettings().fcrReminderCompanion.enabled = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(['fcrReminderCompanion', 'enabled'], val)
+        ]);
         rerender();
       });
     })
@@ -155,12 +169,15 @@ export function renderFcrReminderSettings(
                   text: t('global.docs.troubleshooting'),
                   path: 'user/guides/troubleshooting/#why-are-my-reminders-not-firing'
                 }
-              ]
+              ],
+              onClose: () => {
+                void PluginState.flushDebouncedSave();
+                rerender();
+              }
             },
             (contentEl, rerenderModal) => {
               renderFcrReminderSettingsContent(contentEl, plugin, () => {
                 rerenderModal();
-                rerender();
               });
             }
           );

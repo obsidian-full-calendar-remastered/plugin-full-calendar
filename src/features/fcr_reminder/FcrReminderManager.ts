@@ -19,13 +19,12 @@ export class FcrReminderManager {
 
   public getCompanionSettings() {
     const settings = PluginState.getSettings();
-    if (!settings.fcrReminderCompanion) {
-      settings.fcrReminderCompanion = {
+    return (
+      settings.fcrReminderCompanion ?? {
         enabled: false,
         apiUrl: 'http://127.0.0.1:45677'
-      };
-    }
-    return settings.fcrReminderCompanion;
+      }
+    );
   }
 
   public async checkDaemonStatus(): Promise<boolean> {
@@ -90,6 +89,8 @@ export class FcrReminderManager {
     }
   }
 
+  #lastApiUrl: string | null = null;
+
   public update(settings: FullCalendarSettings): void {
     const companionSettings = this.getCompanionSettings();
     // Rigorously gate by both global reminders toggle and companion toggle
@@ -97,6 +98,7 @@ export class FcrReminderManager {
     const isRunning = this.#updateCallback !== null;
 
     if (shouldBeRunning && !isRunning) {
+      this.#lastApiUrl = companionSettings.apiUrl;
       this.#updateCallback = () => this.#handleCacheUpdate();
       PluginState.getCache().on('update', this.#updateCallback);
 
@@ -131,7 +133,16 @@ export class FcrReminderManager {
           }
         }
       })();
+    } else if (shouldBeRunning && isRunning && companionSettings.apiUrl !== this.#lastApiUrl) {
+      this.#lastApiUrl = companionSettings.apiUrl;
+      void (async () => {
+        const online = await this.checkDaemonStatus();
+        if (online && this.#updateCallback) {
+          await this.syncToCompanion();
+        }
+      })();
     } else if (!shouldBeRunning && isRunning) {
+      this.#lastApiUrl = null;
       this.unload();
     }
   }

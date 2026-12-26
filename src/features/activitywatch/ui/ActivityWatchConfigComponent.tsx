@@ -1,5 +1,7 @@
 import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
+import { deepClone } from '../../../core/SettingsPersistence';
 import * as React from 'react';
 import { useState } from 'react';
 
@@ -51,25 +53,42 @@ export const ActivityWatchConfigComponent: React.FC<Props> = ({ plugin: _plugin,
     }
   }, [syncStrategy]);
 
-  const handleSave = async () => {
-    PluginState.getSettings().activityWatch.apiUrl = apiUrl;
-    PluginState.getSettings().activityWatch.targetCalendarId = targetCalendarId;
-    PluginState.getSettings().activityWatch.syncStrategy = syncStrategy;
-    PluginState.getSettings().activityWatch.autoSyncEnabled =
-      syncStrategy === 'auto' ? autoSyncEnabled : false;
-    PluginState.getSettings().activityWatch.autoSyncIntervalMins = Math.max(
-      1,
-      autoSyncIntervalMins || 10
-    );
-    PluginState.getSettings().activityWatch.customDateStart = dateRange[0]
-      ? dateRange[0].toISOString()
-      : '';
-    PluginState.getSettings().activityWatch.customDateEnd = dateRange[1]
-      ? dateRange[1].toISOString()
-      : '';
-    PluginState.getSettings().activityWatch.profiles = profiles;
+  const baselineConfigRef = React.useRef({
+    apiUrl: settings.apiUrl,
+    targetCalendarId: settings.targetCalendarId,
+    syncStrategy: settings.syncStrategy,
+    autoSyncEnabled: settings.autoSyncEnabled,
+    autoSyncIntervalMins: Math.max(1, settings.autoSyncIntervalMins || 10),
+    customDateStart: settings.customDateStart,
+    customDateEnd: settings.customDateEnd
+  });
+  const baselineProfilesRef = React.useRef<ContextProfile[]>(deepClone(normalizedProfiles));
 
-    await PluginState.saveSettings();
+  const handleSave = async () => {
+    const nextConfig = {
+      apiUrl,
+      targetCalendarId,
+      syncStrategy,
+      autoSyncEnabled: syncStrategy === 'auto' ? autoSyncEnabled : false,
+      autoSyncIntervalMins: Math.max(1, autoSyncIntervalMins || 10),
+      customDateStart: dateRange[0] ? dateRange[0].toISOString() : '',
+      customDateEnd: dateRange[1] ? dateRange[1].toISOString() : ''
+    };
+    const ops = [
+      ...SettingsOps.diffRecord(['activityWatch'], baselineConfigRef.current, nextConfig),
+      ...SettingsOps.diffKeyedCollection(
+        ['activityWatch', 'profiles'],
+        'id',
+        baselineProfilesRef.current,
+        profiles
+      )
+    ];
+
+    if (ops.length > 0) {
+      await PluginState.patchSettings(ops);
+      baselineConfigRef.current = nextConfig;
+      baselineProfilesRef.current = deepClone(profiles);
+    }
     showNotice(t('modals.activityWatchSetup.saved'));
     onClose();
   };

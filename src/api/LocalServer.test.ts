@@ -1,12 +1,16 @@
 import { LocalServer } from './LocalServer';
 import { PublicAPI, AuthorizedAPI } from './FullCalendarAPI';
+import { ApiScopeError } from './PublicAPI';
+import { SettingsValidationError } from '../core/settings';
 import * as http from 'http';
 
 // Mock AuthorizedAPI interface implementation
 const mockAuthorizedApi: Partial<AuthorizedAPI> = {
   getEvents: jest.fn().mockReturnValue([{ id: '1', title: 'Test Event' }]),
   openCalendar: jest.fn().mockResolvedValue(undefined),
-  createEvent: jest.fn().mockResolvedValue(true)
+  createEvent: jest.fn().mockResolvedValue(true),
+  updateSettings: jest.fn().mockResolvedValue(undefined),
+  patchSettings: jest.fn().mockResolvedValue(true)
 };
 
 const mockPublicApi = {
@@ -135,5 +139,70 @@ describe('LocalServer Integration Tests', () => {
     expect(res.headers['access-control-allow-methods']).toContain(
       'GET, POST, PUT, DELETE, OPTIONS'
     );
+  });
+
+  it('should support surgical PATCH /api/v1/settings and return 400 on validation errors', async () => {
+    (mockPublicApi.withToken as jest.Mock).mockReturnValue(mockAuthorizedApi);
+    const operations = [{ kind: 'set', path: 'weekNumbers', value: false }];
+    const okRes = await makeRequest('/api/v1/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer valid_token',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ operations })
+    });
+    expect(okRes.status).toBe(200);
+    expect(mockAuthorizedApi.patchSettings).toHaveBeenCalledWith(operations, {});
+
+    // Spoofed options.source and options.save must be stripped for REST calls
+    await makeRequest('/api/v1/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer valid_token',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ operations, options: { source: 'agent', save: false } })
+    });
+    expect(mockAuthorizedApi.patchSettings).toHaveBeenLastCalledWith(operations, {});
+
+    // Missing scope returns 403 Forbidden (not 500)
+    (mockAuthorizedApi.patchSettings as jest.Mock).mockRejectedValueOnce(
+      new ApiScopeError('system:full-access')
+    );
+    const forbiddenRes = await makeRequest('/api/v1/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer valid_token',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ operations })
+    });
+    expect(forbiddenRes.status).toBe(403);
+
+    (mockAuthorizedApi.patchSettings as jest.Mock).mockRejectedValueOnce(
+      new SettingsValidationError('Invalid time range')
+    );
+    const errRes = await makeRequest('/api/v1/settings', {
+      method: 'PATCH',
+      headers: {
+        Authorization: 'Bearer valid_token',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ operations })
+    });
+    expect(errRes.status).toBe(400);
+    const data = JSON.parse(errRes.body) as unknown as MockResponse;
+    expect(data.error).toBe('Bad Request');
+    expect(data.message).toBe('Invalid time range');
+  });
+
+  it('returns 400 on malformed URL-encoded event ID instead of 500', async () => {
+    (mockPublicApi.withToken as jest.Mock).mockReturnValue(mockAuthorizedApi);
+    const res = await makeRequest('/api/v1/events/%E0%A4%A', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer valid_token' }
+    });
+    expect(res.status).toBe(400);
   });
 });

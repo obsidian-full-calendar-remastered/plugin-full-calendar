@@ -1636,23 +1636,26 @@ export class TasksPluginProvider
     return Promise.reject(new Error('Tasks provider does not support recurring event overrides.'));
   }
 
+  private readonly settingsRowComponent: FCReactComponent<{
+    source: Partial<import('../../types').CalendarInfo>;
+  }> = ({ source }) => {
+    const name = source.name ?? this.displayName;
+    return React.createElement(
+      'div',
+      { className: 'setting-item-control ofc-settings-row-tasks-provider' },
+      React.createElement('input', {
+        disabled: true,
+        type: 'text',
+        value: name,
+        className: 'ofc-setting-input'
+      })
+    );
+  };
+
   // UI Components for settings remain the same.
   getSettingsRowComponent(): FCReactComponent<{
     source: Partial<import('../../types').CalendarInfo>;
   }> {
-    const Row: React.FC<{ source: Partial<import('../../types').CalendarInfo> }> = ({ source }) => {
-      const name = source.name ?? this.displayName;
-      return React.createElement(
-        'div',
-        { className: 'setting-item-control ofc-settings-row-tasks-provider' },
-        React.createElement('input', {
-          disabled: true,
-          type: 'text',
-          value: name,
-          className: 'ofc-setting-input'
-        })
-      );
-    };
-    return Row;
+    return this.settingsRowComponent;
   }
 }

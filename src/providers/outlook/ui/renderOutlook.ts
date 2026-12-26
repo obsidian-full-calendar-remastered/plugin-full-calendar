@@ -7,6 +7,7 @@
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { OutlookAuthManager } from '../auth/OutlookAuthManager';
 import { startOutlookLogin } from '../auth/auth';
 import { CredentialStore } from '../../../features/credentials/CredentialStore';
@@ -42,8 +43,7 @@ export function renderOutlookSettingsContent(
     )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().useCustomMicrosoftClient).onChange(async value => {
-        PluginState.getSettings().useCustomMicrosoftClient = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('useCustomMicrosoftClient', value)]);
         rerender();
       });
     });
@@ -55,8 +55,9 @@ export function renderOutlookSettingsContent(
       .addText(text => {
         text.setPlaceholder(t('outlook.config.clientIdPlaceholder'));
         text.setValue(PluginState.getSettings().microsoftClientId || '').onChange(async value => {
-          PluginState.getSettings().microsoftClientId = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('microsoftClientId', value)], {
+            immediate: false
+          });
         });
       });
 
@@ -68,8 +69,9 @@ export function renderOutlookSettingsContent(
         text
           .setValue(PluginState.getSettings().microsoftProxyBaseUrl || '')
           .onChange(async value => {
-            PluginState.getSettings().microsoftProxyBaseUrl = value;
-            await PluginState.saveSettings();
+            await PluginState.patchSettings([SettingsOps.set('microsoftProxyBaseUrl', value)], {
+              immediate: false
+            });
           });
       });
   }
@@ -180,12 +182,15 @@ export function renderOutlookSettings(
                   text: t('global.docs.troubleshooting'),
                   path: 'user/guides/troubleshooting/#outlook-calendar'
                 }
-              ]
+              ],
+              onClose: () => {
+                void PluginState.flushDebouncedSave();
+                rerender();
+              }
             },
             (contentEl, rerenderModal) => {
               renderOutlookSettingsContent(contentEl, plugin, () => {
                 rerenderModal();
-                rerender();
               });
             }
           );

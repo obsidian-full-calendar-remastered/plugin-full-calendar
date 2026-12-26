@@ -43,7 +43,7 @@ import { LivePreviewDecorator } from '../../features/livepreview/LivePreviewDeco
 import { HeadingInput } from '../../ui/components/forms/HeadingInput';
 import { PluginState } from '../../core/PluginState';
 import { resolveJournalsBridge } from '../journals/JournalsBridge';
-import { migrateJournalRename } from '../journals/JournalsSourceIdentity';
+import { buildJournalRenameSettingsOps } from '../journals/JournalsSourceIdentity';
 import { waitForMetadataWithTimeout } from '../utils/noteUtils';
 
 type MomentFactory = typeof import('moment');
@@ -262,8 +262,9 @@ export class DailyNoteProvider
         void PluginState.getProviderRegistry().handleFileDelete(path);
       },
       journalRenamed: (from, to) => {
-        if (migrateJournalRename(PluginState.getSettings(), from, to)) {
-          void PluginState.saveSettings();
+        const ops = buildJournalRenameSettingsOps(PluginState.getSettings(), from, to);
+        if (ops.length > 0) {
+          void PluginState.patchSettings(ops, { source: 'background' });
         }
       }
     });

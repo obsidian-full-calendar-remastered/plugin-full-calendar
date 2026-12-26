@@ -1,5 +1,6 @@
 import { showNotice } from '../utils/showNotice';
 import { PluginState } from '../core/PluginState';
+import { SettingsOps } from '../core/settings';
 import { App } from 'obsidian';
 import FullCalendarPlugin from '../main';
 import * as Plotter from './ui/plotter';
@@ -85,14 +86,16 @@ export class AnalysisController {
   }
 
   private openInsightsConfigModal() {
+    this.uiService.loadInsightsConfig();
     new InsightConfigModal(
       this.app,
       this.uiService.insightsConfig,
       this.dataManager.getKnownHierarchies(),
       this.dataManager.getKnownProjects(),
       (newConfig: InsightsConfig) => {
-        PluginState.getSettings().chrono_analyser_config = newConfig;
-        void PluginState.saveSettings();
+        void PluginState.patchSettings([
+          SettingsOps.set('chrono_analyser_config', newConfig)
+        ]).catch(err => console.error('[ChronoAnalyzer] Failed to save insights config:', err));
         this.uiService.insightsConfig = newConfig;
         showNotice(t('notices.chronoAnalyserInsightsSaved'));
         if (this.demoModeActive) {

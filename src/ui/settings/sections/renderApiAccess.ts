@@ -1,5 +1,6 @@
 import { Modal, Setting, App } from 'obsidian';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import type FullCalendarPlugin from '../../../main';
 import type { ApiScope, ApiTokenRecord } from '../../../types/settings';
 import { API_SCOPES, FULL_ACCESS_SCOPE } from '../../../api/apiScopes';
@@ -11,12 +12,12 @@ import { appendStatusBadge, attachSearchKeywords, type StatusTone } from '../set
 
 type TokenEntry = [string, ApiTokenRecord];
 
-function summarizeScopes(scopes: ApiScope[]): string {
+function summarizeScopes(scopes: ApiScope[] | undefined): string {
+  if (!Array.isArray(scopes) || scopes.length === 0) {
+    return 'No permissions';
+  }
   if (scopes.includes(FULL_ACCESS_SCOPE)) {
     return 'Full control';
-  }
-  if (scopes.length === 0) {
-    return 'No permissions';
   }
   return scopes.join(', ');
 }
@@ -24,7 +25,11 @@ function summarizeScopes(scopes: ApiScope[]): string {
 function groupTokensByPlugin(tokens: TokenEntry[]): Map<string, TokenEntry[]> {
   const grouped = new Map<string, TokenEntry[]>();
   tokens.forEach(entry => {
-    const pluginId = entry[1].pluginId;
+    const record = entry[1];
+    if (!record || typeof record !== 'object' || typeof record.pluginId !== 'string') {
+      return;
+    }
+    const pluginId = record.pluginId;
     if (!grouped.has(pluginId)) {
       grouped.set(pluginId, []);
     }
@@ -243,8 +248,7 @@ export function renderApiAccessSettingsContent(
     .addToggle(toggle => {
       toggle.setValue(settings.enableLocalServer).onChange(value => {
         void (async () => {
-          PluginState.getSettings().enableLocalServer = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('enableLocalServer', value)]);
           onChange();
         })();
       });
@@ -261,9 +265,9 @@ export function renderApiAccessSettingsContent(
           void (async () => {
             const port = parseInt(value, 10);
             if (!isNaN(port) && port >= 1024 && port <= 65535) {
-              PluginState.getSettings().localServerPort = port;
-              await PluginState.saveSettings(false);
-              onChange();
+              await PluginState.patchSettings([SettingsOps.set('localServerPort', port)], {
+                immediate: false
+              });
             }
           })();
         });
@@ -297,15 +301,14 @@ export function renderApiAccessSettingsContent(
         const modal = new GeneratePatModal(plugin.app, (name, scopes) => {
           void (async () => {
             const token = `ofc_pat_${crypto.randomUUID()}`;
-            tokenStore[token] = {
+            const record: ApiTokenRecord = {
               pluginId: 'personal',
               reason: name,
               requestedScopes: scopes,
               grantedScopes: scopes,
               grantedAt: Date.now()
             };
-            settings.apiTokens = tokenStore;
-            await PluginState.saveSettings();
+            await PluginState.patchSettings([SettingsOps.set(['apiTokens', token], record)]);
             onChange();
 
             new CopyTextModal(plugin.app, {
@@ -351,9 +354,10 @@ export function renderApiAccessSettingsContent(
             .setClass('mod-warning')
             .onClick(() => {
               void (async () => {
-                delete tokenStore[token];
-                PluginState.getSettings().apiTokens = tokenStore;
-                await PluginState.saveSettings();
+                await PluginState.patchSettings([
+                  SettingsOps.unset(['apiTokens', token]),
+                  SettingsOps.unset(['authorizedTokens', token])
+                ]);
                 onChange();
               })();
             });
@@ -400,14 +404,15 @@ export function renderApiAccessSettingsContent(
       .addButton(btn => {
         btn.setButtonText(t('api.settings.editAccess')).onClick(() => {
           const modal = new ApiAccessModal(plugin.app, pluginId, grantedScopes, scopes => {
-            entries.forEach(([token, record]) => {
-              tokenStore[token] = {
-                ...record,
+            const liveTokens = PluginState.getSettings().apiTokens || {};
+            const ops = entries.map(([token, record]) => {
+              const currentRecord = liveTokens[token] ?? record;
+              return SettingsOps.set(['apiTokens', token], {
+                ...currentRecord,
                 grantedScopes: scopes
-              };
+              });
             });
-            PluginState.getSettings().apiTokens = tokenStore;
-            void PluginState.saveSettings();
+            void PluginState.patchSettings(ops);
             onChange();
           });
           modal.open();
@@ -419,11 +424,11 @@ export function renderApiAccessSettingsContent(
           .setClass('mod-warning')
           .onClick(() => {
             void (async () => {
-              entries.forEach(([token]) => {
-                delete tokenStore[token];
-              });
-              PluginState.getSettings().apiTokens = tokenStore;
-              await PluginState.saveSettings();
+              const ops = entries.flatMap(([token]) => [
+                SettingsOps.unset(['apiTokens', token]),
+                SettingsOps.unset(['authorizedTokens', token])
+              ]);
+              await PluginState.patchSettings(ops);
               onChange();
             })();
           });
@@ -464,8 +469,7 @@ export function renderApiAccessSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.enableLocalServer).onChange(value => {
         void (async () => {
-          PluginState.getSettings().enableLocalServer = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('enableLocalServer', value)]);
           onChange();
         })();
       });
@@ -483,12 +487,15 @@ export function renderApiAccessSettings(
                 { text: t('global.docs.developerApiAndRestServer'), path: 'user/features/api/' },
                 { text: t('global.docs.apiAndSecuritySettings'), path: 'user/settings/api/' },
                 { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting/' }
-              ]
+              ],
+              onClose: () => {
+                void PluginState.flushDebouncedSave();
+                onChange();
+              }
             },
             (contentEl, rerenderModal) => {
               renderApiAccessSettingsContent(contentEl, plugin, () => {
                 rerenderModal();
-                onChange();
               });
             }
           );

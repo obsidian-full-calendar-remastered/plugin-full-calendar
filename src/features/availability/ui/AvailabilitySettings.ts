@@ -5,7 +5,13 @@
  */
 
 import { Modal, Setting } from 'obsidian';
+import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
+import {
+  SettingsOps,
+  SettingsValidationError,
+  validateBusinessHoursBounds
+} from '../../../core/settings';
 import { CredentialStore } from '../../credentials/CredentialStore';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
@@ -117,8 +123,10 @@ class AvailabilitySettingsModal extends Modal {
           .setValue(PluginState.getSettings().availabilityExportPath || '')
           .setPlaceholder(t('availability.settings.exportPathPlaceholder'))
           .onChange(value => {
-            PluginState.getSettings().availabilityExportPath = value.trim();
-            void PluginState.saveSettings(false);
+            void PluginState.patchSettings(
+              [SettingsOps.set('availabilityExportPath', value.trim())],
+              { immediate: false }
+            ).catch(err => console.error('[Availability] Failed to save export path:', err));
           });
       });
 
@@ -138,14 +146,20 @@ class AvailabilitySettingsModal extends Modal {
         text
           .setValue(PluginState.getSettings().availabilityDefaultTimeRange?.startTime || '09:00')
           .onChange(async value => {
-            if (!PluginState.getSettings().availabilityDefaultTimeRange) {
-              PluginState.getSettings().availabilityDefaultTimeRange = {
-                startTime: '09:00',
-                endTime: '17:00'
-              };
+            const cur = PluginState.getSettings().availabilityDefaultTimeRange;
+            try {
+              const { normalizedStart } = validateBusinessHoursBounds(
+                value,
+                cur?.endTime || '17:00',
+                'Availability default time range'
+              );
+              await PluginState.patchSettings([
+                SettingsOps.set(['availabilityDefaultTimeRange', 'startTime'], normalizedStart)
+              ]);
+            } catch (err) {
+              text.setValue(cur?.startTime || '09:00');
+              showNotice(err instanceof SettingsValidationError ? err.message : String(err), 5000);
             }
-            PluginState.getSettings().availabilityDefaultTimeRange.startTime = value;
-            await PluginState.saveSettings();
           });
       });
 
@@ -165,14 +179,20 @@ class AvailabilitySettingsModal extends Modal {
         text
           .setValue(PluginState.getSettings().availabilityDefaultTimeRange?.endTime || '17:00')
           .onChange(async value => {
-            if (!PluginState.getSettings().availabilityDefaultTimeRange) {
-              PluginState.getSettings().availabilityDefaultTimeRange = {
-                startTime: '09:00',
-                endTime: '17:00'
-              };
+            const cur = PluginState.getSettings().availabilityDefaultTimeRange;
+            try {
+              const { normalizedEnd } = validateBusinessHoursBounds(
+                cur?.startTime || '09:00',
+                value,
+                'Availability default time range'
+              );
+              await PluginState.patchSettings([
+                SettingsOps.set(['availabilityDefaultTimeRange', 'endTime'], normalizedEnd)
+              ]);
+            } catch (err) {
+              text.setValue(cur?.endTime || '17:00');
+              showNotice(err instanceof SettingsValidationError ? err.message : String(err), 5000);
             }
-            PluginState.getSettings().availabilityDefaultTimeRange.endTime = value;
-            await PluginState.saveSettings();
           });
       });
   }

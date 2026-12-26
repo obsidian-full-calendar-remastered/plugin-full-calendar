@@ -2,6 +2,7 @@ import { showNotice } from '../../utils/showNotice';
 // src/chrono_analyser/modules/ui.ts
 
 import { App, Modal, Setting } from 'obsidian';
+import { deepClone } from '../../core/SettingsPersistence';
 import { t } from '../../features/i18n/i18n';
 import { createDescWithDocs, DocsLink } from '../../ui/settings/docsLinks';
 
@@ -291,8 +292,8 @@ export class InsightConfigModal extends Modal {
       }
     };
 
-    // --- MIGRATION LOGIC: safely migrate legacy config ---
-    const migratedConfig = existingConfig || defaultConfig;
+    // --- MIGRATION LOGIC: safely migrate legacy config on a deep clone so SSOT is never mutated ---
+    const migratedConfig = existingConfig ? deepClone(existingConfig) : defaultConfig;
     if (migratedConfig && migratedConfig.insightGroups) {
       // Cast to legacy config for safe migration
       const legacyConfig = migratedConfig as unknown as LegacyInsightsConfig;
@@ -302,6 +303,17 @@ export class InsightConfigModal extends Modal {
           // Safely add persona if missing
           if (group.persona === undefined) {
             group.persona = 'productivity';
+          }
+
+          // Ensure rule arrays exist so tag inputs never mutate detached fallback arrays
+          if (!Array.isArray(group.rules.hierarchies)) {
+            group.rules.hierarchies = [];
+          }
+          if (!Array.isArray(group.rules.projects)) {
+            group.rules.projects = [];
+          }
+          if (!Array.isArray(group.rules.subprojectKeywords)) {
+            group.rules.subprojectKeywords = [];
           }
 
           // Existing migration for muted fields
@@ -359,6 +371,7 @@ export class InsightConfigModal extends Modal {
           .setButtonText(t('chrono.ui.save'))
           .setCta()
           .onClick(() => {
+            this.flushFocusedInput();
             // Prune any empty or invalid group names before saving
             Object.keys(this.config.insightGroups).forEach(name => {
               if (!name) delete this.config.insightGroups[name];
@@ -671,12 +684,20 @@ export class InsightConfigModal extends Modal {
     renderTags();
   }
 
+  private flushFocusedInput(): void {
+    const active = activeDocument.activeElement;
+    if (active && this.contentEl.contains(active)) {
+      (active as Partial<HTMLElement>).blur?.();
+    }
+  }
+
   private checkForUnsavedChanges() {
     const currentConfigString = JSON.stringify(this.config);
     this.hasUnsavedChanges = currentConfigString !== this.originalConfigString;
   }
 
   close() {
+    this.flushFocusedInput();
     this.checkForUnsavedChanges();
     if (this.hasUnsavedChanges && !this.isSaving) {
       this.showConfirmationModal();

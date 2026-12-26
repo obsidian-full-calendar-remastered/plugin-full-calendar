@@ -6,6 +6,7 @@
 
 import { Setting } from 'obsidian';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import FullCalendarPlugin from '../../../main';
 import { GoogleAuthManager } from '../auth/GoogleAuthManager';
 import { startGoogleLogin } from '../auth/auth';
@@ -42,8 +43,7 @@ export function renderGoogleSettingsContent(
     )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().googleUseCopyPasteAuth).onChange(async value => {
-        PluginState.getSettings().googleUseCopyPasteAuth = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('googleUseCopyPasteAuth', value)]);
         rerender();
       });
     });
@@ -61,8 +61,7 @@ export function renderGoogleSettingsContent(
     )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().useCustomGoogleClient).onChange(async value => {
-        PluginState.getSettings().useCustomGoogleClient = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('useCustomGoogleClient', value)]);
         rerender();
       });
     });
@@ -74,8 +73,9 @@ export function renderGoogleSettingsContent(
       .setDesc(t('google.customCredentials.clientId.description'))
       .addText(text => {
         text.setValue(PluginState.getSettings().googleClientId).onChange(async value => {
-          PluginState.getSettings().googleClientId = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('googleClientId', value)], {
+            immediate: false
+          });
         });
       });
 
@@ -84,9 +84,9 @@ export function renderGoogleSettingsContent(
       .setDesc(t('google.customCredentials.clientSecret.description'))
       .addText(text => {
         text.inputEl.type = 'password';
-        text.setValue(PluginState.getSettings().googleClientSecret).onChange(async value => {
-          PluginState.getSettings().googleClientSecret = value;
-          await PluginState.saveSettings();
+        text.setValue(CredentialStore.getGoogleClientSecret()).onChange(async value => {
+          CredentialStore.setGoogleClientSecret(value.trim());
+          await PluginState.saveSettings(false);
         });
       });
   }
@@ -115,7 +115,7 @@ export function renderGoogleSettingsContent(
       button.setButtonText(t('google.buttons.reconnect') || 'Reconnect').onClick(async () => {
         await startGoogleLogin(plugin, 'calendar', {
           isReconnect: true,
-          email: account.email
+          ...(account.email && account.email.includes('@') ? { email: account.email } : {})
         });
         rerender();
       });
@@ -195,12 +195,15 @@ export function renderGoogleSettings(
                   text: t('global.docs.troubleshooting'),
                   path: 'user/guides/troubleshooting/#google-outlook-calendars'
                 }
-              ]
+              ],
+              onClose: () => {
+                void PluginState.flushDebouncedSave();
+                rerender();
+              }
             },
             (contentEl, rerenderModal) => {
               renderGoogleSettingsContent(contentEl, plugin, () => {
                 rerenderModal();
-                rerender();
               });
             }
           );

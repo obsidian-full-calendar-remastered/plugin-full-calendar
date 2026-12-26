@@ -7,13 +7,14 @@
 
 import type FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps, type SettingsOperation } from '../../core/settings';
 import { AgentStorage } from './core/AgentStorage';
 import { AgentAuditLogger } from './core/AgentAuditLogger';
 import { AgentCalendarBridge } from './tools/AgentCalendarBridge';
 import { SpecLoader } from './core/SpecLoader';
 import { AgentClient } from './core/AgentClient';
 import { AgentEngine } from './core/AgentEngine';
-import { buildByokClientOptions, ensureAgentSettings } from './core/agentSettings';
+import { buildByokClientOptions } from './core/agentSettings';
 import { createPluginManagedSubsystem } from './core/createPluginManagedSubsystem';
 import type { IAgentClient } from './domain/contracts/IAgentClient';
 import {
@@ -136,12 +137,13 @@ export class AgentManager {
   }
 
   private async acknowledgeManagedOnboarding(switchToByok = false): Promise<void> {
-    const ag = ensureAgentSettings();
+    const ops: SettingsOperation[] = [
+      SettingsOps.set(['agent', 'managed', 'onboardingAcknowledged'], true)
+    ];
     if (switchToByok) {
-      ag.mode = 'byok';
+      ops.push(SettingsOps.set(['agent', 'mode'], 'byok'));
     }
-    ag.managed = { ...ag.managed, onboardingAcknowledged: true };
-    await PluginState.saveSettings();
+    await PluginState.patchSettings(ops);
     this.updateSettings();
   }
 
@@ -360,8 +362,8 @@ export class AgentManager {
     await openAgentSidebarLeaf(this.plugin.app, initialPrompt);
   }
 
-  public renderSettings(containerEl: HTMLElement): void {
-    renderAgentSettings(containerEl, this.plugin, this.storage, this.logger, this.bridge);
+  public renderSettings(containerEl: HTMLElement, onClose?: () => void): void {
+    renderAgentSettings(containerEl, this.plugin, this.storage, this.logger, this.bridge, onClose);
   }
 }
 

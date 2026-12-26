@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { createElement } from 'react';
 import { Setting, Modal } from 'obsidian';
 import * as ReactDOM from 'react-dom/client';
@@ -52,14 +53,21 @@ export function renderCategorizationSettings(
         .onChange(async value => {
           if (value) {
             const { BulkCategorizeModal } = await import('./BulkCategorizeModal');
-            new BulkCategorizeModal(plugin.app, (choice, defaultCategory) => {
+            const bulkModal = new BulkCategorizeModal(plugin.app, (choice, defaultCategory) => {
               void (async () => {
-                PluginState.getSettings().enableAdvancedCategorization = true;
-                await PluginState.saveSettings();
+                await PluginState.patchSettings([
+                  SettingsOps.set('enableAdvancedCategorization', true)
+                ]);
                 await bulkUpdateCategories(plugin, choice, defaultCategory);
                 rerender();
               })();
-            }).open();
+            });
+            const origOnClose = bulkModal.onClose.bind(bulkModal);
+            bulkModal.onClose = () => {
+              origOnClose();
+              toggle.setValue(PluginState.getSettings().enableAdvancedCategorization);
+            };
+            bulkModal.open();
           } else {
             const confirmModal = new Modal(plugin.app);
             confirmModal.modalEl.addClass('full-calendar-confirm-modal');
@@ -74,8 +82,9 @@ export function renderCategorizationSettings(
                   .setButtonText(t('settings.categorization.disable.buttonDisableWithoutCleanup'))
                   .setCta()
                   .onClick(async () => {
-                    PluginState.getSettings().enableAdvancedCategorization = false;
-                    await PluginState.saveSettings();
+                    await PluginState.patchSettings([
+                      SettingsOps.set('enableAdvancedCategorization', false)
+                    ]);
                     confirmModal.close();
                     rerender();
                   })
@@ -84,9 +93,15 @@ export function renderCategorizationSettings(
                 btn
                   .setButtonText(t('settings.categorization.disable.buttonDisable'))
                   .onClick(async () => {
-                    PluginState.getSettings().enableAdvancedCategorization = false;
-                    PluginState.getSettings().categorySettings = [];
-                    await PluginState.saveSettings();
+                    const existingNames = PluginState.getSettings().categorySettings.map(
+                      c => c.name
+                    );
+                    await PluginState.patchSettings([
+                      SettingsOps.set('enableAdvancedCategorization', false),
+                      ...existingNames.map(name =>
+                        SettingsOps.removeByKey('categorySettings', 'name', name)
+                      )
+                    ]);
                     await bulkRemoveCategories(plugin);
                     confirmModal.close();
                     rerender();
@@ -98,6 +113,9 @@ export function renderCategorizationSettings(
                   confirmModal.close();
                 })
               );
+            confirmModal.onClose = () => {
+              toggle.setValue(PluginState.getSettings().enableAdvancedCategorization);
+            };
             confirmModal.open();
           }
         });
@@ -126,13 +144,38 @@ export function renderCategorizationSettings(
       cat => !configuredCategoryNames.has(cat)
     );
 
+    let baselineCategories = PluginState.getSettings().categorySettings.map(c => ({ ...c }));
     categoryRoot.render(
       createElement(CategorySettingsManager, {
-        settings: PluginState.getSettings().categorySettings,
+        settings: baselineCategories,
         suggestions: availableSuggestions,
-        onSave: async newSettings => {
-          PluginState.getSettings().categorySettings = newSettings;
-          await PluginState.saveSettings();
+        onSave: async (newSettings, renames) => {
+          const ops = SettingsOps.diffKeyedCollection(
+            'categorySettings',
+            'name',
+            baselineCategories,
+            newSettings
+          );
+          if (renames && renames.size > 0) {
+            for (const ws of PluginState.getSettings().workspaces || []) {
+              const cats = ws.categoryFilter?.categories;
+              if (!ws.categoryFilter || !Array.isArray(cats) || cats.length === 0) {
+                continue;
+              }
+              if (cats.some(c => renames.has(c))) {
+                const updatedCats = Array.from(new Set(cats.map(c => renames.get(c) ?? c)));
+                ops.push(
+                  SettingsOps.patchById('workspaces', ws.id, {
+                    categoryFilter: { ...ws.categoryFilter, categories: updatedCats }
+                  })
+                );
+              }
+            }
+          }
+          if (ops.length > 0) {
+            await PluginState.patchSettings(ops);
+            baselineCategories = newSettings.map(c => ({ ...c }));
+          }
         }
       })
     );

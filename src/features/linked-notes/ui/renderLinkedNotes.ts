@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting, TFolder } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
@@ -74,12 +75,15 @@ export function renderLinkedNotesSection(
                 },
                 { text: t('global.docs.noteTemplates'), path: 'user/features/templates/' },
                 { text: t('global.docs.troubleshooting'), path: 'user/guides/troubleshooting/' }
-              ]
+              ],
+              onClose: () => {
+                void PluginState.flushDebouncedSave();
+                rerender();
+              }
             },
             (modalContentEl, rerenderModal) => {
               renderLinkedNotesSettingsContent(modalContentEl, plugin, () => {
                 rerenderModal();
-                rerender();
               });
             }
           );
@@ -131,8 +135,7 @@ export function renderLinkedNotesSettingsContent(
 
       dropdown.setValue(PluginState.getSettings().linkedNotesDirectory || '');
       dropdown.onChange(async value => {
-        PluginState.getSettings().linkedNotesDirectory = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('linkedNotesDirectory', value)]);
         rerenderModal();
       });
     });
@@ -153,8 +156,7 @@ export function renderLinkedNotesSettingsContent(
         .addOption('name', t('settings.general.linkedNoteLinkStrategy.name'))
         .setValue(PluginState.getSettings().linkedNoteLinkStrategy || 'deadline')
         .onChange(async value => {
-          PluginState.getSettings().linkedNoteLinkStrategy = value as 'name' | 'deadline';
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('linkedNoteLinkStrategy', value)]);
           rerenderModal();
         });
     });
@@ -179,8 +181,9 @@ export function renderLinkedNotesSettingsContent(
           .setPlaceholder(t('settings.general.linkedNoteTemplate.placeholder'))
           .setValue(PluginState.getSettings().linkedNoteTemplate || '')
           .onChange(value => {
-            PluginState.getSettings().linkedNoteTemplate = value;
-            void PluginState.saveSettings(false);
+            void PluginState.patchSettings([SettingsOps.set('linkedNoteTemplate', value)], {
+              immediate: false
+            });
           });
         text.inputEl.rows = 8;
         text.inputEl.cols = 50;
@@ -202,8 +205,9 @@ export function renderLinkedNotesSettingsContent(
       toggle
         .setValue(PluginState.getSettings().enableLinkedNoteTemplatesPreset || false)
         .onChange(async value => {
-          PluginState.getSettings().enableLinkedNoteTemplatesPreset = value;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set('enableLinkedNoteTemplatesPreset', value)
+          ]);
           rerenderModal();
         });
     });
@@ -213,7 +217,7 @@ export function renderLinkedNotesSettingsContent(
 
     const presets = PluginState.getSettings().linkedNoteTemplatesPresets || [];
 
-    presets.forEach((presetPath, index) => {
+    presets.forEach(presetPath => {
       const filename = presetPath.split('/').pop() || presetPath;
       new Setting(presetContainer)
         .setName(filename)
@@ -223,9 +227,9 @@ export function renderLinkedNotesSettingsContent(
             .setButtonText(t('settings.general.linkedNoteTemplatesPresets.removeButton'))
             .setClass('mod-warning')
             .onClick(async () => {
-              presets.splice(index, 1);
-              PluginState.getSettings().linkedNoteTemplatesPresets = presets;
-              await PluginState.saveSettings();
+              await PluginState.patchSettings([
+                SettingsOps.removeListItem('linkedNoteTemplatesPresets', presetPath)
+              ]);
               rerenderModal();
             });
         });
@@ -248,9 +252,9 @@ export function renderLinkedNotesSettingsContent(
 
         dropdown.onChange(async value => {
           if (value) {
-            presets.push(value);
-            PluginState.getSettings().linkedNoteTemplatesPresets = presets;
-            await PluginState.saveSettings();
+            await PluginState.patchSettings([
+              SettingsOps.addListItem('linkedNoteTemplatesPresets', value)
+            ]);
             rerenderModal();
           }
         });

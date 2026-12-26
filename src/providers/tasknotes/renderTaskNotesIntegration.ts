@@ -1,5 +1,6 @@
 import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../main';
 import { createDescWithDocs } from '../../ui/settings/docsLinks';
@@ -73,15 +74,9 @@ export function renderTaskNotesIntegrationSettingsContent(
           .setValue(currentMode)
           .onChange(async value => {
             const mode = value as TaskNotesDispatchMode;
-            const settings = PluginState.getSettings();
-            const source = settings.calendarSources.find(s => s.id === currentSource.id);
-
-            if (!source || source.type !== 'tasknotes') {
-              return;
-            }
-
-            source.dispatchMode = mode;
-            await PluginState.saveSettings();
+            await PluginState.patchSettings([
+              SettingsOps.patchById('calendarSources', currentSource.id, { dispatchMode: mode })
+            ]);
             onChange();
           });
       });

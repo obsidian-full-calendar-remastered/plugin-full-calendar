@@ -21,6 +21,15 @@ import {
 import { parseFrontmatterWithFallback } from '../fullnote/frontmatter';
 import { BasesConfigComponent, BasesConfigComponentProps } from './BasesConfigComponent';
 
+const BasesSettingsRow: FCReactComponent<{ source: Partial<CalendarInfo> }> = ({ source }) => (
+  <div className="setting-item-control">
+    <span>
+      {source.name} ({source.type})
+    </span>
+    <span className="ofc-setting-desc">{(source as Partial<BasesProviderConfig>).basePath}</span>
+  </div>
+);
+
 export interface BasesProviderConfig {
   type: 'bases';
   basePath: string;
@@ -360,15 +369,6 @@ export class BasesProvider
   }
 
   getSettingsRowComponent(): FCReactComponent<{ source: Partial<CalendarInfo> }> {
-    return ({ source }) => (
-      <div className="setting-item-control">
-        <span>
-          {source.name} ({source.type})
-        </span>
-        <span className="ofc-setting-desc">
-          {(source as Partial<BasesProviderConfig>).basePath}
-        </span>
-      </div>
-    );
+    return BasesSettingsRow;
   }
 }

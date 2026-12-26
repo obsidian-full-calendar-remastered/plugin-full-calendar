@@ -91,6 +91,11 @@ export class CalDAVProvider
     return CredentialStore.getCalDAVPassword(this.source.id);
   }
 
+  public updateSource(nextSource: CalDAVProviderConfig): void {
+    this.source = nextSource;
+    this.taskService.updateSource(nextSource);
+  }
+
   initialize(): void {
     this.linkedNoteIndex.initialize();
   }

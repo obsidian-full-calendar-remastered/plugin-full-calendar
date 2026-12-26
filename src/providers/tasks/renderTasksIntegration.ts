@@ -1,4 +1,5 @@
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../main';
 import { t } from '../../features/i18n/i18n';
@@ -6,7 +7,6 @@ import { createDescWithDocs } from '../../ui/settings/docsLinks';
 import { SettingsModal } from '../../ui/modals/SettingsModal';
 import { showNotice } from '../../utils/showNotice';
 import { appendStatusBadge, attachSearchKeywords } from '../../ui/settings/settingUiHelpers';
-import { TasksBacklogDateTarget, TasksDateTarget, TasksDisplayFormat } from '../../types/settings';
 
 export function renderTasksIntegrationSettingsContent(
   contentEl: HTMLElement,
@@ -31,9 +31,9 @@ export function renderTasksIntegrationSettingsContent(
         .addOption('dueDate', t('settings.tasksIntegration.backlogDateTarget.due'))
         .setValue(settings.backlogDateTarget)
         .onChange(async value => {
-          PluginState.getSettings().tasksIntegration.backlogDateTarget =
-            value as TasksBacklogDateTarget;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set(['tasksIntegration', 'backlogDateTarget'], value)
+          ]);
           const registry = PluginState.getProviderRegistry();
           for (const provider of registry.getActiveProviders()) {
             const maybeBacklog = provider as unknown as {
@@ -60,9 +60,9 @@ export function renderTasksIntegrationSettingsContent(
         .addOption('dueDate', t('settings.tasksIntegration.backlogDateTarget.due'))
         .setValue(settings.calendarDisplayDateTarget)
         .onChange(async value => {
-          PluginState.getSettings().tasksIntegration.calendarDisplayDateTarget =
-            value as TasksDateTarget;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set(['tasksIntegration', 'calendarDisplayDateTarget'], value)
+          ]);
           const registry = PluginState.getProviderRegistry();
           for (const source of registry.getAllSources()) {
             if (
@@ -81,8 +81,9 @@ export function renderTasksIntegrationSettingsContent(
     .setDesc(t('settings.tasksIntegration.openEditModalAfterBacklogDrop.description'))
     .addToggle(toggle => {
       toggle.setValue(settings.openEditModalAfterBacklogDrop).onChange(async value => {
-        PluginState.getSettings().tasksIntegration.openEditModalAfterBacklogDrop = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(['tasksIntegration', 'openEditModalAfterBacklogDrop'], value)
+        ]);
         onChange();
       });
     });
@@ -99,8 +100,9 @@ export function renderTasksIntegrationSettingsContent(
     )
     .addToggle(toggle => {
       toggle.setValue(settings.includeGlobalQueryInBacklog ?? false).onChange(async value => {
-        PluginState.getSettings().tasksIntegration.includeGlobalQueryInBacklog = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(['tasksIntegration', 'includeGlobalQueryInBacklog'], value)
+        ]);
         PluginState.getProviderRegistry().refreshBacklogViews();
         onChange();
       });
@@ -114,12 +116,12 @@ export function renderTasksIntegrationSettingsContent(
         .setPlaceholder(t('settings.tasksIntegration.backlogQuery.placeholder'))
         .setValue(settings.backlogQuery ?? '')
         .onChange(value => {
-          PluginState.getSettings().tasksIntegration.backlogQuery = value;
-          void (async () => {
-            await PluginState.saveSettings(false);
-            PluginState.getProviderRegistry().refreshBacklogViews();
-            onChange();
-          })();
+          void PluginState.patchSettings(
+            [SettingsOps.set(['tasksIntegration', 'backlogQuery'], value)],
+            { immediate: false }
+          ).catch(err => console.error('[TasksIntegration] Failed to save backlog query:', err));
+          PluginState.getProviderRegistry().refreshBacklogViews();
+          onChange();
         });
       text.inputEl.rows = 6;
       text.inputEl.cols = 50;
@@ -142,9 +144,9 @@ export function renderTasksIntegrationSettingsContent(
         .addOption('dayPlanner', t('settings.tasksIntegration.taskDisplayFormat.dayPlanner'))
         .setValue(settings.taskDisplayFormat ?? 'dayPlanner')
         .onChange(async value => {
-          PluginState.getSettings().tasksIntegration.taskDisplayFormat =
-            value as TasksDisplayFormat;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set(['tasksIntegration', 'taskDisplayFormat'], value)
+          ]);
           onChange();
         });
     });

@@ -5,6 +5,12 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import {
+  SettingsOps,
+  normalizeTimeHHMM,
+  parseTimeToMinutes,
+  type SettingsOperation
+} from '../../../core/settings';
 import { Setting, ToggleComponent, DropdownComponent } from 'obsidian';
 import { showNotice } from '../../../utils/showNotice';
 import FullCalendarPlugin from '../../../main';
@@ -29,11 +35,6 @@ import {
   populateSlotDependentDropdown,
   renderWeekdayPills
 } from '../settingUiHelpers';
-
-function toMinutes(hhmm: string): number {
-  const [h, m] = hhmm.split(':').map(Number);
-  return h * 60 + m;
-}
 
 function computeVisibleDays(
   weekends: boolean | undefined,
@@ -100,23 +101,36 @@ export function renderAppearanceSettings(
     )
     .addText(text => {
       text.setValue(settings.slotMinTime || '00:00');
-      text.onChange(async value => {
-        if (!/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
+      const commitMinTime = async () => {
+        const value = text.getValue();
+        const normalized = normalizeTimeHHMM(value, false);
+        const minMins = parseTimeToMinutes(normalized, false);
+        const liveMin = PluginState.getSettings().slotMinTime || '00:00';
+        if (!normalized || minMins === null) {
+          text.setValue(liveMin);
+          showNotice(`Invalid Earliest time "${value}". Expected HH:mm.`, 5000);
           return;
         }
         const currentMax = PluginState.getSettings().slotMaxTime || '24:00';
-        if (toMinutes(value) >= toMinutes(currentMax)) {
-          console.warn(
-            `[FCR] slotMinTime (${value}) must be earlier than slotMaxTime (${currentMax}). Value not saved.`
-          );
+        const maxMins = parseTimeToMinutes(currentMax, true) ?? 24 * 60;
+        if (minMins >= maxMins) {
+          text.setValue(liveMin);
           showNotice(
-            `Earliest time (${value}) must be before Latest time (${currentMax}). Value not saved.`,
+            `Earliest time (${normalized}) must be before Latest time (${currentMax}). Value not saved.`,
             5000
           );
           return;
         }
-        PluginState.getSettings().slotMinTime = value;
-        await PluginState.saveSettings();
+        text.setValue(normalized);
+        await PluginState.patchSettings([SettingsOps.set('slotMinTime', normalized)]);
+      };
+      text.inputEl.addEventListener('blur', () => {
+        void commitMinTime();
+      });
+      text.inputEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          text.inputEl.blur();
+        }
       });
     });
 
@@ -132,23 +146,36 @@ export function renderAppearanceSettings(
     )
     .addText(text => {
       text.setValue(settings.slotMaxTime || '24:00');
-      text.onChange(async value => {
-        if (!/^([01]?[0-9]|2[0-4]):[0-5][0-9]$/.test(value)) {
+      const commitMaxTime = async () => {
+        const value = text.getValue();
+        const normalized = normalizeTimeHHMM(value, true);
+        const maxMins = parseTimeToMinutes(normalized, true);
+        const liveMax = PluginState.getSettings().slotMaxTime || '24:00';
+        if (!normalized || maxMins === null || maxMins <= 0) {
+          text.setValue(liveMax);
+          showNotice(`Invalid Latest time "${value}". Expected HH:mm or 24:00.`, 5000);
           return;
         }
         const currentMin = PluginState.getSettings().slotMinTime || '00:00';
-        if (toMinutes(value) <= toMinutes(currentMin)) {
-          console.warn(
-            `[FCR] slotMaxTime (${value}) must be later than slotMinTime (${currentMin}). Value not saved.`
-          );
+        const minMins = parseTimeToMinutes(currentMin, false) ?? 0;
+        if (maxMins <= minMins) {
+          text.setValue(liveMax);
           showNotice(
-            `Latest time (${value}) must be after Earliest time (${currentMin}). Value not saved.`,
+            `Latest time (${normalized}) must be after Earliest time (${currentMin}). Value not saved.`,
             5000
           );
           return;
         }
-        PluginState.getSettings().slotMaxTime = value;
-        await PluginState.saveSettings();
+        text.setValue(normalized);
+        await PluginState.patchSettings([SettingsOps.set('slotMaxTime', normalized)]);
+      };
+      text.inputEl.addEventListener('blur', () => {
+        void commitMaxTime();
+      });
+      text.inputEl.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          text.inputEl.blur();
+        }
       });
     });
 
@@ -200,11 +227,6 @@ export function renderAppearanceSettings(
       dropdown.setValue(currentSlot);
       dropdown.onChange(async value => {
         const pluginSettings = PluginState.getSettings();
-        if (value === '') {
-          delete pluginSettings.slotDuration;
-        } else {
-          pluginSettings.slotDuration = value;
-        }
         const effectiveSlot = value || DEFAULT_SLOT_DURATION;
         const nextLabel = rebuildLabelIntervalOptions(
           effectiveSlot,
@@ -214,17 +236,16 @@ export function renderAppearanceSettings(
           effectiveSlot,
           pluginSettings.snapDuration || ''
         );
-        if (nextLabel === '') {
-          delete pluginSettings.slotLabelInterval;
-        } else {
-          pluginSettings.slotLabelInterval = nextLabel;
-        }
-        if (nextSnap === '') {
-          delete pluginSettings.snapDuration;
-        } else {
-          pluginSettings.snapDuration = nextSnap;
-        }
-        await PluginState.saveSettings();
+        const ops: SettingsOperation[] = [
+          value === '' ? SettingsOps.unset('slotDuration') : SettingsOps.set('slotDuration', value),
+          nextLabel === ''
+            ? SettingsOps.unset('slotLabelInterval')
+            : SettingsOps.set('slotLabelInterval', nextLabel),
+          nextSnap === ''
+            ? SettingsOps.unset('snapDuration')
+            : SettingsOps.set('snapDuration', nextSnap)
+        ];
+        await PluginState.patchSettings(ops);
       });
     });
   attachSearchKeywords(slotDurationSetting, [
@@ -254,13 +275,11 @@ export function renderAppearanceSettings(
         settings.slotLabelInterval || ''
       );
       dropdown.onChange(async value => {
-        const pluginSettings = PluginState.getSettings();
-        if (value === '') {
-          delete pluginSettings.slotLabelInterval;
-        } else {
-          pluginSettings.slotLabelInterval = value;
-        }
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          value === ''
+            ? SettingsOps.unset('slotLabelInterval')
+            : SettingsOps.set('slotLabelInterval', value)
+        ]);
       });
     });
   attachSearchKeywords(slotLabelIntervalSetting, ['label', 'axis', 'time label', 'interval']);
@@ -282,13 +301,9 @@ export function renderAppearanceSettings(
         settings.snapDuration || ''
       );
       dropdown.onChange(async value => {
-        const pluginSettings = PluginState.getSettings();
-        if (value === '') {
-          delete pluginSettings.snapDuration;
-        } else {
-          pluginSettings.snapDuration = value;
-        }
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          value === '' ? SettingsOps.unset('snapDuration') : SettingsOps.set('snapDuration', value)
+        ]);
       });
     });
   attachSearchKeywords(snapDurationSetting, ['snap', 'drag', 'resize', 'step', 'unit', 'minutes']);
@@ -320,10 +335,10 @@ export function renderAppearanceSettings(
       dropdown.setValue(currentMode);
       dropdown.onChange(async value => {
         const mode = value === 'full' || value === 'hidden' ? value : 'capped';
-        const pluginSettings = PluginState.getSettings();
-        pluginSettings.allDaySlotMode = mode;
-        pluginSettings.allDaySlot = mode !== 'hidden';
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set('allDaySlotMode', mode),
+          SettingsOps.set('allDaySlot', mode !== 'hidden')
+        ]);
       });
     });
 
@@ -340,8 +355,7 @@ export function renderAppearanceSettings(
     isEnabled: () => PluginState.getSettings().businessHours.enabled,
     getSummary: formatBusinessHoursSummary,
     onToggle: async val => {
-      PluginState.getSettings().businessHours.enabled = val;
-      await PluginState.saveSettings();
+      await PluginState.patchSettings([SettingsOps.set(['businessHours', 'enabled'], val)]);
     },
     searchKeywords: ['business hours', 'working hours', 'workweek', 'business days'],
     renderChildren: (drawerEl, refreshSummary) => {
@@ -356,9 +370,10 @@ export function renderAppearanceSettings(
         ),
         minSelected: 1,
         onChange: async nextDays => {
-          PluginState.getSettings().businessHours.daysOfWeek = nextDays;
+          await PluginState.patchSettings([
+            SettingsOps.set(['businessHours', 'daysOfWeek'], nextDays)
+          ]);
           refreshSummary();
-          await PluginState.saveSettings();
         }
       });
 
@@ -367,11 +382,32 @@ export function renderAppearanceSettings(
         .setDesc(t('settings.appearance.businessHours.startTime.description'))
         .addText(text => {
           text.setValue(PluginState.getSettings().businessHours.startTime);
-          text.onChange(async value => {
-            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
-              PluginState.getSettings().businessHours.startTime = value;
-              refreshSummary();
-              await PluginState.saveSettings();
+          const commitStart = async () => {
+            const raw = text.getValue().trim();
+            const normalized = normalizeTimeHHMM(raw, false);
+            const bh = PluginState.getSettings().businessHours;
+            const startMins = parseTimeToMinutes(normalized, false);
+            const endMins = parseTimeToMinutes(bh.endTime, true);
+            if (!normalized || startMins === null || (endMins !== null && startMins >= endMins)) {
+              text.setValue(bh.startTime);
+              showNotice(
+                `Business hours start time (${raw}) must be a valid HH:mm earlier than end time (${bh.endTime}).`,
+                5000
+              );
+              return;
+            }
+            text.setValue(normalized);
+            await PluginState.patchSettings([
+              SettingsOps.set(['businessHours', 'startTime'], normalized)
+            ]);
+            refreshSummary();
+          };
+          text.inputEl.addEventListener('blur', () => {
+            void commitStart();
+          });
+          text.inputEl.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              text.inputEl.blur();
             }
           });
         });
@@ -381,11 +417,32 @@ export function renderAppearanceSettings(
         .setDesc(t('settings.appearance.businessHours.endTime.description'))
         .addText(text => {
           text.setValue(PluginState.getSettings().businessHours.endTime);
-          text.onChange(async value => {
-            if (/^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(value)) {
-              PluginState.getSettings().businessHours.endTime = value;
-              refreshSummary();
-              await PluginState.saveSettings();
+          const commitEnd = async () => {
+            const raw = text.getValue().trim();
+            const normalized = normalizeTimeHHMM(raw, true);
+            const bh = PluginState.getSettings().businessHours;
+            const endMins = parseTimeToMinutes(normalized, true);
+            const startMins = parseTimeToMinutes(bh.startTime, false);
+            if (!normalized || endMins === null || (startMins !== null && endMins <= startMins)) {
+              text.setValue(bh.endTime);
+              showNotice(
+                `Business hours end time (${raw}) must be a valid HH:mm later than start time (${bh.startTime}).`,
+                5000
+              );
+              return;
+            }
+            text.setValue(normalized);
+            await PluginState.patchSettings([
+              SettingsOps.set(['businessHours', 'endTime'], normalized)
+            ]);
+            refreshSummary();
+          };
+          text.inputEl.addEventListener('blur', () => {
+            void commitEnd();
+          });
+          text.inputEl.addEventListener('keydown', e => {
+            if (e.key === 'Enter') {
+              text.inputEl.blur();
             }
           });
         });
@@ -423,18 +480,23 @@ export function renderAppearanceSettings(
       toggle.onChange(async val => {
         const current = PluginState.getSettings();
         const cleanedHidden = (current.hiddenDays || []).filter(d => d !== 0 && d !== 6);
+        let nextWeekends: boolean;
+        let nextHidden: number[];
         if (!val) {
-          current.weekends = false;
+          nextWeekends = false;
           // Ensure at least Monday remains visible if all weekdays were hidden
           const remainingWorkdays = [1, 2, 3, 4, 5].filter(d => !cleanedHidden.includes(d));
-          current.hiddenDays =
+          nextHidden =
             remainingWorkdays.length === 0 ? cleanedHidden.filter(d => d !== 1) : cleanedHidden;
         } else {
-          current.weekends = true;
-          current.hiddenDays = cleanedHidden;
+          nextWeekends = true;
+          nextHidden = cleanedHidden;
         }
-        visibleDaysPillsRef?.refresh(computeVisibleDays(current.weekends, current.hiddenDays));
-        await PluginState.saveSettings();
+        visibleDaysPillsRef?.refresh(computeVisibleDays(nextWeekends, nextHidden));
+        await PluginState.patchSettings([
+          SettingsOps.set('weekends', nextWeekends),
+          SettingsOps.set('hiddenDays', nextHidden)
+        ]);
       });
     });
 
@@ -456,17 +518,22 @@ export function renderAppearanceSettings(
     onChange: async nextSelectedSorted => {
       const selectedSet = new Set(nextSelectedSorted);
       const hidden = [0, 1, 2, 3, 4, 5, 6].filter(d => !selectedSet.has(d));
-      const current = PluginState.getSettings();
       if (hidden.includes(0) && hidden.includes(6)) {
-        current.weekends = false;
-        current.hiddenDays = hidden.filter(d => d !== 0 && d !== 6);
         weekendsToggleRef?.setValue(false);
+        await PluginState.patchSettings([
+          SettingsOps.set('weekends', false),
+          SettingsOps.set(
+            'hiddenDays',
+            hidden.filter(d => d !== 0 && d !== 6)
+          )
+        ]);
       } else {
-        current.weekends = true;
-        current.hiddenDays = hidden;
         weekendsToggleRef?.setValue(true);
+        await PluginState.patchSettings([
+          SettingsOps.set('weekends', true),
+          SettingsOps.set('hiddenDays', hidden)
+        ]);
       }
-      await PluginState.saveSettings();
     }
   });
 
@@ -493,14 +560,8 @@ export function renderAppearanceSettings(
       const currentValue = (settings.dayMaxEvents ?? false).toString();
       dropdown.setValue(currentValue);
       dropdown.onChange(async value => {
-        if (value === 'true') {
-          PluginState.getSettings().dayMaxEvents = true;
-        } else if (value === 'false') {
-          PluginState.getSettings().dayMaxEvents = false;
-        } else {
-          PluginState.getSettings().dayMaxEvents = parseInt(value, 10);
-        }
-        await PluginState.saveSettings();
+        const nextVal = value === 'true' ? true : value === 'false' ? false : parseInt(value, 10);
+        await PluginState.patchSettings([SettingsOps.set('dayMaxEvents', nextVal)]);
       });
     });
 
@@ -517,8 +578,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.weekNumbers ?? true);
       toggle.onChange(async val => {
-        PluginState.getSettings().weekNumbers = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('weekNumbers', val)]);
       });
     });
   attachSearchKeywords(weekNumbersSetting, ['week number', 'week numbers', 'iso week', 'cw', 'kw']);
@@ -541,8 +601,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.highlightCurrentOrNextEvent ?? true);
       toggle.onChange(async val => {
-        PluginState.getSettings().highlightCurrentOrNextEvent = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('highlightCurrentOrNextEvent', val)]);
       });
     });
 
@@ -559,8 +618,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.dimEndedEvents ?? true);
       toggle.onChange(async val => {
-        PluginState.getSettings().dimEndedEvents = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('dimEndedEvents', val)]);
       });
     });
   attachSearchKeywords(dimEndedEventsSetting, [
@@ -586,8 +644,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.enableBackgroundEvents);
       toggle.onChange(async val => {
-        PluginState.getSettings().enableBackgroundEvents = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('enableBackgroundEvents', val)]);
       });
     });
 
@@ -608,8 +665,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.enableLivePreview ?? true);
       toggle.onChange(async val => {
-        PluginState.getSettings().enableLivePreview = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('enableLivePreview', val)]);
         plugin.app.workspace.updateOptions();
       });
     });
@@ -624,8 +680,7 @@ export function renderAppearanceSettings(
     .addToggle(toggle => {
       toggle.setValue(settings.showEventInStatusBar);
       toggle.onChange(async val => {
-        PluginState.getSettings().showEventInStatusBar = val;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('showEventInStatusBar', val)]);
       });
     });
 }

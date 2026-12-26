@@ -1,4 +1,5 @@
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps, type SettingsOperation } from '../../core/settings';
 import { t } from '../i18n/i18n';
 import {
   MilestoneAction,
@@ -31,15 +32,12 @@ export type {
 
 export function ensureMilestonesState(): MilestoneState {
   const settings = PluginState.getSettings();
-  if (!settings.milestones) {
-    settings.milestones = { counters: {}, unlockedAt: {}, shown: {} };
-  }
-
-  settings.milestones.counters ||= {};
-  settings.milestones.unlockedAt ||= {};
-  settings.milestones.shown ||= {};
-
-  return settings.milestones;
+  const raw = settings.milestones;
+  return {
+    counters: raw?.counters ? { ...raw.counters } : {},
+    unlockedAt: raw?.unlockedAt ? { ...raw.unlockedAt } : {},
+    shown: raw?.shown ? { ...raw.shown } : {}
+  };
 }
 
 function setCounter(state: MilestoneState, key: string, value: number): void {
@@ -128,7 +126,12 @@ export async function recordMilestoneAction(
   if (!shouldTrack) return;
 
   try {
-    const state = ensureMilestonesState();
+    const baseState = ensureMilestonesState();
+    const state: MilestoneState = {
+      counters: { ...baseState.counters },
+      unlockedAt: { ...baseState.unlockedAt },
+      shown: { ...baseState.shown }
+    };
     const providerType = PluginState.getProviderRegistry().getSource(calendarId)?.type;
 
     incrementCounter(state, counterFor(action, 'total'));
@@ -148,7 +151,28 @@ export async function recordMilestoneAction(
     for (const milestone of toShow) {
       state.shown[milestone.id] = 1;
     }
-    await PluginState.persistData();
+
+    // Tuple paths preserve literal dots inside milestone counter keys (e.g. 'created.total')
+    const ops: SettingsOperation[] = [];
+    for (const [k, v] of Object.entries(state.counters)) {
+      if (baseState.counters[k] !== v) {
+        ops.push(SettingsOps.set(['milestones', 'counters', k], v));
+      }
+    }
+    for (const [k, v] of Object.entries(state.unlockedAt)) {
+      if (baseState.unlockedAt[k] !== v) {
+        ops.push(SettingsOps.set(['milestones', 'unlockedAt', k], v));
+      }
+    }
+    for (const [k, v] of Object.entries(state.shown)) {
+      if (baseState.shown[k] !== v) {
+        ops.push(SettingsOps.set(['milestones', 'shown', k], v));
+      }
+    }
+
+    if (ops.length > 0) {
+      await PluginState.patchSettings(ops, { persist: 'silent', source: 'background' });
+    }
     toShow.forEach((milestone, index) => queueMilestoneToast(milestone, index));
   } catch (error) {
     console.warn('Full Calendar: milestone tracking failed.', error);
@@ -190,10 +214,15 @@ export async function triggerDevMilestoneIfActive(): Promise<void> {
     const settings = PluginState.getSettings();
     if (settings.dev === 1 || settings.dev === '1') {
       const state = ensureMilestonesState();
-      state.unlockedAt['devMilestone'] = Date.now();
-      if (state.shown['devMilestone'] !== 1) {
-        state.shown['devMilestone'] = 1;
-        await PluginState.persistData();
+      const shouldShow = state.shown['devMilestone'] !== 1;
+      const ops: SettingsOperation[] = [
+        SettingsOps.set(['milestones', 'unlockedAt', 'devMilestone'], Date.now())
+      ];
+      if (shouldShow) {
+        ops.push(SettingsOps.set(['milestones', 'shown', 'devMilestone'], 1));
+      }
+      await PluginState.patchSettings(ops, { persist: 'silent', source: 'background' });
+      if (shouldShow) {
         const definition = MILESTONE_DEFINITIONS.find(d => d.id === 'devMilestone');
         if (definition) {
           queueMilestoneToast(
@@ -207,8 +236,6 @@ export async function triggerDevMilestoneIfActive(): Promise<void> {
         } else {
           console.warn('Full Calendar: definition for devMilestone not found!');
         }
-      } else {
-        await PluginState.persistData();
       }
     }
   } catch (error) {

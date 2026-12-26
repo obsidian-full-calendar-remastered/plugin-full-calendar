@@ -11,6 +11,8 @@ import { bindAsyncButtonAction } from '../../../ui/uiButtonUtils';
 import { openExternalUrl } from '../../../../../utils/openExternalUrl';
 import { setCssProps } from '../../../../../utils/domUtils';
 import { showNotice } from '../../../../../utils/showNotice';
+import { PluginState } from '../../../../../core/PluginState';
+import { SettingsOps } from '../../../../../core/settings';
 import type { ManagedAgentSettings } from '../../../../../types/settings';
 import {
   type AccountUsageSnapshot,
@@ -49,6 +51,7 @@ export interface ManagedSettingsSectionDeps {
   usageService: IManagedUsageService;
   getManagedSettings: () => ManagedAgentSettings;
   saveSettings: () => Promise<void>;
+  setGatewayUrl?: (gatewayUrl: string) => Promise<void>;
   onStateChanged?: () => void;
 }
 
@@ -465,8 +468,15 @@ export function renderManagedSettingsSection(
           .setPlaceholder(STAGING_GATEWAY_URL)
           .setValue(deps.getManagedSettings().gatewayUrl || '')
           .onChange(async val => {
-            deps.getManagedSettings().gatewayUrl = val.trim();
-            await deps.saveSettings();
+            const trimmed = val.trim();
+            if (deps.setGatewayUrl) {
+              await deps.setGatewayUrl(trimmed);
+            } else {
+              await PluginState.patchSettings(
+                [SettingsOps.set(['agent', 'managed', 'gatewayUrl'], trimmed)],
+                { immediate: false }
+              );
+            }
           });
       });
   }

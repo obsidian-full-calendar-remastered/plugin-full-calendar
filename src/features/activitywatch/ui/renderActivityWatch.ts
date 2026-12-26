@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { showNotice } from '../../../utils/showNotice';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../i18n/i18n';
@@ -64,11 +65,11 @@ export function renderActivityWatchSettings(
     )
     .addToggle(toggle => {
       toggle.setValue(awSettings.enabled).onChange(async value => {
-        awSettings.enabled = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set(['activityWatch', 'enabled'], value)]);
         onChange();
 
-        if (value && (!awSettings.targetCalendarId || awSettings.targetCalendarId === '')) {
+        const targetCalendarId = PluginState.getSettings().activityWatch.targetCalendarId;
+        if (value && (!targetCalendarId || targetCalendarId === '')) {
           showNotice(t('settings.activityWatch.sync.enabledPrompt'));
         }
       });

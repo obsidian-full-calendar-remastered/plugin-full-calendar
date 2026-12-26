@@ -6,6 +6,7 @@
  * into a format suitable for analysis.
  */
 
+import { PluginState } from '../../core/PluginState';
 import EventCache, { UpdateViewCallback } from '../../core/EventCache';
 import { DataManager } from '../data/DataManager';
 import * as Translator from './translator';
@@ -41,7 +42,12 @@ export class DataService {
   private repopulateDataManager(): void {
     this.dataManager.clear();
     const records: TimeRecord[] = [];
-    const useCategoryFeature = this.settings.enableAdvancedCategorization;
+    let useCategoryFeature = this.settings.enableAdvancedCategorization;
+    try {
+      useCategoryFeature = PluginState.getSettings().enableAdvancedCategorization;
+    } catch {
+      // Fallback to constructor settings in isolated tests without PluginState
+    }
 
     for (const [calId, provider] of this.eventCache.calendars.entries()) {
       // In legacy mode, only include local (full note) calendars

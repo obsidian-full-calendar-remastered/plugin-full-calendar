@@ -6,6 +6,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps, type SettingsOperation } from '../../../core/settings';
 import { t } from '../../i18n/i18n';
 import {
   DEFAULT_AGENT_SPEC_URL,
@@ -48,8 +49,8 @@ export const AGENT_DOCS_LINKS = [
 
 export function ensureAgentSettings(): AgentSettings {
   const s = PluginState.getSettings();
-  if (!s.agent) {
-    s.agent = {
+  return (
+    s.agent ?? {
       enabled: true,
       mode: 'managed',
       endpointUrl: 'https://api.openai.com/v1',
@@ -57,17 +58,13 @@ export function ensureAgentSettings(): AgentSettings {
       specUrl: DEFAULT_AGENT_SPEC_URL,
       maxRetries: 3,
       timeoutMs: 60000
-    };
-  }
-  return s.agent;
+    }
+  );
 }
 
 export function ensureManagedAgentSettings(): ManagedAgentSettings {
   const ag = ensureAgentSettings();
-  if (!ag.managed) {
-    ag.managed = {};
-  }
-  return ag.managed;
+  return ag.managed ?? {};
 }
 
 export function buildByokClientOptions(
@@ -132,8 +129,26 @@ export async function persistManagedSession(
     }
   }
 
+  const ops: SettingsOperation[] = [];
   if (!session) {
-    ag.managed = Object.keys(preserved).length > 0 ? preserved : undefined;
+    for (const key of [
+      'principalId',
+      'activationId',
+      'keyId',
+      'licenseKeyMasked',
+      'planTier',
+      'currentPeriodEnd'
+    ] as const) {
+      ops.push(SettingsOps.unset(['agent', 'managed', key]));
+    }
+    if (preserved.trialPrincipalId) {
+      ops.push(
+        SettingsOps.set(['agent', 'managed', 'trialPrincipalId'], preserved.trialPrincipalId)
+      );
+    }
+    if (preserved.trialKeyId) {
+      ops.push(SettingsOps.set(['agent', 'managed', 'trialKeyId'], preserved.trialKeyId));
+    }
   } else {
     const isTrialSession =
       session.planTier === 'trial' || session.principalId?.startsWith('trial_');
@@ -144,18 +159,27 @@ export async function persistManagedSession(
     const trialKeyId =
       preserved.trialKeyId ?? (isTrialSession && canRecordTrialKeyId ? session.keyId : undefined);
 
-    ag.managed = {
-      ...preserved,
-      ...(trialPrincipalId ? { trialPrincipalId } : {}),
-      ...(trialKeyId ? { trialKeyId } : {}),
-      principalId: session.principalId,
-      activationId: session.activationId,
-      keyId: session.keyId,
-      licenseKeyMasked: session.licenseKeyMasked,
-      planTier: session.planTier,
-      currentPeriodEnd: session.currentPeriodEnd
-    };
+    if (trialPrincipalId) {
+      ops.push(SettingsOps.set(['agent', 'managed', 'trialPrincipalId'], trialPrincipalId));
+    }
+    if (trialKeyId) {
+      ops.push(SettingsOps.set(['agent', 'managed', 'trialKeyId'], trialKeyId));
+    }
+    for (const [key, val] of [
+      ['principalId', session.principalId],
+      ['activationId', session.activationId],
+      ['keyId', session.keyId],
+      ['licenseKeyMasked', session.licenseKeyMasked],
+      ['planTier', session.planTier],
+      ['currentPeriodEnd', session.currentPeriodEnd]
+    ] as const) {
+      ops.push(
+        val === undefined
+          ? SettingsOps.unset(['agent', 'managed', key])
+          : SettingsOps.set(['agent', 'managed', key], val)
+      );
+    }
   }
 
-  await PluginState.saveSettings();
+  await PluginState.patchSettings(ops, { source: 'background' });
 }

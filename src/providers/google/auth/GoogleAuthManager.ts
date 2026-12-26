@@ -6,6 +6,7 @@ import { showNotice } from '../../../utils/showNotice';
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { requestUrl } from 'obsidian';
 import FullCalendarPlugin from '../../../main';
 import { CalendarInfo } from '../../../types';
@@ -13,7 +14,10 @@ import { GoogleAccount } from '../../../types/settings';
 // generateCalendarId import removed - was unused
 import { t } from '../../../features/i18n/i18n';
 import { AccountMismatchError } from '../../utils/oauthSessionStore';
-import { CredentialStore } from '../../../features/credentials/CredentialStore';
+import {
+  CredentialStore,
+  sanitizeSecretKeyPart
+} from '../../../features/credentials/CredentialStore';
 import {
   DEFAULT_AUTH_PROXY_BASE_URL,
   clearRefreshFailureTracker,
@@ -120,10 +124,11 @@ export class GoogleAuthManager {
           if (data.refresh_token) {
             CredentialStore.setGoogleRefreshToken(accountId, data.refresh_token);
           }
-          account.expiryDate = Date.now() + data.expires_in * 1000;
-
-          // Save settings to persist the new token expiry
-          await PluginState.saveSettings();
+          const nextExpiry = Date.now() + data.expires_in * 1000;
+          await PluginState.patchSettings(
+            [SettingsOps.patchById('googleAccounts', accountId, { expiryDate: nextExpiry })],
+            { persist: 'silent', source: 'background' }
+          );
           return data.access_token;
         }
 
@@ -145,8 +150,10 @@ export class GoogleAuthManager {
           if (storedAccount) {
             CredentialStore.setGoogleAccessToken(accountId, null);
             CredentialStore.setGoogleRefreshToken(accountId, null);
-            storedAccount.expiryDate = null;
-            await PluginState.saveSettings();
+            await PluginState.patchSettings(
+              [SettingsOps.patchById('googleAccounts', accountId, { expiryDate: null })],
+              { persist: 'silent', source: 'background' }
+            );
             showNotice(t('google.auth.expired'));
           }
         } else if (!settings.useCustomGoogleClient) {
@@ -169,22 +176,10 @@ export class GoogleAuthManager {
    * It handles both the new multi-account model (via `googleAccountId`) and the legacy
    * embedded `auth` object model with a fallback.
    */
-  public async getTokenForSource(source: GoogleCalendarInfo): Promise<string | null> {
-    // The ONLY path is now the multi-account path.
-    if (!source.googleAccountId) {
-      console.error(
-        'Google source is missing a googleAccountId. It may need to be re-added.',
-        source
-      );
-      showNotice(t('google.auth.authFailed'));
-      return null;
-    }
-
-    const account = PluginState.getSettings().googleAccounts.find(
-      a => a.id === source.googleAccountId
-    );
+  public async getTokenForAccount(accountId: string): Promise<string | null> {
+    const account = PluginState.getSettings().googleAccounts.find(a => a.id === accountId);
     if (!account) {
-      console.error(`Could not find Google account with ID: ${source.googleAccountId}`);
+      console.error(`Could not find Google account with ID: ${accountId}`);
       return null;
     }
 
@@ -193,8 +188,18 @@ export class GoogleAuthManager {
       return accessToken;
     }
     return this.refreshAccessToken(account);
+  }
 
-    // Legacy fallback removed.
+  public async getTokenForSource(source: GoogleCalendarInfo): Promise<string | null> {
+    if (!source.googleAccountId) {
+      console.error(
+        'Google source is missing a googleAccountId. It may need to be re-added.',
+        source
+      );
+      showNotice(t('google.auth.authFailed'));
+      return null;
+    }
+    return this.getTokenForAccount(source.googleAccountId);
   }
 
   /**
@@ -241,7 +246,33 @@ export class GoogleAuthManager {
     }
 
     const existingAccounts = PluginState.getSettings().googleAccounts || [];
-    const existingAccount = existingAccounts.find(a => a.id === `gcal_${userEmail}`);
+    const migratedPlaceholderAccounts = existingAccounts.filter(
+      a => a.email === 'Migrated Account'
+    );
+    const existingAccount =
+      existingAccounts.find(
+        a => a.id === `gcal_${userEmail}` || a.email.toLowerCase() === userEmail.toLowerCase()
+      ) ??
+      (!auth.expectedEmail && migratedPlaceholderAccounts.length === 1
+        ? migratedPlaceholderAccounts[0]
+        : undefined);
+
+    // Compute collision-free account ID (distinct emails like alice.smith vs alice-smith
+    // otherwise collapse to the same sanitized SecretStorage key).
+    let accountId = existingAccount?.id ?? `gcal_${userEmail}`;
+    if (
+      !existingAccount &&
+      existingAccounts.some(
+        a => a.id !== accountId && sanitizeSecretKeyPart(a.id) === sanitizeSecretKeyPart(accountId)
+      )
+    ) {
+      let hash = 0x811c9dc5;
+      for (let i = 0; i < userEmail.length; i++) {
+        hash ^= userEmail.charCodeAt(i);
+        hash = Math.imul(hash, 0x01000193);
+      }
+      accountId = `gcal_${userEmail}_${(hash >>> 0).toString(16)}`;
+    }
 
     // Merge new scopes with any previously granted scopes so that re-authorizing
     // one provider (e.g. tasks) never forgets scopes from another (e.g. calendar).
@@ -252,34 +283,32 @@ export class GoogleAuthManager {
       ])
     );
 
+    const useSecureMode =
+      !PluginState.getSettings().useLegacyPlaintextCredentials &&
+      CredentialStore.isSecretStorageSupported();
+
     const newAccount: GoogleAccount = {
-      id: `gcal_${userEmail}`,
+      id: accountId,
       email: userEmail,
-      refreshToken: null,
-      accessToken: null,
+      refreshToken: useSecureMode ? null : auth.refreshToken,
+      accessToken: useSecureMode ? null : auth.accessToken,
       expiryDate: auth.expiryDate,
       grantedScopes: mergedScopeTokens.join(' ')
     };
 
-    const index = existingAccounts.findIndex(a => a.id === newAccount.id);
-    if (index !== -1) {
-      existingAccounts[index] = newAccount;
-    } else {
-      existingAccounts.push(newAccount);
+    if (useSecureMode) {
+      // Store tokens in OS Keychain BEFORE broadcasting the new account
+      CredentialStore.setGoogleRefreshToken(accountId, auth.refreshToken);
+      CredentialStore.setGoogleAccessToken(accountId, auth.accessToken);
     }
-    PluginState.getSettings().googleAccounts = existingAccounts;
 
-    // Save tokens securely
-    CredentialStore.setGoogleRefreshToken(newAccount.id, auth.refreshToken);
-    CredentialStore.setGoogleAccessToken(newAccount.id, auth.accessToken);
-    recordRefreshSuccess('google', newAccount.id);
-
-    await PluginState.saveSettings();
+    await PluginState.patchSettings([SettingsOps.upsertById('googleAccounts', newAccount)]);
+    recordRefreshSuccess('google', accountId);
 
     // Notify UI that a Google account was added
     this.plugin.app.workspace.trigger('full-calendar:google-account-added');
 
-    return newAccount;
+    return PluginState.getSettings().googleAccounts.find(a => a.id === accountId) ?? newAccount;
   }
 
   /**
@@ -287,12 +316,15 @@ export class GoogleAuthManager {
    */
   public async removeAccount(accountId: string): Promise<void> {
     clearRefreshFailureTracker('google', accountId);
-    PluginState.getSettings().googleAccounts = (
-      PluginState.getSettings().googleAccounts || []
-    ).filter(a => a.id !== accountId);
-    PluginState.getSettings().calendarSources = PluginState.getSettings().calendarSources.filter(
-      s => !(s.type === 'google' && s.googleAccountId === accountId)
-    );
-    await PluginState.saveSettings();
+    CredentialStore.clearGoogleAccountCredentials(accountId);
+    const matchingSourceIds = (PluginState.getSettings().calendarSources || [])
+      .filter(
+        s => (s.type === 'google' || s.type === 'googletasks') && s.googleAccountId === accountId
+      )
+      .map(s => s.id);
+    await PluginState.patchSettings([
+      SettingsOps.removeById('googleAccounts', accountId),
+      ...matchingSourceIds.map(id => SettingsOps.removeById('calendarSources', id))
+    ]);
   }
 }

@@ -174,7 +174,7 @@ export function addCalendarButton(
         ).getConfigurationComponent();
 
         const modal = new ReactModal(plugin.app, async () => {
-          await PluginState.loadSettings();
+          await PluginState.flushDebouncedSave();
 
           const usedDirectories = listUsedDirectories ? listUsedDirectories() : [];
           const directories = plugin.app.vault
@@ -231,102 +231,116 @@ export function addCalendarButton(
               accountId?: string
             ): void => {
               void (async () => {
-                const configs = Array.isArray(finalConfigs) ? finalConfigs : [finalConfigs];
+                try {
+                  const configs = Array.isArray(finalConfigs) ? finalConfigs : [finalConfigs];
 
-                // Validate: only one dailynote source allowed
-                if (
-                  !canAddCalendarOfType(
-                    providerType as CalendarInfo['type'],
-                    PluginState.getSettings().calendarSources
-                  )
-                ) {
-                  showNotice(t('settings.warnings.oneDailyNote'));
-                  modal.close();
-                  return;
-                }
-                // Collect IDs from both settings and ProviderRegistry to prevent race conditions
-                const settingsIds = PluginState.getSettings().calendarSources.map(s => s.id);
-                const registryIds = PluginState.getProviderRegistry()
-                  .getAllSources()
-                  .map(s => s.id);
-                const existingIds = Array.from(new Set([...settingsIds, ...registryIds]));
-
-                const finalSources: CalendarInfo[] = [];
-
-                for (const finalConfig of configs) {
-                  const effectiveType =
-                    typeof finalConfig.type === 'string' && finalConfig.type
-                      ? (finalConfig.type as CalendarInfo['type'])
-                      : (providerType as CalendarInfo['type']);
-
-                  const candidateId =
-                    typeof finalConfig.id === 'string' &&
-                    finalConfig.id &&
-                    !existingIds.includes(finalConfig.id) &&
-                    providerType !== 'google' &&
-                    providerType !== 'googletasks' &&
-                    providerType !== 'outlook'
-                      ? finalConfig.id
-                      : generateCalendarId(effectiveType, existingIds);
-                  existingIds.push(candidateId);
-
-                  const partialSource = makeDefaultPartialCalendarSource(
-                    effectiveType,
-                    existingCalendarColors
-                  );
-
-                  if (sourceType === 'journals') {
-                    const journalId = finalConfig.journalId;
-                    partialSource.name =
-                      typeof journalId === 'string' && journalId.length > 0
-                        ? `${t('settings.calendars.defaults.journals')}: ${journalId}`
-                        : t('settings.calendars.defaults.journals');
-                  }
-
-                  const color =
-                    typeof finalConfig.color === 'string' && finalConfig.color
-                      ? finalConfig.color
-                      : partialSource.color;
-
-                  // Create the full, valid CalendarInfo object first.
-                  const finalSource = {
-                    ...partialSource,
-                    ...finalConfig,
-                    id: candidateId,
-                    color,
-                    ...(providerType === 'google' && accountId && { googleAccountId: accountId }),
-                    ...(providerType === 'googletasks' &&
-                      accountId && { googleAccountId: accountId }),
-                    ...(providerType === 'outlook' &&
-                      accountId && { microsoftAccountId: accountId }),
-                    // For Google, the config's 'id' is the calendarId for the API.
-                    ...((providerType === 'google' || providerType === 'outlook') && {
-                      calendarId: finalConfig.id as string
-                    }),
-                    ...(providerType === 'googletasks' && {
-                      listId: finalConfig.id as string
-                    })
-                  } as CalendarInfo;
-
+                  // Validate: only one dailynote source allowed
                   if (
-                    (effectiveType === 'caldav' || effectiveType === 'caldavtasks') &&
-                    typeof finalConfig.password === 'string' &&
-                    finalConfig.password
+                    !canAddCalendarOfType(
+                      providerType as CalendarInfo['type'],
+                      PluginState.getSettings().calendarSources
+                    )
                   ) {
-                    CredentialStore.setCalDAVPassword(finalSource.id, finalConfig.password);
+                    showNotice(t('settings.warnings.oneDailyNote'));
+                    modal.close();
+                    return;
+                  }
+                  // Collect IDs from both settings and ProviderRegistry to prevent race conditions
+                  const settingsIds = PluginState.getSettings().calendarSources.map(s => s.id);
+                  const registryIds = PluginState.getProviderRegistry()
+                    .getAllSources()
+                    .map(s => s.id);
+                  const existingIds = Array.from(new Set([...settingsIds, ...registryIds]));
+
+                  const finalSources: CalendarInfo[] = [];
+
+                  for (const finalConfig of configs) {
+                    const effectiveType =
+                      typeof finalConfig.type === 'string' && finalConfig.type
+                        ? (finalConfig.type as CalendarInfo['type'])
+                        : (providerType as CalendarInfo['type']);
+
+                    const candidateId =
+                      typeof finalConfig.id === 'string' &&
+                      finalConfig.id &&
+                      !existingIds.includes(finalConfig.id) &&
+                      providerType !== 'google' &&
+                      providerType !== 'googletasks' &&
+                      providerType !== 'outlook'
+                        ? finalConfig.id
+                        : generateCalendarId(effectiveType, existingIds);
+                    existingIds.push(candidateId);
+
+                    const partialSource = makeDefaultPartialCalendarSource(
+                      effectiveType,
+                      existingCalendarColors
+                    );
+
+                    if (sourceType === 'journals') {
+                      const journalId = finalConfig.journalId;
+                      partialSource.name =
+                        typeof journalId === 'string' && journalId.length > 0
+                          ? `${t('settings.calendars.defaults.journals')}: ${journalId}`
+                          : t('settings.calendars.defaults.journals');
+                    }
+
+                    const color =
+                      typeof finalConfig.color === 'string' && finalConfig.color
+                        ? finalConfig.color
+                        : partialSource.color;
+
+                    // Create the full, valid CalendarInfo object first.
+                    const finalSource = {
+                      ...partialSource,
+                      ...finalConfig,
+                      id: candidateId,
+                      color,
+                      ...(providerType === 'google' && accountId && { googleAccountId: accountId }),
+                      ...(providerType === 'googletasks' &&
+                        accountId && { googleAccountId: accountId }),
+                      ...(providerType === 'outlook' &&
+                        accountId && { microsoftAccountId: accountId }),
+                      // For Google, the config's 'id' is the calendarId for the API.
+                      ...((providerType === 'google' || providerType === 'outlook') && {
+                        calendarId: finalConfig.id as string
+                      }),
+                      ...(providerType === 'googletasks' && {
+                        listId: finalConfig.id as string
+                      })
+                    } as CalendarInfo;
+
+                    if (
+                      (effectiveType === 'caldav' || effectiveType === 'caldavtasks') &&
+                      typeof finalConfig.password === 'string' &&
+                      finalConfig.password
+                    ) {
+                      CredentialStore.setCalDAVPassword(finalSource.id, finalConfig.password);
+                      if (
+                        CredentialStore.isSecretStorageSupported() &&
+                        !PluginState.getSettings().useLegacyPlaintextCredentials
+                      ) {
+                        (
+                          finalSource as Extract<CalendarInfo, { type: 'caldav' | 'caldavtasks' }>
+                        ).password = '';
+                      }
+                    }
+
+                    // Add the provider instance to the registry BEFORE updating the UI.
+                    await PluginState.getProviderRegistry().addInstance(finalSource);
+
+                    finalSources.push(finalSource);
+                    existingCalendarColors.push(finalSource.color);
                   }
 
-                  // Add the provider instance to the registry BEFORE updating the UI.
-                  await PluginState.getProviderRegistry().addInstance(finalSource);
-
-                  finalSources.push(finalSource);
-                  existingCalendarColors.push(finalSource.color);
+                  if (finalSources.length > 0) {
+                    submitCallback(finalSources.length === 1 ? finalSources[0] : finalSources);
+                  }
+                } catch (err) {
+                  console.error('[SettingsTab] Failed to add calendar source:', err);
+                  showNotice(err instanceof Error ? err.message : 'Failed to add calendar source.');
+                } finally {
+                  modal.close();
                 }
-
-                if (finalSources.length > 0) {
-                  submitCallback(finalSources.length === 1 ? finalSources[0] : finalSources);
-                }
-                modal.close();
               })();
             }
           };
@@ -681,6 +695,7 @@ export class FullCalendarSettingTab {
 
   private async _renderSettingsContent(containerEl: HTMLElement): Promise<void> {
     const contentSeq = ++this.contentRenderSeq;
+    this.unmountReactRoots();
     containerEl.empty();
     const query = this.searchQuery.trim();
 
@@ -1147,11 +1162,15 @@ export class FullCalendarSettingTab {
           heading: t('settings.integrations.sections.aiAndPlugins')
         });
         if (this.plugin.agentManager) {
-          this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl);
+          this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl, () => {
+            this.renderSettings();
+          });
         } else if (typeof this.plugin.ensureManagersInitialized === 'function') {
           void this.plugin.ensureManagersInitialized().then(() => {
             if (aiAndPluginsCard.itemsEl.isConnected && this.plugin.agentManager) {
-              this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl);
+              this.plugin.agentManager.renderSettings(aiAndPluginsCard.itemsEl, () => {
+                this.renderSettings();
+              });
             }
           });
         }

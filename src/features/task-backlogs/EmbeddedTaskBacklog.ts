@@ -2,6 +2,7 @@ import { Component, setIcon, Menu, App, EventRef } from 'obsidian';
 import { Draggable } from '@fullcalendar/interaction';
 import FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { EventFilterSortEngine } from '../../core/EventFilterSortEngine';
 import {
   CalendarProvider,
@@ -200,9 +201,13 @@ export class EmbeddedTaskBacklog extends Component {
       return;
     }
 
-    settings.taskBacklogLastProviderId = providerId;
-    settings.caldavTaskInboxLastCalendarId = providerId;
-    void PluginState.saveSettings().catch(err =>
+    void PluginState.patchSettings(
+      [
+        SettingsOps.set('taskBacklogLastProviderId', providerId),
+        SettingsOps.set('caldavTaskInboxLastCalendarId', providerId)
+      ],
+      { persist: 'silent', source: 'ui' }
+    ).catch(err =>
       console.warn('[EmbeddedTaskBacklog] Failed to save selected task backlog provider.', err)
     );
   }
@@ -619,10 +624,10 @@ export class EmbeddedTaskBacklog extends Component {
     select.value = PluginState.getSettings().tasksIntegration.backlogDateTarget;
 
     select.addEventListener('change', () => {
-      PluginState.getSettings().tasksIntegration.backlogDateTarget =
-        select.value as TasksBacklogDateTarget;
       this.currentPage = 1;
-      void PluginState.saveSettings().then(() => {
+      void PluginState.patchSettings([
+        SettingsOps.set(['tasksIntegration', 'backlogDateTarget'], select.value)
+      ]).then(() => {
         const registry = PluginState.getProviderRegistry();
         for (const provider of registry.getActiveProviders()) {
           const maybeBacklog = provider as unknown as {

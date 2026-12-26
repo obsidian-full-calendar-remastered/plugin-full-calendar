@@ -8,6 +8,7 @@
 import { Setting, type DropdownComponent, type TextComponent } from 'obsidian';
 import type FullCalendarPlugin from '../../../main';
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import type { AgentMode } from '../../../types/settings';
 import { CredentialStore } from '../../credentials/CredentialStore';
 import { AgentClient } from '../core/AgentClient';
@@ -89,12 +90,12 @@ function renderByokSettingsSection(
       dropdown.onChange(async val => {
         if (val !== 'custom' && ENDPOINT_PRESETS[val]) {
           const preset = ENDPOINT_PRESETS[val];
-          ensureAgentSettings().endpointUrl = preset.endpoint;
-          ensureAgentSettings().model = preset.defaultModel;
           endpointTextComponent?.setValue(preset.endpoint);
           modelTextComponent?.setValue(preset.defaultModel);
-          await PluginState.saveSettings();
-          plugin.agentManager?.updateSettings();
+          await PluginState.patchSettings([
+            SettingsOps.set(['agent', 'endpointUrl'], preset.endpoint),
+            SettingsOps.set(['agent', 'model'], preset.defaultModel)
+          ]);
         }
       });
     });
@@ -109,10 +110,12 @@ function renderByokSettingsSection(
         .setPlaceholder(t('agent.settings.endpointPlaceholder'))
         .setValue(ensureAgentSettings().endpointUrl)
         .onChange(async val => {
-          ensureAgentSettings().endpointUrl = val.trim();
-          await PluginState.saveSettings();
-          plugin.agentManager?.updateSettings();
+          const patchPromise = PluginState.patchSettings(
+            [SettingsOps.set(['agent', 'endpointUrl'], val.trim())],
+            { immediate: false }
+          );
           syncPresetDropdown();
+          await patchPromise;
         });
     });
 
@@ -126,10 +129,12 @@ function renderByokSettingsSection(
         .setPlaceholder(t('agent.settings.modelPlaceholder'))
         .setValue(ensureAgentSettings().model)
         .onChange(async val => {
-          ensureAgentSettings().model = val.trim();
-          await PluginState.saveSettings();
-          plugin.agentManager?.updateSettings();
+          const patchPromise = PluginState.patchSettings(
+            [SettingsOps.set(['agent', 'model'], val.trim())],
+            { immediate: false }
+          );
           syncPresetDropdown();
+          await patchPromise;
         });
     });
 
@@ -145,13 +150,14 @@ function renderByokSettingsSection(
         .onChange(async val => {
           const trimmed = val.trim();
           const parsed = trimmed === '' ? NaN : parseFloat(trimmed);
-          if (!Number.isNaN(parsed)) {
-            ensureAgentSettings().temperature = parsed;
-          } else {
-            delete ensureAgentSettings().temperature;
-          }
-          await PluginState.saveSettings();
-          plugin.agentManager?.updateSettings();
+          await PluginState.patchSettings(
+            [
+              !Number.isNaN(parsed)
+                ? SettingsOps.set(['agent', 'temperature'], parsed)
+                : SettingsOps.unset(['agent', 'temperature'])
+            ],
+            { immediate: false }
+          );
         });
     });
 
@@ -179,8 +185,8 @@ function renderByokSettingsSection(
         .setValue(currentKey)
         .onChange(async val => {
           CredentialStore.setAgentApiKey(val.trim());
-          await PluginState.saveSettings();
           plugin.agentManager?.updateSettings();
+          await PluginState.saveSettings(false);
         });
     });
 
@@ -223,6 +229,12 @@ function renderManagedModeSection(targetEl: HTMLElement, plugin: FullCalendarPlu
       await PluginState.saveSettings();
       plugin.agentManager?.updateSettings();
     },
+    setGatewayUrl: async (gatewayUrl: string) => {
+      await PluginState.patchSettings(
+        [SettingsOps.set(['agent', 'managed', 'gatewayUrl'], gatewayUrl)],
+        { immediate: false }
+      );
+    },
     onStateChanged: () => {
       plugin.agentManager?.updateSettings();
     }
@@ -249,9 +261,9 @@ function renderSharedDiagnosticsSection(
         .setPlaceholder(t('agent.settings.specPlaceholder'))
         .setValue(ensureAgentSettings().specUrl)
         .onChange(async val => {
-          ensureAgentSettings().specUrl = val.trim();
-          await PluginState.saveSettings();
-          plugin.agentManager?.updateSettings();
+          await PluginState.patchSettings([SettingsOps.set(['agent', 'specUrl'], val.trim())], {
+            immediate: false
+          });
         });
     })
     .addButton(btn => {
@@ -351,9 +363,9 @@ export function renderAgentSettingsContent(
       dropdown.addOption('byok', t('agent.settings.providerMode.byok'));
       dropdown.setValue(ensureAgentSettings().mode ?? 'managed');
       dropdown.onChange(async val => {
-        ensureAgentSettings().mode = val === 'byok' ? 'byok' : 'managed';
-        await PluginState.saveSettings();
-        plugin.agentManager?.updateSettings();
+        await PluginState.patchSettings([
+          SettingsOps.set(['agent', 'mode'], val === 'byok' ? 'byok' : 'managed')
+        ]);
         renderSelectedMode();
       });
     });
@@ -370,14 +382,19 @@ export function openAgentSettingsModal(
   plugin: FullCalendarPlugin,
   storage: AgentStorage,
   logger: AgentAuditLogger,
-  bridge: AgentCalendarBridge
+  bridge: AgentCalendarBridge,
+  onClose?: () => void
 ): void {
   SettingsModal.open(
     plugin.app,
     {
       title: t('agent.settings.title'),
       docsLinks: AGENT_DOCS_LINKS,
-      className: 'ofc-agent-settings-modal'
+      className: 'ofc-agent-settings-modal',
+      onClose: () => {
+        void PluginState.flushDebouncedSave();
+        onClose?.();
+      }
     },
     contentEl => {
       renderAgentSettingsContent(contentEl, plugin, storage, logger, bridge);
@@ -393,7 +410,8 @@ export function renderAgentSettings(
   plugin: FullCalendarPlugin,
   storage: AgentStorage,
   logger: AgentAuditLogger,
-  bridge: AgentCalendarBridge
+  bridge: AgentCalendarBridge,
+  onClose?: () => void
 ): void {
   const ag = ensureAgentSettings();
   const mode = ag.mode ?? 'managed';
@@ -422,7 +440,7 @@ export function renderAgentSettings(
         .setIcon('gear')
         .setTooltip(t('agent.settings.configureTooltip'))
         .onClick(() => {
-          openAgentSettingsModal(plugin, storage, logger, bridge);
+          openAgentSettingsModal(plugin, storage, logger, bridge, onClose);
         });
     });
 

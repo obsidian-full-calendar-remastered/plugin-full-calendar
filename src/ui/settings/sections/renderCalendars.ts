@@ -5,6 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
+import { SettingsOps } from '../../../core/settings';
 import { Setting } from 'obsidian';
 import * as ReactDOM from 'react-dom/client';
 import React, { createElement, RefObject } from 'react';
@@ -41,16 +42,38 @@ export function renderCalendarManagement(
       ])
     )
     .addDropdown(dropdown => {
-      dropdown.addOption('', t('settings.calendars.defaultCalendar.firstAvailable'));
-      listWritableCalendars().forEach(calendar => {
-        dropdown.addOption(calendar.id, calendar.name || calendar.id);
+      const populate = () => {
+        const selectEl = dropdown.selectEl;
+        if (selectEl?.options) {
+          while (selectEl.options.length > 0) {
+            selectEl.remove(0);
+          }
+        }
+        dropdown.addOption('', t('settings.calendars.defaultCalendar.firstAvailable'));
+        listWritableCalendars().forEach(calendar => {
+          dropdown.addOption(calendar.id, calendar.name || calendar.id);
+        });
+        dropdown.setValue(PluginState.getSettings().defaultCalendarId ?? '');
+      };
+      populate();
+      dropdown.onChange(async value => {
+        await PluginState.patchSettings([SettingsOps.set('defaultCalendarId', value || null)]);
       });
 
-      dropdown.setValue(PluginState.getSettings().defaultCalendarId ?? '');
-      dropdown.onChange(async value => {
-        PluginState.getSettings().defaultCalendarId = value || null;
-        await PluginState.saveSettings();
-      });
+      const ws = plugin.app.workspace as unknown as {
+        on?: (name: string, cb: () => void) => unknown;
+        off?: (name: string, cb: () => void) => void;
+      };
+      const refreshDropdown = () => {
+        if (dropdown.selectEl && !dropdown.selectEl.isConnected) {
+          ws.off?.('full-calendar:settings-updated', refreshDropdown);
+          ws.off?.('full-calendar:instances-initialized', refreshDropdown);
+          return;
+        }
+        populate();
+      };
+      ws.on?.('full-calendar:settings-updated', refreshDropdown);
+      ws.on?.('full-calendar:instances-initialized', refreshDropdown);
     });
 
   // Card 2: Manage calendars (can grow tall, placed below compact default selector)
@@ -73,13 +96,7 @@ export function renderCalendarManagement(
       createElement(CalendarSettings, {
         ref: calendarSettingsRef as React.Ref<CalendarSettings>,
         sources: PluginState.getProviderRegistry().getAllSources(),
-        plugin: plugin,
-        submit: (settings: CalendarInfo[]): void => {
-          void (async () => {
-            PluginState.getSettings().calendarSources = settings;
-            await PluginState.saveSettings();
-          })();
-        }
+        plugin: plugin
       })
     );
   }
@@ -89,9 +106,20 @@ export function renderCalendarManagement(
     sourcesCard.itemsEl,
     (source: CalendarInfo | CalendarInfo[]): void => {
       const sources = Array.isArray(source) ? source : [source];
-      calendarSettingsRef.current?.addSources(sources);
+      if (calendarSettingsRef.current) {
+        calendarSettingsRef.current.addSources(sources);
+      } else {
+        // Search mode does not mount <CalendarSettings>; persist directly to SSOT
+        void PluginState.patchSettings(
+          sources.map(s => SettingsOps.upsertById('calendarSources', s)),
+          { immediate: true }
+        ).catch(err => console.error('[renderCalendars] Failed to add sources:', err));
+      }
     },
-    () => calendarSettingsRef.current?.getUsedDirectories() ?? []
+    () =>
+      PluginState.getSettings()
+        .calendarSources.map(s => (s.type === 'local' ? s.directory : null))
+        .filter((d): d is string => Boolean(d))
   );
 
   new Setting(sourcesCard.itemsEl).setDesc(

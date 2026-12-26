@@ -53,6 +53,10 @@ export class CalDAVTaskService {
     private getPassword: () => string | null
   ) {}
 
+  public updateSource(nextSource: CalDAVProviderConfig): void {
+    this.source = nextSource;
+  }
+
   getTaskBacklogInfo(): TaskBacklogInfo {
     return {
       id: this.source.id,

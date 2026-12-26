@@ -4,10 +4,11 @@
  * @license See LICENSE.md
  */
 
-import { Modal, Setting, TFile } from 'obsidian';
+import { Modal, Setting, TFile, normalizePath } from 'obsidian';
 import { showNotice } from '../../utils/showNotice';
 import { DateTime } from 'luxon';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import { CredentialStore } from '../credentials/CredentialStore';
 import { AvailabilityService } from './AvailabilityService';
 import { GithubGistService } from './GithubGistService';
@@ -316,9 +317,15 @@ export class AvailabilityShareModal extends Modal {
       });
 
       const mdContent = AvailabilityService.generateMarkdown(res, this.anonymizeVal);
-      const folder = PluginState.getSettings().availabilityExportPath || '';
+      const folder = (PluginState.getSettings().availabilityExportPath || '').trim();
       const filename = `availability-${DateTime.now().toFormat('yyyyMMdd-HHmmss')}.md`;
-      const fullPath = folder ? `${folder}/${filename}` : filename;
+      const normalizedFolder = folder ? normalizePath(folder) : '';
+      if (normalizedFolder && !this.app.vault.getAbstractFileByPath(normalizedFolder)) {
+        await this.app.vault.createFolder(normalizedFolder);
+      }
+      const fullPath = normalizedFolder
+        ? normalizePath(`${normalizedFolder}/${filename}`)
+        : filename;
 
       await this.app.vault.create(fullPath, mdContent);
       showNotice(t('availability.modal.noticeSuccessMd', { path: fullPath }));
@@ -354,8 +361,10 @@ export class AvailabilityShareModal extends Modal {
       const existingGistId = PluginState.getSettings().availabilityGistId;
       const gistId = await GithubGistService.createOrUpdateGist(jsonStr, existingGistId);
 
-      PluginState.getSettings().availabilityGistId = gistId;
-      await PluginState.saveSettings();
+      await PluginState.patchSettings([SettingsOps.set('availabilityGistId', gistId)], {
+        persist: 'silent',
+        source: 'background'
+      });
 
       const shareUrl = `https://obsidian-full-calendar-remastered.github.io/plugin-full-calendar/assets/share-availability.html?gist=${gistId}`;
       await navigator.clipboard.writeText(shareUrl);

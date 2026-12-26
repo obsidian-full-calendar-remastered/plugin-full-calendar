@@ -5,7 +5,9 @@
  */
 
 import { Setting } from 'obsidian';
+import { showNotice } from '../../utils/showNotice';
 import { PluginState } from '../../core/PluginState';
+import { SettingsOps } from '../../core/settings';
 import FullCalendarPlugin from '../../main';
 import { geocodeCity } from './Weather';
 import { t } from '../i18n/i18n';
@@ -66,55 +68,76 @@ function createCoordinateSetting(
     .setDesc(t(descKey))
     .addText(text => {
       const initialVal = PluginState.getSettings()[settingField];
+      const [minBound, maxBound] = settingField === 'weatherLatitude' ? [-90, 90] : [-180, 180];
       text
         .setPlaceholder(t(placeholderKey))
         .setValue(initialVal !== null && initialVal !== undefined ? String(initialVal) : '')
         .onChange(val => {
-          const freshSettings = PluginState.getSettings();
-          const parsed = parseFloat(val);
-          if (!isNaN(parsed)) {
-            freshSettings[settingField] = parsed;
-            void PluginState.saveSettings(false);
-          } else if (!val.trim()) {
-            freshSettings[settingField] = null;
-            void PluginState.saveSettings(false);
+          if (!val.trim()) {
+            void PluginState.patchSettings([SettingsOps.set(settingField, null)], {
+              immediate: false
+            });
+            return;
+          }
+          const parsed = Number(val);
+          if (Number.isFinite(parsed) && parsed >= minBound && parsed <= maxBound) {
+            void PluginState.patchSettings([SettingsOps.set(settingField, parsed)], {
+              immediate: false
+            });
           }
         });
 
       text.inputEl.addEventListener('blur', () => {
+        const raw = text.getValue().trim();
+        if (raw) {
+          const parsed = Number(raw);
+          if (!Number.isFinite(parsed) || parsed < minBound || parsed > maxBound) {
+            const liveVal = PluginState.getSettings()[settingField];
+            text.setValue(liveVal !== null && liveVal !== undefined ? String(liveVal) : '');
+            showNotice(
+              `Invalid coordinate. Expected a number between ${minBound} and ${maxBound}.`
+            );
+            return;
+          }
+        }
         void (async () => {
-          await PluginState.saveSettings();
+          await PluginState.flushDebouncedSave();
           onChange();
         })();
       });
     });
 }
 
+let geocodeRequestSeq = 0;
+
 async function resolveCityCoordinates(
   cityVal: string,
   updateStatusText: () => void,
   onChange: () => void
 ): Promise<void> {
+  const seq = ++geocodeRequestSeq;
   try {
     const coords = cityVal.trim() ? await geocodeCity(cityVal) : null;
+    if (seq !== geocodeRequestSeq) {
+      return;
+    }
     const activeSettings = PluginState.getSettings();
     if (
       activeSettings &&
       activeSettings.weatherInputMode === 'city' &&
       activeSettings.weatherCity === cityVal
     ) {
-      if (coords) {
-        activeSettings.weatherLatitude = coords.latitude;
-        activeSettings.weatherLongitude = coords.longitude;
-      } else {
-        activeSettings.weatherLatitude = null;
-        activeSettings.weatherLongitude = null;
-      }
+      await PluginState.patchSettings([
+        SettingsOps.set('weatherLatitude', coords ? coords.latitude : null),
+        SettingsOps.set('weatherLongitude', coords ? coords.longitude : null)
+      ]);
       updateStatusText();
-      await PluginState.saveSettings();
       onChange();
     }
   } catch (e) {
+    if (seq !== geocodeRequestSeq) {
+      return;
+    }
     console.error('Weather geocoding failed', e);
     const activeSettings = PluginState.getSettings();
     if (
@@ -122,10 +145,11 @@ async function resolveCityCoordinates(
       activeSettings.weatherInputMode === 'city' &&
       activeSettings.weatherCity === cityVal
     ) {
-      activeSettings.weatherLatitude = null;
-      activeSettings.weatherLongitude = null;
+      await PluginState.patchSettings([
+        SettingsOps.set('weatherLatitude', null),
+        SettingsOps.set('weatherLongitude', null)
+      ]);
       updateStatusText();
-      await PluginState.saveSettings();
       onChange();
     }
   }
@@ -155,8 +179,7 @@ export function renderWeatherSettingsContent(
     )
     .addToggle(toggle => {
       toggle.setValue(PluginState.getSettings().weatherHide ?? false).onChange(async value => {
-        PluginState.getSettings().weatherHide = value;
-        await PluginState.saveSettings();
+        await PluginState.patchSettings([SettingsOps.set('weatherHide', value)]);
         onChange();
       });
     });
@@ -177,8 +200,7 @@ export function renderWeatherSettingsContent(
         .addOption('F', t('settings.weather.modal.unit.fahrenheit'))
         .setValue(PluginState.getSettings().weatherUnit || 'C')
         .onChange(async value => {
-          PluginState.getSettings().weatherUnit = value as 'C' | 'F';
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('weatherUnit', value)]);
           onChange();
         });
     });
@@ -250,19 +272,30 @@ export function renderWeatherSettingsContent(
         .setPlaceholder(t('settings.weather.modal.city.placeholder'))
         .setValue(PluginState.getSettings().weatherCity || '')
         .onChange(val => {
-          PluginState.getSettings().weatherCity = val;
-          void PluginState.saveSettings();
           clearPendingDebounce();
 
           if (!val.trim()) {
-            PluginState.getSettings().weatherLatitude = null;
-            PluginState.getSettings().weatherLongitude = null;
+            void PluginState.patchSettings([
+              SettingsOps.set('weatherCity', val),
+              SettingsOps.set('weatherLatitude', null),
+              SettingsOps.set('weatherLongitude', null)
+            ]);
             updateStatusText();
-            void PluginState.saveSettings();
             onChange();
             return;
           }
 
+          const cityChanged = val !== PluginState.getSettings().weatherCity;
+          void PluginState.patchSettings(
+            cityChanged
+              ? [
+                  SettingsOps.set('weatherCity', val),
+                  SettingsOps.set('weatherLatitude', null),
+                  SettingsOps.set('weatherLongitude', null)
+                ]
+              : [SettingsOps.set('weatherCity', val)],
+            { immediate: false }
+          );
           statusEl.setText(t('settings.weather.modal.city.status.resolving'));
           statusEl.className = 'ofc-weather-status is-accent';
 
@@ -274,6 +307,15 @@ export function renderWeatherSettingsContent(
 
       text.inputEl.addEventListener('blur', () => {
         const val = text.getValue();
+        const cur = PluginState.getSettings();
+        if (
+          val.trim() &&
+          cur.weatherCity === val &&
+          typeof cur.weatherLatitude === 'number' &&
+          typeof cur.weatherLongitude === 'number'
+        ) {
+          return;
+        }
         clearPendingDebounce();
         void resolveCityCoordinates(val, updateStatusText, onChange);
       });
@@ -297,8 +339,7 @@ export function renderWeatherSettingsContent(
         .setValue(PluginState.getSettings().weatherInputMode || 'city')
         .onChange(async value => {
           clearPendingDebounce();
-          PluginState.getSettings().weatherInputMode = value as 'city' | 'coords';
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('weatherInputMode', value)]);
           renderDynamicSettings();
           onChange();
         });
@@ -329,8 +370,7 @@ export function renderWeatherSettings(
       toggle
         .setValue(!(PluginState.getSettings().weatherHide ?? false))
         .onChange(async showWeather => {
-          PluginState.getSettings().weatherHide = !showWeather;
-          await PluginState.saveSettings();
+          await PluginState.patchSettings([SettingsOps.set('weatherHide', !showWeather)]);
           const nextStatus = getWeatherStatus();
           updateStatusBadge(statusBadgeEl, nextStatus.text, nextStatus.tone);
         });
@@ -345,13 +385,20 @@ export function renderWeatherSettings(
             plugin.app,
             {
               title: t('settings.weather.modal.title'),
-              onClose: () => cleanup?.()
+              onClose: () => {
+                cleanup?.();
+                void PluginState.flushDebouncedSave();
+                rerender();
+              }
             },
             contentEl => {
               cleanup = renderWeatherSettingsContent(contentEl, () => {
-                const nextStatus = getWeatherStatus();
-                updateStatusBadge(statusBadgeEl, nextStatus.text, nextStatus.tone);
-                rerender();
+                if (statusBadgeEl.isConnected) {
+                  const nextStatus = getWeatherStatus();
+                  updateStatusBadge(statusBadgeEl, nextStatus.text, nextStatus.tone);
+                } else {
+                  rerender();
+                }
               });
             }
           );

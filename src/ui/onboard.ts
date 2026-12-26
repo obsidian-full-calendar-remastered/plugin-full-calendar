@@ -11,6 +11,7 @@
  */
 
 import { PluginState } from '../core/PluginState';
+import { SettingsOps } from '../core/settings';
 import { t } from '../features/i18n/i18n';
 import { CalendarInfo } from '../types';
 import FullCalendarPlugin from '../main';
@@ -25,11 +26,15 @@ export function renderOnboarding(plugin: FullCalendarPlugin, el: HTMLElement) {
   const container = notice.createDiv();
   addCalendarButton(plugin, container, (source: CalendarInfo | CalendarInfo[]) => {
     void (async () => {
-      const { calendarSources } = PluginState.getSettings();
-      const sources = Array.isArray(source) ? source : [source];
-      calendarSources.push(...sources);
-      await PluginState.saveSettings();
-      await PluginState.getInternalAPI().openCalendar();
+      try {
+        const sources = Array.isArray(source) ? source : [source];
+        await PluginState.patchSettings(
+          sources.map(s => SettingsOps.upsertById('calendarSources', s))
+        );
+        await PluginState.getInternalAPI().openCalendar();
+      } catch (err) {
+        console.error('[Onboarding] Failed to add calendar source:', err);
+      }
     })();
   });
 }

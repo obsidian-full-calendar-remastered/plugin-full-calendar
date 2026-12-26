@@ -2021,7 +2021,11 @@
       }
     },
     "agenda": {
-      "noEvents": "Nessun evento"
+      "noEvents": "Nessun evento",
+      "createEvent": "Crea evento",
+      "collapse": "Comprimi agenda",
+      "expand": "Espandi agenda",
+      "resizeHandle": "Trascina per ridimensionare o doppio clic per attivare/disattivare"
     },
     "breakTimer": {
       "shooCat": "Spara gatto"

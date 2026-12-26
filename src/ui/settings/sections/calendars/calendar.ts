@@ -61,6 +61,7 @@ import {
   createCalendarChildElement,
   createEventHighlightManager,
   createMobileAgendaManager,
+  createMonthDayInteractionController,
   formatDateKeyInZone,
   getEventInstanceKey,
   setupCalendarNavigationGestures
@@ -261,7 +262,20 @@ export async function renderCalendar(
 
   const weatherDecorator = createWeatherDecorator(containerEl, settings);
   const dailyNoteLinks = createDailyNoteLinks(containerEl, !!settings?.openDailyNoteOnDateClick);
-  const mobileAgendaManager = createMobileAgendaManager(containerEl, settings);
+  let cancelSwipeFn: (() => void) | null = null;
+  const mobileAgendaManager = createMobileAgendaManager(containerEl, settings, {
+    onResizeStart: () => cancelSwipeFn?.()
+  });
+  const monthDayInteraction = createMonthDayInteractionController({
+    isNarrow: () => isNarrow,
+    getCalendar: () => cal,
+    mobileAgendaManager,
+    timeZone: settings?.timeZone,
+    select,
+    dateRightClick,
+    wrappedEventClick,
+    onCancelSwipe: () => cancelSwipeFn?.()
+  });
   const highlightManager = createEventHighlightManager(
     containerEl,
     settings,
@@ -347,6 +361,7 @@ export async function renderCalendar(
     },
     shouldSkipKeyboardNavigation
   });
+  cancelSwipeFn = gestures.cancelSwipeGesture;
 
   const CalendarCtor = (core as { Calendar: typeof Calendar }).Calendar;
   const dayGridPlugin = daygrid.default;
@@ -608,39 +623,9 @@ export async function renderCalendar(
 
     selectable: select && true,
     selectMirror: select && true,
-    select:
-      select &&
-      ((info): void => {
-        gestures.cancelSwipeGesture();
-        const isSingleDaySelection =
-          info.allDay && Math.abs(info.end.getTime() - info.start.getTime()) <= 25 * 60 * 60 * 1000;
-        if (
-          isNarrow &&
-          isDayGridView(info.view.type) &&
-          isSingleDaySelection &&
-          info.jsEvent !== undefined &&
-          info.jsEvent !== null
-        ) {
-          info.view.calendar.unselect();
-          return;
-        }
-        void (async () => {
-          await select(info.start, info.end, info.allDay, info.view.type);
-          info.view.calendar.unselect();
-        })();
-      }),
+    select: select && (info => monthDayInteraction.handleSelect(info)),
 
-    dateClick: info => {
-      if (info.jsEvent.button === 2 && dateRightClick) {
-        info.jsEvent.preventDefault();
-        dateRightClick(info.date, info.jsEvent);
-        return;
-      }
-
-      if (isNarrow && isDayGridView(info.view.type)) {
-        mobileAgendaManager.updateMobileAgenda(info.dateStr || info.date, cal, wrappedEventClick);
-      }
-    },
+    dateClick: info => monthDayInteraction.handleDateClick(info),
 
     editable: modifyEvent && true,
     fixedMirrorParent: mirrorParent,
@@ -840,13 +825,15 @@ export async function renderCalendar(
     }
     originalDestroy();
     fcMountEl.remove();
+    containerEl.style.removeProperty('--ofc-month-split-pct');
     containerEl.classList.remove(
       'ofc-calendar-render-host',
       'ofc-calendar-height-auto',
       'ofc-is-narrow',
       'ofc-is-compact-desktop',
       'ofc-is-tight-compact',
-      'ofc-mobile-agenda-open'
+      'ofc-mobile-agenda-open',
+      'ofc-mobile-agenda-collapsed'
     );
   };
 

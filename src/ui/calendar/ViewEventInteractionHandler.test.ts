@@ -10,6 +10,13 @@ jest.mock('../../utils/showNotice', () => ({
   showNotice: jest.fn()
 }));
 
+const mockLaunchCreateModal = jest.fn<void, unknown[]>();
+jest.mock('../modals/event_modal', () => ({
+  launchCreateModal: (...args: unknown[]): void => {
+    mockLaunchCreateModal(...args);
+  }
+}));
+
 let capturedOnRescheduleInstance: (() => void) | undefined;
 let capturedOnRescheduleSequence: (() => void) | undefined;
 
@@ -417,6 +424,102 @@ describe('ViewEventInteractionHandler - handleToggleTask', () => {
         expect(resizedRecurring.startRecur).toBe('2026-05-04');
         expect(resizedRecurring.endDate).toBe('2026-05-06');
       }
+    });
+  });
+
+  describe('handleSelect', () => {
+    beforeEach(() => {
+      mockLaunchCreateModal.mockReset();
+    });
+
+    it('creates a single-day all-day event when clickToCreateEventFromMonthView is enabled', async () => {
+      const changeView = jest.fn();
+      const gotoDate = jest.fn();
+      const localHandler = new ViewEventInteractionHandler({
+        plugin: {} as ViewContext['plugin'],
+        fullCalendarView: { changeView, gotoDate } as unknown as ViewContext['fullCalendarView'],
+        viewEnhancer: {
+          getCalendarConfig: () => ({
+            ...DEFAULT_SETTINGS,
+            displayTimezone: 'UTC',
+            clickToCreateEventFromMonthView: true
+          })
+        } as unknown as ViewContext['viewEnhancer']
+      } as ViewContext);
+
+      await localHandler.handleSelect(
+        new Date('2026-12-09T00:00:00.000Z'),
+        new Date('2026-12-10T00:00:00.000Z'),
+        true,
+        'dayGridMonth'
+      );
+
+      expect(mockLaunchCreateModal).toHaveBeenCalledTimes(1);
+      const firstCall = mockLaunchCreateModal.mock.calls[0] as [unknown, Record<string, unknown>];
+      expect(firstCall[1]).toMatchObject({
+        type: 'single',
+        date: '2026-12-09',
+        allDay: true
+      });
+      expect(changeView).not.toHaveBeenCalled();
+    });
+
+    it('opens timeGridDay on month view click when clickToCreateEventFromMonthView is disabled', async () => {
+      const changeView = jest.fn();
+      const gotoDate = jest.fn();
+      const targetStart = new Date('2026-12-09T00:00:00.000Z');
+      const localHandler = new ViewEventInteractionHandler({
+        plugin: {} as ViewContext['plugin'],
+        fullCalendarView: { changeView, gotoDate } as unknown as ViewContext['fullCalendarView'],
+        viewEnhancer: {
+          getCalendarConfig: () => ({
+            ...DEFAULT_SETTINGS,
+            displayTimezone: 'UTC',
+            clickToCreateEventFromMonthView: false
+          })
+        } as unknown as ViewContext['viewEnhancer']
+      } as ViewContext);
+
+      await localHandler.handleSelect(
+        targetStart,
+        new Date('2026-12-10T00:00:00.000Z'),
+        true,
+        'dayGridMonth'
+      );
+
+      expect(mockLaunchCreateModal).not.toHaveBeenCalled();
+      expect(changeView).toHaveBeenCalledWith('timeGridDay');
+      expect(gotoDate).toHaveBeenCalledWith(targetStart);
+    });
+
+    it('passes inclusive endDate when dragging a multi-day range in month view', async () => {
+      const localHandler = new ViewEventInteractionHandler({
+        plugin: {} as ViewContext['plugin'],
+        viewEnhancer: {
+          getCalendarConfig: () => ({
+            ...DEFAULT_SETTINGS,
+            displayTimezone: 'UTC',
+            clickToCreateEventFromMonthView: true
+          })
+        } as unknown as ViewContext['viewEnhancer']
+      } as ViewContext);
+
+      // Drag Dec 9 -> Dec 10 produces FullCalendar exclusive end Dec 11
+      await localHandler.handleSelect(
+        new Date('2026-12-09T00:00:00.000Z'),
+        new Date('2026-12-11T00:00:00.000Z'),
+        true,
+        'dayGridMonth'
+      );
+
+      expect(mockLaunchCreateModal).toHaveBeenCalledTimes(1);
+      const firstCall = mockLaunchCreateModal.mock.calls[0] as [unknown, Record<string, unknown>];
+      expect(firstCall[1]).toMatchObject({
+        type: 'single',
+        date: '2026-12-09',
+        endDate: '2026-12-10',
+        allDay: true
+      });
     });
   });
 });

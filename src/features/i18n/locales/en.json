@@ -2135,7 +2135,11 @@
       "searchEvents": "Search events"
     },
     "agenda": {
-      "noEvents": "No events"
+      "noEvents": "No events",
+      "createEvent": "Create event",
+      "collapse": "Collapse agenda",
+      "expand": "Expand agenda",
+      "resizeHandle": "Drag to resize or double-click to toggle agenda"
     },
     "breakTimer": {
       "shooCat": "Shoo cat"

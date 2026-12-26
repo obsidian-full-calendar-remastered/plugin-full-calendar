@@ -2021,7 +2021,11 @@
       }
     },
     "agenda": {
-      "noEvents": "Keine Veranstaltungen"
+      "noEvents": "Keine Veranstaltungen",
+      "createEvent": "Termin erstellen",
+      "collapse": "Agenda einklappen",
+      "expand": "Agenda ausklappen",
+      "resizeHandle": "Ziehen zum Skalieren oder doppelklicken zum Ein-/Ausklappen"
     },
     "breakTimer": {
       "shooCat": "Verscheuche die Katze"

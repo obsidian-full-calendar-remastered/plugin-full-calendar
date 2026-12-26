@@ -2021,7 +2021,11 @@
       }
     },
     "agenda": {
-      "noEvents": "Aucun événement"
+      "noEvents": "Aucun événement",
+      "createEvent": "Créer un événement",
+      "collapse": "Réduire l'agenda",
+      "expand": "Développer l'agenda",
+      "resizeHandle": "Glisser pour redimensionner ou double-cliquer pour basculer"
     },
     "breakTimer": {
       "shooCat": "Shoo chat"

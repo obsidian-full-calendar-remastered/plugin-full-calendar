@@ -20,6 +20,7 @@ jest.mock(
     WorkspaceLeaf: jest.fn(),
     TFile: jest.fn(),
     TFolder: jest.fn(),
+    setIcon: jest.fn(),
     Menu: jest.fn().mockImplementation(() => ({
       addItem: jest.fn().mockReturnThis(),
       addSeparator: jest.fn().mockReturnThis(),
@@ -75,6 +76,8 @@ interface MockCalendarOptions {
   select?: (info: {
     start: Date;
     end: Date;
+    startStr?: string;
+    endStr?: string;
     allDay: boolean;
     jsEvent?: MouseEvent | null;
     view: { type: string; calendar: { unselect: () => void } };
@@ -419,7 +422,7 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     );
   });
 
-  it('suppresses single-day click select in narrow month view while keeping multi-day drag and + button creation working', async () => {
+  it('suppresses unselected single-day click select in narrow month view while keeping multi-day drag and + button creation working', async () => {
     const selectMock = jest.fn().mockResolvedValue(undefined);
     const unselectMock = jest.fn();
 
@@ -439,10 +442,22 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
       }
     });
 
-    // Single-day click triggers select with jsEvent -> MUST be suppressed so agenda browsing works
+    // Establish a deterministic selected day (Dec 10) first
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 10),
+      dateStr: '2026-12-10',
+      dayEl: document.createElement('div'),
+      jsEvent: new MouseEvent('click', { button: 0 }),
+      view: { type: 'dayGridMonth' }
+    });
+    expect(selectMock).not.toHaveBeenCalled();
+
+    // Unselected single-day click (Dec 15) triggers select with jsEvent -> MUST be suppressed so agenda browsing works
     cal.options.select?.({
       start: new Date(2026, 11, 15),
       end: new Date(2026, 11, 16),
+      startStr: '2026-12-15',
+      endStr: '2026-12-16',
       allDay: true,
       jsEvent: new MouseEvent('mouseup'),
       view: { type: 'dayGridMonth', calendar: { unselect: unselectMock } }
@@ -450,10 +465,32 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     expect(selectMock).not.toHaveBeenCalled();
     expect(unselectMock).toHaveBeenCalledTimes(1);
 
-    // Multi-day drag selection STILL triggers select
+    // Paired mouse dateClick + select on an unselected day deduplicates via jsEvent and never opens modal
+    const sharedUnselectedEvent = new MouseEvent('click', { button: 0 });
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 20),
+      dateStr: '2026-12-20',
+      dayEl: document.createElement('div'),
+      jsEvent: sharedUnselectedEvent,
+      view: { type: 'dayGridMonth' }
+    });
     cal.options.select?.({
-      start: new Date(2026, 11, 15),
-      end: new Date(2026, 11, 18),
+      start: new Date(2026, 11, 20),
+      end: new Date(2026, 11, 21),
+      startStr: '2026-12-20',
+      endStr: '2026-12-21',
+      allDay: true,
+      jsEvent: sharedUnselectedEvent,
+      view: { type: 'dayGridMonth', calendar: { unselect: unselectMock } }
+    });
+    expect(selectMock).not.toHaveBeenCalled();
+
+    // Multi-day drag selection (Dec 9 -> Dec 10, exclusive end Dec 11) STILL triggers select
+    cal.options.select?.({
+      start: new Date(2026, 11, 9),
+      end: new Date(2026, 11, 11),
+      startStr: '2026-12-09',
+      endStr: '2026-12-11',
       allDay: true,
       jsEvent: new MouseEvent('mouseup'),
       view: { type: 'dayGridMonth', calendar: { unselect: unselectMock } }
@@ -473,6 +510,519 @@ describe('Mobile & Narrow Month View Layout (Issue #442)', () => {
     expect(firstAddCall[0]).not.toBe(secondAddCall[0]);
     expect(firstAddCall[1]).not.toBe(secondAddCall[1]);
     expect(firstAddCall[1].getTime()).toBe(secondAddCall[1].getTime());
+  });
+
+  it('triggers select ONCE when clicking an already-selected day in narrow month view (mouse & touch)', async () => {
+    const selectMock = jest.fn().mockResolvedValue(undefined);
+    const unselectMock = jest.fn();
+
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' },
+      select: selectMock
+    })) as unknown as MockCalendarInstance;
+
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+
+    // First click selects Dec 9 in agenda without creating an event
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 9),
+      dateStr: '2026-12-09',
+      dayEl: document.createElement('div'),
+      jsEvent: new MouseEvent('click', { button: 0 }),
+      view: { type: 'dayGridMonth' }
+    });
+    expect(selectMock).not.toHaveBeenCalled();
+
+    // Second click on already-selected Dec 9 (paired mouse dateClick + select sharing jsEvent) fires select ONCE
+    const sharedEvent = new MouseEvent('click', { button: 0 });
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 9),
+      dateStr: '2026-12-09',
+      dayEl: document.createElement('div'),
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth' }
+    });
+    cal.options.select?.({
+      start: new Date(2026, 11, 9),
+      end: new Date(2026, 11, 10),
+      startStr: '2026-12-09',
+      endStr: '2026-12-10',
+      allDay: true,
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth', calendar: { unselect: unselectMock } }
+    });
+    expect(selectMock).toHaveBeenCalledTimes(1);
+    const firstCall = selectMock.mock.calls[0] as [Date, Date, boolean, string];
+    expect(firstCall[3]).toBe('dayGridMonth');
+    expect(unselectMock).toHaveBeenCalledTimes(1);
+
+    // Touch-only tap on already-selected Dec 9 (no select event emitted by FullCalendar) also fires select ONCE
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 9),
+      dateStr: '2026-12-09',
+      dayEl: document.createElement('div'),
+      jsEvent: new Event('touchend') as unknown as MouseEvent,
+      view: { type: 'dayGridMonth' }
+    });
+    expect(selectMock).toHaveBeenCalledTimes(2);
+    const secondCall = selectMock.mock.calls[1] as [Date, Date, boolean, string];
+    expect(secondCall[3]).toBe('dayGridMonth');
+  });
+
+  it('triggers select immediately for any day click when agenda is collapsed without uncollapsing', async () => {
+    const selectMock = jest.fn().mockResolvedValue(undefined);
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' },
+      select: selectMock
+    })) as unknown as MockCalendarInstance;
+
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+
+    const toggleBtn = containerEl.querySelector<HTMLButtonElement>('.ofc-mobile-agenda-toggle-btn');
+    toggleBtn?.click();
+    expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(true);
+
+    // Clicking a different day (Dec 22) while collapsed selects it AND fires select immediately
+    const sharedEvent = new MouseEvent('click', { button: 0 });
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 22),
+      dateStr: '2026-12-22',
+      dayEl: document.createElement('div'),
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth' }
+    });
+    cal.options.select?.({
+      start: new Date(2026, 11, 22),
+      end: new Date(2026, 11, 23),
+      startStr: '2026-12-22',
+      endStr: '2026-12-23',
+      allDay: true,
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth', calendar: { unselect: jest.fn() } }
+    });
+
+    expect(selectMock).toHaveBeenCalledTimes(1);
+    const collapsedCall = selectMock.mock.calls[0] as [Date, Date, boolean, string];
+    expect(collapsedCall[3]).toBe('dayGridMonth');
+    expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(true);
+  });
+
+  it('fires select on quick touch tap in wide tablet month view without double-firing', async () => {
+    setContainerWidth(900);
+    const selectMock = jest.fn().mockResolvedValue(undefined);
+    const unselectMock = jest.fn();
+
+    const cal = (await renderCalendar(containerEl, [], {
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' },
+      select: selectMock
+    })) as unknown as MockCalendarInstance;
+
+    const touchEvent = new Event('touchend') as unknown as MouseEvent;
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 14),
+      dateStr: '2026-12-14',
+      dayEl: document.createElement('div'),
+      jsEvent: touchEvent,
+      view: { type: 'dayGridMonth' }
+    });
+    // Subsequent select with same jsEvent must be deduplicated
+    cal.options.select?.({
+      start: new Date(2026, 11, 14),
+      end: new Date(2026, 11, 15),
+      startStr: '2026-12-14',
+      endStr: '2026-12-15',
+      allDay: true,
+      jsEvent: touchEvent,
+      view: { type: 'dayGridMonth', calendar: { unselect: unselectMock } }
+    });
+
+    expect(selectMock).toHaveBeenCalledTimes(1);
+    const tabletCall = selectMock.mock.calls[0] as [Date, Date, boolean, string];
+    expect(tabletCall[3]).toBe('dayGridMonth');
+    expect(unselectMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports drag-to-resize, collapse/expand, keyboard control, localStorage persistence, and clean teardown', async () => {
+    const store = new Map<string, string>();
+    const mockPlugin = {
+      app: {
+        loadLocalStorage: jest.fn((key: string) => store.get(key) ?? null),
+        saveLocalStorage: jest.fn((key: string, val: string) => {
+          store.set(key, val);
+        })
+      }
+    };
+    const getPluginSpy = jest
+      .spyOn(PluginState, 'getPlugin')
+      .mockReturnValue(mockPlugin as unknown as ReturnType<typeof PluginState.getPlugin>);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    const rafSpy = jest
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        rafCallbacks.push(cb);
+        return rafCallbacks.length;
+      });
+    const cancelRafSpy = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {});
+
+    try {
+      const cal = (await renderCalendar(containerEl, [], {
+        forceNarrow: true,
+        initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' }
+      })) as unknown as MockCalendarInstance;
+
+      cal.options.datesSet?.({
+        view: {
+          type: 'dayGridMonth',
+          activeStart: new Date(2026, 10, 29),
+          activeEnd: new Date(2027, 0, 3),
+          currentStart: new Date(2026, 11, 1),
+          currentEnd: new Date(2027, 0, 1)
+        }
+      });
+
+      const resizer = containerEl.querySelector<HTMLElement>('.ofc-mobile-agenda-resizer');
+      const titleEl = containerEl.querySelector<HTMLElement>('.ofc-mobile-agenda-title');
+      expect(resizer).not.toBeNull();
+      expect(titleEl).not.toBeNull();
+
+      // Drag to 70% height
+      resizer?.dispatchEvent(
+        Object.assign(
+          new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
+          {
+            pointerId: 1,
+            pointerType: 'mouse'
+          }
+        )
+      );
+      expect(document.body.classList.contains('ofc-agenda-is-resizing')).toBe(true);
+
+      window.dispatchEvent(
+        Object.assign(new MouseEvent('pointermove', { clientY: 420 }), { pointerId: 1 })
+      );
+      expect(containerEl.style.getPropertyValue('--ofc-month-split-pct')).toBe('70.00%');
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(false);
+
+      // Drag past collapse threshold (560 / 600 = 93.3%) -> collapses
+      window.dispatchEvent(
+        Object.assign(new MouseEvent('pointermove', { clientY: 560 }), { pointerId: 1 })
+      );
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(true);
+
+      // Drag back up -> uncollapses
+      window.dispatchEvent(
+        Object.assign(new MouseEvent('pointermove', { clientY: 360 }), { pointerId: 1 })
+      );
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(false);
+      expect(containerEl.style.getPropertyValue('--ofc-month-split-pct')).toBe('60.00%');
+
+      // Pointer up persists layout to app.saveLocalStorage
+      window.dispatchEvent(Object.assign(new MouseEvent('pointerup'), { pointerId: 1 }));
+      expect(document.body.classList.contains('ofc-agenda-is-resizing')).toBe(false);
+      expect(mockPlugin.app.saveLocalStorage).toHaveBeenCalled();
+
+      // Flush RAF callbacks -> cal.updateSize called
+      rafCallbacks.splice(0).forEach(cb => cb(0));
+      expect(cal.updateSize).toHaveBeenCalled();
+
+      // Double-click resizer toggles collapse
+      resizer?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(true);
+      expect(resizer?.getAttribute('aria-valuenow')).toBe('100');
+      expect(titleEl?.getAttribute('role')).toBe('button');
+      expect(titleEl?.getAttribute('tabindex')).toBe('0');
+
+      // Clicking collapsed title expands
+      titleEl?.click();
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(false);
+      expect(titleEl?.getAttribute('role')).toBeNull();
+      expect(titleEl?.getAttribute('tabindex')).toBeNull();
+
+      // Keyboard ArrowUp / ArrowDown / Enter
+      resizer?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })
+      );
+      expect(containerEl.style.getPropertyValue('--ofc-month-split-pct')).toBe('55.00%');
+      resizer?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      );
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(true);
+
+      // Destroy mid-drag cleans up body class and CSS variable
+      resizer?.dispatchEvent(
+        Object.assign(
+          new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
+          {
+            pointerId: 2,
+            pointerType: 'mouse'
+          }
+        )
+      );
+      expect(document.body.classList.contains('ofc-agenda-is-resizing')).toBe(true);
+      cal.destroy();
+      expect(document.body.classList.contains('ofc-agenda-is-resizing')).toBe(false);
+      expect(containerEl.classList.contains('ofc-mobile-agenda-collapsed')).toBe(false);
+      expect(containerEl.style.getPropertyValue('--ofc-month-split-pct')).toBe('');
+    } finally {
+      rafSpy.mockRestore();
+      cancelRafSpy.mockRestore();
+      getPluginSpy.mockRestore();
+    }
+  });
+
+  it('ignores horizontal swipe navigation when touch starts on the agenda resizer', async () => {
+    const nextMock = jest.fn();
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' }
+    })) as unknown as MockCalendarInstance & { next?: jest.Mock };
+    cal.next = nextMock;
+
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+
+    const resizer = containerEl.querySelector<HTMLElement>('.ofc-mobile-agenda-resizer');
+    expect(resizer).not.toBeNull();
+
+    const makeTouchEvent = (type: string, x: number, y: number) => {
+      const ev = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(ev, 'touches', { value: [{ clientX: x, clientY: y }] });
+      Object.defineProperty(ev, 'changedTouches', { value: [{ clientX: x, clientY: y }] });
+      return ev;
+    };
+
+    resizer?.dispatchEvent(makeTouchEvent('touchstart', 200, 300));
+    resizer?.dispatchEvent(makeTouchEvent('touchend', 80, 300));
+    expect(nextMock).not.toHaveBeenCalled();
+  });
+
+  it('uses compact absolute dot strip and resizable/collapsible agenda rules in calendar.css', () => {
+    const cssPath = path.resolve(__dirname, '../../../calendar/styles/calendar.css');
+    const css = fs.readFileSync(cssPath, 'utf8');
+    expect(css).toMatch(/\.fc-daygrid-day-frame\s*\{[^}]*padding-bottom:\s*10px/);
+    expect(css).toMatch(/\.ofc-month-day-dots\s*\{[^}]*position:\s*absolute/);
+    expect(css).toMatch(/\.ofc-month-day-dots\s*\{[^}]*flex-wrap:\s*nowrap/);
+    expect(css).toMatch(/\.ofc-mobile-agenda-resizer\s*\{[^}]*touch-action:\s*none/);
+    expect(css).toContain('.ofc-mobile-agenda-collapsed .ofc-mobile-agenda-list');
+    expect(css).toContain('body.ofc-agenda-is-resizing');
+  });
+
+  it('renders dots on newly navigated month cells when agenda is already open', async () => {
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' }
+    })) as unknown as MockCalendarInstance;
+
+    const createCell = (dateStr: string) => {
+      const cell = document.createElement('div');
+      cell.className = 'fc-daygrid-day';
+      cell.setAttribute('data-date', dateStr);
+      const frame = document.createElement('div');
+      frame.className = 'fc-daygrid-day-frame';
+      cell.appendChild(frame);
+      cal.el.appendChild(cell);
+      return cell;
+    };
+
+    createCell('2026-12-05');
+    cal.getEvents.mockReturnValue([
+      {
+        id: 'dec-ev',
+        title: 'Dec Event',
+        allDay: true,
+        startStr: '2026-12-05',
+        backgroundColor: '#3498db'
+      },
+      {
+        id: 'jan-ev',
+        title: 'Jan Event',
+        allDay: true,
+        startStr: '2027-01-12',
+        backgroundColor: '#e74c3c'
+      }
+    ]);
+
+    // Open agenda on December 2026
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+    expect(
+      cal.el.querySelectorAll('.fc-daygrid-day[data-date="2026-12-05"] .ofc-month-day-dot')
+    ).toHaveLength(1);
+
+    // Navigate to January 2027 while agenda is ALREADY open (replace DOM cells)
+    cal.el.innerHTML = '';
+    const jan12 = createCell('2027-01-12');
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 11, 27),
+        activeEnd: new Date(2027, 1, 7),
+        currentStart: new Date(2027, 0, 1),
+        currentEnd: new Date(2027, 1, 1)
+      }
+    });
+    expect(jan12.querySelectorAll('.ofc-month-day-dot')).toHaveLength(1);
+  });
+
+  it('reuses existing dot DOM nodes on same-month day click and does not recreate toggle icon during drag', async () => {
+    const obsidianMock = jest.requireMock<{ setIcon: jest.Mock }>('obsidian');
+    obsidianMock.setIcon.mockClear();
+
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' }
+    })) as unknown as MockCalendarInstance;
+
+    const createCell = (dateStr: string) => {
+      const cell = document.createElement('div');
+      cell.className = 'fc-daygrid-day';
+      cell.setAttribute('data-date', dateStr);
+      const frame = document.createElement('div');
+      frame.className = 'fc-daygrid-day-frame';
+      cell.appendChild(frame);
+      cal.el.appendChild(cell);
+      return cell;
+    };
+
+    const dec10 = createCell('2026-12-10');
+    const dec11 = createCell('2026-12-11');
+    cal.getEvents.mockReturnValue([
+      {
+        id: 'e1',
+        title: 'Event 1',
+        allDay: true,
+        startStr: '2026-12-10',
+        backgroundColor: '#2ecc71'
+      }
+    ]);
+
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+
+    const initialDotsEl = dec10.querySelector('.ofc-month-day-dots');
+    expect(initialDotsEl).not.toBeNull();
+    const initialDotSpan = dec10.querySelector('.ofc-month-day-dot');
+    const iconCallsBeforeClickAndDrag = obsidianMock.setIcon.mock.calls.length;
+
+    // Clicking another day in the same month moves selection without recreating dots DOM
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 11),
+      dateStr: '2026-12-11',
+      dayEl: dec11,
+      jsEvent: new MouseEvent('click', { button: 0 }),
+      view: { type: 'dayGridMonth' }
+    });
+    expect(dec11.classList.contains('ofc-day-selected')).toBe(true);
+    expect(dec10.querySelector('.ofc-month-day-dots')).toBe(initialDotsEl);
+    expect(dec10.querySelector('.ofc-month-day-dot')).toBe(initialDotSpan);
+
+    // Dragging the resizer within expanded range does not recreate the toggle icon
+    const resizer = containerEl.querySelector<HTMLElement>('.ofc-mobile-agenda-resizer');
+    resizer?.dispatchEvent(
+      Object.assign(new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }), {
+        pointerId: 7,
+        pointerType: 'mouse'
+      })
+    );
+    window.dispatchEvent(
+      Object.assign(new MouseEvent('pointermove', { clientY: 380 }), { pointerId: 7 })
+    );
+    window.dispatchEvent(
+      Object.assign(new MouseEvent('pointermove', { clientY: 410 }), { pointerId: 7 })
+    );
+    window.dispatchEvent(Object.assign(new MouseEvent('pointerup'), { pointerId: 7 }));
+
+    expect(obsidianMock.setIcon.mock.calls.length).toBe(iconCallsBeforeClickAndDrag);
+  });
+
+  it('deduplicates reverse-order select before dateClick on an already-selected day', async () => {
+    const selectMock = jest.fn().mockResolvedValue(undefined);
+    const cal = (await renderCalendar(containerEl, [], {
+      forceNarrow: true,
+      initialView: { desktop: 'dayGridMonth', mobile: 'dayGridMonth' },
+      select: selectMock
+    })) as unknown as MockCalendarInstance;
+
+    cal.options.datesSet?.({
+      view: {
+        type: 'dayGridMonth',
+        activeStart: new Date(2026, 10, 29),
+        activeEnd: new Date(2027, 0, 3),
+        currentStart: new Date(2026, 11, 1),
+        currentEnd: new Date(2027, 0, 1)
+      }
+    });
+
+    // Select Dec 9 first
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 9),
+      dateStr: '2026-12-09',
+      dayEl: document.createElement('div'),
+      jsEvent: new MouseEvent('click', { button: 0 }),
+      view: { type: 'dayGridMonth' }
+    });
+    expect(selectMock).not.toHaveBeenCalled();
+
+    // Reverse order: select fires before dateClick with the exact same jsEvent
+    const sharedEvent = new MouseEvent('click', { button: 0 });
+    cal.options.select?.({
+      start: new Date(2026, 11, 9),
+      end: new Date(2026, 11, 10),
+      startStr: '2026-12-09',
+      endStr: '2026-12-10',
+      allDay: true,
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth', calendar: { unselect: jest.fn() } }
+    });
+    cal.options.dateClick?.({
+      date: new Date(2026, 11, 9),
+      dateStr: '2026-12-09',
+      dayEl: document.createElement('div'),
+      jsEvent: sharedEvent,
+      view: { type: 'dayGridMonth' }
+    });
+
+    expect(selectMock).toHaveBeenCalledTimes(1);
   });
 
   it('renders custom per-day dots for multi-day events, caps at 4 with +, and respects search display=none', async () => {

@@ -2135,7 +2135,11 @@
       }
     },
     "agenda": {
-      "noEvents": "Nenhum evento"
+      "noEvents": "Nenhum evento",
+      "createEvent": "Criar evento",
+      "collapse": "Recolher agenda",
+      "expand": "Expandir agenda",
+      "resizeHandle": "Arraste para redimensionar ou clique duas vezes para alternar"
     },
     "breakTimer": {
       "shooCat": "Xô gato"

@@ -2021,7 +2021,11 @@
       }
     },
     "agenda": {
-      "noEvents": "没有活动"
+      "noEvents": "没有活动",
+      "createEvent": "创建事件",
+      "collapse": "收起日程列表",
+      "expand": "展开日程列表",
+      "resizeHandle": "拖动调整高度或双击折叠/展开"
     },
     "breakTimer": {
       "shooCat": "舒猫"

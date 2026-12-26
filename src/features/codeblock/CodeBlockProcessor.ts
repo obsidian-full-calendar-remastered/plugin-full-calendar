@@ -14,6 +14,7 @@ import { ViewEventInteractionHandler } from '../../ui/calendar/ViewEventInteract
 import { findBestZoomConfigKey, VIEW_ZOOM_CONFIG } from '../../ui/calendar/ViewZoomHandler';
 import { ViewTimelineHandler } from '../../ui/calendar/ViewTimelineHandler';
 import {
+  applyBasicLiveCalendarOptions,
   mergeInheritedAllDaySlotFields,
   normalizeAllDaySlotBoolean,
   normalizeAllDaySlotMode,
@@ -21,8 +22,10 @@ import {
   syncMutableRenderConfig,
   type ResolvedCalendarProps
 } from '../../ui/calendar/CalendarViewConfigResolver';
-import { buildTimeFormatOptions } from '../../ui/calendar/calendarLocale';
-import { resolveViewSlotOptions } from '../../ui/calendar/calendarSlotConfig';
+import {
+  applyResolvedSlotOptionsToCalendar,
+  resolveViewSlotOptions
+} from '../../ui/calendar/calendarSlotConfig';
 import { replaceAllEventSourcesBatched } from '../../ui/calendar/utils';
 import {
   assignViewSpans,
@@ -339,35 +342,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       if (typeof calWithHelpers.applyLiveOptions === 'function') {
         calWithHelpers.applyLiveOptions(renderProps, { applySlotOptions: true });
       } else {
-        const timeFormats = buildTimeFormatOptions(renderProps.timeFormat24h);
-        cal.setOption('timeZone', renderProps.timeZone);
-        cal.setOption('firstDay', renderProps.firstDay);
-        cal.setOption('eventTimeFormat', timeFormats.eventTimeFormat);
-        cal.setOption('slotLabelFormat', timeFormats.slotLabelFormat);
-        cal.setOption('businessHours', renderProps.businessHours);
-        cal.setOption('weekends', renderProps.weekends ?? true);
-        cal.setOption('hiddenDays', renderProps.hiddenDays ?? []);
-        cal.setOption('slotMinTime', renderProps.slotMinTime ?? '00:00');
-        cal.setOption('slotMaxTime', renderProps.slotMaxTime ?? '24:00');
-        cal.setOption('allDaySlot', renderProps.allDaySlot ?? true);
-        cal.setOption('weekNumbers', Boolean(renderProps.weekNumbers));
-        if (typeof calWithHelpers.resetOptions === 'function') {
-          calWithHelpers.resetOptions({ dayMaxEvents: renderProps.dayMaxEvents ?? true }, [
-            'dayMaxEvents'
-          ]);
-        } else {
-          cal.setOption('dayMaxEvents', renderProps.dayMaxEvents ?? true);
-        }
-        const resolvedSlots = resolveViewSlotOptions(cal.view?.type, renderProps, {
-          allowExplicitTimelineSlot: renderProps.allowExplicitTimelineSlot
-        });
-        cal.setOption('slotDuration', resolvedSlots.slotDuration);
-        cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
-        cal.setOption('snapDuration', resolvedSlots.snapDuration);
-        calWithHelpers.refreshDynamicViewsAndToolbar?.();
-        cal.render();
-        calWithHelpers.updateCurrentOrNextEventHighlight?.();
-        calWithHelpers.refreshMobileAgenda?.();
+        applyBasicLiveCalendarOptions(cal, renderProps, { applySlotOptions: true });
       }
     }
 
@@ -510,15 +485,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
         const resolvedSlots = resolveViewSlotOptions(nextViewType, renderProps, {
           allowExplicitTimelineSlot: renderProps.allowExplicitTimelineSlot
         });
-        if (cal.getOption('slotDuration') !== resolvedSlots.slotDuration) {
-          cal.setOption('slotDuration', resolvedSlots.slotDuration);
-        }
-        if (cal.getOption('slotLabelInterval') !== resolvedSlots.slotLabelInterval) {
-          cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
-        }
-        if (cal.getOption('snapDuration') !== resolvedSlots.snapDuration) {
-          cal.setOption('snapDuration', resolvedSlots.snapDuration);
-        }
+        applyResolvedSlotOptionsToCalendar(cal, resolvedSlots);
       },
       eventClick: (info: EventClickArg) => {
         if (cal) this.activeCalendar = cal;
@@ -875,8 +842,10 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
                 weather: parsedConfig.weather,
                 defaultDate: parsedConfig.defaultDate,
                 zoomLevel: parsedConfig.zoomLevel,
-                slotDuration: parsedConfig.slotDuration,
-                slotLabelInterval: parsedConfig.slotLabelInterval,
+                ...(viewConfig.zoomLevel === undefined && {
+                  slotDuration: parsedConfig.slotDuration,
+                  slotLabelInterval: parsedConfig.slotLabelInterval
+                }),
                 snapDuration: parsedConfig.snapDuration,
                 slotMinTime: parsedConfig.slotMinTime,
                 slotMaxTime: parsedConfig.slotMaxTime,

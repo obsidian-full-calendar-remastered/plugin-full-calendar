@@ -33,7 +33,10 @@ import {
   loadFullCalendarLocale,
   resolveLiveEnglishLocale
 } from '../../../calendar/calendarLocale';
-import { resolveViewSlotOptions } from '../../../calendar/calendarSlotConfig';
+import {
+  applyResolvedSlotOptionsToCalendar,
+  resolveViewSlotOptions
+} from '../../../calendar/calendarSlotConfig';
 import { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import {
   patchRRuleTimezoneExpansion,
@@ -304,6 +307,13 @@ export async function renderCalendar(
         const success = await modifyEvent(event, oldEvent, newResource?.id);
         if (!success) {
           revert();
+          rekeyMovedEventElements(containerEl, {
+            oldInstanceKey: getEventInstanceKey(event),
+            newInstanceKey: getEventInstanceKey(oldEvent),
+            newEndMs: getTimedEventEndMs(oldEvent),
+            enabled: Boolean(settings?.dimEndedEvents)
+          });
+          highlightManager.updateCurrentOrNextEventHighlight();
         }
       })();
     });
@@ -599,7 +609,9 @@ export async function renderCalendar(
     firstDay: settings?.firstDay,
     ...(settings?.slotMinTime !== undefined && { slotMinTime: settings.slotMinTime }),
     ...(settings?.slotMaxTime !== undefined && { slotMaxTime: settings.slotMaxTime }),
-    slotDuration: initialSlotOptions.slotDuration,
+    ...(initialSlotOptions.slotDuration !== undefined && {
+      slotDuration: initialSlotOptions.slotDuration
+    }),
     ...(initialSlotOptions.slotLabelInterval !== undefined && {
       slotLabelInterval: initialSlotOptions.slotLabelInterval
     }),
@@ -931,9 +943,7 @@ export async function renderCalendar(
         zoomOverride: options.zoomOverride,
         allowExplicitTimelineSlot: nextProps.allowExplicitTimelineSlot
       });
-      cal.setOption('slotDuration', resolvedSlots.slotDuration);
-      cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
-      cal.setOption('snapDuration', resolvedSlots.snapDuration);
+      applyResolvedSlotOptionsToCalendar(cal, resolvedSlots);
     }
 
     calWithHelpers.refreshDynamicViewsAndToolbar?.();

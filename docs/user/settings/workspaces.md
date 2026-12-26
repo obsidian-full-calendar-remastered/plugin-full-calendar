@@ -34,7 +34,7 @@ Each workspace can store its own set of display and filtering rules:
     | Regex (`/body/flags`) | Regular expression (`g`/`y`/`d` flags stripped) | `/^Standup\b/i` |
 
 *   **Business Hours Override**: Define custom business hours specific to this planning context.
-*   **View Constraints**: Override global `slotMinTime`, `slotMaxTime`, and header formats.
+*   **View Constraints**: Override global `slotMinTime`, `slotMaxTime`, `slotDuration`, `slotLabelInterval`, `snapDuration`, `weekNumbers`, `dimEndedEvents`, and header formats. Leave slot label interval or snap duration unset to inherit global settings, or explicitly select **Auto** / **Match grid slot** to override a custom global value for this workspace.
 
 ## UI Integration
 

@@ -105,7 +105,7 @@ export function renderMetricsTable(data) {
     return [
       TABLE_START_MARKER,
       '',
-      '_No production builds recorded yet. Run `pnpm prod` or `pnpm prod:lean` to populate this table._',
+      '_No production builds recorded yet. Run `pnpm benchmark` to populate this table._',
       '',
       TABLE_END_MARKER
     ].join('\n');

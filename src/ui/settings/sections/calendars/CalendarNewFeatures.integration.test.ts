@@ -190,6 +190,7 @@ jest.mock('obsidian', () => ({
 import { renderCalendar, type ExtraRenderProps } from './calendar';
 import { PluginState } from '../../../../core/PluginState';
 import { DEFAULT_SETTINGS } from '../../../../types/settings';
+import { resolveEffectiveStepMs } from '../../../calendar/calendarSlotConfig';
 import type { Calendar } from '@fullcalendar/core';
 
 type LiveCalendar = Calendar & {
@@ -325,6 +326,129 @@ describe('renderCalendar new features (real FullCalendar v6.1.22)', () => {
     expect(cal.getOption('slotDuration')).toBe('00:15:00');
     expect(cal.getOption('slotLabelInterval')).toBe('00:30:00');
     expect(cal.getOption('snapDuration')).toBe('00:05:00');
+  });
+
+  it('omits slotDuration by default so FullCalendar uses its native 30-min grid (#302/#422)', async () => {
+    const props: ExtraRenderProps = {
+      timeZone: 'UTC',
+      initialView: { desktop: 'timeGridDay', mobile: 'timeGridDay' },
+      defaultDate: '2026-12-14'
+    };
+    cal = await renderCalendar(hostEl, [], props);
+
+    expect(cal.getOption('slotDuration')).toBeUndefined();
+    expect(cal.getOption('slotLabelInterval')).toBeUndefined();
+    expect(cal.getOption('snapDuration')).toBeUndefined();
+    expect(resolveEffectiveStepMs(cal)).toBe(30 * 60_000);
+  });
+
+  it('reverts custom slotDuration back to 30 min via applyLiveOptions and respects snapDuration for stepMs', async () => {
+    const props: ExtraRenderProps = {
+      timeZone: 'UTC',
+      initialView: { desktop: 'timeGridDay', mobile: 'timeGridDay' },
+      defaultDate: '2026-12-14',
+      slotDuration: '00:15:00',
+      slotLabelInterval: '00:30:00',
+      snapDuration: '00:05:00'
+    };
+    cal = await renderCalendar(hostEl, [], props);
+    expect(resolveEffectiveStepMs(cal)).toBe(5 * 60_000);
+
+    delete props.slotDuration;
+    delete props.slotLabelInterval;
+    delete props.snapDuration;
+    cal.applyLiveOptions?.(props, { applySlotOptions: true });
+    expect(cal.getOption('slotDuration')).toBe('00:30:00');
+    expect(cal.getOption('slotLabelInterval')).toBeUndefined();
+    expect(cal.getOption('snapDuration')).toBeUndefined();
+    expect(resolveEffectiveStepMs(cal)).toBe(30 * 60_000);
+  });
+
+  it('preserves .ofc-event-ended and data-event-instance-key on reverted same-day move (#464)', async () => {
+    const props: ExtraRenderProps = {
+      timeZone: 'UTC',
+      initialView: { desktop: 'timeGridDay', mobile: 'timeGridDay' },
+      defaultDate: '2020-01-01',
+      dimEndedEvents: true,
+      modifyEvent: async () => false
+    };
+    cal = await renderCalendar(
+      hostEl,
+      [
+        {
+          id: 'src',
+          events: [
+            {
+              id: 'reverted-ev',
+              title: 'Past Event',
+              start: '2020-01-01T09:00:00Z',
+              end: '2020-01-01T10:00:00Z'
+            }
+          ]
+        }
+      ],
+      props
+    );
+
+    const beforeEl = hostEl.querySelector<HTMLElement>('[data-event-id="reverted-ev"]');
+    expect(beforeEl?.classList.contains('ofc-event-ended')).toBe(true);
+    const originalKey = beforeEl?.getAttribute('data-event-instance-key');
+
+    const ev = cal.getEventById('reverted-ev')!;
+    ev.moveDates(5 * 60 * 60_000);
+    // Wait for async modifyEvent returning false and revert()
+    await new Promise(resolve => setTimeout(resolve, 20));
+    ev.setDates('2020-01-01T09:00:00Z', '2020-01-01T10:00:00Z');
+    const afterEl = hostEl.querySelector<HTMLElement>('[data-event-id="reverted-ev"]');
+    expect(afterEl?.classList.contains('ofc-event-ended')).toBe(true);
+    expect(afterEl?.getAttribute('data-event-instance-key')).toBe(originalKey);
+  });
+
+  it('defaults dimEndedEvents and weekNumbers to true and allows live toggling to false', async () => {
+    expect(DEFAULT_SETTINGS.dimEndedEvents).toBe(true);
+    expect(DEFAULT_SETTINGS.weekNumbers).toBe(true);
+
+    const props: ExtraRenderProps = {
+      ...DEFAULT_SETTINGS,
+      timeZone: 'UTC',
+      initialView: { desktop: 'timeGridWeek', mobile: 'timeGridWeek' },
+      defaultDate: '2020-01-01'
+    };
+    cal = await renderCalendar(
+      hostEl,
+      [
+        {
+          id: 'src',
+          events: [
+            {
+              id: 'past-default-ev',
+              title: 'Past Meeting',
+              start: '2020-01-01T09:00:00Z',
+              end: '2020-01-01T09:30:00Z'
+            }
+          ]
+        }
+      ],
+      props
+    );
+
+    expect(hostEl.classList.contains('ofc-has-week-numbers')).toBe(true);
+    expect(
+      hostEl
+        .querySelector<HTMLElement>('[data-event-id="past-default-ev"]')
+        ?.classList.contains('ofc-event-ended')
+    ).toBe(true);
+
+    props.weekNumbers = false;
+    props.dimEndedEvents = false;
+    cal.applyLiveOptions?.(props);
+
+    expect(hostEl.classList.contains('ofc-has-week-numbers')).toBe(false);
+    expect(
+      hostEl
+        .querySelector<HTMLElement>('[data-event-id="past-default-ev"]')
+        ?.classList.contains('ofc-event-ended')
+    ).toBe(false);
   });
 
   it('renders ISO week numbers (W53 / W1) with en-GB + firstDay=1 across year boundary (#465 + #363)', async () => {

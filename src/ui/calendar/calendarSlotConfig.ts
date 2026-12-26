@@ -24,7 +24,7 @@ export interface SlotOptionsInput {
 }
 
 export interface ResolvedViewSlotOptions {
-  slotDuration: string;
+  slotDuration: string | undefined;
   slotLabelInterval: string | undefined;
   snapDuration: string | undefined;
 }
@@ -193,6 +193,34 @@ export function resolveEffectiveSlotOptions(raw: {
 }
 
 /**
+ * Sanitizes global slot options for persistence in `data.json`, omitting redundant
+ * default values (`slotDuration === '00:30:00'`, empty strings, or incompatible values).
+ */
+export function sanitizePersistedGlobalSlotOptions(raw: {
+  slotDuration?: unknown;
+  slotLabelInterval?: unknown;
+  snapDuration?: unknown;
+}): {
+  slotDuration?: string;
+  slotLabelInterval?: string;
+  snapDuration?: string;
+} {
+  const effective = resolveEffectiveSlotOptions(raw);
+  const slotDuration =
+    effective.slotDuration && effective.slotDuration !== DEFAULT_SLOT_DURATION
+      ? effective.slotDuration
+      : undefined;
+
+  return {
+    ...(slotDuration !== undefined && { slotDuration }),
+    ...(effective.slotLabelInterval !== undefined && {
+      slotLabelInterval: effective.slotLabelInterval
+    }),
+    ...(effective.snapDuration !== undefined && { snapDuration: effective.snapDuration })
+  };
+}
+
+/**
  * Returns `true` for multi-day resource timeline views where sub-hour `slotDuration` or
  * `snapDuration` values can trigger 10k-120k slot loop iterations in `@fullcalendar/timeline`.
  */
@@ -262,8 +290,13 @@ export function resolveViewSlotOptions(
     snapDuration: baseline?.snapDuration
   });
 
+  const slotDuration =
+    normalizedBaseline.slotDuration && normalizedBaseline.slotDuration !== DEFAULT_SLOT_DURATION
+      ? normalizedBaseline.slotDuration
+      : undefined;
+
   return {
-    slotDuration: normalizedBaseline.slotDuration ?? DEFAULT_SLOT_DURATION,
+    slotDuration,
     slotLabelInterval: normalizedBaseline.slotLabelInterval,
     snapDuration: normalizedBaseline.snapDuration
   };
@@ -291,4 +324,35 @@ export function resolveEffectiveStepMs(cal: Calendar | null): number {
   }
 
   return slotMs;
+}
+
+/**
+ * Applies resolved `{ slotDuration, slotLabelInterval, snapDuration }` options to a FullCalendar
+ * instance with smart no-op diffing so omitted defaults (`undefined`) do not trigger spurious
+ * re-renders while resets from custom durations cleanly revert to `DEFAULT_SLOT_DURATION`.
+ */
+export function applyResolvedSlotOptionsToCalendar(
+  cal: Calendar,
+  resolved: ResolvedViewSlotOptions
+): void {
+  const targetSlot = resolved.slotDuration ?? DEFAULT_SLOT_DURATION;
+  if (typeof cal.getOption === 'function') {
+    const currentSlot = normalizeDurationOption(cal.getOption('slotDuration'));
+    if ((currentSlot ?? DEFAULT_SLOT_DURATION) !== targetSlot) {
+      cal.setOption('slotDuration', targetSlot);
+    }
+    const currentLabel = normalizeDurationOption(cal.getOption('slotLabelInterval'));
+    if (currentLabel !== resolved.slotLabelInterval) {
+      cal.setOption('slotLabelInterval', resolved.slotLabelInterval);
+    }
+    const currentSnap = normalizeDurationOption(cal.getOption('snapDuration'));
+    if (currentSnap !== resolved.snapDuration) {
+      cal.setOption('snapDuration', resolved.snapDuration);
+    }
+    return;
+  }
+
+  cal.setOption('slotDuration', targetSlot);
+  cal.setOption('slotLabelInterval', resolved.slotLabelInterval);
+  cal.setOption('snapDuration', resolved.snapDuration);
 }

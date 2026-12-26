@@ -454,7 +454,8 @@
         },
         "slotDuration": {
           "label": "Duración de la franja horaria",
-          "description": "Define el intervalo de cada fila de la cuadrícula en las vistas de semana y día."
+          "description": "Define el intervalo de cada fila de la cuadrícula en las vistas de semana y día.",
+          "defaultOption": "Predeterminado (30 min)"
         },
         "slotLabelInterval": {
           "label": "Intervalo de etiquetas de hora",

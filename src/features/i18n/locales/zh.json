@@ -454,7 +454,8 @@
         },
         "slotDuration": {
           "label": "时间网格槽位时长",
-          "description": "设置周视图和日视图中每一行的间隔。"
+          "description": "设置周视图和日视图中每一行的间隔。",
+          "defaultOption": "默认（30 分钟）"
         },
         "slotLabelInterval": {
           "label": "时间轴标签间隔",

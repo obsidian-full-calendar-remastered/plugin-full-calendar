@@ -8,11 +8,11 @@ import { EventRef, Workspace } from 'obsidian';
 import { FullCalendarSettings } from '../../types/settings';
 import { ViewContext } from './ViewContext';
 import {
+  applyBasicLiveCalendarOptions,
   resolveCalendarRenderConfig,
   syncMutableRenderConfig,
   ResolvedCalendarProps
 } from './CalendarViewConfigResolver';
-import { buildTimeFormatOptions } from './calendarLocale';
 
 type WorkspaceWithCustomEvents = Workspace & {
   on(
@@ -175,30 +175,7 @@ export class ViewSettingsHandler {
           }
         } else {
           // Fallback for minimal mock calendars in unit tests
-          cal.setOption('timeZone', resolvedProps.timeZone);
-          cal.setOption('firstDay', resolvedProps.firstDay);
-          const timeFormats = buildTimeFormatOptions(resolvedProps.timeFormat24h);
-          cal.setOption('eventTimeFormat', timeFormats.eventTimeFormat);
-          cal.setOption('slotLabelFormat', timeFormats.slotLabelFormat);
-          cal.setOption('businessHours', resolvedProps.businessHours);
-          cal.setOption('weekends', resolvedProps.weekends ?? true);
-          cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
-          if (typeof calWithHelpers.resetOptions === 'function') {
-            calWithHelpers.resetOptions({ dayMaxEvents: resolvedProps.dayMaxEvents ?? true }, [
-              'dayMaxEvents'
-            ]);
-          } else {
-            cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
-          }
-          cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
-          cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
-          cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
-          cal.setOption('weekNumbers', Boolean(resolvedProps.weekNumbers));
-
-          calWithHelpers.refreshDynamicViewsAndToolbar?.();
-          cal.render();
-          calWithHelpers.updateCurrentOrNextEventHighlight?.();
-          calWithHelpers.refreshMobileAgenda?.();
+          applyBasicLiveCalendarOptions(cal, resolvedProps, { applySlotOptions: false });
         }
 
         this.ctx.refreshEventSources?.();

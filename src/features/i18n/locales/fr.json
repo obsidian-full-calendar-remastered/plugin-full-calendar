@@ -454,7 +454,8 @@
         },
         "slotDuration": {
           "label": "Durée des créneaux horaires",
-          "description": "Définit l’intervalle de chaque ligne de la grille dans les vues semaine et jour."
+          "description": "Définit l’intervalle de chaque ligne de la grille dans les vues semaine et jour.",
+          "defaultOption": "Par défaut (30 min)"
         },
         "slotLabelInterval": {
           "label": "Intervalle des étiquettes horaires",

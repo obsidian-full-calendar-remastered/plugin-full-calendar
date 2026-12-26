@@ -605,7 +605,8 @@ body.ofc-agenda-is-resizing * {
     white-space: nowrap;
   }
 
-  th.fc-timegrid-axis a.fc-timegrid-axis-cushion:not([data-navlink]) {
+  th.fc-timegrid-axis a.fc-timegrid-axis-cushion:not([data-navlink]),
+  a.fc-daygrid-week-number:not([data-navlink]) {
     text-decoration: none;
     cursor: default;
     color: var(--text-muted);

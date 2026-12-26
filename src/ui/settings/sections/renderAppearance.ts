@@ -14,6 +14,7 @@ import { renderWeatherSettings } from '../../../features/weather/WeatherSettings
 import { resolveAllDaySlotState } from '../../calendar/CalendarViewConfigResolver';
 import {
   DEFAULT_SLOT_DURATION,
+  DEFAULT_SLOT_DURATION_MINUTES,
   SLOT_DURATION_MINUTES_PRESETS,
   formatMinutesAsDuration,
   getCompatibleSlotLabelIntervals,
@@ -172,24 +173,57 @@ export function renderAppearanceSettings(
 
   const slotDurationSetting = new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.slotDuration.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.slotDuration.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.slotDuration.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addDropdown(dropdown => {
+      dropdown.addOption('', t('settings.appearance.viewTimeRange.slotDuration.defaultOption'));
+      const presetValues = new Set<string>(['']);
       for (const mins of SLOT_DURATION_MINUTES_PRESETS) {
+        if (mins === DEFAULT_SLOT_DURATION_MINUTES) continue;
         const value = formatMinutesAsDuration(mins);
+        presetValues.add(value);
         dropdown.addOption(value, formatSlotDurationLabel(value));
       }
-      const currentSlot = settings.slotDuration || DEFAULT_SLOT_DURATION;
+      const currentSlot =
+        settings.slotDuration && settings.slotDuration !== DEFAULT_SLOT_DURATION
+          ? settings.slotDuration
+          : '';
+      if (currentSlot && !presetValues.has(currentSlot)) {
+        dropdown.addOption(currentSlot, formatSlotDurationLabel(currentSlot));
+      }
       dropdown.setValue(currentSlot);
       dropdown.onChange(async value => {
         const pluginSettings = PluginState.getSettings();
-        pluginSettings.slotDuration = value;
+        if (value === '') {
+          delete pluginSettings.slotDuration;
+        } else {
+          pluginSettings.slotDuration = value;
+        }
+        const effectiveSlot = value || DEFAULT_SLOT_DURATION;
         const nextLabel = rebuildLabelIntervalOptions(
-          value,
+          effectiveSlot,
           pluginSettings.slotLabelInterval || ''
         );
-        const nextSnap = rebuildSnapDurationOptions(value, pluginSettings.snapDuration || '');
-        pluginSettings.slotLabelInterval = nextLabel;
-        pluginSettings.snapDuration = nextSnap;
+        const nextSnap = rebuildSnapDurationOptions(
+          effectiveSlot,
+          pluginSettings.snapDuration || ''
+        );
+        if (nextLabel === '') {
+          delete pluginSettings.slotLabelInterval;
+        } else {
+          pluginSettings.slotLabelInterval = nextLabel;
+        }
+        if (nextSnap === '') {
+          delete pluginSettings.snapDuration;
+        } else {
+          pluginSettings.snapDuration = nextSnap;
+        }
         await PluginState.saveSettings();
       });
     });
@@ -205,7 +239,14 @@ export function renderAppearanceSettings(
 
   const slotLabelIntervalSetting = new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.slotLabelInterval.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.slotLabelInterval.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.slotLabelInterval.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addDropdown(dropdown => {
       labelIntervalDropdownRef = dropdown;
       rebuildLabelIntervalOptions(
@@ -213,7 +254,12 @@ export function renderAppearanceSettings(
         settings.slotLabelInterval || ''
       );
       dropdown.onChange(async value => {
-        PluginState.getSettings().slotLabelInterval = value;
+        const pluginSettings = PluginState.getSettings();
+        if (value === '') {
+          delete pluginSettings.slotLabelInterval;
+        } else {
+          pluginSettings.slotLabelInterval = value;
+        }
         await PluginState.saveSettings();
       });
     });
@@ -221,7 +267,14 @@ export function renderAppearanceSettings(
 
   const snapDurationSetting = new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.snapDuration.label'))
-    .setDesc(t('settings.appearance.viewTimeRange.snapDuration.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.viewTimeRange.snapDuration.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addDropdown(dropdown => {
       snapDurationDropdownRef = dropdown;
       rebuildSnapDurationOptions(
@@ -229,7 +282,12 @@ export function renderAppearanceSettings(
         settings.snapDuration || ''
       );
       dropdown.onChange(async value => {
-        PluginState.getSettings().snapDuration = value;
+        const pluginSettings = PluginState.getSettings();
+        if (value === '') {
+          delete pluginSettings.snapDuration;
+        } else {
+          pluginSettings.snapDuration = value;
+        }
         await PluginState.saveSettings();
       });
     });
@@ -448,9 +506,16 @@ export function renderAppearanceSettings(
 
   const weekNumbersSetting = new Setting(dayVisibilityCard.itemsEl)
     .setName(t('settings.appearance.weekNumbers.label'))
-    .setDesc(t('settings.appearance.weekNumbers.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.weekNumbers.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#view-constraints-limits'
+        }
+      ])
+    )
     .addToggle(toggle => {
-      toggle.setValue(Boolean(settings.weekNumbers));
+      toggle.setValue(settings.weekNumbers ?? true);
       toggle.onChange(async val => {
         PluginState.getSettings().weekNumbers = val;
         await PluginState.saveSettings();
@@ -483,9 +548,16 @@ export function renderAppearanceSettings(
 
   const dimEndedEventsSetting = new Setting(overlaysCard.itemsEl)
     .setName(t('settings.appearance.dimEndedEvents.label'))
-    .setDesc(t('settings.appearance.dimEndedEvents.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.appearance.dimEndedEvents.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#interaction-ui'
+        }
+      ])
+    )
     .addToggle(toggle => {
-      toggle.setValue(Boolean(settings.dimEndedEvents));
+      toggle.setValue(settings.dimEndedEvents ?? true);
       toggle.onChange(async val => {
         PluginState.getSettings().dimEndedEvents = val;
         await PluginState.saveSettings();

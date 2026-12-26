@@ -413,17 +413,14 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   activeWorkspace: null,
   showEventInStatusBar: false,
   highlightCurrentOrNextEvent: true,
-  dimEndedEvents: false,
-  weekNumbers: false,
+  dimEndedEvents: true,
+  weekNumbers: true,
   englishDateFormat: 'auto',
   enableLivePreview: true,
 
   // New granular view configuration defaults
   slotMinTime: '00:00', // Show all hours by default
   slotMaxTime: '24:00', // Show all hours by default
-  slotDuration: '00:30:00',
-  slotLabelInterval: '',
-  snapDuration: '',
   allDaySlot: true, // Show all-day row in week/day views by default
   allDaySlotMode: 'capped', // Default to capped all-day row (5 rows, +more) so users discover the mode
   timeGridDayHeaderFormat: 'auto', // Follow regional date format by default

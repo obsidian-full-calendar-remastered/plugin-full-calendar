@@ -10,7 +10,7 @@ import type { Calendar, EventApi } from '@fullcalendar/core';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
 import { isLightColor } from '../../../calendar/utils';
 import { getEventTargetElement } from '../../../../utils/domUtils';
-import { syncEndedEventElements } from './calendarEventTiming';
+import { escapeCssAttr, syncEndedEventElements, toggleElementClass } from './calendarEventTiming';
 import type { ExtraRenderProps } from './calendar';
 
 export { createCalendarChildElement } from './calendarDom';
@@ -100,34 +100,19 @@ export function createEventHighlightManager(
 } {
   let currentActiveInstanceKey: string | null = null;
 
-  const escapeCss = (val: string): string => {
-    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-      return CSS.escape(val);
-    }
-    return val.replace(/["\\#.:\s]/g, '\\$&');
-  };
-
-  const setClass = (el: HTMLElement, cls: string, force: boolean) => {
-    if (typeof el.toggleClass === 'function') {
-      el.toggleClass(cls, force);
-    } else {
-      el.classList.toggle(cls, force);
-    }
-  };
-
   const toggleEventHighlightByInstanceKey = (instanceKey: string, add: boolean) => {
-    const escapedKey = escapeCss(instanceKey);
+    const escapedKey = escapeCssAttr(instanceKey);
     const elements = containerEl.querySelectorAll<HTMLElement>(
       `[data-event-instance-key="${escapedKey}"]`
     );
     elements.forEach(el => {
-      setClass(el, 'ofc-event-current-or-next', add);
+      toggleElementClass(el, 'ofc-event-current-or-next', add);
 
       const harness = el.closest<HTMLElement>(
         '.fc-timegrid-event-harness, .fc-daygrid-event-harness, .fc-timeline-event-harness'
       );
       if (harness) {
-        setClass(harness, 'ofc-event-current-or-next-harness', add);
+        toggleElementClass(harness, 'ofc-event-current-or-next-harness', add);
       }
     });
   };
@@ -162,18 +147,18 @@ export function createEventHighlightManager(
     if (!settings?.highlightCurrentOrNextEvent) {
       currentActiveInstanceKey = null;
       containerEl.querySelectorAll<HTMLElement>('.ofc-event-current-or-next').forEach(el => {
-        setClass(el, 'ofc-event-current-or-next', false);
+        toggleElementClass(el, 'ofc-event-current-or-next', false);
         const harness = el.closest<HTMLElement>(
           '.fc-timegrid-event-harness, .fc-daygrid-event-harness, .fc-timeline-event-harness'
         );
         if (harness) {
-          setClass(harness, 'ofc-event-current-or-next-harness', false);
+          toggleElementClass(harness, 'ofc-event-current-or-next-harness', false);
         }
       });
       containerEl
         .querySelectorAll<HTMLElement>('.ofc-event-current-or-next-harness')
         .forEach(harness => {
-          setClass(harness, 'ofc-event-current-or-next-harness', false);
+          toggleElementClass(harness, 'ofc-event-current-or-next-harness', false);
         });
       return;
     }
@@ -187,12 +172,12 @@ export function createEventHighlightManager(
     containerEl.querySelectorAll<HTMLElement>('.ofc-event-current-or-next').forEach(el => {
       const key = el.getAttribute('data-event-instance-key');
       if (!nextActiveInstanceKey || key !== nextActiveInstanceKey) {
-        setClass(el, 'ofc-event-current-or-next', false);
+        toggleElementClass(el, 'ofc-event-current-or-next', false);
         const harness = el.closest<HTMLElement>(
           '.fc-timegrid-event-harness, .fc-daygrid-event-harness, .fc-timeline-event-harness'
         );
         if (harness) {
-          setClass(harness, 'ofc-event-current-or-next-harness', false);
+          toggleElementClass(harness, 'ofc-event-current-or-next-harness', false);
         }
       }
     });
@@ -203,7 +188,7 @@ export function createEventHighlightManager(
       .forEach(harness => {
         const hasActiveEvent = harness.querySelector('.ofc-event-current-or-next');
         if (!hasActiveEvent) {
-          setClass(harness, 'ofc-event-current-or-next-harness', false);
+          toggleElementClass(harness, 'ofc-event-current-or-next-harness', false);
         }
       });
 

@@ -609,7 +609,8 @@
         },
         "slotDuration": {
           "label": "Duração do intervalo da grade",
-          "description": "Define o intervalo de cada linha da grade nas visualizações de semana e dia."
+          "description": "Define o intervalo de cada linha da grade nas visualizações de semana e dia.",
+          "defaultOption": "Padrão (30 min)"
         },
         "slotLabelInterval": {
           "label": "Intervalo dos rótulos de hora",

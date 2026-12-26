@@ -5,14 +5,14 @@
       "date": "2026-12-26",
       "builds": {
         "lean": {
-          "mainJsBytes": 1902809,
-          "stylesCssBytes": 180801,
-          "totalBytes": 2083610
+          "mainJsBytes": 1933509,
+          "stylesCssBytes": 185082,
+          "totalBytes": 2118591
         },
         "prod": {
-          "mainJsBytes": 2808840,
-          "stylesCssBytes": 185037,
-          "totalBytes": 2993877
+          "mainJsBytes": 2809925,
+          "stylesCssBytes": 185082,
+          "totalBytes": 2995007
         }
       },
       "runtime": {

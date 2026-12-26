@@ -2,6 +2,7 @@ import type { Calendar } from '@fullcalendar/core';
 import {
   DEFAULT_SLOT_DURATION,
   TIMELINE_MULTI_DAY_DEFAULT_SLOT,
+  applyResolvedSlotOptionsToCalendar,
   formatMinutesAsDuration,
   getCompatibleSlotLabelIntervals,
   getCompatibleSnapDurations,
@@ -154,7 +155,14 @@ describe('calendarSlotConfig', () => {
         snapDuration: '00:05:00'
       });
       expect(resolveViewSlotOptions('timeGridWeek', undefined)).toEqual({
-        slotDuration: DEFAULT_SLOT_DURATION,
+        slotDuration: undefined,
+        slotLabelInterval: undefined,
+        snapDuration: undefined
+      });
+      expect(
+        resolveViewSlotOptions('timeGridWeek', { slotDuration: DEFAULT_SLOT_DURATION })
+      ).toEqual({
+        slotDuration: undefined,
         slotLabelInterval: undefined,
         snapDuration: undefined
       });
@@ -173,6 +181,59 @@ describe('calendarSlotConfig', () => {
       expect(resolveEffectiveStepMs(mkCal('00:20:00', '00:15:00'))).toBe(20 * 60_000);
       expect(resolveEffectiveStepMs(mkCal('00:15:00', undefined))).toBe(15 * 60_000);
       expect(resolveEffectiveStepMs(null)).toBe(30 * 60_000);
+    });
+  });
+
+  describe('applyResolvedSlotOptionsToCalendar', () => {
+    it('avoids spurious setOption calls when omitted defaults already match', () => {
+      const setOption = jest.fn();
+      const cal = {
+        getOption: () => undefined,
+        setOption
+      } as unknown as Calendar;
+
+      applyResolvedSlotOptionsToCalendar(cal, {
+        slotDuration: undefined,
+        slotLabelInterval: undefined,
+        snapDuration: undefined
+      });
+      expect(setOption).not.toHaveBeenCalled();
+    });
+
+    it('reverts slotDuration to DEFAULT_SLOT_DURATION when resetting from custom value', () => {
+      const setOption = jest.fn();
+      const options: Record<string, unknown> = {
+        slotDuration: '00:15:00',
+        slotLabelInterval: '00:30:00',
+        snapDuration: '00:05:00'
+      };
+      const cal = {
+        getOption: (name: string) => options[name],
+        setOption
+      } as unknown as Calendar;
+
+      applyResolvedSlotOptionsToCalendar(cal, {
+        slotDuration: undefined,
+        slotLabelInterval: undefined,
+        snapDuration: undefined
+      });
+      expect(setOption).toHaveBeenCalledWith('slotDuration', DEFAULT_SLOT_DURATION);
+      expect(setOption).toHaveBeenCalledWith('slotLabelInterval', undefined);
+      expect(setOption).toHaveBeenCalledWith('snapDuration', undefined);
+    });
+
+    it('sets all three options unconditionally on mocks without getOption', () => {
+      const setOption = jest.fn();
+      const cal = { setOption } as unknown as Calendar;
+
+      applyResolvedSlotOptionsToCalendar(cal, {
+        slotDuration: undefined,
+        slotLabelInterval: '01:00:00',
+        snapDuration: '00:15:00'
+      });
+      expect(setOption).toHaveBeenCalledWith('slotDuration', DEFAULT_SLOT_DURATION);
+      expect(setOption).toHaveBeenCalledWith('slotLabelInterval', '01:00:00');
+      expect(setOption).toHaveBeenCalledWith('snapDuration', '00:15:00');
     });
   });
 });

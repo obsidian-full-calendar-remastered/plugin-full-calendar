@@ -1,7 +1,12 @@
+import type { Calendar } from '@fullcalendar/core';
 import { AllDaySlotMode, FullCalendarSettings } from '../../types/settings';
 import { ExtraRenderProps } from '../settings/sections/calendars/calendar';
-import { normalizeEnglishDateFormat } from './calendarLocale';
-import { resolveEffectiveSlotOptions } from './calendarSlotConfig';
+import { buildTimeFormatOptions, normalizeEnglishDateFormat } from './calendarLocale';
+import {
+  applyResolvedSlotOptionsToCalendar,
+  resolveEffectiveSlotOptions,
+  resolveViewSlotOptions
+} from './calendarSlotConfig';
 import { assignViewSpans, pickViewSpans, resolveViewSpans } from './views/ViewRegistry';
 
 export type ResolvedCalendarProps = ExtraRenderProps & {
@@ -267,10 +272,6 @@ export function resolveCalendarRenderConfig(
     slotLabelInterval: extraResolvedFields.slotLabelInterval,
     snapDuration: extraResolvedFields.snapDuration
   });
-  delete extraResolvedFields.slotDuration;
-  delete extraResolvedFields.slotLabelInterval;
-  delete extraResolvedFields.snapDuration;
-  Object.assign(extraResolvedFields, normalizedSlots);
 
   const baseResolvedProps: ResolvedCalendarProps = {
     timeZone: resolvedTimeZone,
@@ -305,4 +306,48 @@ export function resolveCalendarRenderConfig(
   }
 
   return merged;
+}
+
+/**
+ * Shared live-option fallback helper for minimal mock Calendar instances that do not expose
+ * `applyLiveOptions`. Keeps `ViewSettingsHandler` and `CodeBlockProcessor` in lockstep.
+ */
+export function applyBasicLiveCalendarOptions(
+  cal: Calendar,
+  nextProps: ResolvedCalendarProps,
+  options?: { applySlotOptions?: boolean }
+): void {
+  const calWithHelpers = cal as unknown as {
+    resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
+    updateCurrentOrNextEventHighlight?: () => void;
+    refreshMobileAgenda?: () => void;
+    refreshDynamicViewsAndToolbar?: () => void;
+  };
+  cal.setOption('timeZone', nextProps.timeZone);
+  cal.setOption('firstDay', nextProps.firstDay);
+  const timeFormats = buildTimeFormatOptions(nextProps.timeFormat24h);
+  cal.setOption('eventTimeFormat', timeFormats.eventTimeFormat);
+  cal.setOption('slotLabelFormat', timeFormats.slotLabelFormat);
+  cal.setOption('businessHours', nextProps.businessHours);
+  cal.setOption('weekends', nextProps.weekends ?? true);
+  cal.setOption('hiddenDays', nextProps.hiddenDays ?? []);
+  cal.setOption('slotMinTime', nextProps.slotMinTime ?? '00:00');
+  cal.setOption('slotMaxTime', nextProps.slotMaxTime ?? '24:00');
+  cal.setOption('allDaySlot', nextProps.allDaySlot ?? true);
+  cal.setOption('weekNumbers', Boolean(nextProps.weekNumbers));
+  if (typeof calWithHelpers.resetOptions === 'function') {
+    calWithHelpers.resetOptions({ dayMaxEvents: nextProps.dayMaxEvents ?? true }, ['dayMaxEvents']);
+  } else {
+    cal.setOption('dayMaxEvents', nextProps.dayMaxEvents ?? true);
+  }
+  if (options?.applySlotOptions) {
+    const resolvedSlots = resolveViewSlotOptions(cal.view?.type, nextProps, {
+      allowExplicitTimelineSlot: nextProps.allowExplicitTimelineSlot
+    });
+    applyResolvedSlotOptionsToCalendar(cal, resolvedSlots);
+  }
+  calWithHelpers.refreshDynamicViewsAndToolbar?.();
+  cal.render();
+  calWithHelpers.updateCurrentOrNextEventHighlight?.();
+  calWithHelpers.refreshMobileAgenda?.();
 }

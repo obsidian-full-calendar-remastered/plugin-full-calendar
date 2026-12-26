@@ -13,7 +13,14 @@ export const DEFAULT_TIMED_EVENT_DURATION_MS = 60 * 60 * 1000;
 export const ENDED_EVENT_CLASS = 'ofc-event-ended';
 export const ENDED_EVENT_DATA_ATTR = 'ofcEndMs';
 
-function toggleElementClass(el: HTMLElement, cls: string, force: boolean): void {
+export function escapeCssAttr(val: string): string {
+  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+    return CSS.escape(val);
+  }
+  return val.replace(/["\\#.:\s]/g, '\\$&');
+}
+
+export function toggleElementClass(el: HTMLElement, cls: string, force: boolean): void {
   if (typeof el.toggleClass === 'function') {
     el.toggleClass(cls, force);
   } else {
@@ -78,13 +85,6 @@ export function stampEndedEventElement(
     delete el.dataset[ENDED_EVENT_DATA_ATTR];
   }
   toggleElementClass(el, ENDED_EVENT_CLASS, enabled && isTimedEventEnded(endMs, nowMs));
-}
-
-function escapeCssAttr(val: string): string {
-  if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
-    return CSS.escape(val);
-  }
-  return val.replace(/["\\#.:\s]/g, '\\$&');
 }
 
 /**

@@ -25,12 +25,15 @@ These parameters control the appearance, density, and layout structure of the ca
 | `defaultDate` | `string` | `auto`, `today`, `tomorrow`, `yesterday`, `thisWeek`, `nextWeek`, `thisMonth`, `+1d`, `-2w`, `YYYY-MM-DD` | Reference date (`firstDay`-aligned for week anchors). `auto` checks for the active [Daily Note](../calendars/dailynote.md). | [Time Engine](../../architecture/system/interop.md) |
 | `header` | `boolean` | `true`, `false` | Hides both top and bottom navigation bars. | [Display Settings](../settings/fc_config.md) |
 | `zoomLevel` | `number` | `0` to `4` | Density multiplier for the timeline timeslots. | [Zoom Settings](../settings/fc_config.md) |
-| `slotDuration` | `string` | `00:15:00`, `00:30:00` | Custom agenda row time block size. | [Display Settings](../settings/fc_config.md) |
-| `slotLabelInterval` | `string` | `01:00:00`, `02:00:00` | Grid line label occurrence frequency. | [Display Settings](../settings/fc_config.md) |
+| `slotDuration` | `string` | `00:15:00`, `00:30:00` | Custom agenda row time block size. | [Display Settings](../settings/fc_config.md#view-constraints-limits) |
+| `slotLabelInterval` | `string` | `01:00:00`, `02:00:00`, `auto` | Grid line label occurrence frequency. Use `"auto"` to override a custom global value back to Auto. | [Display Settings](../settings/fc_config.md#view-constraints-limits) |
+| `snapDuration` | `string` | `00:05:00`, `00:15:00`, `auto` | Drag, resize, and selection snap interval (must evenly divide `slotDuration`). Use `"auto"` to override a custom global value back to Match grid slot. | [Display Settings](../settings/fc_config.md#view-constraints-limits) |
 | `slotMinTime` | `string` | `06:00:00`, `08:00:00` | First visible time slot in the calendar. | [Display Settings](../settings/fc_config.md) |
 | `slotMaxTime` | `string` | `22:00:00`, `23:00:00` | Last visible time slot in the calendar. | [Display Settings](../settings/fc_config.md) |
 | `allDaySlot` | `boolean` | `true`, `false` | Shows or hides the all-day event row in week/day time-grid views. | [Display Settings](../settings/fc_config.md) |
 | `allDaySlotMode` | `string` | `capped`, `full`, `hidden` | Controls the week/day all-day row display mode (default: `capped`): `capped` limits to 5 rows with `+more`, `full` shows all all-day events, and `hidden` hides the row (equivalent to `allDaySlot: false`). | [Display Settings](../settings/fc_config.md) |
+| `weekNumbers` | `boolean` | `true`, `false` | Shows or hides week numbers in week, day, and month views. | [Display Settings](../settings/fc_config.md#view-constraints-limits) |
+| `dimEndedEvents` | `boolean` | `true`, `false` | Dims timed events after they have ended. | [Display Settings](../settings/fc_config.md#interaction-ui) |
 | `weather` | `boolean` | `true`, `false` | Displays weather forecast icons inline. | [Weather Forecasts](../features/weather.md) |
 | `inheritFilters` | `boolean` | `true`, `false` | Toggles parent-to-child filter cascading. | [Dashboard Layouts](#dashboard-layouts-inheritance) |
 

@@ -306,6 +306,7 @@ export class CalendarView extends ItemView implements ViewContext, KeyboardHost 
           this.dateNavigation = null;
         }
         this.timelineHandler.resetState();
+        this.zoomHandler.resetZoom();
 
         this.viewEnhancer = new ViewEnhancer(PluginState.getSettings());
 

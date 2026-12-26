@@ -20,7 +20,8 @@ import {
   SLOT_DURATION_MINUTES_PRESETS,
   formatMinutesAsDuration,
   getCompatibleSlotLabelIntervals,
-  getCompatibleSnapDurations
+  getCompatibleSnapDurations,
+  normalizeDurationOption
 } from '../../../ui/calendar/calendarSlotConfig';
 import {
   formatCalendarSourceLabel,
@@ -976,11 +977,17 @@ export class WorkspaceModal extends Modal {
       .setDesc(t('settings.appearance.viewTimeRange.slotDuration.description'))
       .addDropdown(dropdown => {
         dropdown.addOption('', t('modals.workspace.fields.slotMinTime.placeholder'));
+        const presetValues = new Set<string>(['']);
         for (const mins of SLOT_DURATION_MINUTES_PRESETS) {
           const value = formatMinutesAsDuration(mins);
+          presetValues.add(value);
           dropdown.addOption(value, formatSlotDurationLabel(value));
         }
-        dropdown.setValue(this.workspace.slotDuration ?? '');
+        const normalizedWsSlot = normalizeDurationOption(this.workspace.slotDuration) ?? '';
+        if (normalizedWsSlot && !presetValues.has(normalizedWsSlot)) {
+          dropdown.addOption(normalizedWsSlot, formatSlotDurationLabel(normalizedWsSlot));
+        }
+        dropdown.setValue(normalizedWsSlot);
         dropdown.onChange(value => {
           this.workspace.slotDuration = value === '' ? undefined : value;
           const effSlot = resolveEffectiveSlotForWorkspace();

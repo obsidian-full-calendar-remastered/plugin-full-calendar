@@ -20,6 +20,7 @@ import {
   reconcileAllDaySlotLayers
 } from '../calendar/CalendarViewConfigResolver';
 import { isResourceTimelineView } from '../calendar/views/ViewRegistry';
+import { sanitizePersistedGlobalSlotOptions } from '../calendar/calendarSlotConfig';
 
 interface ObsidianSecretStorage {
   getSecret(key: string): string;
@@ -82,6 +83,22 @@ function mergeWithDefaults(
     }
   }
 
+  // Optional global slot options are omitted from DEFAULT_SETTINGS so defaults are not persisted.
+  const sanitizedSlotOptions = sanitizePersistedGlobalSlotOptions({
+    slotDuration: rawRecord.slotDuration,
+    slotLabelInterval: rawRecord.slotLabelInterval,
+    snapDuration: rawRecord.snapDuration
+  });
+  if (sanitizedSlotOptions.slotDuration !== undefined) {
+    result.slotDuration = sanitizedSlotOptions.slotDuration;
+  }
+  if (sanitizedSlotOptions.slotLabelInterval !== undefined) {
+    result.slotLabelInterval = sanitizedSlotOptions.slotLabelInterval;
+  }
+  if (sanitizedSlotOptions.snapDuration !== undefined) {
+    result.snapDuration = sanitizedSlotOptions.snapDuration;
+  }
+
   // Ensure safe arrays
   result.calendarSources = raw.calendarSources || [];
   result.googleAccounts = raw.googleAccounts || [];
@@ -128,6 +145,17 @@ export function migrateAndSanitizeSettings(settings: unknown): {
     string,
     unknown
   >;
+  const newSettingsRecord = newSettings as unknown as Record<string, unknown>;
+  for (const key of ['slotDuration', 'slotLabelInterval', 'snapDuration'] as const) {
+    const hadKey =
+      Object.prototype.hasOwnProperty.call(rawRecord, key) && rawRecord[key] !== undefined;
+    const hasKey =
+      Object.prototype.hasOwnProperty.call(newSettingsRecord, key) &&
+      newSettingsRecord[key] !== undefined;
+    if (hadKey !== hasKey || (hasKey && rawRecord[key] !== newSettingsRecord[key])) {
+      needsSave = true;
+    }
+  }
   const reconciledGlobalAllDay = reconcileAllDaySlotLayers({
     allDaySlot: rawRecord.allDaySlot,
     allDaySlotMode: rawRecord.allDaySlotMode

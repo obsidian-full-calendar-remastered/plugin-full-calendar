@@ -64,12 +64,12 @@ All bindings below come directly from the single-source-of-truth action registry
 | Toggle focused task done (`event.toggleDone`) | `x` | Toggles checkbox on focused task events |
 | Open focused event menu (`event.contextMenu`) | `Shift+F10`, `Menu` | Opens/closes the event context menu (digits `1`–`9`/`0` pick items) |
 | Delete focused event (`event.delete`) | `Delete` | Opens confirmation dialog; skips read-only/shadow/ghost events |
-| Move focused event earlier (`event.moveEarlier`) | `Alt+↑` | Repeatable; moves timed event by one `slotDuration` |
-| Move focused event later (`event.moveLater`) | `Alt+↓` | Repeatable; moves timed event by one `slotDuration` |
+| Move focused event earlier (`event.moveEarlier`) | `Alt+↑` | Repeatable; moves timed event by `snapDuration` (falls back to `slotDuration`) |
+| Move focused event later (`event.moveLater`) | `Alt+↓` | Repeatable; moves timed event by `snapDuration` (falls back to `slotDuration`) |
 | Move focused event to previous day (`event.movePrevDay`) | `Alt+←` | Repeatable; works for timed and all-day events |
 | Move focused event to next day (`event.moveNextDay`) | `Alt+→` | Repeatable; works for timed and all-day events |
-| Shorten focused event (`event.shorten`) | `Alt+Shift+↑` | Repeatable; timed events only |
-| Lengthen focused event (`event.lengthen`) | `Alt+Shift+↓` | Repeatable; timed events only |
+| Shorten focused event (`event.shorten`) | `Alt+Shift+↑` | Repeatable; timed events only, by `snapDuration` (falls back to `slotDuration`) |
+| Lengthen focused event (`event.lengthen`) | `Alt+Shift+↓` | Repeatable; timed events only, by `snapDuration` (falls back to `slotDuration`) |
 
 ### Help & hints
 

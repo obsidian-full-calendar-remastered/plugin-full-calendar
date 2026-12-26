@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { execSync, execFileSync, spawn } from 'node:child_process';
+import { recordBuildMetrics } from './record-build-metrics.mjs';
 
 const PLUGIN_ID = 'full-calendar-remastered';
 const BENCH_VAULT_NAME = 'obsidian-bench-vault';
@@ -186,6 +187,8 @@ async function main() {
     const buildCmd = variant === 'prod' ? 'pnpm run prod' : 'pnpm run prod:lean';
     console.log(`\n=== [${variant.toUpperCase()}] Building (${buildCmd}) ===`);
     execSync(buildCmd, { stdio: 'inherit', cwd: rootDir });
+
+    recordBuildMetrics({ variant, rootDir });
 
     copyBuiltPluginToBenchVault(rootDir);
     console.log(` | Reloading Obsidian cleanly for ${variant}...`);

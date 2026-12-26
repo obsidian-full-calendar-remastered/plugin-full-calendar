@@ -1,5 +1,6 @@
 import { ViewContext } from './ViewContext';
 import {
+  applyResolvedSlotOptionsToCalendar,
   isMultiDayTimelineView,
   parseDurationToMinutes,
   resolveViewSlotOptions,
@@ -65,6 +66,7 @@ export class ViewZoomHandler {
 
   private touchStartDistance = 0;
   private touchStartZoomIndex = 0;
+  private touchStartFromBaseline = false;
   private isPinching = false;
   private currentConfigKey: string | null = null;
 
@@ -89,9 +91,7 @@ export class ViewZoomHandler {
     const resolved = resolveViewSlotOptions(viewType, this.getBaselineSlotOptions(), {
       zoomOverride
     });
-    fullCalendarView.setOption('slotDuration', resolved.slotDuration);
-    fullCalendarView.setOption('slotLabelInterval', resolved.slotLabelInterval);
-    fullCalendarView.setOption('snapDuration', resolved.snapDuration);
+    applyResolvedSlotOptionsToCalendar(fullCalendarView, resolved);
   }
 
   /**
@@ -230,7 +230,9 @@ export class ViewZoomHandler {
       const storedIndex = this.zoomIndexByView[configKey];
       const zoomOverride = storedIndex !== undefined ? config.levels[storedIndex] : undefined;
       this.applyResolvedSlotOptions(viewType, zoomOverride);
+      return;
     }
+    this.applyResolvedSlotOptions(viewType, undefined);
   }
 
   public handleTouchStart(event: TouchEvent): void {
@@ -251,6 +253,7 @@ export class ViewZoomHandler {
     }
 
     this.currentConfigKey = configKey;
+    this.touchStartFromBaseline = this.zoomIndexByView[configKey] === undefined;
     this.touchStartZoomIndex =
       this.zoomIndexByView[configKey] ?? this.resolveNearestBaselineIndex(configKey);
 
@@ -289,14 +292,31 @@ export class ViewZoomHandler {
     const deltaDistance = currentDistance - this.touchStartDistance;
     const steps = Math.round(deltaDistance / threshold);
 
-    let newIndex = this.touchStartZoomIndex + steps;
+    const currentIndex = this.zoomIndexByView[this.currentConfigKey];
+    if (steps === 0 && currentIndex === undefined) {
+      return;
+    }
+
+    let newIndex: number;
+    if (this.touchStartFromBaseline && currentIndex === undefined) {
+      const dir: 1 | -1 = steps > 0 ? 1 : -1;
+      const firstStep = this.resolveDirectionalStartIndex(this.currentConfigKey, dir);
+      if (firstStep === null) {
+        return;
+      }
+      newIndex = firstStep + (steps - dir);
+      this.touchStartZoomIndex = firstStep - dir;
+      this.touchStartFromBaseline = false;
+    } else {
+      newIndex = this.touchStartZoomIndex + steps;
+    }
+
     if (newIndex < 0) {
       newIndex = 0;
     } else if (newIndex > maxZoom) {
       newIndex = maxZoom;
     }
 
-    const currentIndex = this.zoomIndexByView[this.currentConfigKey];
     if (newIndex !== currentIndex) {
       this.zoomIndexByView[this.currentConfigKey] = newIndex;
       const newZoomLevels = config.levels[newIndex];
@@ -307,6 +327,7 @@ export class ViewZoomHandler {
   public handleTouchEnd(event: TouchEvent): void {
     if (event.touches.length < 2) {
       this.isPinching = false;
+      this.touchStartFromBaseline = false;
       this.currentConfigKey = null;
     }
   }

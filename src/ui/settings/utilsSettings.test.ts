@@ -423,4 +423,93 @@ describe('utilsSettings - migrateAndSanitizeSettings', () => {
     expect(withWorkspace.settings.workspaces[0].allDaySlotMode).toBe('hidden');
     expect(withWorkspace.needsSave).toBe(true);
   });
+
+  describe('Phase B defaults and zero-redundancy global slot persistence', () => {
+    it('enables dimEndedEvents and weekNumbers by default and omits slot keys from fresh JSON', () => {
+      const { settings } = migrateAndSanitizeSettings({});
+      expect(settings.dimEndedEvents).toBe(true);
+      expect(settings.weekNumbers).toBe(true);
+      expect(settings.englishDateFormat).toBe('auto');
+      expect(settings.timeGridDayHeaderFormat).toBe('auto');
+
+      const serialized = JSON.parse(JSON.stringify(settings)) as Record<string, unknown>;
+      expect('slotDuration' in serialized).toBe(false);
+      expect('slotLabelInterval' in serialized).toBe(false);
+      expect('snapDuration' in serialized).toBe(false);
+    });
+
+    it('persists non-default global slot options across JSON round-trip without wiping unrelated fields', () => {
+      const { settings } = migrateAndSanitizeSettings({
+        firstDay: 1,
+        weatherCity: 'London',
+        dimEndedEvents: false,
+        weekNumbers: false,
+        slotDuration: '00:15:00',
+        slotLabelInterval: '00:30:00',
+        snapDuration: '00:05:00'
+      });
+
+      const reloaded = migrateAndSanitizeSettings(
+        JSON.parse(JSON.stringify(settings)) as unknown
+      ).settings;
+
+      expect(reloaded.firstDay).toBe(1);
+      expect(reloaded.weatherCity).toBe('London');
+      expect(reloaded.dimEndedEvents).toBe(false);
+      expect(reloaded.weekNumbers).toBe(false);
+      expect(reloaded.slotDuration).toBe('00:15:00');
+      expect(reloaded.slotLabelInterval).toBe('00:30:00');
+      expect(reloaded.snapDuration).toBe('00:05:00');
+    });
+
+    it('strips redundant default slotDuration (00:30:00) and empty strings from persisted JSON', () => {
+      const { settings, needsSave } = migrateAndSanitizeSettings({
+        slotDuration: '00:30:00',
+        slotLabelInterval: '',
+        snapDuration: ''
+      });
+      expect(needsSave).toBe(true);
+      const serialized = JSON.parse(JSON.stringify(settings)) as Record<string, unknown>;
+      expect('slotDuration' in serialized).toBe(false);
+      expect('slotLabelInterval' in serialized).toBe(false);
+      expect('snapDuration' in serialized).toBe(false);
+    });
+
+    it('sets needsSave=true when normalizing non-canonical slot strings and needsSave=false when clean', () => {
+      const nonCanonical = migrateAndSanitizeSettings({ slotDuration: '00:15' });
+      expect(nonCanonical.needsSave).toBe(true);
+      expect(nonCanonical.settings.slotDuration).toBe('00:15:00');
+
+      const clean = migrateAndSanitizeSettings({
+        ...DEFAULT_SETTINGS,
+        slotDuration: '00:15:00',
+        slotLabelInterval: '00:30:00',
+        snapDuration: '00:05:00'
+      });
+      expect(clean.needsSave).toBe(false);
+    });
+
+    it('persists snapDuration alone when using default 30-min grid and drops incompatible snapDuration', () => {
+      const snapOnly = migrateAndSanitizeSettings({
+        snapDuration: '00:05:00'
+      }).settings;
+      const snapOnlyJson = JSON.parse(JSON.stringify(snapOnly)) as Record<string, unknown>;
+      expect('slotDuration' in snapOnlyJson).toBe(false);
+      expect(snapOnlyJson.snapDuration).toBe('00:05:00');
+
+      const incompatibleResult = migrateAndSanitizeSettings({
+        slotDuration: '00:20:00',
+        slotLabelInterval: '00:30:00',
+        snapDuration: '00:15:00'
+      });
+      expect(incompatibleResult.needsSave).toBe(true);
+      const incompatibleJson = JSON.parse(JSON.stringify(incompatibleResult.settings)) as Record<
+        string,
+        unknown
+      >;
+      expect(incompatibleJson.slotDuration).toBe('00:20:00');
+      expect('slotLabelInterval' in incompatibleJson).toBe(false);
+      expect('snapDuration' in incompatibleJson).toBe(false);
+    });
+  });
 });

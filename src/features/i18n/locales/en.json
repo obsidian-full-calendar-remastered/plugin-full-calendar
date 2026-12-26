@@ -621,7 +621,8 @@
         },
         "slotDuration": {
           "label": "Time grid slot duration",
-          "description": "Set the interval of each grid row in week and day views."
+          "description": "Set the interval of each grid row in week and day views.",
+          "defaultOption": "Default (30 min)"
         },
         "slotLabelInterval": {
           "label": "Time axis label interval",

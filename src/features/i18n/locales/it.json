@@ -454,7 +454,8 @@
         },
         "slotDuration": {
           "label": "Durata slot della griglia",
-          "description": "Imposta l’intervallo di ciascuna riga nelle viste settimana e giorno."
+          "description": "Imposta l’intervallo di ciascuna riga nelle viste settimana e giorno.",
+          "defaultOption": "Predefinito (30 min)"
         },
         "slotLabelInterval": {
           "label": "Intervallo etichette orarie",

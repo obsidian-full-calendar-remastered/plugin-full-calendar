@@ -304,7 +304,7 @@ export function renderGeneralSettings(
         [
           {
             text: t('global.docs.displayAndBehavior'),
-            path: 'user/settings/fc_config/#interaction-ui'
+            path: 'user/settings/fc_config/#time-dates'
           }
         ]
       )
@@ -348,7 +348,14 @@ export function renderGeneralSettings(
 
   const englishDateFormatSetting = new Setting(regionalCard.itemsEl)
     .setName(t('settings.general.englishDateFormat.label'))
-    .setDesc(t('settings.general.englishDateFormat.description'))
+    .setDesc(
+      createDescWithDocs(t('settings.general.englishDateFormat.description'), [
+        {
+          text: t('global.docs.displayAndBehavior'),
+          path: 'user/settings/fc_config/#time-dates'
+        }
+      ])
+    )
     .addDropdown(dropdown => {
       dropdown.addOption('auto', t('settings.general.englishDateFormat.options.auto'));
       dropdown.addOption('en-US', t('settings.general.englishDateFormat.options.enUs'));

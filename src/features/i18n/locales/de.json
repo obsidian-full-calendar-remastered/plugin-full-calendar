@@ -454,7 +454,8 @@
         },
         "slotDuration": {
           "label": "Zeitraster-Intervall",
-          "description": "Legt das Intervall jeder Rasterzeile in Wochen- und Tagesansichten fest."
+          "description": "Legt das Intervall jeder Rasterzeile in Wochen- und Tagesansichten fest.",
+          "defaultOption": "Standard (30 Min.)"
         },
         "slotLabelInterval": {
           "label": "Zeitachsen-Beschriftungsintervall",

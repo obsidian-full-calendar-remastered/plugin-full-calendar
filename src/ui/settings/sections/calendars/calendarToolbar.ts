@@ -65,7 +65,7 @@ export const formatTimeGridDayHeader = (
   timeGridDayHeaderFormat?: string,
   intlLocale?: string
 ): string => {
-  const format = (timeGridDayHeaderFormat as TimeGridDayHeaderFormat | undefined) || 'day-mmdd';
+  const format = (timeGridDayHeaderFormat as TimeGridDayHeaderFormat | undefined) || 'auto';
   const weekday = new Intl.DateTimeFormat(intlLocale || undefined, { weekday: 'short' }).format(
     date
   );

@@ -361,6 +361,15 @@
           "journal": "Journal : {{journal}}",
           "journalNotFound": "Journal : {{journal}} (introuvable dans les journaux)"
         }
+      },
+      "englishDateFormat": {
+        "label": "Format de date anglais",
+        "description": "Choisissez si les calendriers anglais utilisent le format américain, britannique (jour en premier) ou la région d’Obsidian ou du système.",
+        "options": {
+          "auto": "Suivre la région d’Obsidian ou du système",
+          "enUs": "Anglais US (MM/JJ/AAAA)",
+          "enGb": "Anglais UK / jour en premier (JJ/MM/AAAA)"
+        }
       }
     },
     "reminders": {
@@ -439,8 +448,28 @@
             "dayDdmm": "jour JJ/MM",
             "dayMmdd": "jour MM/JJ",
             "ddmmyyyyDay": "JJ/MM/AAAA jour",
-            "mmddyyyyDay": "MM/JJ/AAAA jour"
+            "mmddyyyyDay": "MM/JJ/AAAA jour",
+            "auto": "Auto (suivre la région)"
           }
+        },
+        "slotDuration": {
+          "label": "Durée des créneaux horaires",
+          "description": "Définit l’intervalle de chaque ligne de la grille dans les vues semaine et jour."
+        },
+        "slotLabelInterval": {
+          "label": "Intervalle des étiquettes horaires",
+          "description": "Définit la fréquence d’affichage des heures sur l’axe vertical.",
+          "auto": "Auto"
+        },
+        "snapDuration": {
+          "label": "Pas d’aimantation au glisser-déposer",
+          "description": "Définit le pas lors du déplacement, redimensionnement ou de la sélection d’événements horaires.",
+          "matchSlot": "Identique à la grille"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} min",
+          "hour1": "1 heure",
+          "hours2": "2 heures"
         }
       },
       "dayVisibility": {
@@ -714,6 +743,14 @@
       },
       "editorAndChrome": {
         "title": "Éditeur et barre d'état"
+      },
+      "weekNumbers": {
+        "label": "Afficher les numéros de semaine",
+        "description": "Affiche les numéros de semaine dans les vues semaine, jour et mois."
+      },
+      "dimEndedEvents": {
+        "label": "Atténuer les événements terminés",
+        "description": "Estompe les événements horaires une fois leur heure de fin dépassée."
       }
     },
     "calendars": {
@@ -1319,6 +1356,7 @@
       "resultsCount": "Paramètres correspondants à {{count}}"
     },
     "common": {
+      "on": "Activé",
       "off": "Désactivé",
       "expandSubsettings": "Afficher les sous-paramètres",
       "collapseSubsettings": "Masquer les sous-paramètres"

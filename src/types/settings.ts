@@ -6,6 +6,7 @@ import type { InsightsConfig } from '../chrono_analyser/ui/ui';
 import type { ViewSpanSettings } from '../ui/calendar/views/ViewRegistry';
 
 export type AllDaySlotMode = 'capped' | 'full' | 'hidden';
+export type EnglishDateFormatMode = 'auto' | 'en-US' | 'en-GB';
 
 export interface TriggerRule {
   id: string;
@@ -141,9 +142,12 @@ export interface WorkspaceSettings extends ViewSpanSettings {
   enableBackgroundEvents?: boolean;
   showEventInStatusBar?: boolean;
   highlightCurrentOrNextEvent?: boolean;
+  dimEndedEvents?: boolean;
+  weekNumbers?: boolean;
   categorySettings?: { name: string; color: string }[];
   slotDuration?: string;
   slotLabelInterval?: string;
+  snapDuration?: string;
   headerToolbar?: false | object;
   footerToolbar?: false | object;
   height?: 'auto' | number | 'parent';
@@ -232,6 +236,9 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   defaultDate?: string;
   showEventInStatusBar: boolean;
   highlightCurrentOrNextEvent: boolean;
+  dimEndedEvents: boolean;
+  weekNumbers: boolean;
+  englishDateFormat: EnglishDateFormatMode;
   enableLivePreview: boolean;
 
   // New granular view configuration options
@@ -245,6 +252,7 @@ export interface FullCalendarSettings extends ViewSpanSettings {
   dayMaxEvents?: number | boolean; // Max events per day in month view (true = no limit, false = default, number = limit)
   slotDuration?: string;
   slotLabelInterval?: string;
+  snapDuration?: string;
   headerToolbar?: false | object;
   footerToolbar?: false | object;
   height?: 'auto' | number | 'parent';
@@ -405,14 +413,20 @@ export const DEFAULT_SETTINGS: FullCalendarSettings = {
   activeWorkspace: null,
   showEventInStatusBar: false,
   highlightCurrentOrNextEvent: true,
+  dimEndedEvents: false,
+  weekNumbers: false,
+  englishDateFormat: 'auto',
   enableLivePreview: true,
 
   // New granular view configuration defaults
   slotMinTime: '00:00', // Show all hours by default
   slotMaxTime: '24:00', // Show all hours by default
+  slotDuration: '00:30:00',
+  slotLabelInterval: '',
+  snapDuration: '',
   allDaySlot: true, // Show all-day row in week/day views by default
   allDaySlotMode: 'capped', // Default to capped all-day row (5 rows, +more) so users discover the mode
-  timeGridDayHeaderFormat: 'day-mmdd', // Default: Wed 4/9
+  timeGridDayHeaderFormat: 'auto', // Follow regional date format by default
   weekends: true, // Show weekends by default
   hiddenDays: [], // Show all days by default
   dayMaxEvents: false, // Use FullCalendar default behavior

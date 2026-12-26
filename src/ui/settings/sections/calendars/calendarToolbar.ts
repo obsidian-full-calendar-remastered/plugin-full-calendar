@@ -16,6 +16,7 @@ import type { createDateNavigation } from '../../../../features/navigation/DateN
 import type { ExtraRenderProps } from './calendar';
 import type { AllDaySlotMode } from '../../../../types/settings';
 import { resolveAllDaySlotState } from '../../../calendar/CalendarViewConfigResolver';
+import { isDayBeforeMonthLocale } from '../../../calendar/calendarLocale';
 import { resolveDateAnchor } from '../../../../features/common/date/DateAnchorResolver';
 import { formatDateKeyInZone } from './calendarInteractions';
 import {
@@ -44,7 +45,7 @@ export type ToolbarLayout = {
 };
 
 export type TimeGridDayHeaderFormat =
-  'ddmm-day' | 'mmdd-day' | 'day-ddmm' | 'day-mmdd' | 'ddmmyyyy-day' | 'mmddyyyy-day';
+  'auto' | 'ddmm-day' | 'mmdd-day' | 'day-ddmm' | 'day-mmdd' | 'ddmmyyyy-day' | 'mmddyyyy-day';
 
 export type ViewSpec = {
   type: string;
@@ -59,9 +60,15 @@ export type ViewSpec = {
   dayMaxEvents?: boolean;
 };
 
-export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: string): string => {
+export const formatTimeGridDayHeader = (
+  date: Date,
+  timeGridDayHeaderFormat?: string,
+  intlLocale?: string
+): string => {
   const format = (timeGridDayHeaderFormat as TimeGridDayHeaderFormat | undefined) || 'day-mmdd';
-  const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' }).format(date);
+  const weekday = new Intl.DateTimeFormat(intlLocale || undefined, { weekday: 'short' }).format(
+    date
+  );
   const day = date.getDate();
   const month = date.getMonth() + 1;
   const dd = String(day).padStart(2, '0');
@@ -69,6 +76,10 @@ export const formatTimeGridDayHeader = (date: Date, timeGridDayHeaderFormat?: st
   const yyyy = String(date.getFullYear());
 
   switch (format) {
+    case 'auto':
+      return isDayBeforeMonthLocale(intlLocale ?? 'en')
+        ? `${weekday} ${day}/${month}`
+        : `${weekday} ${month}/${day}`;
     case 'ddmm-day':
       return `${day}/${month} ${weekday}`;
     case 'mmdd-day':
@@ -91,8 +102,16 @@ export function buildCalendarViews(options: {
   timeGridDayHeaderFormat?: string;
   allDaySlotMode?: AllDaySlotMode;
   spans?: ViewSpanSettings;
+  getIntlLocale?: () => string;
 }): Record<string, ViewSpec> {
-  const { isNarrow, showResourceViews, timeGridDayHeaderFormat, allDaySlotMode, spans } = options;
+  const {
+    isNarrow,
+    showResourceViews,
+    timeGridDayHeaderFormat,
+    allDaySlotMode,
+    spans,
+    getIntlLocale
+  } = options;
   const multiWeekCount = clampMultiWeekCount(spans?.multiWeekCount);
   const multiDayCount = clampMultiDayCount(spans?.multiDayCount);
   const listSpan = normalizeListSpan(spans?.listSpan);
@@ -115,7 +134,8 @@ export function buildCalendarViews(options: {
       duration: { weeks: 1 },
       dateIncrement: { weeks: 1 },
       buttonText: 'week',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      dayHeaderContent: arg =>
+        formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat, getIntlLocale?.()),
       ...timeGridAllDayOptions
     },
     timeGridDay: {
@@ -123,7 +143,8 @@ export function buildCalendarViews(options: {
       duration: { days: 1 },
       dateIncrement: { days: 1 },
       buttonText: isNarrow ? '1' : 'day',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      dayHeaderContent: arg =>
+        formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat, getIntlLocale?.()),
       ...timeGridAllDayOptions
     },
     timeGrid3Days: {
@@ -131,7 +152,8 @@ export function buildCalendarViews(options: {
       duration: { days: 3 },
       dateIncrement: { days: 1 },
       buttonText: '3',
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      dayHeaderContent: arg =>
+        formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat, getIntlLocale?.()),
       ...timeGridAllDayOptions
     },
     timeGridMultiDay: {
@@ -139,7 +161,8 @@ export function buildCalendarViews(options: {
       duration: { days: multiDayCount },
       dateIncrement: { days: 1 },
       buttonText: `${multiDayCount}d`,
-      dayHeaderContent: arg => formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat),
+      dayHeaderContent: arg =>
+        formatTimeGridDayHeader(arg.date, timeGridDayHeaderFormat, getIntlLocale?.()),
       ...timeGridAllDayOptions
     },
     dayGridMultiWeek: {

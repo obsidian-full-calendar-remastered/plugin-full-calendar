@@ -582,6 +582,45 @@ body.ofc-agenda-is-resizing * {
     opacity: 0.55;
   }
 
+  :is(.fc-event, .fc-list-event, .ofc-mobile-agenda-item).ofc-event-ended {
+    opacity: var(--ofc-ended-event-opacity, 0.5);
+    transition: opacity 0.2s ease;
+
+    &:is(:hover, :focus-visible) {
+      opacity: 0.85;
+    }
+  }
+
+  .ofc-mobile-agenda-item.ofc-event-ended {
+    transition:
+      background-color 0.1s ease,
+      opacity 0.2s ease;
+  }
+
+  /* Week numbers (scoped strictly to header axis, never the all-day row label) */
+  th.fc-timegrid-axis .fc-timegrid-axis-cushion {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  th.fc-timegrid-axis a.fc-timegrid-axis-cushion:not([data-navlink]) {
+    text-decoration: none;
+    cursor: default;
+    color: var(--text-muted);
+  }
+
+  .fc-daygrid-week-number {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background-color: var(--background-secondary);
+    border-radius: var(--radius-s);
+    padding: 1px 4px;
+    line-height: 1.2;
+  }
+
   .ofc-checkbox-white {
     border-color: white;
     border-width: 1px;
@@ -836,10 +875,36 @@ body.ofc-agenda-is-resizing * {
   justify-content: center;
 }
 
+.ofc-calendar-render-host.ofc-has-week-numbers
+  .fc-daygrid
+  tbody
+  tr
+  > td:first-child
+  .fc-daygrid-day-top {
+  padding-inline-start: 28px;
+}
+
 .ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .fc-daygrid-day-number {
   padding: 1px 2px;
   font-size: 0.78rem;
   line-height: 1.15;
+}
+
+.ofc-calendar-render-host.ofc-mobile-agenda-open.ofc-has-week-numbers
+  .fc-daygrid
+  .fc-daygrid-week-number {
+  font-size: 0.62rem;
+  padding: 0 2px;
+  line-height: 1.1;
+}
+
+.ofc-calendar-render-host.ofc-mobile-agenda-open.ofc-has-week-numbers
+  .fc-daygrid
+  tbody
+  tr
+  > td:first-child
+  .fc-daygrid-day-top {
+  padding-inline-start: 16px;
 }
 
 .ofc-calendar-render-host.ofc-mobile-agenda-open .fc-daygrid .ofc-weather-month-emoji {

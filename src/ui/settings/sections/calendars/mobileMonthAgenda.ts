@@ -19,6 +19,7 @@ import type { ExtraRenderProps } from './calendar';
 import { createCalendarChildElement } from './calendarDom';
 import { appendEventLocationElement } from './calendarEventLocation';
 import { compareMobileDayEvents } from './calendarEventOrder';
+import { getTimedEventEndMs, stampEndedEventElement } from './calendarEventTiming';
 
 const MAX_MONTH_CELL_DOTS = 4;
 
@@ -272,7 +273,7 @@ export interface MobileAgendaManager {
 export function createMobileAgendaManager(
   hostEl: HTMLElement,
   settings?: ExtraRenderProps,
-  options?: { onResizeStart?: () => void }
+  options?: { onResizeStart?: () => void; getIntlLocale?: () => string }
 ): MobileAgendaManager {
   let agendaEl: HTMLElement | null = null;
   let resizerEl: HTMLElement | null = null;
@@ -750,8 +751,9 @@ export function createMobileAgendaManager(
       scheduleCalendarResize(cal);
     }
 
+    const activeLocale = options?.getIntlLocale?.() || undefined;
     if (titleEl) {
-      const formattedDate = new Intl.DateTimeFormat(undefined, {
+      const formattedDate = new Intl.DateTimeFormat(activeLocale, {
         weekday: 'long',
         month: 'long',
         day: 'numeric',
@@ -785,6 +787,7 @@ export function createMobileAgendaManager(
         return;
       }
       const itemEl = createCalendarChildElement(listEl, 'div', { cls: 'ofc-mobile-agenda-item' });
+      stampEndedEventElement(itemEl, getTimedEventEndMs(event), Boolean(settings?.dimEndedEvents));
 
       const dotEl = createCalendarChildElement(itemEl, 'div', {
         cls: 'ofc-mobile-agenda-item-dot'
@@ -804,11 +807,13 @@ export function createMobileAgendaManager(
           hour12: !settings?.timeFormat24h,
           ...(zone ? { timeZone: zone } : {})
         };
-        const startStr = new Intl.DateTimeFormat(undefined, timeFormatOptions).format(event.start);
+        const startStr = new Intl.DateTimeFormat(activeLocale, timeFormatOptions).format(
+          event.start
+        );
 
         let endStr = '';
         if (event.end) {
-          endStr = ` - ${new Intl.DateTimeFormat(undefined, timeFormatOptions).format(event.end)}`;
+          endStr = ` - ${new Intl.DateTimeFormat(activeLocale, timeFormatOptions).format(event.end)}`;
         }
         timeEl.textContent = `${startStr}${endStr}`;
       }

@@ -361,6 +361,15 @@
           "journal": "期刊：{{journal}}",
           "journalNotFound": "期刊：{{journal}}（在期刊中找不到）"
         }
+      },
+      "englishDateFormat": {
+        "label": "英文日期格式",
+        "description": "选择英文日历使用美国格式、英国日优先格式，还是跟随 Obsidian 或系统区域。",
+        "options": {
+          "auto": "跟随 Obsidian 或系统区域",
+          "enUs": "美式英语（MM/DD/YYYY）",
+          "enGb": "英式英语 / 日优先（DD/MM/YYYY）"
+        }
       }
     },
     "reminders": {
@@ -439,8 +448,28 @@
             "dayDdmm": "日 DD/MM",
             "dayMmdd": "日 MM/DD",
             "ddmmyyyyDay": "DD/MM/YYYY 日",
-            "mmddyyyyDay": "MM/DD/YYYY 日"
+            "mmddyyyyDay": "MM/DD/YYYY 日",
+            "auto": "自动（跟随区域）"
           }
+        },
+        "slotDuration": {
+          "label": "时间网格槽位时长",
+          "description": "设置周视图和日视图中每一行的间隔。"
+        },
+        "slotLabelInterval": {
+          "label": "时间轴标签间隔",
+          "description": "设置纵轴时间标签的显示频率。",
+          "auto": "自动"
+        },
+        "snapDuration": {
+          "label": "拖动与选择吸附间隔",
+          "description": "设置拖动、调整大小或选择定时事件时的吸附步长。",
+          "matchSlot": "与网格槽位一致"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} 分钟",
+          "hour1": "1 小时",
+          "hours2": "2 小时"
         }
       },
       "dayVisibility": {
@@ -714,6 +743,14 @@
       },
       "editorAndChrome": {
         "title": "编辑器和状态栏"
+      },
+      "weekNumbers": {
+        "label": "显示周数",
+        "description": "在周视图、日视图和月视图中显示周数。"
+      },
+      "dimEndedEvents": {
+        "label": "淡化已结束事件",
+        "description": "定时事件结束后自动淡化显示。"
       }
     },
     "calendars": {
@@ -1319,6 +1356,7 @@
       "resultsCount": "{{count}}匹配设置"
     },
     "common": {
+      "on": "开启",
       "off": "关闭",
       "expandSubsettings": "显示子设置",
       "collapseSubsettings": "隐藏子设置"

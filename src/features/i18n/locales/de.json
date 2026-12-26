@@ -361,6 +361,15 @@
           "journal": "Journal: {{journal}}",
           "journalNotFound": "Journal: {{journal}} (nicht in Journals gefunden)"
         }
+      },
+      "englishDateFormat": {
+        "label": "Englisches Datumsformat",
+        "description": "Wählen Sie, ob englische Kalender US-Daten, britische Daten (Tag zuerst) oder Ihre Obsidian-/Systemregion verwenden.",
+        "options": {
+          "auto": "Obsidian- oder Systemregion folgen",
+          "enUs": "US-Englisch (MM/TT/JJJJ)",
+          "enGb": "UK-Englisch / Tag zuerst (TT/MM/JJJJ)"
+        }
       }
     },
     "reminders": {
@@ -439,8 +448,28 @@
             "dayDdmm": "Tag TT/MM",
             "dayMmdd": "Tag MM/TT",
             "ddmmyyyyDay": "TT/MM/JJJJ Tag",
-            "mmddyyyyDay": "MM/TT/JJJJ Tag"
+            "mmddyyyyDay": "MM/TT/JJJJ Tag",
+            "auto": "Automatisch (Region folgen)"
           }
+        },
+        "slotDuration": {
+          "label": "Zeitraster-Intervall",
+          "description": "Legt das Intervall jeder Rasterzeile in Wochen- und Tagesansichten fest."
+        },
+        "slotLabelInterval": {
+          "label": "Zeitachsen-Beschriftungsintervall",
+          "description": "Legt fest, wie häufig Zeitbeschriftungen auf der vertikalen Achse erscheinen.",
+          "auto": "Automatisch"
+        },
+        "snapDuration": {
+          "label": "Einrastintervall beim Ziehen und Auswählen",
+          "description": "Legt die Schrittweite beim Ziehen, Ändern der Größe oder Auswählen zeitgesteuerter Termine fest.",
+          "matchSlot": "Wie Zeitraster"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} Min.",
+          "hour1": "1 Stunde",
+          "hours2": "2 Stunden"
         }
       },
       "dayVisibility": {
@@ -714,6 +743,14 @@
       },
       "editorAndChrome": {
         "title": "Editor und Statusleiste"
+      },
+      "weekNumbers": {
+        "label": "Kalenderwochen anzeigen",
+        "description": "Zeigt Kalenderwochen in Wochen-, Tages- und Monatsansichten an."
+      },
+      "dimEndedEvents": {
+        "label": "Beendete Termine abdunkeln",
+        "description": "Blendet zeitgesteuerte Termine aus, sobald ihre Endzeit verstrichen ist."
       }
     },
     "calendars": {
@@ -1319,6 +1356,7 @@
       "resultsCount": "{{count}} passende Einstellungen"
     },
     "common": {
+      "on": "An",
       "off": "Aus",
       "expandSubsettings": "Untereinstellungen anzeigen",
       "collapseSubsettings": "Untereinstellungen ausblenden"

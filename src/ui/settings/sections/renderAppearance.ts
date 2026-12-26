@@ -5,7 +5,7 @@
  */
 
 import { PluginState } from '../../../core/PluginState';
-import { Setting, ToggleComponent } from 'obsidian';
+import { Setting, ToggleComponent, DropdownComponent } from 'obsidian';
 import { showNotice } from '../../../utils/showNotice';
 import FullCalendarPlugin from '../../../main';
 import { t } from '../../../features/i18n/i18n';
@@ -13,9 +13,19 @@ import { createDescWithDocs, createDocsLinksFragment } from '../docsLinks';
 import { renderWeatherSettings } from '../../../features/weather/WeatherSettings';
 import { resolveAllDaySlotState } from '../../calendar/CalendarViewConfigResolver';
 import {
+  DEFAULT_SLOT_DURATION,
+  SLOT_DURATION_MINUTES_PRESETS,
+  formatMinutesAsDuration,
+  getCompatibleSlotLabelIntervals,
+  getCompatibleSnapDurations
+} from '../../calendar/calendarSlotConfig';
+import {
   WEEKDAY_SHORT_KEYS,
+  attachSearchKeywords,
   createFoldableSetting,
   createSettingsCard,
+  formatSlotDurationLabel,
+  populateSlotDependentDropdown,
   renderWeekdayPills
 } from '../settingUiHelpers';
 
@@ -140,6 +150,90 @@ export function renderAppearanceSettings(
         await PluginState.saveSettings();
       });
     });
+
+  let labelIntervalDropdownRef: DropdownComponent | null = null;
+  let snapDurationDropdownRef: DropdownComponent | null = null;
+
+  const rebuildLabelIntervalOptions = (slotDuration: string, preferredValue: string): string =>
+    populateSlotDependentDropdown(labelIntervalDropdownRef, {
+      compatibleDurations: getCompatibleSlotLabelIntervals(slotDuration),
+      baseOptions: [['', t('settings.appearance.viewTimeRange.slotLabelInterval.auto')]],
+      selectedValue: preferredValue,
+      fallbackValue: ''
+    });
+
+  const rebuildSnapDurationOptions = (slotDuration: string, preferredValue: string): string =>
+    populateSlotDependentDropdown(snapDurationDropdownRef, {
+      compatibleDurations: getCompatibleSnapDurations(slotDuration),
+      baseOptions: [['', t('settings.appearance.viewTimeRange.snapDuration.matchSlot')]],
+      selectedValue: preferredValue,
+      fallbackValue: ''
+    });
+
+  const slotDurationSetting = new Setting(timeRangeCard.itemsEl)
+    .setName(t('settings.appearance.viewTimeRange.slotDuration.label'))
+    .setDesc(t('settings.appearance.viewTimeRange.slotDuration.description'))
+    .addDropdown(dropdown => {
+      for (const mins of SLOT_DURATION_MINUTES_PRESETS) {
+        const value = formatMinutesAsDuration(mins);
+        dropdown.addOption(value, formatSlotDurationLabel(value));
+      }
+      const currentSlot = settings.slotDuration || DEFAULT_SLOT_DURATION;
+      dropdown.setValue(currentSlot);
+      dropdown.onChange(async value => {
+        const pluginSettings = PluginState.getSettings();
+        pluginSettings.slotDuration = value;
+        const nextLabel = rebuildLabelIntervalOptions(
+          value,
+          pluginSettings.slotLabelInterval || ''
+        );
+        const nextSnap = rebuildSnapDurationOptions(value, pluginSettings.snapDuration || '');
+        pluginSettings.slotLabelInterval = nextLabel;
+        pluginSettings.snapDuration = nextSnap;
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(slotDurationSetting, [
+    'slot',
+    'grid',
+    'interval',
+    'granularity',
+    '15 min',
+    'step',
+    'density'
+  ]);
+
+  const slotLabelIntervalSetting = new Setting(timeRangeCard.itemsEl)
+    .setName(t('settings.appearance.viewTimeRange.slotLabelInterval.label'))
+    .setDesc(t('settings.appearance.viewTimeRange.slotLabelInterval.description'))
+    .addDropdown(dropdown => {
+      labelIntervalDropdownRef = dropdown;
+      rebuildLabelIntervalOptions(
+        settings.slotDuration || DEFAULT_SLOT_DURATION,
+        settings.slotLabelInterval || ''
+      );
+      dropdown.onChange(async value => {
+        PluginState.getSettings().slotLabelInterval = value;
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(slotLabelIntervalSetting, ['label', 'axis', 'time label', 'interval']);
+
+  const snapDurationSetting = new Setting(timeRangeCard.itemsEl)
+    .setName(t('settings.appearance.viewTimeRange.snapDuration.label'))
+    .setDesc(t('settings.appearance.viewTimeRange.snapDuration.description'))
+    .addDropdown(dropdown => {
+      snapDurationDropdownRef = dropdown;
+      rebuildSnapDurationOptions(
+        settings.slotDuration || DEFAULT_SLOT_DURATION,
+        settings.snapDuration || ''
+      );
+      dropdown.onChange(async value => {
+        PluginState.getSettings().snapDuration = value;
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(snapDurationSetting, ['snap', 'drag', 'resize', 'step', 'unit', 'minutes']);
 
   new Setting(timeRangeCard.itemsEl)
     .setName(t('settings.appearance.viewTimeRange.allDaySlot.label'))
@@ -352,6 +446,18 @@ export function renderAppearanceSettings(
       });
     });
 
+  const weekNumbersSetting = new Setting(dayVisibilityCard.itemsEl)
+    .setName(t('settings.appearance.weekNumbers.label'))
+    .setDesc(t('settings.appearance.weekNumbers.description'))
+    .addToggle(toggle => {
+      toggle.setValue(Boolean(settings.weekNumbers));
+      toggle.onChange(async val => {
+        PluginState.getSettings().weekNumbers = val;
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(weekNumbersSetting, ['week number', 'week numbers', 'iso week', 'cw', 'kw']);
+
   // Card 3: Event and header overlays
   const overlaysCard = createSettingsCard(containerEl, {
     heading: t('settings.appearance.overlays.title')
@@ -374,6 +480,26 @@ export function renderAppearanceSettings(
         await PluginState.saveSettings();
       });
     });
+
+  const dimEndedEventsSetting = new Setting(overlaysCard.itemsEl)
+    .setName(t('settings.appearance.dimEndedEvents.label'))
+    .setDesc(t('settings.appearance.dimEndedEvents.description'))
+    .addToggle(toggle => {
+      toggle.setValue(Boolean(settings.dimEndedEvents));
+      toggle.onChange(async val => {
+        PluginState.getSettings().dimEndedEvents = val;
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(dimEndedEventsSetting, [
+    'dim',
+    'past',
+    'ended',
+    'fade',
+    'grey',
+    'gray',
+    'expired'
+  ]);
 
   new Setting(overlaysCard.itemsEl)
     .setName(t('settings.appearance.enableBackgroundEvents.label'))

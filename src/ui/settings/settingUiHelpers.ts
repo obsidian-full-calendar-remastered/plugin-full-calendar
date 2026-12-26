@@ -5,9 +5,10 @@
  * @license See LICENSE.md
  */
 
-import { setIcon, Setting } from 'obsidian';
+import { DropdownComponent, setIcon, Setting } from 'obsidian';
 import { t } from '../../features/i18n/i18n';
 import { showNotice } from '../../utils/showNotice';
+import { parseDurationToMinutes } from '../calendar/calendarSlotConfig';
 
 export type StatusTone = 'success' | 'warning' | 'muted';
 
@@ -304,4 +305,53 @@ export function formatCalendarSourceLabel(source: {
     return `${t(key)} ${source.name ?? ''}`;
   }
   return `${source.type}: ${source.name || source.id}`;
+}
+
+/**
+ * Formats a duration string (e.g. `"00:15:00"`, `"01:00:00"`, `"02:00:00"`) into a localized label.
+ */
+export function formatSlotDurationLabel(duration: string): string {
+  const mins = parseDurationToMinutes(duration);
+  if (mins === 120) {
+    return t('settings.appearance.viewTimeRange.durationLabels.hours2');
+  }
+  if (mins === 60) {
+    return t('settings.appearance.viewTimeRange.durationLabels.hour1');
+  }
+  if (mins !== null) {
+    return t('settings.appearance.viewTimeRange.durationLabels.minutes', { count: mins });
+  }
+  return duration;
+}
+
+/**
+ * Rebuilds a dependent slot dropdown (`slotLabelInterval` or `snapDuration`) with base options
+ * plus compatible duration presets, safely tolerating minimal mock `DropdownComponent`s.
+ */
+export function populateSlotDependentDropdown(
+  dropdown: DropdownComponent | null,
+  options: {
+    compatibleDurations: string[];
+    baseOptions: [string, string][];
+    selectedValue: string;
+    fallbackValue: string;
+  }
+): string {
+  if (!dropdown) {
+    return options.fallbackValue;
+  }
+  dropdown.selectEl?.replaceChildren();
+  for (const [value, label] of options.baseOptions) {
+    dropdown.addOption(value, label);
+  }
+  for (const value of options.compatibleDurations) {
+    dropdown.addOption(value, formatSlotDurationLabel(value));
+  }
+  const isBaseValue = options.baseOptions.some(([val]) => val === options.selectedValue);
+  const nextValue =
+    isBaseValue || options.compatibleDurations.includes(options.selectedValue)
+      ? options.selectedValue
+      : options.fallbackValue;
+  dropdown.setValue(nextValue);
+  return nextValue;
 }

@@ -361,6 +361,15 @@
           "journal": "Giornale: {{journal}}",
           "journalNotFound": "Diario: {{journal}} (non trovato nei diari)"
         }
+      },
+      "englishDateFormat": {
+        "label": "Formato data inglese",
+        "description": "Scegli se i calendari in inglese usano il formato USA, britannico (giorno per primo) o la regione di Obsidian o di sistema.",
+        "options": {
+          "auto": "Segui la regione di Obsidian o di sistema",
+          "enUs": "Inglese USA (MM/GG/AAAA)",
+          "enGb": "Inglese UK / giorno per primo (GG/MM/AAAA)"
+        }
       }
     },
     "reminders": {
@@ -439,8 +448,28 @@
             "dayDdmm": "giorno GG/MM",
             "dayMmdd": "giorno MM/GG",
             "ddmmyyyyDay": "GG/MM/AAAA giorno",
-            "mmddyyyyDay": "MM/GG/AAAA giorno"
+            "mmddyyyyDay": "MM/GG/AAAA giorno",
+            "auto": "Auto (segui regione)"
           }
+        },
+        "slotDuration": {
+          "label": "Durata slot della griglia",
+          "description": "Imposta l’intervallo di ciascuna riga nelle viste settimana e giorno."
+        },
+        "slotLabelInterval": {
+          "label": "Intervallo etichette orarie",
+          "description": "Imposta la frequenza delle etichette orarie lungo l’asse verticale.",
+          "auto": "Auto"
+        },
+        "snapDuration": {
+          "label": "Intervallo di aggancio durante il trascinamento",
+          "description": "Imposta il passo durante il trascinamento, il ridimensionamento o la selezione di eventi con orario.",
+          "matchSlot": "Come lo slot della griglia"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} min",
+          "hour1": "1 ora",
+          "hours2": "2 ore"
         }
       },
       "dayVisibility": {
@@ -714,6 +743,14 @@
       },
       "editorAndChrome": {
         "title": "Editor e barra di stato"
+      },
+      "weekNumbers": {
+        "label": "Mostra numeri settimana",
+        "description": "Visualizza i numeri delle settimane nelle viste settimana, giorno e mese."
+      },
+      "dimEndedEvents": {
+        "label": "Attenua eventi terminati",
+        "description": "Attenua gli eventi con orario dopo che l’ora di fine è passata."
       }
     },
     "calendars": {
@@ -1319,6 +1356,7 @@
       "resultsCount": "{{count}} impostazioni corrispondenti"
     },
     "common": {
+      "on": "Attivo",
       "off": "Spento",
       "expandSubsettings": "Mostra le sottoimpostazioni",
       "collapseSubsettings": "Nascondi sottoimpostazioni"

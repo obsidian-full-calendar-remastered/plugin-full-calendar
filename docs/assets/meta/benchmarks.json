@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "entries": {
     "0.13.8.13": {
-      "date": "2026-12-23",
+      "date": "2026-12-26",
       "builds": {
         "lean": {
           "mainJsBytes": 1902809,
@@ -10,9 +10,9 @@
           "totalBytes": 2083610
         },
         "prod": {
-          "mainJsBytes": 2779325,
-          "stylesCssBytes": 181677,
-          "totalBytes": 2961002
+          "mainJsBytes": 2808840,
+          "stylesCssBytes": 185037,
+          "totalBytes": 2993877
         }
       },
       "runtime": {

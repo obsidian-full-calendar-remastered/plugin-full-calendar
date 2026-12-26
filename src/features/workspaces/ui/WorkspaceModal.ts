@@ -15,7 +15,18 @@ import { listWritableCalendars } from '../../../utils/writableCalendars';
 import { createDateAnchorSetting } from '../../common/date/DateAnchorSetting';
 import { createDescWithDocs } from '../../../ui/settings/docsLinks';
 import { resolveAllDaySlotState } from '../../../ui/calendar/CalendarViewConfigResolver';
-import { formatCalendarSourceLabel } from '../../../ui/settings/settingUiHelpers';
+import {
+  DEFAULT_SLOT_DURATION,
+  SLOT_DURATION_MINUTES_PRESETS,
+  formatMinutesAsDuration,
+  getCompatibleSlotLabelIntervals,
+  getCompatibleSnapDurations
+} from '../../../ui/calendar/calendarSlotConfig';
+import {
+  formatCalendarSourceLabel,
+  formatSlotDurationLabel,
+  populateSlotDependentDropdown
+} from '../../../ui/settings/settingUiHelpers';
 import { parseTitlePatternLines } from '../titleFilter';
 import {
   DEFAULT_LIST_SPAN,
@@ -916,6 +927,131 @@ export class WorkspaceModal extends Modal {
           } else {
             this.workspace.dayMaxEvents = parseInt(value);
           }
+        });
+      });
+
+    const resolveEffectiveSlotForWorkspace = (): string =>
+      this.workspace.slotDuration ||
+      PluginState.getSettings().slotDuration ||
+      DEFAULT_SLOT_DURATION;
+
+    let wsLabelDropdownRef: DropdownComponent | null = null;
+    let wsSnapDropdownRef: DropdownComponent | null = null;
+
+    const toWsSentinel = (val: string | undefined): string =>
+      val === undefined ? '' : val === '' ? 'auto' : val;
+
+    const rebuildWsLabelOptions = (slotDuration: string, currentValue: string | undefined) => {
+      const next = populateSlotDependentDropdown(wsLabelDropdownRef, {
+        compatibleDurations: getCompatibleSlotLabelIntervals(slotDuration),
+        baseOptions: [
+          ['', t('modals.workspace.fields.slotMinTime.placeholder')],
+          ['auto', t('settings.appearance.viewTimeRange.slotLabelInterval.auto')]
+        ],
+        selectedValue: toWsSentinel(currentValue),
+        fallbackValue: ''
+      });
+      if (next === '' && currentValue !== undefined) {
+        this.workspace.slotLabelInterval = undefined;
+      }
+    };
+
+    const rebuildWsSnapOptions = (slotDuration: string, currentValue: string | undefined) => {
+      const next = populateSlotDependentDropdown(wsSnapDropdownRef, {
+        compatibleDurations: getCompatibleSnapDurations(slotDuration),
+        baseOptions: [
+          ['', t('modals.workspace.fields.slotMinTime.placeholder')],
+          ['auto', t('settings.appearance.viewTimeRange.snapDuration.matchSlot')]
+        ],
+        selectedValue: toWsSentinel(currentValue),
+        fallbackValue: ''
+      });
+      if (next === '' && currentValue !== undefined) {
+        this.workspace.snapDuration = undefined;
+      }
+    };
+
+    new Setting(section)
+      .setName(t('settings.appearance.viewTimeRange.slotDuration.label'))
+      .setDesc(t('settings.appearance.viewTimeRange.slotDuration.description'))
+      .addDropdown(dropdown => {
+        dropdown.addOption('', t('modals.workspace.fields.slotMinTime.placeholder'));
+        for (const mins of SLOT_DURATION_MINUTES_PRESETS) {
+          const value = formatMinutesAsDuration(mins);
+          dropdown.addOption(value, formatSlotDurationLabel(value));
+        }
+        dropdown.setValue(this.workspace.slotDuration ?? '');
+        dropdown.onChange(value => {
+          this.workspace.slotDuration = value === '' ? undefined : value;
+          const effSlot = resolveEffectiveSlotForWorkspace();
+          rebuildWsLabelOptions(effSlot, this.workspace.slotLabelInterval);
+          rebuildWsSnapOptions(effSlot, this.workspace.snapDuration);
+        });
+      });
+
+    new Setting(section)
+      .setName(t('settings.appearance.viewTimeRange.slotLabelInterval.label'))
+      .setDesc(t('settings.appearance.viewTimeRange.slotLabelInterval.description'))
+      .addDropdown(dropdown => {
+        wsLabelDropdownRef = dropdown;
+        rebuildWsLabelOptions(resolveEffectiveSlotForWorkspace(), this.workspace.slotLabelInterval);
+        dropdown.onChange(value => {
+          if (value === '') {
+            this.workspace.slotLabelInterval = undefined;
+          } else if (value === 'auto') {
+            this.workspace.slotLabelInterval = '';
+          } else {
+            this.workspace.slotLabelInterval = value;
+          }
+        });
+      });
+
+    new Setting(section)
+      .setName(t('settings.appearance.viewTimeRange.snapDuration.label'))
+      .setDesc(t('settings.appearance.viewTimeRange.snapDuration.description'))
+      .addDropdown(dropdown => {
+        wsSnapDropdownRef = dropdown;
+        rebuildWsSnapOptions(resolveEffectiveSlotForWorkspace(), this.workspace.snapDuration);
+        dropdown.onChange(value => {
+          if (value === '') {
+            this.workspace.snapDuration = undefined;
+          } else if (value === 'auto') {
+            this.workspace.snapDuration = '';
+          } else {
+            this.workspace.snapDuration = value;
+          }
+        });
+      });
+
+    new Setting(section)
+      .setName(t('settings.appearance.weekNumbers.label'))
+      .setDesc(t('settings.appearance.weekNumbers.description'))
+      .addDropdown(dropdown => {
+        dropdown.addOption('', t('modals.workspace.fields.slotMinTime.placeholder'));
+        dropdown.addOption('true', t('modals.workspace.fields.weekendDisplay.options.show'));
+        dropdown.addOption('false', t('modals.workspace.fields.weekendDisplay.options.hide'));
+        dropdown.setValue(
+          this.workspace.weekNumbers === undefined ? '' : this.workspace.weekNumbers.toString()
+        );
+        dropdown.onChange(value => {
+          this.workspace.weekNumbers = value === '' ? undefined : value === 'true';
+        });
+      });
+
+    new Setting(section)
+      .setName(t('settings.appearance.dimEndedEvents.label'))
+      .setDesc(t('settings.appearance.dimEndedEvents.description'))
+      .addDropdown(dropdown => {
+        dropdown.addOption('', t('modals.workspace.fields.slotMinTime.placeholder'));
+        dropdown.addOption('true', t('settings.common.on'));
+        dropdown.addOption('false', t('settings.common.off'));
+        dropdown.setValue(
+          this.workspace.dimEndedEvents === undefined
+            ? ''
+            : this.workspace.dimEndedEvents.toString()
+        );
+        dropdown.onChange(value => {
+          this.workspace.dimEndedEvents = value === '' ? undefined : value === 'true';
         });
       });
   }

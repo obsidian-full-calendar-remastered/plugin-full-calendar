@@ -208,6 +208,28 @@ export class CalendarView extends ItemView implements ViewContext, KeyboardHost 
     this.refreshEventSourcesFromCache();
   }
 
+  public getBaselineSlotOptions() {
+    if (!this.renderConfig) {
+      return null;
+    }
+    return {
+      slotDuration: this.renderConfig.slotDuration,
+      slotLabelInterval: this.renderConfig.slotLabelInterval,
+      snapDuration: this.renderConfig.snapDuration
+    };
+  }
+
+  public resetZoom(options?: { keepMultiDayTimelineZoom?: boolean }): void {
+    this.zoomHandler.resetZoom(options);
+  }
+
+  public applyZoomForCurrentView(): void {
+    const viewType = this.fullCalendarView?.view?.type;
+    if (viewType) {
+      this.zoomHandler.applyZoomForView(viewType);
+    }
+  }
+
   getIcon(): string {
     return 'calendar-glyph';
   }

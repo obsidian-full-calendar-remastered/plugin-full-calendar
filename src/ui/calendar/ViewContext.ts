@@ -18,4 +18,13 @@ export interface ViewContext {
   // Method to trigger a full re-render (onOpen)
   refreshView(): Promise<void>;
   refreshEventSources?(): void;
+
+  // Optional baseline slot & zoom hooks (implemented by CalendarView)
+  getBaselineSlotOptions?: () => {
+    slotDuration?: string;
+    slotLabelInterval?: string;
+    snapDuration?: string;
+  } | null;
+  resetZoom?: (options?: { keepMultiDayTimelineZoom?: boolean }) => void;
+  applyZoomForCurrentView?: () => void;
 }

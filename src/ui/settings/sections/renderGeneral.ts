@@ -311,6 +311,10 @@ export function renderGeneralSettings(
     )
     .addDropdown(dropdown => {
       dropdown.addOption(
+        'auto',
+        t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.auto')
+      );
+      dropdown.addOption(
         'ddmm-day',
         t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.ddmmDay')
       );
@@ -335,12 +339,37 @@ export function renderGeneralSettings(
         t('settings.appearance.viewTimeRange.timeGridDayHeaderFormat.options.mmddyyyyDay')
       );
 
-      dropdown.setValue(PluginState.getSettings().timeGridDayHeaderFormat || 'day-mmdd');
+      dropdown.setValue(PluginState.getSettings().timeGridDayHeaderFormat || 'auto');
       dropdown.onChange(async value => {
         PluginState.getSettings().timeGridDayHeaderFormat = value;
         await PluginState.saveSettings();
       });
     });
+
+  const englishDateFormatSetting = new Setting(regionalCard.itemsEl)
+    .setName(t('settings.general.englishDateFormat.label'))
+    .setDesc(t('settings.general.englishDateFormat.description'))
+    .addDropdown(dropdown => {
+      dropdown.addOption('auto', t('settings.general.englishDateFormat.options.auto'));
+      dropdown.addOption('en-US', t('settings.general.englishDateFormat.options.enUs'));
+      dropdown.addOption('en-GB', t('settings.general.englishDateFormat.options.enGb'));
+      dropdown.setValue(PluginState.getSettings().englishDateFormat || 'auto');
+      dropdown.onChange(async value => {
+        PluginState.getSettings().englishDateFormat =
+          value === 'en-US' || value === 'en-GB' ? value : 'auto';
+        await PluginState.saveSettings();
+      });
+    });
+  attachSearchKeywords(englishDateFormatSetting, [
+    'locale',
+    'region',
+    'date format',
+    'en-gb',
+    'en-us',
+    'uk',
+    'british',
+    'day-first'
+  ]);
 
   new Setting(regionalCard.itemsEl)
     .setName(t('settings.general.displayTimezone.label'))

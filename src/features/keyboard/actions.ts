@@ -16,6 +16,7 @@ import type { Calendar, EventApi } from '@fullcalendar/core';
 import type { App } from 'obsidian';
 import type FullCalendarPlugin from '../../main';
 import { PluginState } from '../../core/PluginState';
+import { resolveEffectiveStepMs } from '../../ui/calendar/calendarSlotConfig';
 import { getKeyboardSettings, updateKeyboardSettings } from './keyboardSettings';
 import type { TrackedMenuSource } from './menuTracker';
 
@@ -109,42 +110,6 @@ function createSyntheticMouseEventAtCenter(el: HTMLElement): MouseEvent {
     clientY: rect.top + rect.height / 2,
     view: getOwnerWindow(el)
   });
-}
-
-/**
- * Parses a FullCalendar `slotDuration` value (string like `"00:30:00"` or duration object)
- * into milliseconds. Defaults to 30 minutes when unavailable.
- */
-function resolveSlotDurationMs(cal: Calendar | null): number {
-  const DEFAULT_MS = 30 * 60 * 1000;
-  if (!cal || typeof cal.getOption !== 'function') {
-    return DEFAULT_MS;
-  }
-  const raw = cal.getOption('slotDuration');
-  if (typeof raw === 'string') {
-    const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(raw.trim());
-    if (match) {
-      const hours = Number(match[1]) || 0;
-      const mins = Number(match[2]) || 0;
-      const secs = Number(match[3]) || 0;
-      const ms = (hours * 3600 + mins * 60 + secs) * 1000;
-      if (ms > 0) return ms;
-    }
-  } else if (raw && typeof raw === 'object') {
-    const dur = raw as {
-      hours?: number;
-      minutes?: number;
-      seconds?: number;
-      milliseconds?: number;
-    };
-    const ms =
-      (dur.hours ?? 0) * 3600000 +
-      (dur.minutes ?? 0) * 60000 +
-      (dur.seconds ?? 0) * 1000 +
-      (dur.milliseconds ?? 0);
-    if (ms > 0) return ms;
-  }
-  return DEFAULT_MS;
 }
 
 function snapshotEventApi(api: EventApi): EventApi {
@@ -786,7 +751,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     defaultKeys: ['Alt+ArrowUp'],
     repeatable: true,
     requiresFocusedEvent: true,
-    run: ctx => moveFocusedEventByMs(ctx, -resolveSlotDurationMs(ctx.host.getCalendar()), false)
+    run: ctx => moveFocusedEventByMs(ctx, -resolveEffectiveStepMs(ctx.host.getCalendar()), false)
   },
   {
     id: 'event.moveLater',
@@ -795,7 +760,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     defaultKeys: ['Alt+ArrowDown'],
     repeatable: true,
     requiresFocusedEvent: true,
-    run: ctx => moveFocusedEventByMs(ctx, resolveSlotDurationMs(ctx.host.getCalendar()), false)
+    run: ctx => moveFocusedEventByMs(ctx, resolveEffectiveStepMs(ctx.host.getCalendar()), false)
   },
   {
     id: 'event.movePrevDay',
@@ -822,7 +787,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     defaultKeys: ['Alt+Shift+ArrowUp'],
     repeatable: true,
     requiresFocusedEvent: true,
-    run: ctx => resizeFocusedEventByMs(ctx, -resolveSlotDurationMs(ctx.host.getCalendar()))
+    run: ctx => resizeFocusedEventByMs(ctx, -resolveEffectiveStepMs(ctx.host.getCalendar()))
   },
   {
     id: 'event.lengthen',
@@ -831,7 +796,7 @@ export const KEY_ACTIONS: readonly KeyAction[] = [
     defaultKeys: ['Alt+Shift+ArrowDown'],
     repeatable: true,
     requiresFocusedEvent: true,
-    run: ctx => resizeFocusedEventByMs(ctx, resolveSlotDurationMs(ctx.host.getCalendar()))
+    run: ctx => resizeFocusedEventByMs(ctx, resolveEffectiveStepMs(ctx.host.getCalendar()))
   },
 
   // Help

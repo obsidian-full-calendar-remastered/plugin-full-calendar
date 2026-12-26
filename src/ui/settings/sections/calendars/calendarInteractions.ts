@@ -10,6 +10,7 @@ import type { Calendar, EventApi } from '@fullcalendar/core';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
 import { isLightColor } from '../../../calendar/utils';
 import { getEventTargetElement } from '../../../../utils/domUtils';
+import { syncEndedEventElements } from './calendarEventTiming';
 import type { ExtraRenderProps } from './calendar';
 
 export { createCalendarChildElement } from './calendarDom';
@@ -93,6 +94,7 @@ export function createEventHighlightManager(
   interactionDocument: Document
 ): {
   updateCurrentOrNextEventHighlight: (providedEvents?: EventApi[]) => void;
+  syncEndedEvents: (providedEvents?: EventApi[]) => void;
   isInstanceHighlighted: (instanceKey: string) => boolean;
   destroy: () => void;
 } {
@@ -130,7 +132,33 @@ export function createEventHighlightManager(
     });
   };
 
+  const resolveLiveEvents = (providedEvents?: EventApi[]): EventApi[] => {
+    if (providedEvents) {
+      return providedEvents;
+    }
+    const cal = getCalendar();
+    if (typeof cal?.getEvents === 'function') {
+      return cal.getEvents();
+    }
+    return Array.isArray(cal) ? (cal as EventApi[]) : [];
+  };
+
+  const syncEndedEvents = (providedEvents?: EventApi[]) => {
+    syncEndedEventElements(containerEl, {
+      enabled: Boolean(settings?.dimEndedEvents),
+      events: resolveLiveEvents(providedEvents),
+      getInstanceKey: getEventInstanceKey
+    });
+  };
+
   const updateCurrentOrNextEventHighlight = (providedEvents?: EventApi[]) => {
+    const events = resolveLiveEvents(providedEvents);
+    syncEndedEventElements(containerEl, {
+      enabled: Boolean(settings?.dimEndedEvents),
+      events,
+      getInstanceKey: getEventInstanceKey
+    });
+
     if (!settings?.highlightCurrentOrNextEvent) {
       currentActiveInstanceKey = null;
       containerEl.querySelectorAll<HTMLElement>('.ofc-event-current-or-next').forEach(el => {
@@ -150,7 +178,6 @@ export function createEventHighlightManager(
       return;
     }
 
-    const events = providedEvents ?? getCalendar()?.getEvents() ?? [];
     const activeEvent = findCurrentOrNextEvent(events, {
       highlightCurrentOrNextEvent: settings.highlightCurrentOrNextEvent
     });
@@ -206,6 +233,7 @@ export function createEventHighlightManager(
 
   return {
     updateCurrentOrNextEventHighlight,
+    syncEndedEvents,
     isInstanceHighlighted,
     destroy
   };

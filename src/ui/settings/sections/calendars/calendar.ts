@@ -18,14 +18,22 @@ import type {
   EventApi,
   EventClickArg,
   EventSourceInput,
-  LocaleSingularArg,
   PluginDef
 } from '@fullcalendar/core';
 
 import { activeDocument, Platform } from 'obsidian';
 import type { RecurringInstanceState } from '../../../../providers/Provider';
-import type { AllDaySlotMode } from '../../../../types/settings';
-import { resolveAllDaySlotState } from '../../../calendar/CalendarViewConfigResolver';
+import type { AllDaySlotMode, EnglishDateFormatMode } from '../../../../types/settings';
+import {
+  resolveAllDaySlotState,
+  syncMutableRenderConfig
+} from '../../../calendar/CalendarViewConfigResolver';
+import {
+  buildTimeFormatOptions,
+  loadFullCalendarLocale,
+  resolveLiveEnglishLocale
+} from '../../../calendar/calendarLocale';
+import { resolveViewSlotOptions } from '../../../calendar/calendarSlotConfig';
 import { createDateNavigation } from '../../../../features/navigation/DateNavigation';
 import {
   patchRRuleTimezoneExpansion,
@@ -67,6 +75,13 @@ import {
   setupCalendarNavigationGestures
 } from './calendarInteractions';
 import { attachListEventLocation } from './calendarEventLocation';
+import {
+  ENDED_EVENT_CLASS,
+  getTimedEventEndMs,
+  isTimedEventEnded,
+  rekeyMovedEventElements,
+  stampEndedEventElement
+} from './calendarEventTiming';
 import { createWeatherDecorator } from './calendarWeather';
 import { createDailyNoteLinks } from './calendarDailyNoteLinks';
 import {
@@ -108,13 +123,18 @@ export interface ExtraRenderProps extends ViewSpanSettings {
   slotMaxTime?: string;
   slotDuration?: string;
   slotLabelInterval?: string;
+  snapDuration?: string;
+  allowExplicitTimelineSlot?: boolean;
   allDaySlot?: boolean;
   allDaySlotMode?: AllDaySlotMode;
   timeGridDayHeaderFormat?: string;
+  englishDateFormat?: EnglishDateFormatMode;
   weekends?: boolean;
+  weekNumbers?: boolean;
   hiddenDays?: number[];
   dayMaxEvents?: number | boolean;
   highlightCurrentOrNextEvent?: boolean;
+  dimEndedEvents?: boolean;
   onSearchQueryChange?: (query: string) => void;
   initialSearchQuery?: string;
   onEventsSet?: () => void;
@@ -138,44 +158,21 @@ export async function renderCalendar(
   const interactionDocument = activeDocument ?? containerEl.ownerDocument;
   const mirrorParent = (activeDocument ?? containerEl.ownerDocument).body;
 
-  // Map plugin locale codes to FullCalendar locale identifiers.
-  const pluginLang = i18n.language ?? 'en';
-  let fcLocalePromise: Promise<{ default: LocaleSingularArg } | null>;
-  switch (pluginLang) {
-    case 'de':
-      fcLocalePromise = import('@fullcalendar/core/locales/de.js');
-      break;
-    case 'fr':
-      fcLocalePromise = import('@fullcalendar/core/locales/fr.js');
-      break;
-    case 'it':
-      fcLocalePromise = import('@fullcalendar/core/locales/it.js');
-      break;
-    case 'es':
-      fcLocalePromise = import('@fullcalendar/core/locales/es.js');
-      break;
-    case 'zh':
-      fcLocalePromise = import('@fullcalendar/core/locales/zh-cn.js');
-      break;
-    case 'pt-BR':
-      fcLocalePromise = import('@fullcalendar/core/locales/pt-br.js');
-      break;
-    case 'ru':
-      fcLocalePromise = import('@fullcalendar/core/locales/ru.js');
-      break;
-    default:
-      fcLocalePromise = Promise.resolve(null);
-  }
+  // Load FullCalendar locale (dynamic import for non-English UIs, BCP-47 string for English).
+  const loadedLocale = await loadFullCalendarLocale({
+    englishDateFormat: settings?.englishDateFormat
+  });
+  let currentIntlLocale = loadedLocale.intlLocale;
+  let currentFcLocale = loadedLocale.fcLocale;
 
-  const [core, list, rrule, daygrid, timegrid, interaction, luxon, fcLocale] = await Promise.all([
+  const [core, list, rrule, daygrid, timegrid, interaction, luxon] = await Promise.all([
     import('@fullcalendar/core'),
     import('@fullcalendar/list'),
     import('@fullcalendar/rrule'),
     import('@fullcalendar/daygrid'),
     import('@fullcalendar/timegrid'),
     import('@fullcalendar/interaction'),
-    import('@fullcalendar/luxon3'),
-    fcLocalePromise
+    import('@fullcalendar/luxon3')
   ]);
 
   const showResourceViews = !!settings?.enableAdvancedCategorization;
@@ -206,6 +203,7 @@ export async function renderCalendar(
   containerEl.classList.add('ofc-calendar-render-host');
   containerEl.classList.toggle('ofc-calendar-height-auto', isAutoHeight);
   containerEl.classList.toggle('ofc-is-narrow', isNarrow);
+  containerEl.classList.toggle('ofc-has-week-numbers', Boolean(settings?.weekNumbers));
 
   const existingMount = containerEl.querySelector<HTMLElement>(':scope > .ofc-fc-mount');
   if (existingMount) {
@@ -264,7 +262,8 @@ export async function renderCalendar(
   const dailyNoteLinks = createDailyNoteLinks(containerEl, !!settings?.openDailyNoteOnDateClick);
   let cancelSwipeFn: (() => void) | null = null;
   const mobileAgendaManager = createMobileAgendaManager(containerEl, settings, {
-    onResizeStart: () => cancelSwipeFn?.()
+    onResizeStart: () => cancelSwipeFn?.(),
+    getIntlLocale: () => currentIntlLocale
   });
   const monthDayInteraction = createMonthDayInteractionController({
     isNarrow: () => isNarrow,
@@ -338,7 +337,8 @@ export async function renderCalendar(
     showResourceViews,
     timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
     allDaySlotMode: initialAllDayState.mode,
-    spans: getSpans()
+    spans: getSpans(),
+    getIntlLocale: () => currentIntlLocale
   });
 
   const customButtonConfig = buildCustomButtons({
@@ -493,6 +493,17 @@ export async function renderCalendar(
     }
   };
 
+  const initialViewName =
+    sanitizeViewForCategorization(
+      settings?.initialView?.[isNarrow ? 'mobile' : 'desktop'],
+      showResourceViews,
+      isNarrow
+    ) || (isNarrow ? 'timeGrid3Days' : 'timeGridWeek');
+  const initialSlotOptions = resolveViewSlotOptions(initialViewName, settings, {
+    allowExplicitTimelineSlot: settings?.allowExplicitTimelineSlot
+  });
+  const initialTimeFormats = buildTimeFormatOptions(settings?.timeFormat24h);
+
   let isInitialRender = true;
   cal = new CalendarCtor(fcMountEl, {
     dayHeaderDidMount: arg => {
@@ -528,7 +539,8 @@ export async function renderCalendar(
     customButtons: customButtonConfig,
     timeZone: resolveEffectiveTimezone(settings?.timeZone),
     height: settings?.height,
-    ...(fcLocale ? { locale: fcLocale.default } : {}),
+    ...(currentFcLocale ? { locale: currentFcLocale } : {}),
+    weekNumbers: Boolean(settings?.weekNumbers),
     plugins: [
       dayGridPlugin,
       timeGridPlugin,
@@ -540,12 +552,7 @@ export async function renderCalendar(
       rrulePlugin,
       luxonPlugin
     ],
-    initialView:
-      sanitizeViewForCategorization(
-        settings?.initialView?.[isNarrow ? 'mobile' : 'desktop'],
-        showResourceViews,
-        isNarrow
-      ) || (isNarrow ? 'timeGrid3Days' : 'timeGridWeek'),
+    initialView: initialViewName,
     ...(() => {
       const nowInZone = getNowInTimezone(resolveEffectiveTimezone(settings?.timeZone));
       const resolved = resolveDateAnchor(
@@ -592,25 +599,40 @@ export async function renderCalendar(
     firstDay: settings?.firstDay,
     ...(settings?.slotMinTime !== undefined && { slotMinTime: settings.slotMinTime }),
     ...(settings?.slotMaxTime !== undefined && { slotMaxTime: settings.slotMaxTime }),
-    ...(settings?.slotDuration !== undefined && { slotDuration: settings.slotDuration }),
-    ...(settings?.slotLabelInterval !== undefined && {
-      slotLabelInterval: settings.slotLabelInterval
+    slotDuration: initialSlotOptions.slotDuration,
+    ...(initialSlotOptions.slotLabelInterval !== undefined && {
+      slotLabelInterval: initialSlotOptions.slotLabelInterval
+    }),
+    ...(initialSlotOptions.snapDuration !== undefined && {
+      snapDuration: initialSlotOptions.snapDuration
     }),
     allDaySlot: initialAllDayState.allDaySlot,
     ...(settings?.weekends !== undefined && { weekends: settings.weekends }),
     ...(settings?.hiddenDays !== undefined && { hiddenDays: settings.hiddenDays }),
-    ...(settings?.timeFormat24h && {
-      eventTimeFormat: {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: false
-      },
-      slotLabelFormat: {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: false
+    eventTimeFormat: initialTimeFormats.eventTimeFormat,
+    slotLabelFormat: initialTimeFormats.slotLabelFormat,
+    eventClassNames: ({ event }) =>
+      settings?.dimEndedEvents && isTimedEventEnded(getTimedEventEndMs(event))
+        ? [ENDED_EVENT_CLASS]
+        : [],
+    eventChange: ({ event, oldEvent }) => {
+      if (oldEvent) {
+        rekeyMovedEventElements(containerEl, {
+          oldInstanceKey: getEventInstanceKey(oldEvent),
+          newInstanceKey: getEventInstanceKey(event),
+          newEndMs: getTimedEventEndMs(event),
+          enabled: Boolean(settings?.dimEndedEvents)
+        });
       }
-    }),
+      highlightManager.updateCurrentOrNextEventHighlight();
+    },
+    ...(dailyNoteLinks.enabled
+      ? {
+          navLinkWeekClick: (date: Date) => {
+            cal?.changeView(isNarrow ? 'timeGrid3Days' : 'timeGridWeek', date);
+          }
+        }
+      : {}),
     eventSources,
     eventOrder: settings?.eventOrder ?? DEFAULT_FC_EVENT_ORDER,
     eventInteractive: true,
@@ -671,6 +693,7 @@ export async function renderCalendar(
       el.setAttribute('data-event-id', event.id);
       const instanceKey = getEventInstanceKey(event);
       el.setAttribute('data-event-instance-key', instanceKey);
+      stampEndedEventElement(el, getTimedEventEndMs(event), Boolean(settings?.dimEndedEvents));
 
       if (highlightManager.isInstanceHighlighted(instanceKey)) {
         el.addClass('ofc-event-current-or-next');
@@ -833,7 +856,8 @@ export async function renderCalendar(
       'ofc-is-compact-desktop',
       'ofc-is-tight-compact',
       'ofc-mobile-agenda-open',
-      'ofc-mobile-agenda-collapsed'
+      'ofc-mobile-agenda-collapsed',
+      'ofc-has-week-numbers'
     );
   };
 
@@ -847,6 +871,13 @@ export async function renderCalendar(
     updateCurrentOrNextEventHighlight?: () => void;
     refreshMobileAgenda?: () => void;
     refreshDynamicViewsAndToolbar?: () => void;
+    applyLiveOptions?: (
+      nextProps: ExtraRenderProps & { enableAdvancedCategorization?: boolean },
+      options?: {
+        applySlotOptions?: boolean;
+        zoomOverride?: { slotDuration: string; slotLabelInterval: string };
+      }
+    ) => void;
   };
   calWithHelpers.updateCurrentOrNextEventHighlight =
     highlightManager.updateCurrentOrNextEventHighlight;
@@ -854,6 +885,61 @@ export async function renderCalendar(
     if (isNarrow && isDayGridView(cal?.view?.type)) {
       mobileAgendaManager.refreshIfOpen(cal, wrappedEventClick);
     }
+  };
+  calWithHelpers.applyLiveOptions = (nextProps, options) => {
+    if (isDestroyed || !cal) return;
+    if (settings && nextProps !== settings) {
+      syncMutableRenderConfig(settings, nextProps);
+    }
+    const nextTimeFormats = buildTimeFormatOptions(nextProps.timeFormat24h);
+    const resetOptions = (
+      cal as unknown as {
+        resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
+      }
+    ).resetOptions;
+
+    cal.setOption('timeZone', nextProps.timeZone);
+    cal.setOption('firstDay', nextProps.firstDay);
+    cal.setOption('eventTimeFormat', nextTimeFormats.eventTimeFormat);
+    cal.setOption('slotLabelFormat', nextTimeFormats.slotLabelFormat);
+    cal.setOption('businessHours', nextProps.businessHours);
+    cal.setOption('weekends', nextProps.weekends ?? true);
+    cal.setOption('hiddenDays', nextProps.hiddenDays ?? []);
+    cal.setOption('slotMinTime', nextProps.slotMinTime ?? '00:00:00');
+    cal.setOption('slotMaxTime', nextProps.slotMaxTime ?? '24:00:00');
+    cal.setOption('allDaySlot', nextProps.allDaySlot ?? true);
+    cal.setOption('weekNumbers', Boolean(nextProps.weekNumbers));
+    containerEl.classList.toggle('ofc-has-week-numbers', Boolean(nextProps.weekNumbers));
+
+    if (typeof resetOptions === 'function') {
+      resetOptions.call(cal, { dayMaxEvents: nextProps.dayMaxEvents ?? true }, ['dayMaxEvents']);
+    } else {
+      cal.setOption('dayMaxEvents', nextProps.dayMaxEvents ?? true);
+    }
+
+    if ((i18n.language ?? 'en') === 'en') {
+      const nextLocale = resolveLiveEnglishLocale(nextProps.englishDateFormat);
+      currentIntlLocale = nextLocale.intlLocale;
+      if (nextLocale.fcLocale !== currentFcLocale) {
+        currentFcLocale = nextLocale.fcLocale;
+        cal.setOption('locale', nextLocale.fcLocale);
+      }
+    }
+
+    if (options?.applySlotOptions) {
+      const resolvedSlots = resolveViewSlotOptions(cal.view?.type, nextProps, {
+        zoomOverride: options.zoomOverride,
+        allowExplicitTimelineSlot: nextProps.allowExplicitTimelineSlot
+      });
+      cal.setOption('slotDuration', resolvedSlots.slotDuration);
+      cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
+      cal.setOption('snapDuration', resolvedSlots.snapDuration);
+    }
+
+    calWithHelpers.refreshDynamicViewsAndToolbar?.();
+    cal.render();
+    highlightManager.updateCurrentOrNextEventHighlight();
+    calWithHelpers.refreshMobileAgenda?.();
   };
   calWithHelpers.refreshDynamicViewsAndToolbar = () => {
     if (isDestroyed || !cal) return;
@@ -871,7 +957,8 @@ export async function renderCalendar(
       showResourceViews: nextShowResourceViews,
       timeGridDayHeaderFormat: settings?.timeGridDayHeaderFormat,
       allDaySlotMode: nextAllDayState.mode,
-      spans: getSpans()
+      spans: getSpans(),
+      getIntlLocale: () => currentIntlLocale
     });
     const resetOptions = (
       cal as unknown as {

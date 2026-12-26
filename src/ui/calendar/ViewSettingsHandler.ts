@@ -8,11 +8,11 @@ import { EventRef, Workspace } from 'obsidian';
 import { FullCalendarSettings } from '../../types/settings';
 import { ViewContext } from './ViewContext';
 import {
-  RESOLVED_CALENDAR_KEYS,
   resolveCalendarRenderConfig,
+  syncMutableRenderConfig,
   ResolvedCalendarProps
 } from './CalendarViewConfigResolver';
-import { assignViewSpans, pickViewSpans } from './views/ViewRegistry';
+import { buildTimeFormatOptions } from './calendarLocale';
 
 type WorkspaceWithCustomEvents = Workspace & {
   on(
@@ -142,58 +142,66 @@ export class ViewSettingsHandler {
           return;
         }
 
+        const prevSlotDuration = renderConfig.slotDuration;
+        const prevSlotLabelInterval = renderConfig.slotLabelInterval;
+        const prevSnapDuration = renderConfig.snapDuration;
+
         // Mutate the original config reference so callbacks/closures see the new settings
-        const mutableRenderConfig = renderConfig as unknown as Record<string, unknown>;
-        for (const key of RESOLVED_CALENDAR_KEYS) {
-          if (resolvedProps[key] === undefined) {
-            delete mutableRenderConfig[key];
-          }
-        }
-        assignViewSpans(renderConfig, pickViewSpans(resolvedProps));
-        Object.assign(renderConfig, resolvedProps);
+        syncMutableRenderConfig(renderConfig, resolvedProps);
 
-        // Apply updated options dynamically to FullCalendar
-        cal.setOption('timeZone', resolvedProps.timeZone);
-        cal.setOption('firstDay', resolvedProps.firstDay);
-
-        const timeFormat = {
-          hour: 'numeric',
-          minute: '2-digit',
-          hour12: !resolvedProps.timeFormat24h
-        } as const;
-        cal.setOption('eventTimeFormat', timeFormat);
-        cal.setOption('slotLabelFormat', timeFormat);
+        const slotGridChanged =
+          prevSlotDuration !== resolvedProps.slotDuration ||
+          prevSlotLabelInterval !== resolvedProps.slotLabelInterval;
+        const snapChanged = prevSnapDuration !== resolvedProps.snapDuration;
 
         const calWithHelpers = cal as unknown as {
           resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
           updateCurrentOrNextEventHighlight?: () => void;
           refreshMobileAgenda?: () => void;
           refreshDynamicViewsAndToolbar?: () => void;
+          applyLiveOptions?: (
+            nextProps: ResolvedCalendarProps,
+            options?: { applySlotOptions?: boolean }
+          ) => void;
         };
-        cal.setOption('businessHours', resolvedProps.businessHours);
-        cal.setOption('weekends', resolvedProps.weekends ?? true);
-        cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
-        // Use resetOptions so `dayMaxEvents` stays in `optionOverrides` (below `viewSpec.optionOverrides`)
-        // instead of `dynamicOptionOverrides`, which would clobber `allDaySlotMode: 'full'` on timeGrid views.
-        if (typeof calWithHelpers.resetOptions === 'function') {
-          calWithHelpers.resetOptions({ dayMaxEvents: resolvedProps.dayMaxEvents ?? true }, [
-            'dayMaxEvents'
-          ]);
+
+        if (typeof calWithHelpers.applyLiveOptions === 'function') {
+          if (slotGridChanged) {
+            this.ctx.resetZoom?.({ keepMultiDayTimelineZoom: true });
+          }
+          calWithHelpers.applyLiveOptions(renderConfig, { applySlotOptions: false });
+          if (slotGridChanged || snapChanged) {
+            this.ctx.applyZoomForCurrentView?.();
+          }
         } else {
-          cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
+          // Fallback for minimal mock calendars in unit tests
+          cal.setOption('timeZone', resolvedProps.timeZone);
+          cal.setOption('firstDay', resolvedProps.firstDay);
+          const timeFormats = buildTimeFormatOptions(resolvedProps.timeFormat24h);
+          cal.setOption('eventTimeFormat', timeFormats.eventTimeFormat);
+          cal.setOption('slotLabelFormat', timeFormats.slotLabelFormat);
+          cal.setOption('businessHours', resolvedProps.businessHours);
+          cal.setOption('weekends', resolvedProps.weekends ?? true);
+          cal.setOption('hiddenDays', resolvedProps.hiddenDays ?? []);
+          if (typeof calWithHelpers.resetOptions === 'function') {
+            calWithHelpers.resetOptions({ dayMaxEvents: resolvedProps.dayMaxEvents ?? true }, [
+              'dayMaxEvents'
+            ]);
+          } else {
+            cal.setOption('dayMaxEvents', resolvedProps.dayMaxEvents ?? true);
+          }
+          cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
+          cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
+          cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
+          cal.setOption('weekNumbers', Boolean(resolvedProps.weekNumbers));
+
+          calWithHelpers.refreshDynamicViewsAndToolbar?.();
+          cal.render();
+          calWithHelpers.updateCurrentOrNextEventHighlight?.();
+          calWithHelpers.refreshMobileAgenda?.();
         }
-        cal.setOption('slotMinTime', resolvedProps.slotMinTime ?? '00:00:00');
-        cal.setOption('slotMaxTime', resolvedProps.slotMaxTime ?? '24:00:00');
-        cal.setOption('allDaySlot', resolvedProps.allDaySlot ?? true);
-
-        calWithHelpers.refreshDynamicViewsAndToolbar?.();
-
-        // Re-render FullCalendar view to apply layout/header formatting updates
-        cal.render();
 
         this.ctx.refreshEventSources?.();
-        calWithHelpers.updateCurrentOrNextEventHighlight?.();
-        calWithHelpers.refreshMobileAgenda?.();
       })();
     });
   }

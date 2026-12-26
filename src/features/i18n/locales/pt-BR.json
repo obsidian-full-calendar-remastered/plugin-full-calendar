@@ -407,6 +407,15 @@
           "journal": "Diário: {{journal}}",
           "journalNotFound": "Diário: {{journal}} (não encontrado em Diários)"
         }
+      },
+      "englishDateFormat": {
+        "label": "Formato de data em inglês",
+        "description": "Escolha se calendários em inglês usam formato dos EUA, britânico (dia primeiro) ou seguem a região do Obsidian ou do sistema.",
+        "options": {
+          "auto": "Seguir região do Obsidian ou do sistema",
+          "enUs": "Inglês dos EUA (MM/DD/AAAA)",
+          "enGb": "Inglês do Reino Unido / dia primeiro (DD/MM/AAAA)"
+        }
       }
     },
     "reminders": {
@@ -594,8 +603,28 @@
             "dayDdmm": "dia DD/MM",
             "dayMmdd": "dia MM/DD",
             "ddmmyyyyDay": "DD/MM/YYYY dia",
-            "mmddyyyyDay": "MM/DD/YYYY dia"
+            "mmddyyyyDay": "MM/DD/YYYY dia",
+            "auto": "Automático (seguir região)"
           }
+        },
+        "slotDuration": {
+          "label": "Duração do intervalo da grade",
+          "description": "Define o intervalo de cada linha da grade nas visualizações de semana e dia."
+        },
+        "slotLabelInterval": {
+          "label": "Intervalo dos rótulos de hora",
+          "description": "Define com que frequência os rótulos de hora aparecem no eixo vertical.",
+          "auto": "Automático"
+        },
+        "snapDuration": {
+          "label": "Intervalo de ajuste ao arrastar",
+          "description": "Define o passo de ajuste ao arrastar, redimensionar ou selecionar eventos com horário.",
+          "matchSlot": "Igual à grade"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} min",
+          "hour1": "1 hora",
+          "hours2": "2 horas"
         }
       },
       "dayVisibility": {
@@ -867,6 +896,14 @@
       },
       "editorAndChrome": {
         "title": "Editor e barra de status"
+      },
+      "weekNumbers": {
+        "label": "Mostrar números das semanas",
+        "description": "Exibe os números das semanas nas visualizações de semana, dia e mês."
+      },
+      "dimEndedEvents": {
+        "label": "Esmaecer eventos encerrados",
+        "description": "Esmaece eventos com horário após o término."
       }
     },
     "calendars": {
@@ -1365,6 +1402,7 @@
       "resultsCount": "{{count}} configurações correspondentes"
     },
     "common": {
+      "on": "Ativado",
       "off": "Desligado",
       "expandSubsettings": "Mostrar subconfigurações",
       "collapseSubsettings": "Ocultar subconfigurações"

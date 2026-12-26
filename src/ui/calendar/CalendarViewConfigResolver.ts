@@ -1,6 +1,8 @@
 import { AllDaySlotMode, FullCalendarSettings } from '../../types/settings';
 import { ExtraRenderProps } from '../settings/sections/calendars/calendar';
-import { resolveViewSpans } from './views/ViewRegistry';
+import { normalizeEnglishDateFormat } from './calendarLocale';
+import { resolveEffectiveSlotOptions } from './calendarSlotConfig';
+import { assignViewSpans, pickViewSpans, resolveViewSpans } from './views/ViewRegistry';
 
 export type ResolvedCalendarProps = ExtraRenderProps & {
   enableAdvancedCategorization?: boolean;
@@ -155,7 +157,10 @@ export const RESOLVED_CALENDAR_KEYS = [
   'enableAdvancedCategorization',
   'firstDay',
   'timeFormat24h',
+  'englishDateFormat',
   'highlightCurrentOrNextEvent',
+  'dimEndedEvents',
+  'weekNumbers',
   'businessHours',
   'defaultDate',
   'slotMinTime',
@@ -166,12 +171,36 @@ export const RESOLVED_CALENDAR_KEYS = [
   'hiddenDays',
   'slotDuration',
   'slotLabelInterval',
+  'snapDuration',
   'headerToolbar',
   'footerToolbar',
   'height',
   'weatherHide',
   'openDailyNoteOnDateClick'
 ] as const;
+
+/**
+ * Mutates an existing `renderConfig` / `renderProps` object in place so all closures
+ * holding a reference to it immediately observe updated settings.
+ */
+export function syncMutableRenderConfig(
+  target: ResolvedCalendarProps,
+  nextProps: ResolvedCalendarProps
+): void {
+  const mutableTarget = target as unknown as Record<string, unknown>;
+  for (const key of RESOLVED_CALENDAR_KEYS) {
+    if (nextProps[key] === undefined) {
+      delete mutableTarget[key];
+    } else {
+      mutableTarget[key] = nextProps[key];
+    }
+  }
+  target.timeZone = nextProps.timeZone;
+  target.dayMaxEvents = nextProps.dayMaxEvents;
+  target.timeGridDayHeaderFormat = nextProps.timeGridDayHeaderFormat;
+  target.allowExplicitTimelineSlot = nextProps.allowExplicitTimelineSlot;
+  assignViewSpans(target, pickViewSpans(nextProps));
+}
 
 /**
  * Single Source of Truth (SSOT) configuration resolver for FullCalendar rendering.
@@ -228,6 +257,21 @@ export function resolveCalendarRenderConfig(
   extraResolvedFields.allDaySlot = reconciledAllDay.allDaySlot;
   extraResolvedFields.allDaySlotMode = reconciledAllDay.allDaySlotMode;
 
+  const normalizedEnglishDateFormat = normalizeEnglishDateFormat(
+    extraResolvedFields.englishDateFormat
+  );
+  extraResolvedFields.englishDateFormat = normalizedEnglishDateFormat;
+
+  const normalizedSlots = resolveEffectiveSlotOptions({
+    slotDuration: extraResolvedFields.slotDuration,
+    slotLabelInterval: extraResolvedFields.slotLabelInterval,
+    snapDuration: extraResolvedFields.snapDuration
+  });
+  delete extraResolvedFields.slotDuration;
+  delete extraResolvedFields.slotLabelInterval;
+  delete extraResolvedFields.snapDuration;
+  Object.assign(extraResolvedFields, normalizedSlots);
+
   const baseResolvedProps: ResolvedCalendarProps = {
     timeZone: resolvedTimeZone,
     dayMaxEvents: resolvedDayMaxEvents,
@@ -236,10 +280,29 @@ export function resolveCalendarRenderConfig(
     ...resolveViewSpans(definedOverrides, calendarConfig, globalSettings)
   };
 
-  return {
+  const merged: ResolvedCalendarProps = {
     ...baseResolvedProps,
     ...definedOverrides,
     allDaySlot: reconciledAllDay.allDaySlot,
-    allDaySlotMode: reconciledAllDay.allDaySlotMode
+    allDaySlotMode: reconciledAllDay.allDaySlotMode,
+    englishDateFormat: normalizedEnglishDateFormat
   };
+
+  if (normalizedSlots.slotDuration !== undefined) {
+    merged.slotDuration = normalizedSlots.slotDuration;
+  } else {
+    delete merged.slotDuration;
+  }
+  if (normalizedSlots.slotLabelInterval !== undefined) {
+    merged.slotLabelInterval = normalizedSlots.slotLabelInterval;
+  } else {
+    delete merged.slotLabelInterval;
+  }
+  if (normalizedSlots.snapDuration !== undefined) {
+    merged.snapDuration = normalizedSlots.snapDuration;
+  } else {
+    delete merged.snapDuration;
+  }
+
+  return merged;
 }

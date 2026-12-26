@@ -361,6 +361,15 @@
           "journal": "Diario: {{journal}}",
           "journalNotFound": "Revista: {{journal}} (no se encuentra en Revistas)"
         }
+      },
+      "englishDateFormat": {
+        "label": "Formato de fecha en inglés",
+        "description": "Elige si los calendarios en inglés usan formato de EE. UU., formato británico (día primero) o la región de Obsidian o del sistema.",
+        "options": {
+          "auto": "Seguir la región de Obsidian o del sistema",
+          "enUs": "Inglés de EE. UU. (MM/DD/AAAA)",
+          "enGb": "Inglés británico / día primero (DD/MM/AAAA)"
+        }
       }
     },
     "reminders": {
@@ -439,8 +448,28 @@
             "dayDdmm": "día DD/MM",
             "dayMmdd": "día MM/DD",
             "ddmmyyyyDay": "DD/MM/AAAA día",
-            "mmddyyyyDay": "MM/DD/AAAA día"
+            "mmddyyyyDay": "MM/DD/AAAA día",
+            "auto": "Automático (seguir región)"
           }
+        },
+        "slotDuration": {
+          "label": "Duración de la franja horaria",
+          "description": "Define el intervalo de cada fila de la cuadrícula en las vistas de semana y día."
+        },
+        "slotLabelInterval": {
+          "label": "Intervalo de etiquetas de hora",
+          "description": "Define con qué frecuencia aparecen las etiquetas de hora en el eje vertical.",
+          "auto": "Automático"
+        },
+        "snapDuration": {
+          "label": "Intervalo de ajuste al arrastrar",
+          "description": "Define el paso de ajuste al arrastrar, redimensionar o seleccionar eventos con hora.",
+          "matchSlot": "Coincidir con la cuadrícula"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} min",
+          "hour1": "1 hora",
+          "hours2": "2 horas"
         }
       },
       "dayVisibility": {
@@ -714,6 +743,14 @@
       },
       "editorAndChrome": {
         "title": "Editor y barra de estado"
+      },
+      "weekNumbers": {
+        "label": "Mostrar números de semana",
+        "description": "Muestra los números de semana en las vistas de semana, día y mes."
+      },
+      "dimEndedEvents": {
+        "label": "Atenuar eventos finalizados",
+        "description": "Atenúa los eventos con hora una vez que ha pasado su hora de finalización."
       }
     },
     "calendars": {
@@ -1319,6 +1356,7 @@
       "resultsCount": "{{count}} configuración coincidente"
     },
     "common": {
+      "on": "Activado",
       "off": "Apagado",
       "expandSubsettings": "Mostrar subconfiguraciones",
       "collapseSubsettings": "Ocultar subconfiguraciones"

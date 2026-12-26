@@ -17,10 +17,12 @@ import {
   mergeInheritedAllDaySlotFields,
   normalizeAllDaySlotBoolean,
   normalizeAllDaySlotMode,
-  RESOLVED_CALENDAR_KEYS,
   resolveCalendarRenderConfig,
+  syncMutableRenderConfig,
   type ResolvedCalendarProps
 } from '../../ui/calendar/CalendarViewConfigResolver';
+import { buildTimeFormatOptions } from '../../ui/calendar/calendarLocale';
+import { resolveViewSlotOptions } from '../../ui/calendar/calendarSlotConfig';
 import { replaceAllEventSourcesBatched } from '../../ui/calendar/utils';
 import {
   assignViewSpans,
@@ -67,10 +69,13 @@ export interface ViewConfig extends ViewSpanSettings {
   zoomLevel?: number;
   slotDuration?: string;
   slotLabelInterval?: string;
+  snapDuration?: string;
   slotMinTime?: string;
   slotMaxTime?: string;
   allDaySlot?: boolean;
   allDaySlotMode?: AllDaySlotMode;
+  weekNumbers?: boolean;
+  dimEndedEvents?: boolean;
   duration?: string;
   styles?: Record<string, string>;
   weather?: boolean;
@@ -153,6 +158,7 @@ export class EmbeddedCalendar extends Component implements ViewContext {
     renderProps: ResolvedCalendarProps;
   }[] = [];
   private settingsEventRef: EventRef | null = null;
+  private settingsUpdateSeq = 0;
   private activeCalendar: Calendar | null = null;
   private enhancerInstance: ViewEnhancer;
   private interactionHandler: ViewEventInteractionHandler;
@@ -288,6 +294,10 @@ export class EmbeddedCalendar extends Component implements ViewContext {
       weatherHide: config.weather === false,
       ...(slotDuration !== undefined && { slotDuration }),
       ...(slotLabelInterval !== undefined && { slotLabelInterval }),
+      ...(config.snapDuration !== undefined && { snapDuration: config.snapDuration }),
+      ...(slotDuration !== undefined && { allowExplicitTimelineSlot: true }),
+      ...(typeof config.weekNumbers === 'boolean' && { weekNumbers: config.weekNumbers }),
+      ...(typeof config.dimEndedEvents === 'boolean' && { dimEndedEvents: config.dimEndedEvents }),
       ...(isTimelineView && { enableAdvancedCategorization: true }),
       ...extraOverrides
     });
@@ -297,60 +307,68 @@ export class EmbeddedCalendar extends Component implements ViewContext {
     if (this.isUnloaded || this.mountedEntries.length === 0) {
       return;
     }
+    const seq = ++this.settingsUpdateSeq;
     this.enhancerInstance.updateSettings(updatedSettings);
     if (this.enhancerInstance.getActiveWorkspace()?.basisQueryPath) {
       await this.enhancerInstance.reloadBasesFilter();
-      if (this.isUnloaded) {
+      if (this.isUnloaded || seq !== this.settingsUpdateSeq) {
         return;
       }
     }
 
     for (const entry of this.mountedEntries) {
+      if (this.isUnloaded || seq !== this.settingsUpdateSeq) {
+        return;
+      }
       const { cal, config, renderProps } = entry;
       const nextProps = this.resolveEmbedRenderProps(config, updatedSettings);
 
-      const mutableRenderConfig = renderProps as unknown as Record<string, unknown>;
-      for (const key of RESOLVED_CALENDAR_KEYS) {
-        if (nextProps[key] === undefined) {
-          delete mutableRenderConfig[key];
-        } else {
-          mutableRenderConfig[key] = nextProps[key];
-        }
-      }
-      renderProps.timeZone = nextProps.timeZone;
-      renderProps.dayMaxEvents = nextProps.dayMaxEvents;
-      renderProps.timeGridDayHeaderFormat = nextProps.timeGridDayHeaderFormat;
-      assignViewSpans(renderProps, pickViewSpans(nextProps));
-
-      const timeFormat = {
-        hour: 'numeric',
-        minute: '2-digit',
-        hour12: !renderProps.timeFormat24h
-      } as const;
+      syncMutableRenderConfig(renderProps, nextProps);
 
       const calWithHelpers = cal as unknown as {
         resetOptions?: (opts: Record<string, unknown>, changedKeys?: string[]) => void;
         refreshDynamicViewsAndToolbar?: () => void;
+        updateCurrentOrNextEventHighlight?: () => void;
+        refreshMobileAgenda?: () => void;
+        applyLiveOptions?: (
+          props: ResolvedCalendarProps,
+          options?: { applySlotOptions?: boolean }
+        ) => void;
       };
-      cal.setOption('timeZone', renderProps.timeZone);
-      cal.setOption('firstDay', renderProps.firstDay);
-      cal.setOption('eventTimeFormat', timeFormat);
-      cal.setOption('slotLabelFormat', timeFormat);
-      cal.setOption('businessHours', renderProps.businessHours);
-      cal.setOption('weekends', renderProps.weekends ?? true);
-      cal.setOption('hiddenDays', renderProps.hiddenDays ?? []);
-      cal.setOption('slotMinTime', renderProps.slotMinTime ?? '00:00');
-      cal.setOption('slotMaxTime', renderProps.slotMaxTime ?? '24:00');
-      cal.setOption('allDaySlot', renderProps.allDaySlot ?? true);
-      if (typeof calWithHelpers.resetOptions === 'function') {
-        calWithHelpers.resetOptions({ dayMaxEvents: renderProps.dayMaxEvents ?? true }, [
-          'dayMaxEvents'
-        ]);
+
+      if (typeof calWithHelpers.applyLiveOptions === 'function') {
+        calWithHelpers.applyLiveOptions(renderProps, { applySlotOptions: true });
       } else {
-        cal.setOption('dayMaxEvents', renderProps.dayMaxEvents ?? true);
+        const timeFormats = buildTimeFormatOptions(renderProps.timeFormat24h);
+        cal.setOption('timeZone', renderProps.timeZone);
+        cal.setOption('firstDay', renderProps.firstDay);
+        cal.setOption('eventTimeFormat', timeFormats.eventTimeFormat);
+        cal.setOption('slotLabelFormat', timeFormats.slotLabelFormat);
+        cal.setOption('businessHours', renderProps.businessHours);
+        cal.setOption('weekends', renderProps.weekends ?? true);
+        cal.setOption('hiddenDays', renderProps.hiddenDays ?? []);
+        cal.setOption('slotMinTime', renderProps.slotMinTime ?? '00:00');
+        cal.setOption('slotMaxTime', renderProps.slotMaxTime ?? '24:00');
+        cal.setOption('allDaySlot', renderProps.allDaySlot ?? true);
+        cal.setOption('weekNumbers', Boolean(renderProps.weekNumbers));
+        if (typeof calWithHelpers.resetOptions === 'function') {
+          calWithHelpers.resetOptions({ dayMaxEvents: renderProps.dayMaxEvents ?? true }, [
+            'dayMaxEvents'
+          ]);
+        } else {
+          cal.setOption('dayMaxEvents', renderProps.dayMaxEvents ?? true);
+        }
+        const resolvedSlots = resolveViewSlotOptions(cal.view?.type, renderProps, {
+          allowExplicitTimelineSlot: renderProps.allowExplicitTimelineSlot
+        });
+        cal.setOption('slotDuration', resolvedSlots.slotDuration);
+        cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
+        cal.setOption('snapDuration', resolvedSlots.snapDuration);
+        calWithHelpers.refreshDynamicViewsAndToolbar?.();
+        cal.render();
+        calWithHelpers.updateCurrentOrNextEventHighlight?.();
+        calWithHelpers.refreshMobileAgenda?.();
       }
-      calWithHelpers.refreshDynamicViewsAndToolbar?.();
-      cal.render();
     }
 
     await this.refreshView();
@@ -488,6 +506,18 @@ export class EmbeddedCalendar extends Component implements ViewContext {
           }
           const { sources: nextSources } = this.getSourcesAndConfig(config, nextViewType);
           replaceAllEventSourcesBatched(cal, nextSources);
+        }
+        const resolvedSlots = resolveViewSlotOptions(nextViewType, renderProps, {
+          allowExplicitTimelineSlot: renderProps.allowExplicitTimelineSlot
+        });
+        if (cal.getOption('slotDuration') !== resolvedSlots.slotDuration) {
+          cal.setOption('slotDuration', resolvedSlots.slotDuration);
+        }
+        if (cal.getOption('slotLabelInterval') !== resolvedSlots.slotLabelInterval) {
+          cal.setOption('slotLabelInterval', resolvedSlots.slotLabelInterval);
+        }
+        if (cal.getOption('snapDuration') !== resolvedSlots.snapDuration) {
+          cal.setOption('snapDuration', resolvedSlots.snapDuration);
         }
       },
       eventClick: (info: EventClickArg) => {
@@ -847,8 +877,11 @@ export function registerCodeBlockProcessor(plugin: FullCalendarPlugin) {
                 zoomLevel: parsedConfig.zoomLevel,
                 slotDuration: parsedConfig.slotDuration,
                 slotLabelInterval: parsedConfig.slotLabelInterval,
+                snapDuration: parsedConfig.snapDuration,
                 slotMinTime: parsedConfig.slotMinTime,
                 slotMaxTime: parsedConfig.slotMaxTime,
+                weekNumbers: parsedConfig.weekNumbers,
+                dimEndedEvents: parsedConfig.dimEndedEvents,
                 ...(shouldInheritEmbeddedDuration(childViewName) && {
                   duration: parsedConfig.duration
                 }),

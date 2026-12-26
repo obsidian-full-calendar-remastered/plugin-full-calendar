@@ -318,6 +318,7 @@
   },
   "settings": {
     "common": {
+      "on": "On",
       "off": "Off",
       "expandSubsettings": "Show sub-settings",
       "collapseSubsettings": "Hide sub-settings"
@@ -411,6 +412,15 @@
           "dailyNotes": "Daily Notes",
           "journal": "Journal: {{journal}}",
           "journalNotFound": "Journal: {{journal}} (not found in Journals)"
+        }
+      },
+      "englishDateFormat": {
+        "label": "English date format",
+        "description": "Choose whether English calendars use US dates, UK day-first dates, or follow your Obsidian or system region.",
+        "options": {
+          "auto": "Follow Obsidian or system region",
+          "enUs": "US English (MM/DD/YYYY)",
+          "enGb": "UK / day-first English (DD/MM/YYYY)"
         }
       }
     },
@@ -605,8 +615,28 @@
             "dayDdmm": "day DD/MM",
             "dayMmdd": "day MM/DD",
             "ddmmyyyyDay": "DD/MM/YYYY day",
-            "mmddyyyyDay": "MM/DD/YYYY day"
+            "mmddyyyyDay": "MM/DD/YYYY day",
+            "auto": "Auto (follow region)"
           }
+        },
+        "slotDuration": {
+          "label": "Time grid slot duration",
+          "description": "Set the interval of each grid row in week and day views."
+        },
+        "slotLabelInterval": {
+          "label": "Time axis label interval",
+          "description": "Set how often hour/time labels appear along the vertical axis.",
+          "auto": "Auto"
+        },
+        "snapDuration": {
+          "label": "Drag and selection snap interval",
+          "description": "Set the snapping step when dragging, resizing, or selecting timed events.",
+          "matchSlot": "Match grid slot"
+        },
+        "durationLabels": {
+          "minutes": "{{count}} min",
+          "hour1": "1 hour",
+          "hours2": "2 hours"
         }
       },
       "dayVisibility": {
@@ -872,6 +902,14 @@
             "target": "Target: 1,000,000 successful operations"
           }
         }
+      },
+      "weekNumbers": {
+        "label": "Show week numbers",
+        "description": "Display week numbers in week, day, and month views."
+      },
+      "dimEndedEvents": {
+        "label": "Dim ended events",
+        "description": "Fade timed events once their end time has passed."
       }
     },
     "calendars": {

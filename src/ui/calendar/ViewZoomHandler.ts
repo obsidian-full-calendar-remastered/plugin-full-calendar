@@ -1,4 +1,10 @@
 import { ViewContext } from './ViewContext';
+import {
+  isMultiDayTimelineView,
+  parseDurationToMinutes,
+  resolveViewSlotOptions,
+  type SlotOptionsInput
+} from './calendarSlotConfig';
 import { isMultiDayTimeGridPinchZoomSupported } from './views/ViewRegistry';
 
 const TIMELINE_MULTI_DAY_LEVELS = [
@@ -68,6 +74,98 @@ export class ViewZoomHandler {
     return findBestZoomConfigKey(viewType);
   }
 
+  private getBaselineSlotOptions(): SlotOptionsInput | undefined {
+    return this.ctx.getBaselineSlotOptions?.() ?? undefined;
+  }
+
+  private applyResolvedSlotOptions(
+    viewType: string,
+    zoomOverride?: { slotDuration: string; slotLabelInterval: string }
+  ): void {
+    const fullCalendarView = this.ctx.fullCalendarView;
+    if (!fullCalendarView) {
+      return;
+    }
+    const resolved = resolveViewSlotOptions(viewType, this.getBaselineSlotOptions(), {
+      zoomOverride
+    });
+    fullCalendarView.setOption('slotDuration', resolved.slotDuration);
+    fullCalendarView.setOption('slotLabelInterval', resolved.slotLabelInterval);
+    fullCalendarView.setOption('snapDuration', resolved.snapDuration);
+  }
+
+  /**
+   * Computes a directional starting index when zooming from an unindexed custom baseline
+   * (e.g. `00:20:00` or `00:10:00`), preventing skipped levels or zoom deadlocks.
+   */
+  private resolveDirectionalStartIndex(configKey: string, direction: 1 | -1): number | null {
+    const config = VIEW_ZOOM_CONFIG[configKey];
+    const baseline = this.getBaselineSlotOptions();
+    if (isMultiDayTimelineView(configKey) || !baseline?.slotDuration) {
+      const next = config.defaultIndex + direction;
+      return next >= 0 && next < config.levels.length ? next : null;
+    }
+
+    const baselineMins = parseDurationToMinutes(baseline.slotDuration);
+    if (baselineMins === null) {
+      const next = config.defaultIndex + direction;
+      return next >= 0 && next < config.levels.length ? next : null;
+    }
+
+    if (direction === 1) {
+      // First strictly finer level (< baselineMins)
+      for (let i = 0; i < config.levels.length; i++) {
+        const levelMins = parseDurationToMinutes(config.levels[i].slotDuration);
+        if (levelMins !== null && levelMins < baselineMins) {
+          return i;
+        }
+      }
+      return null;
+    }
+
+    // Last strictly coarser level (> baselineMins)
+    for (let i = config.levels.length - 1; i >= 0; i--) {
+      const levelMins = parseDurationToMinutes(config.levels[i].slotDuration);
+      if (levelMins !== null && levelMins > baselineMins) {
+        return i;
+      }
+    }
+    return null;
+  }
+
+  private resolveNearestBaselineIndex(configKey: string): number {
+    const config = VIEW_ZOOM_CONFIG[configKey];
+    const baseline = this.getBaselineSlotOptions();
+    if (isMultiDayTimelineView(configKey) || !baseline?.slotDuration) {
+      return config.defaultIndex;
+    }
+    const baselineMins = parseDurationToMinutes(baseline.slotDuration);
+    if (baselineMins === null) {
+      return config.defaultIndex;
+    }
+    let bestIdx = config.defaultIndex;
+    let bestDiff = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < config.levels.length; i++) {
+      const levelMins = parseDurationToMinutes(config.levels[i].slotDuration);
+      if (levelMins === null) continue;
+      const diff = Math.abs(levelMins - baselineMins);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestIdx = i;
+      }
+    }
+    return bestIdx;
+  }
+
+  public resetZoom(options?: { keepMultiDayTimelineZoom?: boolean }): void {
+    if (!options?.keepMultiDayTimelineZoom) {
+      this.zoomIndexByView = {};
+      return;
+    }
+    delete this.zoomIndexByView.timeGrid;
+    delete this.zoomIndexByView.resourceTimeline;
+  }
+
   public handleWheelZoom(event: WheelEvent): void {
     const fullCalendarView = this.ctx.fullCalendarView;
     if (!fullCalendarView || !(event.ctrlKey || event.metaKey)) {
@@ -99,20 +197,28 @@ export class ViewZoomHandler {
 
     const config = VIEW_ZOOM_CONFIG[configKey];
     const maxZoom = config.levels.length - 1;
-    const currentZoom = this.zoomIndexByView[configKey] ?? config.defaultIndex;
+    const storedZoom = this.zoomIndexByView[configKey];
 
-    let newIndex = currentZoom;
-    if (direction === 1 && currentZoom < maxZoom) {
-      newIndex++;
-    } else if (direction === -1 && currentZoom > 0) {
-      newIndex--;
+    let newIndex: number;
+    if (storedZoom === undefined) {
+      const target = this.resolveDirectionalStartIndex(configKey, direction);
+      if (target === null) {
+        return true;
+      }
+      newIndex = target;
+    } else {
+      newIndex = storedZoom;
+      if (direction === 1 && storedZoom < maxZoom) {
+        newIndex++;
+      } else if (direction === -1 && storedZoom > 0) {
+        newIndex--;
+      }
     }
 
-    if (newIndex !== currentZoom) {
+    if (newIndex !== storedZoom) {
       this.zoomIndexByView[configKey] = newIndex;
       const newZoomLevels = config.levels[newIndex];
-      fullCalendarView.setOption('slotDuration', newZoomLevels.slotDuration);
-      fullCalendarView.setOption('slotLabelInterval', newZoomLevels.slotLabelInterval);
+      this.applyResolvedSlotOptions(viewType, newZoomLevels);
     }
     return true;
   }
@@ -121,11 +227,9 @@ export class ViewZoomHandler {
     const configKey = this.findBestZoomConfigKey(viewType);
     if (configKey) {
       const config = VIEW_ZOOM_CONFIG[configKey];
-      const zoomIndex = this.zoomIndexByView[configKey] ?? config.defaultIndex;
-      const zoomLevels = config.levels[zoomIndex];
-
-      this.ctx.fullCalendarView?.setOption('slotDuration', zoomLevels.slotDuration);
-      this.ctx.fullCalendarView?.setOption('slotLabelInterval', zoomLevels.slotLabelInterval);
+      const storedIndex = this.zoomIndexByView[configKey];
+      const zoomOverride = storedIndex !== undefined ? config.levels[storedIndex] : undefined;
+      this.applyResolvedSlotOptions(viewType, zoomOverride);
     }
   }
 
@@ -147,8 +251,8 @@ export class ViewZoomHandler {
     }
 
     this.currentConfigKey = configKey;
-    const config = VIEW_ZOOM_CONFIG[configKey];
-    this.touchStartZoomIndex = this.zoomIndexByView[configKey] ?? config.defaultIndex;
+    this.touchStartZoomIndex =
+      this.zoomIndexByView[configKey] ?? this.resolveNearestBaselineIndex(configKey);
 
     const t1 = event.touches[0];
     const t2 = event.touches[1];
@@ -192,12 +296,11 @@ export class ViewZoomHandler {
       newIndex = maxZoom;
     }
 
-    const currentIndex = this.zoomIndexByView[this.currentConfigKey] ?? config.defaultIndex;
+    const currentIndex = this.zoomIndexByView[this.currentConfigKey];
     if (newIndex !== currentIndex) {
       this.zoomIndexByView[this.currentConfigKey] = newIndex;
       const newZoomLevels = config.levels[newIndex];
-      fullCalendarView.setOption('slotDuration', newZoomLevels.slotDuration);
-      fullCalendarView.setOption('slotLabelInterval', newZoomLevels.slotLabelInterval);
+      this.applyResolvedSlotOptions(fullCalendarView.view.type, newZoomLevels);
     }
   }
 

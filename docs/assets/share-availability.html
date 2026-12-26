@@ -3,61 +3,80 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shared Availability - Full Calendar</title>
-  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/obsidian-full-calendar-remastered/plugin-full-calendar/main/docs/assets/branding/icon-dark.png">
+  <title>Shared Availability - Full Calendar Remastered</title>
+  <link rel="icon" type="image/svg+xml" href="./branding/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="./branding/favicon.png">
   
-  <!-- Premium Typography -->
+  <!-- Brand Typography (synced with full-calendar-remastered.in) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   
   <style>
-    /* CSS Variables for Premium Styling & Theme toggling */
+    /* Brand Color Palette synced with full-calendar-remastered.in */
     :root {
-      --font-family: 'Outfit', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color-scheme: light;
+      --font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       
       /* Light Mode Palette */
-      --bg-primary: #f4f6f9;
-      --bg-card: rgba(255, 255, 255, 0.75);
-      --border-color: rgba(226, 232, 240, 0.8);
-      --text-primary: #1e293b;
-      --text-secondary: #64748b;
-      --accent-color: #3b82f6;
-      --accent-hover: #2563eb;
-      --accent-light: rgba(59, 130, 246, 0.1);
+      --bg-primary: #f8f9fc;
+      --bg-surface: #ffffff;
+      --bg-surface-elevated: #f1f3f9;
+      --bg-surface-hover: #eaedf6;
+      --bg-card: rgba(255, 255, 255, 0.88);
+      --border-color: rgba(17, 22, 37, 0.1);
+      --border-strong: rgba(17, 22, 37, 0.18);
+      --text-primary: #111625;
+      --text-secondary: #4a536b;
+      --text-muted: #6e7791;
+      --accent-color: #7c3aed;
+      --accent-hover: #6d28d9;
+      --accent-deep: #5b21b6;
+      --accent-light: rgba(124, 58, 237, 0.1);
+      --accent-border: rgba(124, 58, 237, 0.3);
+      --accent-glow: rgba(124, 58, 237, 0.28);
       
-      --status-free-bg: rgba(16, 185, 129, 0.08);
+      --status-free-bg: rgba(5, 150, 105, 0.1);
       --status-free-text: #059669;
-      --status-free-border: rgba(16, 185, 129, 0.2);
+      --status-free-border: rgba(5, 150, 105, 0.28);
       
-      --status-busy-bg: rgba(239, 68, 68, 0.05);
+      --status-busy-bg: rgba(220, 38, 38, 0.08);
       --status-busy-text: #dc2626;
-      --status-busy-border: rgba(239, 68, 68, 0.15);
+      --status-busy-border: rgba(220, 38, 38, 0.22);
       
-      --shadow-premium: 0 10px 30px -10px rgba(0, 0, 0, 0.05), 0 1px 3px rgba(0, 0, 0, 0.02);
+      --shadow-premium: 0 10px 28px -14px rgba(17, 22, 37, 0.14), 0 1px 3px rgba(17, 22, 37, 0.04);
       --backdrop-blur: blur(20px);
     }
     
     [data-theme="dark"] {
-      /* Dark Mode Palette */
-      --bg-primary: #0f172a;
-      --bg-card: rgba(30, 41, 59, 0.7);
-      --border-color: rgba(71, 85, 105, 0.4);
-      --text-primary: #f8fafc;
-      --text-secondary: #94a3b8;
-      --accent-color: #3b82f6;
-      --accent-hover: #60a5fa;
-      --accent-light: rgba(59, 130, 246, 0.2);
+      color-scheme: dark;
+      /* Dark Mode Palette (Obsidian-inspired dark) */
+      --bg-primary: #0b0d14;
+      --bg-surface: #121521;
+      --bg-surface-elevated: #181c2c;
+      --bg-surface-hover: #1e2336;
+      --bg-card: rgba(18, 21, 33, 0.86);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text-primary: #f4f6fb;
+      --text-secondary: #a4adc4;
+      --text-muted: #76809b;
+      --accent-color: #8b5cf6;
+      --accent-hover: #a78bfa;
+      --accent-deep: #6d28d9;
+      --accent-light: rgba(139, 92, 246, 0.14);
+      --accent-border: rgba(167, 139, 250, 0.35);
+      --accent-glow: rgba(139, 92, 246, 0.35);
       
-      --status-free-bg: rgba(16, 185, 129, 0.12);
+      --status-free-bg: rgba(52, 211, 153, 0.12);
       --status-free-text: #34d399;
-      --status-free-border: rgba(16, 185, 129, 0.25);
+      --status-free-border: rgba(52, 211, 153, 0.32);
       
-      --status-busy-bg: rgba(239, 68, 68, 0.08);
+      --status-busy-bg: rgba(248, 113, 113, 0.12);
       --status-busy-text: #f87171;
-      --status-busy-border: rgba(239, 68, 68, 0.25);
+      --status-busy-border: rgba(248, 113, 113, 0.25);
       
-      --shadow-premium: 0 20px 40px -15px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(255, 255, 255, 0.02);
+      --shadow-premium: 0 12px 32px -12px rgba(0, 0, 0, 0.55), 0 0 60px -15px rgba(139, 92, 246, 0.18);
     }
     
     * {
@@ -70,6 +89,7 @@
     body {
       font-family: var(--font-family);
       background-color: var(--bg-primary);
+      background-image: radial-gradient(ellipse 80% 45% at 50% -10%, var(--accent-light), transparent);
       color: var(--text-primary);
       min-height: 100vh;
       display: flex;
@@ -77,6 +97,8 @@
       align-items: center;
       padding: 2rem 1rem;
       overflow-y: auto;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
     }
     
     /* Premium Glassmorphic Card Container */
@@ -110,12 +132,38 @@
       gap: 1rem;
     }
     
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .brand-logo-link {
+      display: inline-flex;
+      flex-shrink: 0;
+      border-radius: 10px;
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .brand-logo-link:hover {
+      transform: translateY(-1px);
+      opacity: 0.92;
+    }
+
+    .brand-logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      display: block;
+      box-shadow: 0 6px 18px -6px var(--accent-glow);
+    }
+
     .title-area h1 {
-      font-size: 2.2rem;
+      font-size: 2rem;
       font-weight: 700;
       letter-spacing: -0.03em;
-      margin-bottom: 0.5rem;
-      background: linear-gradient(135deg, var(--text-primary) 30%, var(--accent-color));
+      margin-bottom: 0.35rem;
+      background: linear-gradient(135deg, var(--text-primary) 30%, var(--accent-hover));
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
@@ -128,7 +176,86 @@
     .controls {
       display: flex;
       align-items: center;
-      gap: 1rem;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+    }
+
+    .selected-trigger-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      height: 38px;
+      padding: 0 0.85rem;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface-elevated);
+      color: var(--text-muted);
+      font-family: var(--font-family);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: not-allowed;
+      opacity: 0.52;
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+    }
+
+    .selected-trigger-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 0.4rem;
+      border-radius: 999px;
+      background: var(--border-color);
+      color: var(--text-muted);
+      font-size: 0.74rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .selected-trigger-btn.is-active {
+      opacity: 1;
+      cursor: pointer;
+      background: var(--accent-light);
+      border-color: var(--accent-color);
+      color: var(--accent-hover);
+      box-shadow: 0 4px 14px -4px var(--accent-glow);
+    }
+
+    .selected-trigger-btn.is-active .selected-trigger-count {
+      background: var(--accent-color);
+      color: #ffffff;
+    }
+
+    .selected-trigger-btn.is-active:hover {
+      background: var(--accent-color);
+      border-color: var(--accent-color);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .selected-trigger-btn.is-active:hover .selected-trigger-count {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+
+    .theme-toggle-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-border);
+      background: var(--bg-surface-hover);
     }
     
 
@@ -144,7 +271,7 @@
       display: flex;
       align-items: center;
       gap: 0.5rem;
-      background: var(--bg-primary);
+      background: var(--bg-surface-elevated);
       padding: 0.5rem 1rem;
       border-radius: 12px;
       border: 1px solid var(--border-color);
@@ -152,11 +279,12 @@
       font-size: 0.9rem;
       font-weight: 600;
       color: var(--text-primary);
-      transition: border-color 0.2s, box-shadow 0.2s;
+      transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s;
     }
     
     .tz-trigger-btn:hover {
-      border-color: var(--accent-color);
+      border-color: var(--accent-border);
+      background: var(--bg-surface-hover);
     }
     
     .tz-trigger-btn .chevron {
@@ -173,10 +301,10 @@
       top: calc(100% + 8px);
       left: 0;
       width: 280px;
-      background: var(--bg-card);
+      background: var(--bg-surface);
       backdrop-filter: var(--backdrop-blur);
       -webkit-backdrop-filter: var(--backdrop-blur);
-      border: 1px solid var(--border-color);
+      border: 1px solid var(--border-strong);
       border-radius: 16px;
       box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
       z-index: 1000;
@@ -309,6 +437,8 @@
       }
       .title-area {
         width: 100%;
+        flex-direction: column;
+        gap: 0.75rem;
       }
       .controls {
         width: 100%;
@@ -326,17 +456,13 @@
     
     /* Custom Mini-Calendar styling */
     .calendar-container {
-      background: rgba(0, 0, 0, 0.015);
+      background: var(--bg-surface-elevated);
       border: 1px solid var(--border-color);
       border-radius: 20px;
       padding: 1.5rem;
       display: flex;
       flex-direction: column;
       height: fit-content;
-    }
-    
-    [data-theme="dark"] .calendar-container {
-      background: rgba(255, 255, 255, 0.01);
     }
     
     .calendar-header {
@@ -429,6 +555,11 @@
       border-color: var(--accent-color);
       transform: translateY(-1px);
     }
+
+    .calendar-day.has-selected-slots {
+      border-color: var(--accent-color);
+      box-shadow: inset 0 0 0 1px var(--accent-color);
+    }
     
     .calendar-day.selected {
       background-color: var(--accent-color) !important;
@@ -436,7 +567,33 @@
       color: #ffffff !important;
       font-weight: 700;
       transform: scale(0.98);
-      box-shadow: 0 4px 10px rgba(59, 130, 246, 0.3);
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+
+    .calendar-day .day-selected-badge {
+      position: absolute;
+      top: -5px;
+      right: -5px;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background-color: var(--accent-color);
+      color: #ffffff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      line-height: 1;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+      border: 2px solid var(--bg-surface);
+    }
+
+    .calendar-day.selected .day-selected-badge {
+      background-color: #ffffff;
+      color: var(--accent-deep);
+      border-color: var(--accent-color);
     }
     
     .calendar-day .day-dot {
@@ -460,14 +617,52 @@
     }
     
     .slots-header {
-      font-size: 1.2rem;
+      font-size: 1.15rem;
       font-weight: 700;
       color: var(--text-primary);
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
       gap: 0.5rem;
       border-bottom: 1px solid var(--border-color);
       padding-bottom: 0.75rem;
+    }
+
+    .slots-header-title {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .slots-header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .slots-hint {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .slots-day-toggle-btn {
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      color: var(--text-secondary);
+      font-family: var(--font-family);
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 0.3rem 0.65rem;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .slots-day-toggle-btn:hover {
+      color: var(--accent-hover);
+      border-color: var(--accent-border);
+      background: var(--accent-light);
     }
     
     .slots-header i, .slots-header svg {
@@ -531,91 +726,412 @@
       background-color: var(--accent-color) !important;
       border-color: var(--accent-color) !important;
       color: #ffffff !important;
+      padding-right: 2.3rem;
       transform: scale(0.98);
-      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+      box-shadow: 0 4px 15px var(--accent-glow);
     }
-    
-    /* Booking request banner */
-    .booking-panel {
+
+    .slot-check {
+      position: absolute;
+      top: 0.65rem;
+      right: 0.65rem;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+
+    /* Slide-over Selection Drawer */
+    .drawer-backdrop {
       position: fixed;
-      bottom: 2rem;
-      left: 50%;
-      transform: translateX(-50%) translateY(100px);
-      width: calc(100% - 2rem);
-      max-width: 600px;
-      background: var(--bg-card);
-      backdrop-filter: var(--backdrop-blur);
-      -webkit-backdrop-filter: var(--backdrop-blur);
-      border: 1px solid var(--accent-color);
-      border-radius: 16px;
-      padding: 1.2rem;
-      box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.2);
+      inset: 0;
+      background: rgba(6, 8, 14, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 1090;
+      transition: opacity 0.25s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .selection-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(430px, 100vw);
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-strong);
+      box-shadow: -16px 0 48px rgba(0, 0, 0, 0.35);
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      z-index: 1100;
+      transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .selection-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 1rem;
+      padding: 1.25rem 1.35rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .drawer-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+    }
+
+    .drawer-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .drawer-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .drawer-count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 0.45rem;
+      border-radius: 999px;
+      background: var(--accent-color);
+      color: #ffffff;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+
+    .drawer-subtitle {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+    }
+
+    .drawer-close-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .drawer-close-btn:hover {
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+      background: var(--bg-surface-hover);
+    }
+
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.15rem 1.35rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .drawer-section-label {
+      font-size: 0.73rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin-bottom: 0.55rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      opacity: 0;
-      z-index: 1000;
-      transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.4s ease;
+      gap: 0.5rem;
     }
-    
-    .booking-panel.visible {
-      transform: translateX(-50%) translateY(0);
-      opacity: 1;
+
+    .drawer-slots-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
     }
-    
-    .booking-info {
-      flex: 1;
-      margin-right: 1rem;
+
+    .drawer-day-card {
+      padding: 0.7rem 0.85rem;
+      border-radius: 12px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
     }
-    
-    .booking-title {
-      font-size: 0.85rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--accent-color);
-      margin-bottom: 0.2rem;
+
+    .drawer-day-card:hover {
+      border-color: var(--accent-border);
     }
-    
-    .booking-text {
-      font-size: 0.95rem;
-      font-weight: 500;
+
+    .drawer-day-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .drawer-day-jump {
+      background: none;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      font-family: var(--font-family);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      text-align: left;
+    }
+
+    .drawer-slot-date {
+      font-size: 0.84rem;
+      font-weight: 700;
       color: var(--text-primary);
+    }
+
+    .drawer-day-jump:hover .drawer-slot-date {
+      color: var(--accent-hover);
+    }
+
+    .drawer-all-day-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 0.15rem 0.45rem;
+      border-radius: 999px;
+      background: var(--status-free-bg);
+      color: var(--status-free-text);
+      border: 1px solid var(--status-free-border);
+    }
+
+    .drawer-day-ranges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .drawer-range-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      padding: 0.22rem 0.35rem 0.22rem 0.6rem;
+      border-radius: 8px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-color);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .drawer-range-remove {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .drawer-range-remove:hover {
+      background: var(--status-busy-bg);
+      color: var(--status-busy-text);
+    }
+
+    .drawer-slot-remove {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .drawer-slot-remove:hover {
+      background: var(--status-busy-bg);
+      border-color: var(--status-busy-border);
+      color: var(--status-busy-text);
+    }
+
+    .drawer-mode-toggle {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+    }
+
+    .drawer-mode-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: var(--font-family);
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 0.22rem 0.55rem;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    .drawer-mode-btn.active {
+      background: var(--accent-color);
+      color: #ffffff;
+    }
+
+    .drawer-preview-pre {
+      margin: 0;
+      padding: 0.85rem 0.95rem;
+      border-radius: 12px;
+      background: var(--bg-surface-elevated);
+      border: 1px solid var(--border-color);
+      color: var(--text-primary);
+      font-family: var(--font-family);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .drawer-body::-webkit-scrollbar {
+      width: 6px;
+    }
+    .drawer-body::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .drawer-body::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 3px;
+    }
+
+    .drawer-footer {
+      padding: 1rem 1.35rem;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .booking-ghost-btn {
+      background: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-color);
+      padding: 0.55rem 0.9rem;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font-family);
+      font-size: 0.85rem;
+    }
+
+    .booking-ghost-btn:hover {
+      color: var(--status-busy-text);
+      border-color: var(--status-busy-border);
+      background: var(--status-busy-bg);
     }
     
     .booking-action-btn {
       background-color: var(--accent-color);
-      color: white;
+      color: #ffffff;
       border: none;
-      padding: 0.6rem 1.2rem;
-      border-radius: 8px;
+      padding: 0.6rem 1.15rem;
+      border-radius: 10px;
       font-weight: 600;
       cursor: pointer;
       font-family: var(--font-family);
-      font-size: 0.9rem;
-      display: flex;
+      font-size: 0.88rem;
+      display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      justify-content: center;
+      gap: 0.45rem;
+      flex: 1;
+      box-shadow: 0 4px 12px var(--accent-glow);
     }
     
     .booking-action-btn:hover {
       background-color: var(--accent-hover);
     }
+
+    @media (max-width: 600px) {
+      .selection-drawer {
+        top: auto;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        max-height: 85dvh;
+        border-left: none;
+        border-top: 1px solid var(--border-strong);
+        border-radius: 20px 20px 0 0;
+        box-shadow: 0 -16px 48px rgba(0, 0, 0, 0.4);
+        transform: translateY(100%);
+      }
+
+      .selection-drawer.open {
+        transform: translateY(0);
+      }
+    }
     
     /* Footer branding */
     footer {
       margin-top: 3rem;
-      font-size: 0.8rem;
+      font-size: 0.85rem;
       color: var(--text-secondary);
       display: flex;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.5rem;
+    }
+
+    .footer-logo {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      display: block;
+      flex-shrink: 0;
     }
     
     footer a {
-      color: var(--accent-color);
+      color: var(--accent-hover);
       text-decoration: none;
-      font-weight: 500;
+      font-weight: 600;
     }
     
     footer a:hover {
@@ -667,13 +1183,13 @@
       display: none;
       align-items: center;
       gap: 0.75rem;
-      background: rgba(59, 130, 246, 0.08);
-      border: 1px solid rgba(59, 130, 246, 0.25);
+      background: var(--accent-light);
+      border: 1px solid var(--accent-border);
       border-radius: 16px;
       padding: 1rem 1.25rem;
       margin-bottom: 2rem;
       font-size: 0.9rem;
-      color: var(--accent-color);
+      color: var(--accent-hover);
       line-height: 1.5;
       animation: fadeIn 0.4s ease;
     }
@@ -702,20 +1218,51 @@
     </div>
   </div>
 
-  <div class="booking-panel" id="booking-panel">
-    <div class="booking-info">
-      <div class="booking-title">Selected Slot</div>
-      <div class="booking-text" id="booking-text">No slot selected</div>
+  <div class="drawer-backdrop" id="drawer-backdrop" onclick="window.closeSelectionDrawer()"></div>
+  <aside class="selection-drawer" id="selection-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-header">
+      <div class="drawer-title-group">
+        <div class="drawer-title-row">
+          <h2 class="drawer-title" id="drawer-title">Selected Slots</h2>
+          <span class="drawer-count-badge" id="drawer-count-badge">0</span>
+        </div>
+        <div class="drawer-subtitle" id="drawer-subtitle">No slots selected</div>
+      </div>
+      <button type="button" class="drawer-close-btn" onclick="window.closeSelectionDrawer()" aria-label="Close selected slots panel" title="Close">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
     </div>
-    <button class="booking-action-btn" id="booking-copy-btn">
-      <!-- Initial copy icon -->
-      <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
-      <span>Copy Request</span>
-    </button>
-  </div>
+    <div class="drawer-body">
+      <div>
+        <div class="drawer-section-label">
+          <span>Your selections</span>
+          <span id="drawer-display-tz"></span>
+        </div>
+        <div class="drawer-slots-list" id="drawer-slots-list"></div>
+      </div>
+      <div>
+        <div class="drawer-section-label">
+          <span>Message to copy</span>
+          <div class="drawer-mode-toggle" role="tablist" aria-label="Message format">
+            <button type="button" class="drawer-mode-btn active" id="mode-btn-smart" onclick="window.setCopyMode('smart')">Smart</button>
+            <button type="button" class="drawer-mode-btn" id="mode-btn-detailed" onclick="window.setCopyMode('detailed')">Detailed</button>
+          </div>
+        </div>
+        <pre class="drawer-preview-pre" id="drawer-preview-pre"></pre>
+      </div>
+    </div>
+    <div class="drawer-footer">
+      <button type="button" class="booking-ghost-btn" onclick="window.clearSelectedSlots()">Clear all</button>
+      <button type="button" class="booking-action-btn" id="booking-copy-btn">
+        <svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+        <span>Copy Request</span>
+      </button>
+    </div>
+  </aside>
 
   <footer>
-    Powered by <a href="https://github.com/obsidian-full-calendar-remastered/plugin-full-calendar" target="_blank">Full Calendar Remastered</a> for Obsidian.
+    <img class="footer-logo" src="./branding/favicon.svg" alt="" width="18" height="18">
+    <span>Powered by <a href="https://full-calendar-remastered.in/" target="_blank" rel="noopener noreferrer">Full Calendar Remastered</a> for Obsidian.</span>
   </footer>
 
   <!-- Script logic for fetching & client side rendering -->
@@ -724,9 +1271,30 @@
 
     let currentData = null;
     let viewMode = 'local'; // 'host' or 'local'
-    let selectedSlot = null;
+    let selectedSlots = new Map(); // key: `${start}|${end}` -> { start, end }
+    let isDrawerOpen = false;
+    let copyFormatMode = 'smart'; // 'smart' or 'detailed'
     let selectedDateStr = null; // 'YYYY-MM-DD'
     let calendarMonth = null; // DateTime instance representing the visible month
+    let copyResetTimeout = null;
+
+    function getSlotKey(startIso, endIso) {
+      return `${startIso}|${endIso}`;
+    }
+
+    function getDisplayTz() {
+      if (viewMode === 'host') {
+        return currentData.timezone;
+      }
+      if (viewMode !== 'local') {
+        return viewMode;
+      }
+      return DateTime.local().zoneName;
+    }
+
+    function getSortedSelectedSlots() {
+      return Array.from(selectedSlots.values()).sort((a, b) => a.start.localeCompare(b.start));
+    }
 
     const KEY_TIMEZONES = [
       'UTC',
@@ -761,15 +1329,33 @@
     const alertSvg = `<svg class="icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`;
     const chevronLeftSvg = `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>`;
     const chevronRightSvg = `<svg class="icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`;
+    const sunSvg = `<svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+    const moonSvg = `<svg class="icon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`;
+    const closeSvg = `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`;
+    const smallCheckSvg = `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`;
+
+    function getTheme() {
+      return document.body.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    }
+
+    function applyTheme(theme) {
+      document.body.setAttribute('data-theme', theme);
+      const toggleBtn = document.getElementById('theme-toggle-btn');
+      if (toggleBtn) {
+        toggleBtn.innerHTML = theme === 'dark' ? sunSvg : moonSvg;
+      }
+    }
 
     // Detect system preferred theme
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      document.body.setAttribute('data-theme', 'dark');
-    }
+    applyTheme(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
     
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', event => {
-      document.body.setAttribute('data-theme', event.matches ? 'dark' : 'light');
+      applyTheme(event.matches ? 'dark' : 'light');
     });
+
+    window.toggleTheme = function() {
+      applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+    };
 
 
 
@@ -956,11 +1542,18 @@
       
       const labelText = `${currentLabel} (${currentOffset})`;
 
+      const selectedCount = selectedSlots.size;
+
       let html = `
         <header>
           <div class="title-area">
-            <h1>Shared Availability</h1>
-            <p>Generated on ${generatedDate} • Host Timezone: <strong>${currentData.timezone}</strong></p>
+            <a class="brand-logo-link" href="https://full-calendar-remastered.in/" target="_blank" rel="noopener noreferrer" title="Full Calendar Remastered">
+              <img class="brand-logo" src="./branding/favicon.svg" alt="Full Calendar Remastered" width="42" height="42">
+            </a>
+            <div>
+              <h1>Shared Availability</h1>
+              <p>Generated on ${generatedDate} • Host Timezone: <strong>${currentData.timezone}</strong></p>
+            </div>
           </div>
           <div class="controls">
             <div class="tz-custom-select" id="tz-custom-select-container">
@@ -979,6 +1572,14 @@
                 </div>
               </div>
             </div>
+            <button type="button" class="selected-trigger-btn ${selectedCount > 0 ? 'is-active' : ''}" id="selected-trigger-btn" onclick="window.openSelectionDrawer()" ${selectedCount === 0 ? 'disabled' : ''} aria-haspopup="dialog" aria-expanded="${isDrawerOpen}" title="${selectedCount > 0 ? 'Review and copy selected slots' : 'Select one or more slots first'}">
+              ${smallCheckSvg}
+              <span>Selected</span>
+              <span class="selected-trigger-count" id="selected-trigger-count">${selectedCount}</span>
+            </button>
+            <button type="button" class="theme-toggle-btn" id="theme-toggle-btn" onclick="window.toggleTheme()" aria-label="Toggle color theme" title="Toggle dark / light theme">
+              ${getTheme() === 'dark' ? sunSvg : moonSvg}
+            </button>
           </div>
         </header>
         
@@ -996,11 +1597,19 @@
       renderCalendar(slotsByDay, sortedDays);
       renderSlots(slotsByDay);
       renderTzOptions();
+      renderBookingPanel();
     }
 
     function renderCalendar(slotsByDay, sortedDays) {
       const container = document.getElementById('calendar-container');
       if (!container) return;
+
+      const displayTz = getDisplayTz();
+      const selectedCountByDay = {};
+      selectedSlots.forEach(slot => {
+        const key = DateTime.fromISO(slot.start).setZone(displayTz).toISODate();
+        selectedCountByDay[key] = (selectedCountByDay[key] || 0) + 1;
+      });
       
       const minDate = DateTime.fromISO(sortedDays[0]).startOf('month');
       const maxDate = DateTime.fromISO(sortedDays[sortedDays.length - 1]).startOf('month');
@@ -1036,12 +1645,18 @@
         const slotsForDay = slotsByDay[dateStr] || [];
         const hasAvail = slotsForDay.some(s => s.status === 'free');
         const isSelected = selectedDateStr === dateStr;
+        const selectedForDay = selectedCountByDay[dateStr] || 0;
+        const freeCount = slotsForDay.filter(s => s.status === 'free').length;
+        const titleParts = [];
+        if (hasAvail) titleParts.push(`${freeCount} available slot(s)`);
+        if (selectedForDay > 0) titleParts.push(`${selectedForDay} selected`);
         
         html += `
-          <div class="calendar-day ${isOtherMonth ? 'other-month' : 'active-month'} ${hasAvail ? 'has-availability' : ''} ${isSelected ? 'selected' : ''}"
+          <div class="calendar-day ${isOtherMonth ? 'other-month' : 'active-month'} ${hasAvail ? 'has-availability' : ''} ${selectedForDay > 0 ? 'has-selected-slots' : ''} ${isSelected ? 'selected' : ''}"
                onclick="${hasAvail ? `window.selectDate('${dateStr}')` : ''}"
-               title="${hasAvail ? `${slotsForDay.filter(s => s.status === 'free').length} available slot(s)` : ''}">
+               title="${titleParts.join(' · ')}">
             ${currentCalDay.day}
+            ${selectedForDay > 0 ? `<span class="day-selected-badge">${selectedForDay}</span>` : ''}
             ${hasAvail ? `<div class="day-dot"></div>` : ''}
           </div>
         `;
@@ -1061,42 +1676,382 @@
         return;
       }
       
-      let displayTz = DateTime.local().zoneName;
-      if (viewMode === 'host') {
-        displayTz = currentData.timezone;
-      } else if (viewMode !== 'local') {
-        displayTz = viewMode;
-      }
+      const displayTz = getDisplayTz();
       const dt = DateTime.fromISO(selectedDateStr, { zone: displayTz });
       const dayTitle = dt.toLocaleString(DateTime.DATE_HUGE);
       
+      const daySlots = slotsByDay[selectedDateStr].sort((a, b) => a.start.localeCompare(b.start));
+      const freeDaySlots = daySlots.filter(s => s.status === 'free');
+      const allDaySelected = freeDaySlots.length > 0 && freeDaySlots.every(s => selectedSlots.has(getSlotKey(s.start, s.end)));
+
+      const weekKey = `${dt.weekYear}-W${dt.weekNumber}`;
+      const freeWeekSlots = currentData.slots.filter(s => {
+        if (s.status !== 'free') return false;
+        const sDt = DateTime.fromISO(s.start).setZone(displayTz);
+        return `${sDt.weekYear}-W${sDt.weekNumber}` === weekKey;
+      });
+      const freeWeekDays = new Set(freeWeekSlots.map(s => DateTime.fromISO(s.start).setZone(displayTz).toISODate()));
+      const allWeekSelected = freeWeekSlots.length > 0 && freeWeekSlots.every(s => selectedSlots.has(getSlotKey(s.start, s.end)));
+      
       let html = `
         <div class="slots-header">
-          ${calendarSvg} Slots for ${dayTitle}
+          <div class="slots-header-title">
+            ${calendarSvg} <span>Slots for ${dayTitle}</span>
+          </div>
+          <div class="slots-header-actions">
+            ${freeDaySlots.length > 1 ? `
+              <button type="button" class="slots-day-toggle-btn" onclick="window.toggleAllSlotsForDay('${selectedDateStr}')">
+                ${allDaySelected ? 'Deselect day' : 'Select day'}
+              </button>
+            ` : ''}
+            ${freeWeekDays.size > 1 ? `
+              <button type="button" class="slots-day-toggle-btn" onclick="window.toggleAllSlotsForWeek('${selectedDateStr}')">
+                ${allWeekSelected ? 'Deselect week' : 'Select week'}
+              </button>
+            ` : ''}
+          </div>
         </div>
+        <div class="slots-hint">Click any available slots across days or weeks — we'll summarize them concisely when you copy.</div>
         <div class="slots-container">
       `;
-      
-      const daySlots = slotsByDay[selectedDateStr].sort((a, b) => a.start.localeCompare(b.start));
       
       daySlots.forEach(slot => {
         const startDt = DateTime.fromISO(slot.start).setZone(displayTz);
         const endDt = DateTime.fromISO(slot.end).setZone(displayTz);
         const timeStr = `${startDt.toLocaleString(DateTime.TIME_SIMPLE)} - ${endDt.toLocaleString(DateTime.TIME_SIMPLE)}`;
         const isFree = slot.status === 'free';
-        const isSelected = selectedSlot && selectedSlot.start === slot.start && selectedSlot.end === slot.end;
+        const isSelected = selectedSlots.has(getSlotKey(slot.start, slot.end));
         
         html += `
           <div class="slot-pill ${slot.status} ${isSelected ? 'selected' : ''}" 
+               role="${isFree ? 'button' : 'presentation'}"
+               ${isFree ? `aria-pressed="${isSelected}"` : ''}
                onclick="${isFree ? `window.selectSlot('${slot.start}', '${slot.end}')` : ''}">
+            ${isSelected ? `<span class="slot-check">${smallCheckSvg}</span>` : ''}
             <div class="slot-time">${timeStr}</div>
-            <div class="slot-status">${isFree ? 'Available' : (slot.title || 'Busy')}</div>
+            <div class="slot-status">${isFree ? (isSelected ? 'Selected' : 'Available') : (slot.title || 'Busy')}</div>
           </div>
         `;
       });
       
       html += `</div>`;
       container.innerHTML = html;
+    }
+
+    function mergeContiguousSlots(slots, tz) {
+      if (!slots || slots.length === 0) return [];
+      const sorted = [...slots].sort((a, b) => a.start.localeCompare(b.start));
+      const merged = [];
+      for (const slot of sorted) {
+        const startDt = DateTime.fromISO(slot.start).setZone(tz);
+        const endDt = DateTime.fromISO(slot.end).setZone(tz);
+        const prev = merged[merged.length - 1];
+        if (prev && Math.abs(startDt.toMillis() - prev.endDt.toMillis()) <= 60000 && prev.startDt.toISODate() === startDt.toISODate()) {
+          prev.endDt = endDt;
+          prev.slots.push(slot);
+        } else {
+          merged.push({ startDt, endDt, slots: [slot] });
+        }
+      }
+      return merged;
+    }
+
+    function formatCompactTimeRange(startDt, endDt) {
+      const sStr = startDt.toLocaleString(DateTime.TIME_SIMPLE);
+      const eStr = endDt.toLocaleString(DateTime.TIME_SIMPLE);
+      const amPmRe = /\s*(am|pm|AM|PM)$/;
+      const sMatch = sStr.match(amPmRe);
+      const eMatch = eStr.match(amPmRe);
+      if (sMatch && eMatch && sMatch[1].toLowerCase() === eMatch[1].toLowerCase()) {
+        return `${sStr.replace(amPmRe, '')}–${eStr}`;
+      }
+      return `${sStr}–${eStr}`;
+    }
+
+    function formatShortDate(dt, includeYear = false) {
+      return includeYear ? dt.toFormat('ccc, LLL d, yyyy') : dt.toFormat('ccc, LLL d');
+    }
+
+    function formatWeekLabel(weekStartDt, nowInTz) {
+      const weekEndDt = weekStartDt.plus({ days: 6 });
+      const sameYear = weekStartDt.year === weekEndDt.year;
+      const rangeStr = sameYear
+        ? `${weekStartDt.toFormat('LLL d')} – ${weekEndDt.toFormat('LLL d')}`
+        : `${weekStartDt.toFormat('LLL d, yyyy')} – ${weekEndDt.toFormat('LLL d, yyyy')}`;
+
+      const currentWeekKey = `${nowInTz.weekYear}-W${nowInTz.weekNumber}`;
+      const nextWeekDt = nowInTz.plus({ weeks: 1 });
+      const nextWeekKey = `${nextWeekDt.weekYear}-W${nextWeekDt.weekNumber}`;
+      const thisKey = `${weekStartDt.weekYear}-W${weekStartDt.weekNumber}`;
+
+      if (thisKey === currentWeekKey) return `this week (${rangeStr})`;
+      if (thisKey === nextWeekKey) return `next week (${rangeStr})`;
+      return `the week of ${rangeStr}`;
+    }
+
+    function formatExceptionList(unselectedSlots, tz, includeYear) {
+      const byDay = new Map();
+      for (const block of mergeContiguousSlots(unselectedSlots, tz)) {
+        const dk = block.startDt.toISODate();
+        if (!byDay.has(dk)) {
+          byDay.set(dk, { dt: block.startDt, ranges: [] });
+        }
+        byDay.get(dk).ranges.push(formatCompactTimeRange(block.startDt, block.endDt));
+      }
+      return Array.from(byDay.values())
+        .map(d => `${formatShortDate(d.dt, includeYear)} (${d.ranges.join(', ')})`)
+        .join(' and ');
+    }
+
+    function buildDetailedCopyMessage() {
+      const sorted = getSortedSelectedSlots();
+      if (sorted.length === 0 || !currentData) return '';
+
+      const hostTz = currentData.timezone;
+      const merged = mergeContiguousSlots(sorted, hostTz);
+      const nowYear = DateTime.now().setZone(hostTz).year;
+      const includeYear = merged.some(m => m.startDt.year !== nowYear);
+
+      const lines = merged.map(m => `- ${formatShortDate(m.startDt, includeYear)}: ${formatCompactTimeRange(m.startDt, m.endDt)}`);
+      if (lines.length === 1) {
+        return `Hi! I'd like to book a meeting during your available slot (${hostTz}):\n\n${lines[0]}`;
+      }
+      return `Hi! Here are the available slots that work for me (${hostTz}):\n\n${lines.join('\n')}\n\nPlease let me know which one works best for you!`;
+    }
+
+    function buildSmartCopyMessage() {
+      const sorted = getSortedSelectedSlots();
+      if (sorted.length === 0 || !currentData) return '';
+
+      const hostTz = currentData.timezone;
+      const nowInHost = DateTime.now().setZone(hostTz);
+      const allFreeSlots = currentData.slots
+        .filter(s => s.status === 'free')
+        .sort((a, b) => a.start.localeCompare(b.start));
+
+      const includeYear = sorted.some(s => DateTime.fromISO(s.start).setZone(hostTz).year !== nowInHost.year);
+
+      // Single slot: concise one-liner
+      if (sorted.length === 1) {
+        const startHost = DateTime.fromISO(sorted[0].start).setZone(hostTz);
+        const endHost = DateTime.fromISO(sorted[0].end).setZone(hostTz);
+        return `Hi! I'd like to book a meeting on ${formatShortDate(startHost, includeYear)} at ${formatCompactTimeRange(startHost, endHost)} (${hostTz}).`;
+      }
+
+      // Whole schedule check
+      if (allFreeSlots.length >= 4) {
+        const globalUnselected = allFreeSlots.filter(s => !selectedSlots.has(getSlotKey(s.start, s.end)));
+        const firstDt = DateTime.fromISO(allFreeSlots[0].start).setZone(hostTz);
+        const lastDt = DateTime.fromISO(allFreeSlots[allFreeSlots.length - 1].start).setZone(hostTz);
+        const spanText = firstDt.toISODate() === lastDt.toISODate()
+          ? `on ${formatShortDate(firstDt, includeYear)}`
+          : `between ${firstDt.toFormat('LLL d')} and ${lastDt.toFormat('LLL d')}`;
+
+        if (globalUnselected.length === 0) {
+          return `Hi! Anytime you're available ${spanText} works for me — feel free to pick whatever time suits you best!`;
+        }
+
+        const mergedGlobalUnselected = mergeContiguousSlots(globalUnselected, hostTz);
+        if (sorted.length >= 6 && globalUnselected.length <= 2 && mergedGlobalUnselected.length <= 2 && sorted.length > globalUnselected.length * 2) {
+          const excText = formatExceptionList(globalUnselected, hostTz, includeYear);
+          return `Hi! Anytime you're available ${spanText} works for me, except ${excText} (${hostTz}).\n\nPlease let me know what works best for you!`;
+        }
+      }
+
+      // Group all free slots and selected slots by ISO week
+      const freeByWeek = new Map();
+      const selectedByWeek = new Map();
+      const freeByDay = new Map();
+      const selectedByDay = new Map();
+
+      for (const s of allFreeSlots) {
+        const dt = DateTime.fromISO(s.start).setZone(hostTz);
+        const wk = `${dt.weekYear}-W${String(dt.weekNumber).padStart(2, '0')}`;
+        const dk = dt.toISODate();
+        if (!freeByWeek.has(wk)) freeByWeek.set(wk, { weekStart: dt.startOf('week'), slots: [], days: new Set() });
+        freeByWeek.get(wk).slots.push(s);
+        freeByWeek.get(wk).days.add(dk);
+
+        if (!freeByDay.has(dk)) freeByDay.set(dk, []);
+        freeByDay.get(dk).push(s);
+      }
+
+      for (const s of sorted) {
+        const dt = DateTime.fromISO(s.start).setZone(hostTz);
+        const wk = `${dt.weekYear}-W${String(dt.weekNumber).padStart(2, '0')}`;
+        const dk = dt.toISODate();
+        if (!selectedByWeek.has(wk)) selectedByWeek.set(wk, { weekStart: dt.startOf('week'), slots: [], days: new Set() });
+        selectedByWeek.get(wk).slots.push(s);
+        selectedByWeek.get(wk).days.add(dk);
+
+        if (!selectedByDay.has(dk)) selectedByDay.set(dk, []);
+        selectedByDay.get(dk).push(s);
+      }
+
+      const bullets = [];
+      const sortedWeeks = Array.from(selectedByWeek.keys()).sort();
+
+      for (const wk of sortedWeeks) {
+        const wSel = selectedByWeek.get(wk);
+        const wFree = freeByWeek.get(wk) || { weekStart: wSel.weekStart, slots: wSel.slots, days: wSel.days };
+        const wUnselected = wFree.slots.filter(s => !selectedSlots.has(getSlotKey(s.start, s.end)));
+        const wMergedUnselected = mergeContiguousSlots(wUnselected, hostTz);
+        const weekLabel = formatWeekLabel(wFree.weekStart, nowInHost);
+
+        // Entire week selected (at least 2 days with availability in that week)
+        if (wFree.days.size >= 2 && wUnselected.length === 0) {
+          bullets.push(`- Anytime you're available ${weekLabel}`);
+          continue;
+        }
+
+        // Almost entire week selected (only 1-2 exceptions)
+        if (
+          wFree.days.size >= 2 &&
+          wSel.days.size >= 2 &&
+          wSel.slots.length >= 4 &&
+          wUnselected.length <= 2 &&
+          wMergedUnselected.length <= 2 &&
+          wSel.slots.length > wUnselected.length * 2
+        ) {
+          const excText = formatExceptionList(wUnselected, hostTz, includeYear);
+          bullets.push(`- Anytime ${weekLabel}, except ${excText}`);
+          continue;
+        }
+
+        // Otherwise summarize day-by-day within this week
+        const sortedWeekDays = Array.from(wSel.days).sort();
+        for (const dk of sortedWeekDays) {
+          const dSel = selectedByDay.get(dk);
+          const dFree = freeByDay.get(dk) || dSel;
+          const dUnselected = dFree.filter(s => !selectedSlots.has(getSlotKey(s.start, s.end)));
+          const dMergedSel = mergeContiguousSlots(dSel, hostTz);
+          const dMergedUnsel = mergeContiguousSlots(dUnselected, hostTz);
+          const dayDt = dMergedSel[0].startDt;
+          const dateLabel = formatShortDate(dayDt, includeYear);
+
+          if (dUnselected.length === 0 && dFree.length >= 2) {
+            if (dMergedSel.length === 1) {
+              bullets.push(`- ${dateLabel}: ${formatCompactTimeRange(dMergedSel[0].startDt, dMergedSel[0].endDt)} (anytime you're free)`);
+            } else {
+              bullets.push(`- ${dateLabel}: anytime you're free`);
+            }
+          } else if (dFree.length >= 4 && dSel.length >= 3 && dMergedUnsel.length === 1) {
+            bullets.push(`- ${dateLabel}: anytime you're free except ${formatCompactTimeRange(dMergedUnsel[0].startDt, dMergedUnsel[0].endDt)}`);
+          } else {
+            const ranges = dMergedSel.map(m => formatCompactTimeRange(m.startDt, m.endDt)).join(', ');
+            bullets.push(`- ${dateLabel}: ${ranges}`);
+          }
+        }
+      }
+
+      if (bullets.length === 1) {
+        return `Hi! Here is when I'm available to meet (${hostTz}):\n\n${bullets[0]}\n\nLet me know if that works for you!`;
+      }
+
+      return `Hi! Here are the times that work for me (${hostTz}):\n\n${bullets.join('\n')}\n\nPlease let me know what works best for you!`;
+    }
+
+    function buildCopyMessage() {
+      return copyFormatMode === 'detailed' ? buildDetailedCopyMessage() : buildSmartCopyMessage();
+    }
+
+    function renderBookingPanel() {
+      const drawer = document.getElementById('selection-drawer');
+      const backdrop = document.getElementById('drawer-backdrop');
+      const countBadge = document.getElementById('drawer-count-badge');
+      const subtitle = document.getElementById('drawer-subtitle');
+      const listContainer = document.getElementById('drawer-slots-list');
+      const displayTzEl = document.getElementById('drawer-display-tz');
+      const previewPre = document.getElementById('drawer-preview-pre');
+      const copyBtn = document.getElementById('booking-copy-btn');
+      const triggerBtn = document.getElementById('selected-trigger-btn');
+      const smartBtn = document.getElementById('mode-btn-smart');
+      const detailedBtn = document.getElementById('mode-btn-detailed');
+
+      if (!drawer || !backdrop) return;
+
+      const sorted = getSortedSelectedSlots();
+      const count = sorted.length;
+
+      if (count === 0) {
+        isDrawerOpen = false;
+        drawer.classList.remove('open');
+        backdrop.classList.remove('open');
+        if (triggerBtn) triggerBtn.setAttribute('aria-expanded', 'false');
+        return;
+      }
+
+      const displayTz = getDisplayTz();
+      const freeCountByDay = {};
+      currentData.slots.forEach(s => {
+        if (s.status !== 'free') return;
+        const dk = DateTime.fromISO(s.start).setZone(displayTz).toISODate();
+        freeCountByDay[dk] = (freeCountByDay[dk] || 0) + 1;
+      });
+
+      const groupedByDay = new Map();
+      for (const slot of sorted) {
+        const dt = DateTime.fromISO(slot.start).setZone(displayTz);
+        const dk = dt.toISODate();
+        if (!groupedByDay.has(dk)) groupedByDay.set(dk, { dt, slots: [] });
+        groupedByDay.get(dk).slots.push(slot);
+      }
+
+      const dayCount = groupedByDay.size;
+      countBadge.textContent = String(count);
+      const dayText = `${dayCount} ${dayCount === 1 ? 'day' : 'days'}`;
+      const slotText = `${count} ${count === 1 ? 'slot' : 'slots'}`;
+      subtitle.textContent = `${slotText} across ${dayText}`;
+
+      if (displayTzEl) displayTzEl.textContent = displayTz;
+
+      listContainer.innerHTML = Array.from(groupedByDay.entries()).map(([dateKey, group]) => {
+        const dateLabel = group.dt.toLocaleString(DateTime.DATE_MED_WITH_WEEKDAY);
+        const isAllDay = freeCountByDay[dateKey] > 1 && group.slots.length >= freeCountByDay[dateKey];
+        const mergedBlocks = mergeContiguousSlots(group.slots, displayTz);
+        const rangesHtml = mergedBlocks.map(block => {
+          const rangeText = formatCompactTimeRange(block.startDt, block.endDt);
+          const keysArg = block.slots.map(s => getSlotKey(s.start, s.end)).join(',');
+          return `
+            <span class="drawer-range-chip">
+              <span>${rangeText}</span>
+              <button type="button" class="drawer-range-remove" onclick="window.removeSlotKeys('${keysArg}')" aria-label="Remove ${dateLabel} ${rangeText}" title="Remove time range">
+                ${closeSvg}
+              </button>
+            </span>
+          `;
+        }).join('');
+
+        return `
+          <div class="drawer-day-card">
+            <div class="drawer-day-header">
+              <button type="button" class="drawer-day-jump" onclick="window.jumpToDate('${dateKey}')" title="Jump to ${dateLabel}">
+                <span class="drawer-slot-date">${dateLabel}</span>
+                ${isAllDay ? `<span class="drawer-all-day-tag">All free</span>` : ''}
+              </button>
+              <button type="button" class="drawer-slot-remove" onclick="window.removeDaySlots('${dateKey}')" aria-label="Remove all slots on ${dateLabel}" title="Remove day">
+                ${closeSvg}
+              </button>
+            </div>
+            <div class="drawer-day-ranges">${rangesHtml}</div>
+          </div>
+        `;
+      }).join('');
+
+      if (smartBtn) smartBtn.classList.toggle('active', copyFormatMode === 'smart');
+      if (detailedBtn) detailedBtn.classList.toggle('active', copyFormatMode === 'detailed');
+
+      if (previewPre) {
+        previewPre.textContent = buildCopyMessage();
+      }
+
+      if (!copyResetTimeout && copyBtn) {
+        copyBtn.innerHTML = `${copySvg} <span>${count === 1 ? 'Copy Request' : `Copy Message`}</span>`;
+      }
+
+      drawer.classList.toggle('open', isDrawerOpen);
+      backdrop.classList.toggle('open', isDrawerOpen);
+      if (triggerBtn) triggerBtn.setAttribute('aria-expanded', String(isDrawerOpen));
     }
 
     // Populate custom search dropdown options
@@ -1212,9 +2167,6 @@
     window.selectTz = function(value) {
       viewMode = value;
       selectedDateStr = null;
-      selectedSlot = null;
-      const panel = document.getElementById('booking-panel');
-      if (panel) panel.classList.remove('visible');
       window.closeTzDropdown();
       renderApp();
     };
@@ -1227,10 +2179,11 @@
       }
     });
 
-    // Close dropdown on Escape key
+    // Close dropdown & drawer on Escape key
     document.addEventListener('keydown', function(event) {
       if (event.key === 'Escape') {
         window.closeTzDropdown();
+        window.closeSelectionDrawer();
       }
     });
 
@@ -1249,50 +2202,138 @@
       renderApp();
     };
 
-    window.selectSlot = function(startIso, endIso) {
-      let displayTz = DateTime.local().zoneName;
-      if (viewMode === 'host') {
-        displayTz = currentData.timezone;
-      } else if (viewMode !== 'local') {
-        displayTz = viewMode;
-      }
-      const startDt = DateTime.fromISO(startIso).setZone(displayTz);
-      const endDt = DateTime.fromISO(endIso).setZone(displayTz);
-      
-      selectedSlot = { start: startIso, end: endIso };
-      
+    window.jumpToDate = function(dateStr) {
+      selectedDateStr = dateStr;
+      calendarMonth = DateTime.fromISO(dateStr).startOf('month');
+      isDrawerOpen = false;
       renderApp();
-      
-      // Show Booking Panel
-      const panel = document.getElementById('booking-panel');
-      const text = document.getElementById('booking-text');
-      
-      const dayStr = startDt.toLocaleString(DateTime.DATE_HUGE);
-      const timeStr = `${startDt.toLocaleString(DateTime.TIME_SIMPLE)} - ${endDt.toLocaleString(DateTime.TIME_SIMPLE)}`;
-      
-      text.innerHTML = `<strong>${dayStr}</strong> at <strong>${timeStr}</strong> (${displayTz === currentData.timezone ? 'Host' : 'Your'} Time)`;
-      panel.classList.add('visible');
     };
+
+    window.selectSlot = function(startIso, endIso) {
+      const key = getSlotKey(startIso, endIso);
+      if (selectedSlots.has(key)) {
+        selectedSlots.delete(key);
+      } else {
+        selectedSlots.set(key, { start: startIso, end: endIso });
+      }
+      renderApp();
+    };
+
+    window.removeSelectedSlot = function(startIso, endIso) {
+      selectedSlots.delete(getSlotKey(startIso, endIso));
+      renderApp();
+    };
+
+    window.removeSlotKeys = function(keysCsv) {
+      keysCsv.split(',').forEach(k => selectedSlots.delete(k));
+      renderApp();
+    };
+
+    window.removeDaySlots = function(dateStr) {
+      const displayTz = getDisplayTz();
+      Array.from(selectedSlots.entries()).forEach(([key, slot]) => {
+        if (DateTime.fromISO(slot.start).setZone(displayTz).toISODate() === dateStr) {
+          selectedSlots.delete(key);
+        }
+      });
+      renderApp();
+    };
+
+    window.clearSelectedSlots = function() {
+      selectedSlots.clear();
+      renderApp();
+    };
+
+    window.setCopyMode = function(mode) {
+      copyFormatMode = mode === 'detailed' ? 'detailed' : 'smart';
+      renderBookingPanel();
+    };
+
+    window.toggleAllSlotsForDay = function(dateStr) {
+      if (!currentData) return;
+      const displayTz = getDisplayTz();
+      const freeForDay = currentData.slots.filter(slot => {
+        if (slot.status !== 'free') return false;
+        return DateTime.fromISO(slot.start).setZone(displayTz).toISODate() === dateStr;
+      });
+      const allSelected = freeForDay.length > 0 && freeForDay.every(s => selectedSlots.has(getSlotKey(s.start, s.end)));
+      freeForDay.forEach(s => {
+        const key = getSlotKey(s.start, s.end);
+        if (allSelected) {
+          selectedSlots.delete(key);
+        } else {
+          selectedSlots.set(key, { start: s.start, end: s.end });
+        }
+      });
+      renderApp();
+    };
+
+    window.toggleAllSlotsForWeek = function(dateStr) {
+      if (!currentData) return;
+      const displayTz = getDisplayTz();
+      const targetDt = DateTime.fromISO(dateStr, { zone: displayTz });
+      const targetWeekKey = `${targetDt.weekYear}-W${targetDt.weekNumber}`;
+      const freeForWeek = currentData.slots.filter(slot => {
+        if (slot.status !== 'free') return false;
+        const sDt = DateTime.fromISO(slot.start).setZone(displayTz);
+        return `${sDt.weekYear}-W${sDt.weekNumber}` === targetWeekKey;
+      });
+      const allSelected = freeForWeek.length > 0 && freeForWeek.every(s => selectedSlots.has(getSlotKey(s.start, s.end)));
+      freeForWeek.forEach(s => {
+        const key = getSlotKey(s.start, s.end);
+        if (allSelected) {
+          selectedSlots.delete(key);
+        } else {
+          selectedSlots.set(key, { start: s.start, end: s.end });
+        }
+      });
+      renderApp();
+    };
+
+    window.openSelectionDrawer = function() {
+      if (selectedSlots.size === 0) return;
+      isDrawerOpen = true;
+      renderBookingPanel();
+    };
+
+    window.closeSelectionDrawer = function() {
+      if (!isDrawerOpen) return;
+      isDrawerOpen = false;
+      renderBookingPanel();
+    };
+
+    async function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        return;
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
 
     // Copy to clipboard booking request template
     document.getElementById('booking-copy-btn').onclick = async () => {
-      if (!selectedSlot) return;
-      
-      const hostTz = currentData.timezone;
-      const startHost = DateTime.fromISO(selectedSlot.start).setZone(hostTz);
-      const endHost = DateTime.fromISO(selectedSlot.end).setZone(hostTz);
-      
-      const dayHostStr = startHost.toLocaleString(DateTime.DATE_HUGE);
-      const timeHostStr = `${startHost.toLocaleString(DateTime.TIME_SIMPLE)} - ${endHost.toLocaleString(DateTime.TIME_SIMPLE)}`;
-      
-      const message = `Hi! I'd like to book a meeting during your available slot: ${dayHostStr} at ${timeHostStr} (${hostTz}).`;
-      
-      await navigator.clipboard.writeText(message);
-      
+      if (selectedSlots.size === 0) return;
+
+      const message = buildCopyMessage();
+      await copyTextToClipboard(message);
+
       const copyBtn = document.getElementById('booking-copy-btn');
+      if (copyResetTimeout) {
+        clearTimeout(copyResetTimeout);
+      }
       copyBtn.innerHTML = `${checkSvg} <span>Copied!</span>`;
-      setTimeout(() => {
-        copyBtn.innerHTML = `${copySvg} <span>Copy Request</span>`;
+      copyResetTimeout = setTimeout(() => {
+        copyResetTimeout = null;
+        const count = selectedSlots.size;
+        copyBtn.innerHTML = `${copySvg} <span>${count === 1 ? 'Copy Request' : 'Copy Message'}</span>`;
       }, 2000);
     };
 

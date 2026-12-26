@@ -25,10 +25,11 @@
     ```
 
 === "Secret Web Viewer Link"
-    Generating a web link uploads your anonymized slot schedule to a secret, unlisted GitHub Gist under your personal account. You will need to link your Github account for this to work.
+    Generating a web link uploads your anonymized slot schedule to a secret, unlisted GitHub Gist under your personal account. You will need to link your GitHub account for this to work.
     
-    *   **Timezone Conversion**: Viewers can toggle between your timezone and their local browser timezone.
-    *   **Interactive Booking**: Viewers click any available slot to generate a pre-formatted copyable booking request (e.g. *"I would like to book the slot on Wednesday, May 20 from 2:00 PM to 3:00 PM"*).
+    *   **Timezone Conversion & Theme**: Viewers can switch between your host timezone, their local browser timezone, or any searchable IANA timezone, and toggle between dark and light themes.
+    *   **Multi-Slot Selection**: Viewers can select multiple available slots across days, weeks, or months — with one-click **Select day** and **Select week** helpers and per-day selection counters on the calendar.
+    *   **Selection Drawer & Smart Copy Summary**: An inline **Selected** button with a live counter opens a responsive drawer (side panel on desktop, bottom sheet on mobile) showing day-grouped selections and a live preview of the message to copy. By default, **Smart** mode merges contiguous slots and compresses full days, full weeks, or near-full ranges (e.g. *"Anytime next week, except Tue, Dec 29 (2:00–2:30 pm)"*), with a **Detailed** toggle for an explicit block-by-block bullet list — all formatted in the host's timezone.
     *   **Data Minimization**: The Gist only contains anonymous start and end times (e.g. `2026-05-20T09:00:00Z`); no private event titles, descriptions, or calendars are ever uploaded.
 
 ---

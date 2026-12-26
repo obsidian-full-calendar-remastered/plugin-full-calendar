@@ -22,7 +22,7 @@ The following pipeline describes how availability is fetched, resolved, and shar
       └──► [GithubGistService] ──► Publish secret Gist
                   │
                   ▼
-            [share.html (hosted on mkdocs)] ──► Fetch Gist client-side
+            [share-availability.html (hosted on mkdocs)] ──► Fetch Gist client-side
 ```
 
 ---
@@ -46,11 +46,13 @@ The [GithubGistService](file:///d:/Codes/plugin-full-calendar/src/features/avail
 - Handles authorization using the token retrieved from the [CredentialStore](file:///d:/Codes/plugin-full-calendar/src/features/credentials/CredentialStore.ts).
 - Reuses the stored Gist ID to patch existing availability files, preventing Gist sprawl.
 
-### 3. Serverless Client Viewer (`share.html`)
-The public-facing schedule viewer is a single, standalone HTML asset located at [docs/assets/share.html](file:///d:/Codes/plugin-full-calendar/docs/assets/share.html):  
+### 3. Serverless Client Viewer (`share-availability.html`)
+The public-facing schedule viewer is a single, standalone HTML asset located at [docs/assets/share-availability.html](file:///d:/Codes/FCR/plugin-full-calendar/docs/assets/share-availability.html):  
 
-- **Client-Side Rendering**: Fetches and parses the Gist content dynamically on page load.
-- **Timezone Aware**: Uses [Luxon](https://moment.github.io/luxon/) to transform absolute ISO datetimes into the host IANA timezone or the viewer's local browser timezone.
+- **Client-Side Rendering & Brand Parity**: Fetches and parses the Gist content dynamically on page load, styled with the Full Calendar Remastered violet/Obsidian light & dark palette, standard SVG logo, and homepage branding.
+- **Timezone Aware**: Uses [Luxon](https://moment.github.io/luxon/) to transform absolute ISO datetimes into the host IANA timezone, the viewer's local browser timezone, or any searched IANA timezone while preserving active slot selections.
+- **Multi-Slot Selection & Responsive Drawer**: Tracks selected slots by ISO `start|end` key across days, weeks, and months (with `Select day` / `Select week` batch toggles and calendar day badges). An inline header **Selected** counter opens a slide-over side drawer on desktop (adapting to a bottom sheet on mobile) with day-grouped merged ranges.
+- **Natural-Language Copy Summarizer**: Merges contiguous selected intervals and compresses full-day, full-week, whole-schedule, and "except 1–2 blocks" selections into concise human-readable messages formatted in the host's timezone, with a toggleable **Detailed** block-by-block mode.
 
 ---
 
